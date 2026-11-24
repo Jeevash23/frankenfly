@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/banner-dark.jpg">
+  <img src=".github/banner-light.jpg" alt="DigitalFly, a virtual fruit fly you can poke" width="100%">
+</picture>
+
 <h1 align="center">DigitalFly</h1>
 
 <p align="center"><b>A virtual fruit fly you can poke.</b><br>
