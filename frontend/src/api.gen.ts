@@ -574,6 +574,8 @@ export interface NullsRequest {
     | 'boundary-sign'
     | 'erdos-renyi'
     | 'erdos-renyi-sign'
+    | 'strength-sa'
+    | 'geometry'
   )[];
   draws?: number;
   seed?: number;
