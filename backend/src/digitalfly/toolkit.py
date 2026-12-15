@@ -676,14 +676,15 @@ def _open_model(parameters: ConnectomeParameters, path: Path | None = None) -> C
     key = (json.dumps(parameters.model_dump(mode="json"), sort_keys=True), str(data.path), data.sha256)
     model = _open_models.get(key)
     if model is None:
-        _open_models.clear()
-        model = _open_models[key] = ConnectomeCircuit(parameters, path=data.path, open_loop=True)
-        if model.counts["connections_active"] == 0:
+        model = ConnectomeCircuit(parameters, path=data.path, open_loop=True)
+        if model.counts["connections_active"] == 0:  # refused before it is kept, so a second call refuses too
             data = model.data
             basis = SIGN_BASES[data.sign_rule["basis"]] if data.sign_rule else "the fly transmitter rule"
             raise ValueError(f"Every connection of the {data.key} circuit is excluded by its sign rule ({basis}) or the "
                              f"synapse threshold, so nothing would spread. Set other_transmitters=excitatory to count "
                              "the unsigned connections as excitatory (an assumption), or lower synapse_threshold.")
+        _open_models.clear()
+        _open_models[key] = model
     return model
 
 

@@ -112,13 +112,13 @@ backend/.venv/bin/python scripts/toolkit.py nulls --set circuit=larva-winding202
   --set synapse_threshold=1 --set global_gain=0.002 --no-builtin --score larva_scores.py:mbon --draws 100 --workers 2
 ```
 
-Every family works on such a circuit. `boundary` keeps the connections out of the circuit's default input, since there is no readout population. The `-sign` families split by the sign rule the file carries.
+Every family works on such a circuit. `boundary` keeps the connections out of the circuit's default input, since there is no readout population. A circuit with neither population has no boundary, and `boundary` is then refused instead of quietly becoming the `degree` null. The `-sign` families split by the sign rule the file carries.
 
 ## Draws as circuit files
 
 A draw is written in its parent's format (JSON or NPZ) as an ordinary `digitalfly-circuit` file, so every existing analysis can run on it. Its header is the parent's, every field kept, including ones this code does not know. Three things change. The title reads "NULL DRAW, not measured wiring: …", the kind says the connections are not data-derived, and a `null_draw` block is added to the provenance with the parent's name, title and SHA-256, the family, its settings, the seed, the content hash and the claims. Its file name is `null-<parent>-<family>-s<seed>-<hash>`, so a draw can never load under the measured circuit's name.
 
-The harness writes each draw to a temporary folder, scores it and deletes it. `--save` also writes every draw into `data/circuits/local/` (at most 20 per command), where the app and `--set circuit=null-…` can load it by name. Saved draws are FlyWire-derived data like their parents (CC BY-NC 4.0), and local files are not committed. A draw has no FlyVis bridge, so FlyVis eyes cannot drive it. Its `hop` column is the parent's and no longer describes its wiring.
+The harness writes each draw to a temporary folder, scores it and deletes it. `--save` also writes every draw into `data/circuits/local/` (at most 20 per command), where the app and `--set circuit=null-…` can load it by name. A saved draw carries its parent's licence in its header (CC BY-NC 4.0 for the FlyWire circuits), and local files are not committed. A draw that was saved before is used as it is, so both modes of one comparison share one file. A draw has no FlyVis bridge, so FlyVis eyes cannot drive it. Its `hop` column is the parent's and no longer describes its wiring.
 
 ## Running, resuming and speed
 

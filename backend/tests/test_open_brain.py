@@ -417,6 +417,73 @@ def test_shuffled_wiring_comparisons_score_a_bodiless_circuit_open_loop(mini, tm
     assert connectome.load_circuit("mini-brain").sha256 == data.sha256  # the measured circuit is untouched
 
 
+def test_a_refused_open_loop_run_is_refused_every_time(mini):
+    """The model is cached only once it has passed its check: with every connection excluded, the second identical
+    call must refuse like the first, never return rows of zeros."""
+    silent = parameters().model_copy(update={"synapse_threshold": 1000})
+    for _ in range(3):
+        with pytest.raises(ValueError, match="Every connection of the mini-brain circuit is excluded"):
+            toolkit.open_loop(silent, drive=[("SensA", "both", .5)], measure=["OutD"])
+    assert toolkit.open_loop(parameters(), drive=[("SensA", "both", .5)], measure=["OutD"])["rows"][0]["baseline"] > 0
+
+
+def test_an_import_never_replaces_or_shadows_another_circuit(tmp_path, local):
+    """An import replaces only its own earlier output of the same name (and reports it). A circuit made by another
+    tool is never touched, in either format, and a committed circuit's name is refused, since the committed file would
+    load instead."""
+    first = importer.build(recipe(tmp_path), out_dir=local, fmt="json")
+    assert first["replaced"] == []
+    again = importer.build(recipe(tmp_path), out_dir=local, fmt="npz")  # its own earlier import: the json goes
+    assert again["replaced"] == ["mini-brain.json"] and [p.name for p in local.glob("mini-brain.*")] == ["mini-brain.npz"]
+    for suffix, raw in ((".npz", b"another tool's archive"), (".json", json.dumps({"format": "digitalfly-circuit", "version": 2}).encode())):
+        other = local / f"keep{suffix}"
+        other.write_bytes(raw)
+        for fmt in ("json", "npz"):
+            with pytest.raises(importer.RecipeError, match="was not written by the importer"):
+                importer.build(recipe(tmp_path, name="keep"), out_dir=local, fmt=fmt)
+        assert other.read_bytes() == raw and len(list(local.glob("keep.*"))) == 1
+        other.unlink()
+    with pytest.raises(importer.RecipeError, match="committed circuit"):
+        importer.build(recipe(tmp_path, name="fafb783-dna02"), out_dir=local)
+    assert not list(local.glob("fafb783-dna02.*"))
+
+
+def test_huge_synapse_counts_are_kept_whole_in_both_formats(tmp_path, local):
+    big = 4294967301  # 2**32 + 5: would read back as 5 if it were stored in 32 bits
+    edges = EDGES.replace("11,21,10", f"11,21,{big}")
+    for fmt in ("npz", "json"):
+        summary = importer.build(recipe(tmp_path, edges=edges), out_dir=local, fmt=fmt)
+        data = CircuitData(Path(summary["path"]))
+        assert data.synapses.max() == big + 2 and summary["synapses"] == int(data.synapses.sum())  # 11→21 repeats (+2)
+
+
+def test_sign_tables_and_download_records_cannot_be_ambiguous(tmp_path, local, monkeypatch):
+    clash = {**MAMMAL, "table": {"ACETYLCHOLINE": 1, "acetylcholine": -1, "glutamate": 1, "gaba": -1}}
+    with pytest.raises(importer.RecipeError, match="acetylcholine more than once"):
+        importer.build(recipe(tmp_path, signs=clash), out_dir=local)
+    record = {"name": "loose", "folder": "loose", "url": "https://example.org/x.csv", "save_as": "x.csv"}
+    monkeypatch.setattr(importer, "downloads", lambda: {"loose": record})
+    called = []
+    with pytest.raises(importer.RecipeError, match="no size or SHA-256"):
+        importer.fetch("loose", cache=tmp_path / "cache", download=lambda *a, **k: called.append(a))
+    assert not called  # refused before anything is downloaded
+
+
+@pytest.mark.parametrize("change", [{"sign_rule": "transmitter"}, {"sign_rule": {"basis": ["transmitter"], "signs": {}}},
+                                    {"defaults": ["none"]}, {"lookups": "none"}])
+def test_a_malformed_circuit_file_is_listed_with_its_error_and_refused_as_a_value_error(mini, local, change):
+    data, summary = mini
+    path = Path(summary["path"])
+    broken = {**json.loads(path.read_text()), **change}
+    (local / "broken.json").write_text(json.dumps(broken))
+    listed = {c["name"]: c for c in list_circuits()}  # one bad file never hides the others
+    assert "error" not in listed["mini-brain"] and "fafb783-dna02" in listed
+    with pytest.raises(ValueError):
+        CircuitData(local / "broken.json")
+    with pytest.raises(ValueError):
+        ConnectomeCircuit(parameters().model_copy(update={"circuit": "broken"}), open_loop=True)
+
+
 def test_open_loop_works_on_fly_circuits_too(toy_brain):
     result = toolkit.open_loop(ConnectomeParameters(circuit="toy-brain", global_gain=.05), drive=[("LCa", "both", 1.)],
                                manipulations=[{"name": "Inh", "mode": "silence"}], measure=["DNx", "Spd"])

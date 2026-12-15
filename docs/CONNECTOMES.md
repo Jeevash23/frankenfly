@@ -54,6 +54,8 @@ backend/.venv/bin/python scripts/import_connectome.py build larva-winding2023 --
 
 Raw downloads stay in the ignored `.cache/connectomes/`. Built circuits stay in the ignored `data/circuits/local/`. Do not commit either. Commit only recipes, their download records and their licences.
 
+An import replaces only its own earlier output of the same name, and says so. A name that a committed circuit already has is refused, since the committed circuit would always load instead. A local circuit made by another tool, such as a FlyWire build, is never replaced. A download record without a size and a SHA-256 is not fetched.
+
 ## The checks
 
 Every check prints what it found, and the circuit keeps the counts in `provenance.import_report`.
@@ -65,6 +67,7 @@ Every check prints what it found, and the circuit keeps the counts in `provenanc
 | An edge names a neuron missing from the neuron table | Refused, unless `unlisted_neurons` is `drop` (its edges are dropped and counted) or `keep` (the neuron is added) |
 | A weight that is not a number, not finite, zero or negative | Refused |
 | A weight that is not a whole number | Refused, with the reason below |
+| A sign table that names one transmitter twice in different letter case | Refused |
 | The same pair of neurons on several rows | Summed and counted, or refused with `duplicates` set to `error` |
 | A neuron connected to itself | Kept and counted, or dropped with `self_loops` set to `drop` |
 | A neuron without a cell type or a side | Refused, unless `missing_cell_type` or `missing_side` name the value to use |

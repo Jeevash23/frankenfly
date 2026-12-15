@@ -324,6 +324,61 @@ def test_the_harness_gives_the_same_numbers_with_one_and_two_workers():
     assert degree["family"] == "degree" and degree["draws"] == 2 and degree["scores"]["equal_input_turn"]["n"] == 2
 
 
+def test_both_modes_of_one_draw_never_share_a_temporary_file():
+    """The fixed and re-tuned tasks of one draw each write and delete their own file. With two workers they run at the
+    same time, and neither may remove the file the other is reading: no error rows, and the same rows as one worker."""
+    p = ConnectomeParameters()  # a committed circuit: worker processes load it by name
+    kwargs = dict(family_names=["degree"], draws=3, modes=("fixed", "retuned"))
+
+    def numbers(rows):
+        return [{k: v for k, v in r.items() if k.startswith("score.") or k == "tuned_global_gain"} for r in rows]
+    one = nulls.run(p, workers=1, **kwargs)
+    assert [r["error"] for r in one] == [None] * 7
+    for _ in range(2):
+        two = nulls.run(p, workers=2, **kwargs)
+        assert [r["error"] for r in two] == [None] * 7 and numbers(two) == numbers(one)
+
+
+def test_saving_draws_in_both_modes_reuses_the_saved_file(synth):
+    """--save with both modes: the re-tuned task finds the draw its fixed twin saved and uses it, and a rerun does too.
+    A file of that name that holds some other wiring is still refused."""
+    data, p = synth
+    p = p.model_copy(update={"synapse_threshold": 5, "global_gain": .003})
+    for _ in range(2):  # the second pass is a rerun onto the saved files
+        rows = nulls.run(p, ["degree"], draws=2, modes=("fixed", "retuned"), save=True)
+        assert [r["error"] for r in rows] == [None] * 5
+        assert rows[1]["saved"] == rows[3]["saved"] and rows[2]["saved"] == rows[4]["saved"]
+    saved = Path(rows[1]["saved"])
+    assert saved.parent == connectome.LOCAL_DIR and saved.name.startswith("null-synth-nulls-degree-s0-")
+    same = nulls.draw(data, "degree", 0, p)
+    assert nulls.save_draw(data, same, exist_ok=True) == saved
+    with pytest.raises(FileExistsError):
+        nulls.save_draw(data, same)  # without exist_ok a saved draw is never reused
+    held = json.loads(saved.read_text())
+    held["provenance"]["null_draw"]["wiring_sha256"] = "0" * 64  # the file now claims another wiring
+    saved.write_text(json.dumps(held))
+    with pytest.raises(FileExistsError):
+        nulls.save_draw(data, same, exist_ok=True)
+
+
+def test_boundary_is_refused_for_a_circuit_without_a_boundary(tmp_path, monkeypatch):
+    """No input population and no readout population: boundary would be the degree null under another name."""
+    monkeypatch.setattr("digitalfly.neural.connectome.LOCAL_DIR", tmp_path / "local")
+    path = synthetic(tmp_path / "local", name="synth-open")
+    raw = json.loads(path.read_text())
+    raw["defaults"] = {"readout_types": [], "input": "visual_projection"}
+    raw["lookups"]["super_class"] = ["central", "descending", "other"]  # so the default input is empty
+    path.write_text(json.dumps(raw))
+    data, p = CircuitData(path), ConnectomeParameters(circuit="synth-open")
+    with pytest.raises(ValueError, match="boundary null"):
+        nulls.draw(data, "boundary", 0, p)
+    with pytest.raises(ValueError, match="boundary null"):
+        nulls.plan(p, ["degree", "boundary-sign"], 2, scores=())
+    assert nulls.preservation(data, nulls.draw(data, "degree", 0, p), p)["ok"]
+    named = p.model_copy(update={"input_types": ["T3"]})
+    assert nulls.preservation(data, nulls.draw(data, "boundary", 0, named), named)["ok"]  # a named input gives it a boundary
+
+
 def test_strength_change_is_reported_for_every_draw(synth):
     data, p = synth
     degree = nulls.preservation(data, nulls.draw(data, "degree", 0, p), p)["strength_change"]

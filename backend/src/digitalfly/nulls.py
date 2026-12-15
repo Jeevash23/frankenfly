@@ -59,8 +59,10 @@ import importlib.util
 import io
 import json
 import math
+import os
 from pathlib import Path
 import tempfile
+import uuid
 import numpy as np
 from scipy import sparse
 from digitalfly import toolkit
@@ -382,6 +384,10 @@ def draw(data: CircuitData, family: str, seed: int, parameters: ConnectomeParame
         outputs = np.zeros(n, dtype=bool)
         for name, _, _ in readouts:
             outputs[data.type_members[name]] = True
+        if not inputs.any() and not outputs.any():
+            raise ValueError(f"The boundary null keeps the connections out of the input population and onto the readout "
+                             f"population, and the {data.key} circuit has neither, so it would be the degree null "
+                             "under another name. Name input cell types (input_types) or use degree.")
         movable = ~(inputs[pre] | outputs[post])
         columns.append(movable.astype(np.int64))  # fixed connections are their own group, restored below
     loops = pre == post
@@ -629,7 +635,7 @@ def write_draw(data: CircuitData, d: Draw, folder: Path, name: str | None = None
             header["kind"] = (f"Null draw ({d.family}): the neurons and their labels are the parent's; the connections "
                               f"were rewired by digitalfly.nulls and are not data-derived. Parent: {header['kind']}")
         return header
-    tmp = path.with_name(path.name + ".part")
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.part")
     if data.path.suffix == ".npz":
         with np.load(io.BytesIO(raw), allow_pickle=False) as archive:
             arrays = {key: archive[key] for key in archive.files}
@@ -646,16 +652,40 @@ def write_draw(data: CircuitData, d: Draw, folder: Path, name: str | None = None
         content["edges"] = {**content["edges"], "pre": d.pre.tolist(), "post": d.post.tolist(),
                             "synapses": [kind(s) for s in d.synapses.tolist()]}
         tmp.write_text(json.dumps(content, separators=(",", ":")))
-    tmp.replace(path)
+    try:
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
     return path
 
 
-def save_draw(data: CircuitData, d: Draw) -> Path:
+def _saved_draw(path: Path) -> dict | None:
+    """The null_draw block of a saved draw's header, or None when the file is not a draw (or cannot be read)."""
+    try:
+        if path.suffix == ".npz":
+            with np.load(path, allow_pickle=False) as archive:
+                header = json.loads(str(archive["header"]))
+        else:
+            header = json.loads(path.read_bytes())
+        return header["provenance"]["null_draw"]
+    except Exception:
+        return None
+
+
+def save_draw(data: CircuitData, d: Draw, exist_ok: bool = False) -> Path:
     """Write a draw into data/circuits/local/ under its own name (never the measured circuit's), so the app and every
-    analysis can load it by name."""
+    analysis can load it by name. A circuit of that name is never replaced. With `exist_ok`, a file that is this very
+    draw (same parent and wiring hash, as when both modes of a comparison save it) is returned as it is."""
+    for suffix in (".json", ".npz"):
+        path = connectome.LOCAL_DIR / f"{d.name}{suffix}"
+        if path.is_file():
+            block = _saved_draw(path) if exist_ok else None
+            if block and block.get("wiring_sha256") == d.wiring_sha256 and block.get("parent", {}).get("sha256") == data.sha256:
+                return path
+            raise FileExistsError(f"A circuit named {d.name} exists already.")
     if d.name in {c.get("name") for c in connectome.list_circuits()}:
         raise FileExistsError(f"A circuit named {d.name} exists already.")
-    return write_draw(data, d, connectome.LOCAL_DIR)
+    return write_draw(data, d, connectome.LOCAL_DIR, overwrite=exist_ok)  # two workers may write the same draw at once
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -845,10 +875,12 @@ def _task(task):
                    active_connections=report["active_connections"]["draw"],
                    groups_restored=d.repair.get("groups_restored"), preservation=compact(report))
         if spec["save"]:
-            row["saved"] = str(save_draw(data, d))
+            row["saved"] = str(save_draw(data, d, exist_ok=True))
             target = Path(row["saved"])
         elif spec["scores"] or spec["mode"] == "retuned":
-            folder = Path(spec["folder"]) if spec["folder"] else Path(tempfile.gettempdir())
+            # A folder of its own: the fixed and re-tuned tasks of one draw write the same file name, and each
+            # deletes its file when done, so in a shared folder one could remove the file the other is reading.
+            folder = (Path(spec["folder"]) if spec["folder"] else Path(tempfile.gettempdir())) / f"task-{spec['hash']}"
             target = path = write_draw(data, d, folder, overwrite=True)
         if spec["mode"] == "retuned":
             tuned = retune(p, target, spec["retune_target"])
@@ -862,6 +894,10 @@ def _task(task):
     finally:
         if path is not None:
             path.unlink(missing_ok=True)
+            try:
+                path.parent.rmdir()
+            except OSError:
+                pass
 
 
 def plan(parameters: ConnectomeParameters, family_names, draws: int, seed: int = 0, scores=("builtin",),
@@ -871,7 +907,11 @@ def plan(parameters: ConnectomeParameters, family_names, draws: int, seed: int =
     is the measured circuit's operating point (RETUNE), whose own gain is the set one by construction."""
     data = load_circuit(parameters.circuit)
     for f in family_names:
-        _split(f)
+        if _split(f)[0] == "boundary":  # fails here, before anything runs, when the circuit has no boundary
+            left, right, readouts = populations(data, parameters)
+            if not len(left) and not len(right) and not readouts:
+                raise ValueError(f"The boundary null needs an input or a readout population, and the {data.key} circuit "
+                                 "has neither. Name input cell types (--set input_types=…) or leave boundary out.")
     unknown = set(modes) - set(MODES)
     if unknown or not modes:
         raise ValueError(f"Choose modes from {', '.join(MODES)}.")

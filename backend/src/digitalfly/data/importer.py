@@ -339,6 +339,11 @@ def _signs(recipe: dict, values: list[str]) -> tuple[list[str], dict]:
         if not isinstance(table, dict) or not table:
             raise RecipeError("A transmitter or sign column needs signs.table: a sign (1, -1, 0 or null for "
                                "\"other\") for every value, or \"fly\" for acetylcholine +1, GABA and glutamate -1.")
+        keys = [(k.lower() if basis == "transmitter" else k) for k in table]
+        clash = sorted({k for k in keys if keys.count(k) > 1})
+        if clash:
+            raise RecipeError(f"signs.table names {', '.join(clash)} more than once (transmitter names are compared in "
+                              "lower case).")
         table = {(k.lower() if basis == "transmitter" else k): v for k, v in table.items()}
         uncovered = sorted(set(names) - set(table))
         if uncovered:
@@ -370,11 +375,45 @@ def _hops(n: int, pre: np.ndarray, post: np.ndarray, start: np.ndarray) -> np.nd
     return hop
 
 
+def _imported(path: Path) -> bool:
+    """Whether a circuit file was written by this importer (the only files a new import may replace)."""
+    try:
+        if path.suffix == ".npz":
+            with np.load(path, allow_pickle=False) as archive:
+                header = json.loads(str(archive["header"]))
+        else:
+            header = json.loads(path.read_bytes())
+        return header.get("format") == "digitalfly-circuit" and header.get("version") == 3 \
+            and header["provenance"]["build"]["importer"] == "digitalfly.data.importer"
+    except Exception:
+        return False
+
+
+def check_target(name: str, out_dir: Path) -> list[Path]:
+    """The earlier imports of `name` in `out_dir` that a new import replaces (its own output, rebuilt from the recipe),
+    or a RecipeError: a committed circuit of that name would always load instead of the import, and a circuit made by
+    another tool, such as a FlyWire build, is never replaced."""
+    from digitalfly.neural import connectome
+    out_dir = Path(out_dir)
+    if out_dir.resolve() != connectome.CIRCUIT_DIR.resolve() and \
+            any((connectome.CIRCUIT_DIR / f"{name}{suffix}").exists() for suffix in (".json", ".npz")):
+        raise RecipeError(f"{name} is the name of a committed circuit, which would always load instead of the import. "
+                          "Choose another name.")
+    existing = [p for p in (out_dir / f"{name}.json", out_dir / f"{name}.npz") if p.exists() or p.is_symlink()]
+    foreign = [p.name for p in existing if p.is_symlink() or not _imported(p)]
+    if foreign:
+        raise RecipeError(f"{', '.join(foreign)} exists and was not written by the importer, so it is never replaced. "
+                          "Choose another name, or move that file away yourself.")
+    return existing
+
+
 def build(recipe: dict, out_dir: Path | None = None, fmt: str = "auto", name: str | None = None,
           command: list[str] | None = None) -> dict:
-    """Read the recipe's tables, validate them and write the format-3 circuit. Returns a summary with the path."""
+    """Read the recipe's tables, validate them and write the format-3 circuit. Returns a summary with the path and
+    the earlier imports of the same name it replaced; no other file is ever replaced (check_target)."""
     recipe = check_recipe(dict(recipe, **({"name": name} if name else {})))
     name = recipe["name"]
+    replaced = check_target(name, Path(out_dir or OUT_DIR))  # before any table is read
     neuron_path, edge_path = _resolve(recipe, recipe["neurons"]), _resolve(recipe, recipe["edges"])
     table = read_table(neuron_path, recipe["neurons"].get("member"), recipe["neurons"].get("format"))
     rows = _neurons(recipe, table)
@@ -538,12 +577,17 @@ def build(recipe: dict, out_dir: Path | None = None, fmt: str = "auto", name: st
             handle, header=np.array(json.dumps(header)), neuron_id=np.array(number_ids, dtype=np.int64),
             **{f"neuron_{k}": v for k, v in columns.items()}, neuron_hop=hop.astype(np.int32),
             **({"neuron_name": np.array(names, dtype=str)} if names else {}),
-            edge_pre=pre.astype(np.int32), edge_post=post.astype(np.int32), edge_synapses=counts.astype(np.int32)))
-    (out_dir / f"{name}.{'npz' if fmt == 'json' else 'json'}").unlink(missing_ok=True)
+            edge_pre=pre.astype(np.int32), edge_post=post.astype(np.int32),
+            # A count above the int32 range is kept whole in int64, never wrapped.
+            edge_synapses=counts.astype(np.int32 if counts.max(initial=0) <= np.iinfo(np.int32).max else np.int64)))
+    for old in replaced:  # an earlier import of this name in the other format
+        if old != path:
+            old.unlink(missing_ok=True)
     raw = path.read_bytes()
     return {"name": name, "path": str(path), "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest(),
             "neurons": n, "connections": int(len(counts)), "synapses": int(counts.sum()),
-            "cell_types": len(lookups["cell_type"]), "sign_rule": sign_rule["basis"], "body": body, "report": report}
+            "cell_types": len(lookups["cell_type"]), "sign_rule": sign_rule["basis"], "body": body, "report": report,
+            "replaced": [p.name for p in replaced]}
 
 
 def _sources(recipe: dict, *paths: Path) -> list[dict]:
@@ -612,6 +656,10 @@ def fetch(name: str, cache: Path | None = None, log=print, download=None) -> lis
     record = records[name]
     folder = Path(cache or CACHE) / record["folder"]
     targets = [(m, folder / m["save_as"]) for m in record.get("members", [])] or [(record, folder / record["save_as"])]
+    unchecked = [r.get("save_as", name) for r, _ in targets if not r.get("sha256") or r.get("bytes") is None]
+    if unchecked:  # verify_file passes a record without them, so such a record is refused outright
+        raise RecipeError(f"The download record {name} gives no size or SHA-256 for {', '.join(unchecked)}. Nothing is "
+                          "fetched without both.")
     if all(p.is_file() and not verify_file(p, r) for r, p in targets):
         for _, p in targets:
             log(f"{p} is present and verified.")
@@ -700,6 +748,8 @@ def describe(summary: dict) -> str:
              f"({loops['synapses']:,} synapses, {loops['policy']}); {r['unlisted_neurons']['count']:,} neurons only in the "
              f"edge table ({r['unlisted_neurons']['policy']}); {r['missing_cell_type']:,} without a cell type and "
              f"{r['missing_side']:,} without a side (filled as the recipe says)."]
+    if summary.get("replaced"):
+        lines.append(f"Replaced the earlier import {', '.join(summary['replaced'])}.")
     return "\n".join(lines)
 
 

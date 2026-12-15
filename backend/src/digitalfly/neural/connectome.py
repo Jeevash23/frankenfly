@@ -139,7 +139,8 @@ def _whole(values, field: str, size: int | None = None) -> np.ndarray:
 
 def _sign_rule(rule, transmitters: list[str]) -> dict:
     """A format-3 sign rule, checked: a basis, a text and a sign (+1, −1, 0, or null for "other") for every name."""
-    if not isinstance(rule, dict) or rule.get("basis") not in SIGN_BASES or not isinstance(rule.get("signs"), dict):
+    if not isinstance(rule, dict) or not isinstance(rule.get("basis"), str) or rule["basis"] not in SIGN_BASES \
+            or not isinstance(rule.get("signs"), dict):
         raise ValueError(f"A format-3 circuit needs a sign_rule with a basis ({', '.join(SIGN_BASES)}) and signs.")
     bad = {k: v for k, v in rule["signs"].items() if v not in (1, -1, 0, None) or isinstance(v, bool)}
     if bad:
@@ -158,6 +159,8 @@ class CircuitData:
             self._load(path)
         except KeyError as exc:  # a hand-made or truncated file: a validation error, not a crash
             raise ValueError(f"{path.name} lacks the circuit field {exc}.") from exc
+        except (TypeError, AttributeError, IndexError) as exc:  # a field of the wrong kind (a list for a table, say)
+            raise ValueError(f"{path.name} is not a valid circuit file: {type(exc).__name__}: {exc}.") from exc
 
     def _load(self, path: Path):
         raw, header, neurons, edges = _read(path)
@@ -279,7 +282,8 @@ def list_circuits() -> list[dict]:
                 seen.add(path.stem)
                 try:
                     result.append(_info(str(path), path.stat().st_mtime_ns))
-                except (OSError, ValueError, KeyError) as exc:
+                except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
+                    # One malformed file, whatever is wrong with it, is listed with its error and never hides the rest.
                     result.append({"name": path.stem, "error": f"{type(exc).__name__}: {exc}"})
     return result
 
