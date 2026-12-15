@@ -831,7 +831,7 @@ function FitAnswer({
               value={name}
               maxLength={54}
               required
-              pattern="[a-z0-9][a-z0-9_-]*"
+              pattern="[a-z0-9][a-z0-9_\-]*"
               onChange={(e) => setName(fitName(e.target.value))}
             />
           </span>

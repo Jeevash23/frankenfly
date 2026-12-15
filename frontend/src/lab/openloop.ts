@@ -9,6 +9,7 @@ type CircuitInfo = {
   species?: string | null;
   suggested_parameters?: Record<string, unknown> | null;
   fitted?: unknown;
+  edited?: {parent?: string | null} | null;
 };
 
 export type Side = 'both' | 'left' | 'right';
@@ -84,7 +85,11 @@ export function startFor(circuit: CircuitInfo | undefined): Partial<OpenLoopForm
       target: ['MBON / MBON-e1'],
     };
   // A fitted brain starts as fitted: its fitted gains are its suggested parameters, with its multipliers.
-  if (circuit.fitted) return {...blank, suggested: false, fitted: true};
+  if (circuit.fitted) {
+    const parent = circuit.edited?.parent;
+    const example = parent ? startFor({name: parent, species: circuit.species}) : blank;
+    return {...example, threshold: '', gain: '', others: '', suggested: false, fitted: true};
+  }
   return {...blank, suggested};
 }
 

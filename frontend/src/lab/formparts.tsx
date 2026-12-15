@@ -132,6 +132,7 @@ export function BrainNotes({
             assumed
           </span>
           {signs}
+          {circuit.fitted ? ' Some were set by a fit, not measured.' : ''}
         </dd>
       </div>
       {suggested && circuit.fitted && (
@@ -142,7 +143,10 @@ export function BrainNotes({
               fitted
             </span>
             {Object.entries(suggested)
-              .map(([k, v]) => `${k} = ${String(v)}`)
+              .map(
+                ([k, v]) =>
+                  `${k} = ${typeof v === 'number' ? Number(v.toPrecision(4)) : String(v)}`,
+              )
               .join(', ')}
             {circuit.fitted.standing?.length
               ? `, output ${circuit.fitted.standing.map((s) => `${s.name} ×${Number(s.value).toPrecision(3)}`).join(', ')}`

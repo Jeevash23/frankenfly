@@ -186,3 +186,18 @@ test('a fitted brain’s name is made safe as it is typed', () => {
   assert.equal(fitName('-x'), 'x');
   assert.equal(fitName('larva-winding2023-signed-fit'), 'larva-winding2023-signed-fit');
 });
+
+test('a fitted brain starts as fitted, on its parent’s example', async () => {
+  const {startFor} = await import('../src/lab/openloop.ts');
+  const start = startFor({
+    name: 'edit-fit-x',
+    species: 'Drosophila melanogaster (first-instar larva)',
+    fitted: {parameters: {}},
+    edited: {parent: 'larva-winding2023-signed'},
+  });
+  assert.equal(start.fitted, true);
+  assert.equal(start.suggested, false);
+  assert.equal(start.drive[0].cell_type, 'sensory / olfactory');
+  assert.equal(start.threshold, '');
+  assert.equal(startFor({name: 'larva-winding2023-signed'}).fitted, false);
+});
