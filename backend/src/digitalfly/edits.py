@@ -310,6 +310,7 @@ class EditItem(StrictModel):
     text: list[str]
     note: str | None
     invented_connections: int
+    parts_removed: list[str] = Field(description="Parts the edit removed whole")
     body: str
     neurons: int | None
     connections: int | None
@@ -819,7 +820,8 @@ def _close_up(data, state: _State, focus: str, before_signs, after_signs) -> dic
         ranked = np.argsort(-np.maximum(b, a), kind="stable")
         chosen = [int(k) for k in ranked[:PARTNERS] if max(b[k], a[k]) > 0]
         # Changed partners past the strongest few are drawn too, so no edit is hidden by the cut-off.
-        changed = [int(k) for k in np.flatnonzero((b != a) | (np.sign(bs) != np.sign(as_))) if k not in chosen]
+        changed = [int(k) for k in np.flatnonzero((b != a) | (np.sign(bs) != np.sign(as_)))
+                   if k not in chosen and k != f]
         chosen += changed[:max(0, PARTNERS + 4 - len(chosen))]
         out[direction] = [{"cell_type": data.type_names[k], "before": float(b[k]), "after": float(a[k]),
                            "sign_before": float(np.sign(bs[k])), "sign_after": float(np.sign(as_[k])),
@@ -1329,6 +1331,7 @@ def _summary(path: Path, header: dict) -> dict:
             "chain": [{k: c.get(k) for k in ("name", "sha256", "kind")} for c in block.get("chain", [])],
             "operations": block.get("operations", []), "text": block.get("text", []), "note": block.get("note"),
             "invented_connections": block.get("invented_connections", 0),
+            "parts_removed": list(((block.get("totals") or {}).get("parts") or {}).get("removed") or []),
             "body": defaults.get("body", "fly") if header.get("version", 1) >= 3 else "fly",
             "neurons": counts.get("neurons"), "connections": counts.get("connections"),
             "editor_version": block.get("editor_version")}

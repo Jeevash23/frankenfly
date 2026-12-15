@@ -16,6 +16,7 @@ import {OpenLoopPage} from './lab/OpenLoopPage';
 import {AnimalsPage} from './lab/AnimalsPage';
 import {NullsPage} from './lab/NullsPage';
 import {PartsPage} from './parts/PartsPage';
+import {EditPage} from './edit/EditPage';
 import {useSets} from './parts/useHighlight';
 import {writeHighlight} from './parts/highlight';
 import {setParts} from './parts/parts';
@@ -613,6 +614,15 @@ export default function App() {
                       ? state.config.connectome_parameters.circuit
                       : null
                   }
+                />
+              ) : page === 'edit' ? (
+                <EditPage
+                  key={route.params.get('parent') ?? ''}
+                  params={route.params}
+                  jobs={jobs}
+                  jobsLoaded={jobsLoaded}
+                  refreshJobs={refreshJobs}
+                  cancelJob={(id) => void cancelJob(id)}
                 />
               ) : page === 'explorer' ? (
                 <ExplorePanel

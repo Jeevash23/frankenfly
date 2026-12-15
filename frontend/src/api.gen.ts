@@ -510,6 +510,7 @@ export interface EditItem {
   text: string[];
   note: string | null;
   invented_connections: number;
+  parts_removed: string[];
   body: string;
   neurons: number | null;
   connections: number | null;

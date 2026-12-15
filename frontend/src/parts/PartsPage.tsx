@@ -10,6 +10,7 @@ import {PartsMatrix} from './PartsMatrix';
 import {PartsTree} from './PartsTree';
 import {groupLabel, matrixQuery, readView, viewParams, type PartsView} from './parts';
 import {useJson} from './useJson';
+import {routeHash} from '../route';
 import '../lab/lab.css';
 import './parts.css';
 
@@ -98,8 +99,36 @@ function BrainPlate({
           {plate?.detail ? `, ${plate.detail}` : ''}
         </p>
         <h2 className="pp-plate-title">
-          {plate?.name ?? circuitTitle(current ?? {name: circuit})}
+          {current?.edited || current?.null_draw
+            ? circuit
+            : (plate?.name ?? circuitTitle(current ?? {name: circuit}))}
         </h2>
+        {current?.edited && (
+          <div className="pp-edited">
+            <p>
+              An edited copy of{' '}
+              <a href={routeHash('parts', {circuit: current.edited.parent ?? ''})}>
+                {current.edited.parent}
+              </a>
+              , a what-if and not measured wiring.{' '}
+              <a href={routeHash('edit', {edit: circuit, parent: current.edited.parent ?? ''})}>
+                Edit a brain
+              </a>
+            </p>
+            {current.edited.text?.length ? (
+              <ol>
+                {current.edited.text.map((t, i) => (
+                  <li key={i}>{t}</li>
+                ))}
+              </ol>
+            ) : null}
+          </div>
+        )}
+        {current?.null_draw && (
+          <p className="pp-edited">
+            A shuffled copy of {current.null_draw.parent}, not measured wiring.
+          </p>
+        )}
         <label className="lab-field pp-circuit">
           <span className="lab-field-label">Wiring diagram</span>
           <select value={circuit} onChange={(e) => choose(e.target.value)}>

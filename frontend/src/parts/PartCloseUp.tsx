@@ -218,6 +218,16 @@ export function PartCloseUp({
               Silence it in Open loop <ArrowRight size={13} aria-hidden />
             </a>
           </li>
+          <li>
+            <a
+              href={routeHash('edit', {
+                parent: circuit,
+                focus: detail.cell_type,
+              })}
+            >
+              Edit it in a copy of this brain <ArrowRight size={13} aria-hidden />
+            </a>
+          </li>
           {running && (
             <li>
               <a href={routeHash('circuit', {type: detail.cell_type})}>
