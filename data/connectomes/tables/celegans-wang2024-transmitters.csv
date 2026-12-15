@@ -1,0 +1,119 @@
+column,value,transmitter,evidence,source,where,note
+class,ADA,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,ADE,dopamine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): DA",
+class,ADF,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): 5-HT (synthesis + uptake); ACh",also listed: 5-HT (synthesis + uptake)
+class,ADL,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,AFD,acetylcholine and glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh - NEW; Glu",identity new in Wang et al. 2024 for ACh
+class,AIA,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,AIB,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu; betaine (uptake) - NEW",also listed: betaine (uptake) - NEW
+class,AIM,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): 5-HT (uptake); Glu",also listed: 5-HT (uptake)
+class,AIN,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,AIY,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,AIZ,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,ALA,gaba,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): GABA",
+class,ALM,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,ALN,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,AQR,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,AS,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,ASE,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,ASG,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): *betaine (uptake) - NEW; Glu",also listed: *betaine (uptake) - NEW
+class,ASH,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,ASI,unknown,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): *betaine (uptake) - NEW",no classical transmitter listed
+class,ASJ,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,ASK,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,AUA,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu; betaine (uptake) - NEW",also listed: betaine (uptake) - NEW
+class,AVA,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,AVB,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,AVD,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,AVE,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,AVF,unknown,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): GABA (uptake)",no classical transmitter listed
+class,AVG,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): *ACh",dim and variable reporter expression for ACh
+class,AVH,unknown,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): unknown (orphan)",no classical transmitter listed
+class,AVJ,gaba,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): *GABA",dim and variable reporter expression for GABA
+class,AVK,unknown,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): unknown (orphan, unc-47 expression)",no classical transmitter listed
+class,AVL,gaba,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): GABA; unknown monoamine? - NEW",also listed: unknown monoamine? - NEW
+class,AVM,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,AWA,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): *ACh - NEW",dim and variable reporter expression for ACh; identity new in Wang et al. 2024 for ACh
+class,AWB,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,AWC,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,BAG,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,BDU,unknown,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): unknown (orphan)",no classical transmitter listed
+class,CAN,unknown,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): betaine (uptake)",no classical transmitter listed
+class,CEP,dopamine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): DA",
+class,DA,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): *betaine (uptake) - NEW; ACh",also listed: *betaine (uptake) - NEW
+class,DB,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,DD,gaba,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): GABA",
+class,DVA,acetylcholine and glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh; Glu - NEW",identity new in Wang et al. 2024 for Glu
+class,DVB,gaba,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): *betaine (uptake) - NEW; GABA",also listed: *betaine (uptake) - NEW
+class,DVC,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,FLP,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,HSN,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): 5-HT; ACh",also listed: 5-HT
+class,I1,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,I2,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,I3,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,I4,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): *Glu - NEW",dim and variable reporter expression for Glu; identity new in Wang et al. 2024 for Glu
+class,I5,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): 5-HT (alternative synthesis/uptake mechanism); Glu",also listed: 5-HT (alternative synthesis/uptake mechanism)
+class,I6,unknown,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): unknown (orphan, unc-47 expression)",no classical transmitter listed
+class,IL1,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,IL2,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh; unknown monoamine? - NEW",also listed: unknown monoamine? - NEW
+class,LUA,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,M1,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,M2,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,M3,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): *betaine (uptake) - NEW; Glu",also listed: *betaine (uptake) - NEW
+class,M4,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,M5,acetylcholine and glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh; Glu",
+class,MC,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,MI,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): 5-HTP - NEW; Glu",also listed: 5-HTP - NEW
+class,NSM,serotonin,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): *betaine (uptake) - NEW; 5-HT",
+class,OLL,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,OLQ,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,PDA,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): *betaine (uptake) - NEW; ACh",also listed: *betaine (uptake) - NEW
+class,PDB,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,PDE,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): DA; Glu - NEW",identity new in Wang et al. 2024 for Glu; also listed: DA
+class,PHA,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): *Glu",dim and variable reporter expression for Glu
+class,PHB,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,PHC,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu; betaine (uptake) - NEW",also listed: betaine (uptake) - NEW
+class,PLM,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,PLN,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,PQR,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,PVC,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,PVD,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,PVM,unknown,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): unknown (orphan)",no classical transmitter listed
+class,PVN,acetylcholine and glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh; Glu - NEW; betaine (uptake) - NEW",identity new in Wang et al. 2024 for Glu; also listed: betaine (uptake) - NEW
+class,PVP,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,PVQ,unknown,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): unknown (orphan)",no classical transmitter listed; glutamatergic identity removed in Wang et al. 2024
+class,PVR,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,PVT,unknown,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): unknown (orphan, unc-47 expression)",no classical transmitter listed
+class,PVW,unknown,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): male - 5-HT (alternative synthesis/uptake mechanism?); unknown (orphan, unc-46 expression)",no classical transmitter listed
+class,RIA,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,RIB,gaba,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): GABA",cholinergic identity removed in Wang et al. 2024
+class,RIC,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu; octopamine",also listed: octopamine
+class,RID,unknown,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Unknown (orphan, unc-47 expression)",no classical transmitter listed
+class,RIF,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,RIG,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,RIH,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): 5-HT (uptake); ACh",also listed: 5-HT (uptake)
+class,RIM,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu; betaine (uptake) - NEW; tyramine (synthesis + uptake) - NEW",also listed: betaine (uptake) - NEW; tyramine (synthesis + uptake) - NEW
+class,RIP,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh - NEW",identity new in Wang et al. 2024 for ACh
+class,RIR,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): *betaine (uptake) - NEW; ACh",also listed: *betaine (uptake) - NEW
+class,RIS,gaba,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): GABA; betaine (uptake) - NEW",also listed: betaine (uptake) - NEW
+class,RIV,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,RMD,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,RME,gaba,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): GABA",
+class,RMF,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,RMG,unknown,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): unknown (orphan)",no classical transmitter listed
+class,RMH,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): *betaine (uptake) - NEW; ACh",also listed: *betaine (uptake) - NEW
+class,SAA,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,SAB,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,SDQ,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,SIA,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,SIB,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,SMB,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,SMD,acetylcholine and gaba,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): *GABA; *betaine (uptake) - NEW; ACh",dim and variable reporter expression for GABA; also listed: *betaine (uptake) - NEW
+class,URA,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh",
+class,URB,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): ACh; bas-1-depen unknown monoamine? - NEW",also listed: bas-1-depen unknown monoamine? - NEW
+class,URX,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): *5-HT (uptake); *betaine (uptake) - NEW; ACh",also listed: *5-HT (uptake); *betaine (uptake) - NEW
+class,URY,glutamate,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): Glu",
+class,VA,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): *betaine (uptake) - NEW; ACh",also listed: *betaine (uptake) - NEW
+class,VB,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): *betaine (uptake) - NEW; ACh",also listed: *betaine (uptake) - NEW
+class,VC,acetylcholine,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): 5-HT (alternative synthesis/uptake mechanism); ACh",also listed: 5-HT (alternative synthesis/uptake mechanism)
+class,VD,gaba,measured in this cell type,Wang et al. 2024 eLife 13:RP95402 doi:10.7554/eLife.95402,"Supplementary File 2, column Neurotransmitter(s): GABA",

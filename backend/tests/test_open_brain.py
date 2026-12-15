@@ -655,6 +655,46 @@ def test_signed_larva_recipe_gives_published_transmitters_by_type(tmp_path, monk
     assert coverage["neurons_signed"] == 339 and coverage["synapses_signed"] == 95044
 
 
+# --------------------------------------------------------------------------------------------------------- worm
+
+WORM = importer.CACHE / "witvliet2021"
+
+
+def test_committed_worm_recipe_its_tables_and_download_record_agree():
+    recipe = importer.check_recipe(importer.load_recipe("celegans-witvliet2021"))
+    record = importer.downloads()["witvliet2021-bossdb"]
+    assert recipe["sources"] == ["witvliet2021-bossdb"] and recipe["license"] == "CC BY 4.0" == record["license"][:9]
+    assert record["save_as"] == Path(recipe["edges"]["file"]).name and len(record["sha256"]) == 64
+    assert record["bytes"] < importer.MAX_DOWNLOAD and recipe["edges"]["post_split"] == ","
+    neurons = importer.read_table(importer._resolve(recipe, recipe["neurons"]))
+    assert len(neurons["neuron"]) == len(set(neurons["neuron"])) == 180
+    assert all(n.startswith(c) for n, c in zip(neurons["neuron"], neurons["class"]))
+    assert set(neurons["side"]) == {"left", "right", "center"}
+    table = importer.read_table(importer.transmitter_table_path(recipe))
+    assert set(neurons["class"]) <= set(table["value"]) and set(table["column"]) == {"class"}
+    assert set(table["transmitter"]) <= set(recipe["signs"]["table"])
+    assert recipe["signs"]["table"]["glutamate"] is None and recipe["signs"]["table"]["acetylcholine"] == 1
+    assert all("doi:10.7554/eLife.95402" in source for source in table["source"])
+
+
+@pytest.mark.skipif(not (WORM / "vast_export_ID.zip").is_file(),
+                    reason="the worm connectome is not downloaded (scripts/import_connectome.py fetch celegans-witvliet2021)")
+def test_worm_recipe_imports_dataset_8_and_runs_open_loop(tmp_path, monkeypatch):
+    monkeypatch.setattr(connectome, "LOCAL_DIR", tmp_path)
+    summary = importer.build(importer.load_recipe("celegans-witvliet2021"), out_dir=tmp_path)
+    data = connectome.load_circuit("celegans-witvliet2021")
+    # The authors' count: one synapse per listed partner. Muscles, glia and fragments (42 names) are dropped.
+    assert summary["neurons"] == 180 and summary["connections"] == 1939 and summary["synapses"] == 7125
+    assert summary["report"]["unlisted_neurons"]["count"] == 42 and summary["report"]["self_loops"]["count"] == 5
+    assert set(data.transmitter[data.members("AVA")]) == {"acetylcholine"} and len(data.members("AVA")) == 2
+    assert set(data.transmitter[data.members("ASH")]) == {"glutamate"} and data.body == "none"
+    p = ConnectomeParameters(circuit="celegans-witvliet2021", synapse_threshold=1, global_gain=.01)
+    excluded = toolkit.open_loop(p, drive=[("ASH", "both", .5)], measure=["AVA"], ms=200)
+    assumed = toolkit.open_loop(p.model_copy(update={"other_transmitters": "excitatory"}), drive=[("ASH", "both", .5)],
+                                measure=["AVA"], ms=200)
+    assert excluded["rows"][0]["baseline"] == 0 < assumed["rows"][0]["baseline"]  # glutamate has no sign of its own
+
+
 def test_the_app_lists_imported_circuits_honestly_and_refuses_them_in_the_workbench(mini, tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
     from digitalfly.main import create_app
