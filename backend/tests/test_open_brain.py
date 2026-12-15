@@ -391,6 +391,32 @@ def test_open_loop_refuses_a_circuit_whose_signs_exclude_every_connection(tmp_pa
     assert "assumed: other_transmitters is excitatory" in result["signs"]["unknown"]
 
 
+def test_shuffled_wiring_comparisons_score_a_bodiless_circuit_open_loop(mini, tmp_path):
+    """digitalfly.nulls on an imported circuit without a body: the built-in turn scores and re-tuning are refused by
+    name before anything runs, and a score function built on toolkit.open_loop runs on the measured file and on each
+    draw's file."""
+    from digitalfly import nulls
+    data, _ = mini
+    p = parameters()
+    for kwargs in ({}, {"scores": (), "modes": ("retuned",)}):
+        with pytest.raises(ValueError, match="no steering readout and no body") as refused:
+            nulls.plan(p, ["degree"], 2, **kwargs)
+        assert "toolkit.open_loop" in str(refused.value)
+    score = tmp_path / "open_score.py"
+    score.write_text("from digitalfly import toolkit\n\n\ndef out(parameters, path):\n"
+                     "    result = toolkit.open_loop(parameters, drive=[('SensA', 'both', .5)], measure=['OutD'], path=path)\n"
+                     "    return {'outd': result['rows'][0]['baseline'], 'file': float('null-' in str(path))}\n")
+    spec = f"{score}:out"
+    rows = nulls.run(p, ["weights", "erdos-renyi"], draws=3, scores=(spec,))
+    assert [r["error"] for r in rows] == [None] * 7 and [r["family"] for r in rows][:2] == ["real", "weights"]
+    direct = toolkit.open_loop(p, drive=[("SensA", "both", .5)], measure=["OutD"])["rows"][0]["baseline"]
+    assert rows[0]["score.out.outd"] == pytest.approx(direct, abs=1e-12) and direct > 0
+    assert rows[0]["score.out.file"] == 0 and all(r["score.out.file"] == 1 for r in rows[1:])  # each draw ran its own file
+    assert all(r["ok"] for r in rows[1:])  # every draw kept what its family claims
+    assert len({r["score.out.outd"] for r in rows}) > 1  # rewiring changes the measured activity
+    assert connectome.load_circuit("mini-brain").sha256 == data.sha256  # the measured circuit is untouched
+
+
 def test_open_loop_works_on_fly_circuits_too(toy_brain):
     result = toolkit.open_loop(ConnectomeParameters(circuit="toy-brain", global_gain=.05), drive=[("LCa", "both", 1.)],
                                manipulations=[{"name": "Inh", "mode": "silence"}], measure=["DNx", "Spd"])

@@ -140,6 +140,8 @@ backend/.venv/bin/python scripts/toolkit.py open-loop-scan --set circuit=larva-w
 
 Reports are saved as JSON and CSV under `runs/toolkit/` with their provenance, as for every toolkit command.
 
+To ask whether a result depends on the wiring, score the circuit against shuffled versions of it ([docs/NULLS.md](NULLS.md#circuits-without-a-body)). A score function built on `toolkit.open_loop` runs on every circuit, with or without a body.
+
 ## Walk-through: the *Drosophila* larva
 
 ### The source

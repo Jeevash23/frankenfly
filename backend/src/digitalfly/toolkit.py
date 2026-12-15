@@ -723,7 +723,8 @@ def _open_labels(data, dynamics: str) -> dict:
 
 
 def open_loop(parameters: ConnectomeParameters, manipulations=None, drive=None, measure: list[str] | None = None,
-              ms: int = 500, average_ms: int = 100, seed: int = 0, limit: int | None = None) -> dict:
+              ms: int = 500, average_ms: int = 100, seed: int = 0, limit: int | None = None,
+              path: Path | None = None) -> dict:
     """Open loop, no body: drive chosen cell types with sensor-style input, manipulate cell types (silence, scale or
     activate, as Interventions or CellTypeIntervention items) for `ms` milliseconds, and report the mean activity of
     the measured cell types (default: every type) over the last `average_ms`, against the same run without the
@@ -732,10 +733,11 @@ def open_loop(parameters: ConnectomeParameters, manipulations=None, drive=None, 
     `drive` is a list of (cell type, side, value) or {"cell_type", "side", "value"} items, value 0 to 1: rate
     dynamics add input gain × value to the neurons' input; spiking dynamics give them Poisson input at input gain ×
     value × input_rate_hz. Activity is the rate (rate dynamics) or firing rate ÷ rate scale (spiking); a scaled type
-    shows its scaled output, as in the closed-loop model. Rows are sorted by the size of the change."""
+    shows its scaled output, as in the closed-loop model. Rows are sorted by the size of the change. `path` runs that
+    circuit file instead of the one `parameters.circuit` names (a null draw, digitalfly.nulls)."""
     _check_open_loop(parameters, ms, average_ms)
-    interventions = check_open_interventions(parameters, _interventions(manipulations))
-    model = _open_model(parameters)
+    interventions = check_open_interventions(parameters, _interventions(manipulations), path)
+    model = _open_model(parameters, path)
     data = model.data
     items = _drive_items(drive)
     vector = _drive_vector(data, items)
@@ -779,9 +781,10 @@ def open_loop(parameters: ConnectomeParameters, manipulations=None, drive=None, 
                     "itself. Results describe this simulation, not the animal."}
 
 
-def check_open_interventions(parameters: ConnectomeParameters, interventions: Interventions) -> Interventions:
+def check_open_interventions(parameters: ConnectomeParameters, interventions: Interventions,
+                             path: Path | None = None) -> Interventions:
     interventions.for_dynamics(parameters.dynamics)
-    data = load_circuit(parameters.circuit)
+    data = load_circuit(path if path is not None else parameters.circuit)
     from digitalfly.api.models import check_interventions
     return check_interventions(interventions, data)
 

@@ -33,7 +33,7 @@ Most families move postsynaptic ends. Each connection keeps its presynaptic neur
 
 The input and readout populations of `boundary` are the model's own. They are the visual projection neurons (or `--set input_types=…`) and the readout types (the circuit's default or `--set readout_types=…`). Sign classes follow the model's sign rule (`--set other_transmitters=…`).
 
-**Self-loops and repeated pairs.** The committed circuits have neither. A permutation can create both. By default (`--multi-edges repair`) they are removed by random swaps of postsynaptic ends between connections of the same group, and every swap keeps every count in the table. Some blocks are fully connected, so no other arrangement exists. A group that still has a self-loop or a repeated pair after 200 rounds (or 50 rounds without progress) keeps its measured wiring, and the report counts these groups and connections. `--multi-edges keep` leaves self-loops and repeats, as the whole-brain null study under [Prior work](#prior-work) did. The model then sums a repeated pair's synapses, and the report no longer claims a simple graph.
+**Self-loops and repeated pairs.** The committed circuits have neither. Some imported circuits have measured self-connections (the larva has 537). Those stay where they are under the default policy and in the Erdős–Rényi families, so `simple` means the same for every circuit. They keep their synapse counts too, except in the `weights` families, which permute counts over every connection. A permutation can create both. By default (`--multi-edges repair`) they are removed by random swaps of postsynaptic ends between connections of the same group, and every swap keeps every count in the table. Some blocks are fully connected, so no other arrangement exists. A group that still has a self-loop or a repeated pair after 200 rounds (or 50 rounds without progress) keeps its measured wiring, and the report counts these groups and connections. `--multi-edges keep` leaves self-loops and repeats and lets measured self-connections move like any other connection, as the whole-brain null study under [Prior work](#prior-work) did. The model then sums a repeated pair's synapses, and the report no longer claims a simple graph.
 
 **Reproducibility.** A draw is fixed by the circuit file's SHA-256, the family, the settings the family uses (the multi-edge policy, the sign rule for `-sign` families, the populations for `boundary`) and the seed. Draw k of a run uses seed `--seed` + k. Each draw also has a content hash of its connections (`wiring_sha256`), independent of their order.
 
@@ -52,7 +52,7 @@ Every draw is checked against the measured wiring, exactly, for each property be
 | `sign_connections`, `sign_synapses`, `sign_in_degree` | Connections and synapses from excitatory, inhibitory and sign-excluded neurons, and every neuron's inputs of each class |
 | `boundary_connections` | Every connection out of the input population or onto the readout population, with its synapses |
 | `reciprocity` | The share of connected pairs whose reverse is also connected |
-| `simple` | No self-loops or repeated pairs |
+| `simple` | No repeated pairs, and no self-connections except the measured ones, each left in place |
 | `input_readout_hops` | The fewest active connections from each side's input population to each readout type on each side |
 
 Active connections are those the model uses, at its synapse threshold and with a nonzero sign. Properties a family does not claim can still be kept by chance, and the per-draw report lists them (`kept_unclaimed`). It also gives the draw's own values of the small measures (side table, sign counts, reciprocity, hops), the share of the measured pairs the draw kept (`pairs_retained`), and the repair counts.
@@ -93,6 +93,27 @@ def score(parameters, path):
 
 `--score my_scores.py:score` adds columns `score.score.turn_far_right` and so on (the function's name, then each key). `--no-builtin` leaves out the built-in scores. `toolkit.hold` and `toolkit.bias_curve` take `path=` for this purpose, and `ConnectomeCircuit(parameters, path=path)` runs any analysis on a draw. A score that raises, or returns something other than a dict of numbers, turns that wiring into an error row.
 
+### Circuits without a body
+
+A circuit imported without a body ([docs/CONNECTOMES.md](CONNECTOMES.md)) has no turn command. The built-in scores and re-tuning read one, so both are refused for it, by name, before anything runs. Score such a circuit with a function built on the open-loop experiment, in fixed mode. `toolkit.open_loop` takes the same `path=`.
+
+```python
+# larva_scores.py
+from digitalfly import toolkit
+
+def mbon(parameters, path):
+    result = toolkit.open_loop(parameters, drive=[("sensory / olfactory", "both", .5)],
+                               measure=["MBON / MBON-e1"], path=path)
+    return {"mbon_e1": result["rows"][0]["baseline"]}
+```
+
+```sh
+backend/.venv/bin/python scripts/toolkit.py nulls --set circuit=larva-winding2023 --set other_transmitters=excitatory \
+  --set synapse_threshold=1 --set global_gain=0.002 --no-builtin --score larva_scores.py:mbon --draws 100 --workers 2
+```
+
+Every family works on such a circuit. `boundary` keeps the connections out of the circuit's default input, since there is no readout population. The `-sign` families split by the sign rule the file carries.
+
 ## Draws as circuit files
 
 A draw is written in its parent's format (JSON or NPZ) as an ordinary `digitalfly-circuit` file, so every existing analysis can run on it. Its header is the parent's, every field kept, including ones this code does not know. Three things change. The title reads "NULL DRAW, not measured wiring: …", the kind says the connections are not data-derived, and a `null_draw` block is added to the provenance with the parent's name, title and SHA-256, the family, its settings, the seed, the content hash and the claims. Its file name is `null-<parent>-<family>-s<seed>-<hash>`, so a draw can never load under the measured circuit's name.
@@ -107,7 +128,7 @@ On the reference laptop, a draw of a 3,000-neuron circuit takes 0.01 to 0.4 s (t
 
 ## Prior work
 
-Null models of wiring are common, and most studies write their own. igraph rewires fast while keeping degrees, but knows nothing of cell types, signs or inputs and outputs. flyconn has degree-preserving rewiring, sign shuffles and activity-matched nulls inside its silencing screens, for fly datasets and its own spiking model. brainsim has four nulls (degree-preserving, weight shuffle, Erdős–Rényi and matched attractors) tied to one memory-capacity test. brainnulls covers spatial and strength-preserving nulls for maps of brain regions, not neurons. The Open Brain Institute's connectome-manipulator, which is maintained again, rewires SONATA circuits at scale. None of these reports what a null actually preserved. Phren@home's network files (Zenodo, doi:10.5281/zenodo.24629456) come closest. They check their degree-preserving rewiring over 20 draws per network and report that the input weight a neuron receives changes on average by 36% to 148%, depending on the network, although every neuron keeps its number of partners. That is why this report gives strength changes for every draw. The families here follow a whole-brain null study by the same author (not yet public). Its N2, N3 and N4 match `degree`, `cell-type` and `boundary` with `--multi-edges keep`, with its own sensory and motor populations for N4. Its N1 moves signed weights, whereas here a sign stays with its neuron.
+Null models of wiring are common, and most studies write their own. igraph rewires fast while keeping degrees, but knows nothing of cell types, signs or inputs and outputs. flyconn has degree-preserving rewiring, sign shuffles and activity-matched nulls inside its silencing screens, for fly datasets and its own spiking model. brainsim has four nulls (degree-preserving, weight shuffle, Erdős–Rényi and matched attractors) tied to one memory-capacity test. brainnulls covers spatial and strength-preserving nulls for maps of brain regions, not neurons. The Open Brain Institute's connectome-manipulator, which is maintained again, rewires SONATA circuits at scale. None of these reports what a null actually preserved. Phren@home's network files (Zenodo, doi:10.5281/zenodo.24629456) come closest. They check their degree-preserving rewiring over 20 draws per network and report that the input weight a neuron receives changes on average by 36% to 148%, depending on the network, although every neuron keeps its number of partners. That is why this report gives strength changes for every draw. The families here follow a whole-brain null study by DigitalFly's author (not yet public). Its N2, N3 and N4 match `degree`, `cell-type` and `boundary` with `--multi-edges keep`, with its own sensory and motor populations for N4. Its N1 moves signed weights, whereas here a sign stays with its neuron.
 
 ## Limits
 

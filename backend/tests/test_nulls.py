@@ -157,6 +157,37 @@ def test_every_family_keeps_what_it_claims_on_a_committed_circuit(family):
     assert report["checks"]["connections"]["real"] == report["checks"]["connections"]["draw"] == 78510
 
 
+@pytest.mark.parametrize("family", nulls.FAMILIES)
+def test_measured_self_connections_stay_in_place(tmp_path, monkeypatch, family):
+    """A circuit with self-connections of its own (an imported one, such as the larva): under "repair" and in the
+    Erdős–Rényi families each stays where it is, no new one appears, and the report's `simple` check holds. It keeps
+    its synapse count too, except in the weights families, which permute counts over every connection. Under "keep"
+    they move like any other connection."""
+    monkeypatch.setattr("digitalfly.neural.connectome.LOCAL_DIR", tmp_path / "local")
+    path = synthetic(tmp_path / "local", name="synth-loops")
+    raw = json.loads(path.read_text())
+    loops = {3: 9, 40: 6, 41: 12, 90: 30}  # neuron → synapses, across cell types, sides and sign classes
+    for neuron, count in loops.items():
+        raw["edges"]["pre"].append(neuron), raw["edges"]["post"].append(neuron), raw["edges"]["synapses"].append(count)
+    path.write_text(json.dumps(raw))
+    data, p = CircuitData(path), ConnectomeParameters(circuit="synth-loops")
+    assert int((data.pre == data.post).sum()) == len(loops)
+    for seed in range(3):
+        d = nulls.draw(data, family, seed, p)
+        own = d.pre == d.post
+        assert sorted(d.pre[own].tolist()) == sorted(loops)  # the same neurons, and no new self-connection
+        if not family.startswith("weights"):  # the weights families permute synapse counts over every connection
+            assert dict(zip(d.pre[own].tolist(), d.synapses[own].tolist())) == loops
+        assert len(set(zip(d.pre.tolist(), d.post.tolist()))) == len(d.pre)
+        report = nulls.preservation(data, d, p)
+        assert report["ok"], report["violations"]
+        assert report["checks"]["simple"]["draw"] == {"self_loops": len(loops), "repeated_pairs": 0}
+    if not family.startswith(("weights", "erdos-renyi")):  # these two keep them under either policy
+        kept = [nulls.draw(data, family, seed, p, "keep") for seed in range(20)]
+        assert any(set(d.pre[d.pre == d.post].tolist()) != set(loops) for d in kept)
+        assert all(nulls.preservation(data, d, p)["ok"] for d in kept[:3])  # "keep" claims no simple graph
+
+
 def test_restored_strength_groups_cannot_leave_repeated_pairs():
     # Strength groups are keyed by synapse count, so a group restored to its measured wiring can repeat a pair that
     # another group moved into place; the repair then holds it and moves the other (this draw once kept a repeat).

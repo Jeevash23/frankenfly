@@ -34,8 +34,10 @@ sits on the presynaptic neuron here) stay as they were:
 
 Self-loops and repeated pairs. Permuting postsynaptic ends can create both. By default ("repair") they are removed by
 random swaps of postsynaptic ends between connections of the same group, which keep every count above; a group that
-cannot be repaired in 200 rounds keeps its measured wiring and the draw says so. multi_edges="keep" leaves them, as
-an earlier whole-brain null study did; the model then sums a repeated pair's synapses.
+cannot be repaired in 200 rounds keeps its measured wiring and the draw says so. Self-connections that the measured
+wiring itself has (the larva's; the FlyWire circuits have none) stay where they are under "repair" and in the
+Erdős–Rényi families. multi_edges="keep" leaves self-loops and repeats and lets measured self-connections move, as an
+earlier whole-brain null study did; the model then sums a repeated pair's synapses.
 
 Each draw is reproducible from (circuit SHA-256, family, the settings the family uses, seed), has a content hash of its
 wiring, and comes with a preservation report that checks what the family claims to keep against the measured wiring
@@ -116,7 +118,7 @@ PROPERTIES = {
     "sign_in_degree": "every neuron's excitatory, inhibitory and sign-excluded in-degree",
     "boundary_connections": "every connection out of the input population or onto the readout population, with its synapses",
     "reciprocity": "the fraction of connected pairs whose reverse is connected",
-    "simple": "no self-loops or repeated pairs (as in the measured wiring)",
+    "simple": "no repeated pairs, and no self-connections except the measured ones, each left in place",
     "input_readout_hops": "the fewest active connections from each side's input population to each readout type and side",
 }
 
@@ -351,10 +353,11 @@ def draw(data: CircuitData, family: str, seed: int, parameters: ConnectomeParame
         return Draw(**made, pre=pre.copy(), post=post.copy(), synapses=_permute_within(groups, syn, rng))
     if base == "erdos-renyi":
         classes = sign_of[pre] if sign else np.zeros(pre.size, dtype=np.int64)
-        new_pre, new_post, new_syn = [], [], []
-        taken = np.array([], dtype=np.int64)
+        loops = pre == post  # measured self-connections stay where they are (none in the FlyWire circuits)
+        new_pre, new_post, new_syn = [pre[loops]], [post[loops]], [syn[loops]]
+        taken = pre[loops] * n + post[loops]
         for c in np.unique(classes):
-            edges = np.flatnonzero(classes == c)
+            edges = np.flatnonzero((classes == c) & ~loops)
             pres = np.flatnonzero(sign_of == c) if sign else np.arange(n)
             a, b = _erdos_renyi(n, edges.size, pres, rng, taken)
             taken = np.concatenate([taken, a * n + b])
@@ -381,6 +384,15 @@ def draw(data: CircuitData, family: str, seed: int, parameters: ConnectomeParame
             outputs[data.type_members[name]] = True
         movable = ~(inputs[pre] | outputs[post])
         columns.append(movable.astype(np.int64))  # fixed connections are their own group, restored below
+    loops = pre == post
+    if multi_edges == "repair" and loops.any():
+        # Self-connections the measured wiring has (the larva's, none in the FlyWire circuits) stay where they are, so
+        # "simple" means the same thing for every circuit: the measured self-connections and no repeated pairs.
+        movable = movable & ~loops
+        if base == "boundary":
+            columns[-1] = movable.astype(np.int64)
+        else:
+            columns.append(movable.astype(np.int64))
     if sign:
         columns.append(sign_of[pre])
     groups = _groups(columns, pre.size)
@@ -866,6 +878,11 @@ def plan(parameters: ConnectomeParameters, family_names, draws: int, seed: int =
     for spec in scores:
         if spec != "builtin":
             load_score(spec)  # a missing file or function fails before anything runs
+    if getattr(data, "body", "fly") != "fly" and ("builtin" in scores or "retuned" in modes):
+        # A circuit imported without a body (format 3) has no turn command, which the built-in scores and re-tuning read.
+        raise ValueError(connectome.no_body_text(data, "the built-in turn scores or re-tuning")
+                         + " Score its null draws with a function of your own built on toolkit.open_loop "
+                           "(--no-builtin --score file.py:function, fixed mode).")
     target = operating_point(parameters) if "retuned" in modes else None
     base = {"parameters": parameters.model_dump(mode="json"), "circuit_sha256": data.sha256, "scores": list(scores),
             "multi_edges": multi_edges, "score_seed": score_seed, "save": save, "retune_target": target}
