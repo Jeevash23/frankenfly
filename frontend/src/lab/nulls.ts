@@ -25,7 +25,16 @@ export const FAMILY_KEEPS: Record<string, string> = {
   'cell-type': 'As degree, and keeps the connections between cell types.',
   boundary: 'Keeps the connections out of the input and onto the readout.',
   'erdos-renyi': 'Keeps only the number of connections and their synapse counts.',
+  'strength-sa':
+    'Keeps every region’s number of partners, and its total weight closely but not exactly.',
+  geometry: 'Keeps every region’s number of partners and how many connections each length has.',
 };
+
+// Shuffles for region-level brains, offered only where they apply: strength-sa needs real-valued
+// (relative) weights, geometry needs each region's position. They have no by-sign version.
+export const REGION_FAMILIES = ['strength-sa', 'geometry'] as const;
+// The geometry null compares every pair of regions, so it stops at this many (as the server does).
+export const GEOMETRY_MAX_NODES = 2000;
 
 export const MAX_WIRINGS = 20_000;
 
@@ -78,7 +87,30 @@ type CircuitInfo = {
   species?: string | null;
   body?: string | null;
   suggested_parameters?: Record<string, unknown> | null;
+  weights?: {unit?: string; direction?: string} | null;
+  positions?: {unit?: string; space?: string} | null;
+  neurons?: number | null;
 };
+
+// The region-level shuffles this brain can use.
+export function regionFamilies(c: CircuitInfo | undefined): string[] {
+  if (!c) return [];
+  return REGION_FAMILIES.filter((f) =>
+    f === 'strength-sa'
+      ? c.weights?.unit === 'relative'
+      : !!c.positions && (c.neurons ?? 0) <= GEOMETRY_MAX_NODES,
+  );
+}
+
+// An undirected brain is shuffled as unordered pairs, which never makes a self-loop or a repeat.
+export const isUndirected = (c: CircuitInfo | undefined) =>
+  !!c && c.weights?.unit === 'relative' && c.weights?.direction === 'undirected';
+
+// The families a form may keep when the brain changes: the base ones and the region ones it allows.
+export const allowedFamilies = (form: NullsForm, c: CircuitInfo | undefined) =>
+  form.families.filter(
+    (f) => (BASE_FAMILIES as readonly string[]).includes(f) || regionFamilies(c).includes(f),
+  );
 
 // A brain with a body has the built-in turn scores; one without is scored by the open-loop score.
 export const hasBody = (c: CircuitInfo | undefined) => !!c && c.body !== 'none';
@@ -115,7 +147,9 @@ export function nullsStart(circuit: CircuitInfo | undefined): Partial<NullsForm>
 }
 
 export function nullsFamilies(form: NullsForm): string[] {
-  return form.families.flatMap((f) => (form.bySign ? [f, `${f}-sign`] : [f]));
+  return form.families.flatMap((f) =>
+    form.bySign && !(REGION_FAMILIES as readonly string[]).includes(f) ? [f, `${f}-sign`] : [f],
+  );
 }
 
 export function nullsModes(form: NullsForm): ('fixed' | 'retuned')[] {
@@ -160,9 +194,13 @@ export function nullsRequest(form: NullsForm, body: boolean): NullsRequest {
   };
 }
 
-export function nullsProblem(form: NullsForm, body: boolean): string | null {
+export function nullsProblem(form: NullsForm, body: boolean, circuit?: CircuitInfo): string | null {
   if (!form.circuit) return 'Choose a brain.';
   if (!form.families.length) return 'Choose at least one kind of shuffle.';
+  if (circuit && allowedFamilies(form, circuit).length !== form.families.length)
+    return 'This brain cannot use every chosen shuffle. Strength, annealed needs real-valued weights and geometry needs region positions.';
+  if (isUndirected(circuit) && form.multiEdges === 'keep')
+    return 'This brain is undirected, so its shuffles never make self-loops or repeated pairs. Choose repaired.';
   if (!(form.draws >= 1 && form.draws <= 1000 && Number.isInteger(form.draws)))
     return 'Draw from 1 to 1,000 wirings of each kind.';
   if (!nullsModes(form).length) return 'Choose fixed scoring, re-tuned scoring, or both.';

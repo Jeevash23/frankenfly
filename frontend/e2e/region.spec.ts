@@ -7,7 +7,7 @@ import {expect, openApp, test, unique} from './helpers';
 const LOCAL = fileURLToPath(new URL('../../data/circuits/local/', import.meta.url));
 
 // Three regions per hemisphere; undirected weights as two directed connections each.
-function regionCircuit(name: string) {
+function regionCircuit(name: string, positions = false) {
   const types = ['Alpha', 'Beta', 'Gamma'];
   const pairs: [number, number, number][] = [
     [0, 1, 0.2],
@@ -39,6 +39,7 @@ function regionCircuit(name: string) {
     },
     sign_rule: {basis: 'none', text: 'No signs.', signs: {unknown: null}},
     weights: {unit: 'relative', quantity: 'synthetic fibre density', direction: 'undirected'},
+    ...(positions ? {positions: {unit: 'mm', space: 'a synthetic grid'}} : {}),
     defaults: {body: 'none', readout_types: [], input: null},
     lookups: {
       cell_type: types,
@@ -55,6 +56,18 @@ function regionCircuit(name: string) {
       transmitter: [0, 0, 0, 0, 0, 0],
       side: [0, 0, 0, 1, 1, 1],
       hop: [-1, -1, -1, -1, -1, -1],
+      ...(positions
+        ? {
+            position: [
+              [0, 0, 0],
+              [10, 0, 0],
+              [20, 0, 0],
+              [0, 40, 0],
+              [10, 40, 0],
+              [20, 40, 0],
+            ],
+          }
+        : {}),
     },
     edges: {pre, post, synapses: weights},
   };
@@ -94,6 +107,29 @@ test('the Explorer shows a region-level circuit by weight, in partners, paths an
     await expect(results.locator('th', {hasText: /^Influence$/})).toBeVisible();
     await expect(results).toContainText('nodes with nonzero influence');
     await expect(results).not.toContainText(/synapse|null/i);
+  } finally {
+    rmSync(file, {force: true});
+  }
+});
+
+test('the Shuffled wiring page offers the region shuffles only for a brain they apply to', async ({
+  page,
+}) => {
+  const name = unique('e2e-region');
+  const file = `${LOCAL}${name}.json`;
+  mkdirSync(LOCAL, {recursive: true});
+  writeFileSync(file, JSON.stringify(regionCircuit(name, true)));
+  try {
+    await openApp(page, `#/validate/shuffled-wiring?circuit=${name}`);
+    const form = page.getByRole('form', {name: 'Shuffled-wiring comparison'});
+    await expect(form.getByRole('combobox').first()).toHaveValue(name);
+    await expect(form.getByRole('checkbox', {name: /^Strength, annealed/})).toBeVisible();
+    await expect(form.getByRole('checkbox', {name: /^Geometry/})).toBeVisible();
+    await expect(form.getByText(/how many connections each length has/)).toBeVisible();
+    await form.getByRole('checkbox', {name: /^Geometry/}).check();
+    await form.getByRole('combobox').first().selectOption('fafb783-dna02');
+    await expect(form.getByRole('checkbox', {name: /^Geometry/})).toHaveCount(0);
+    await expect(form.getByRole('checkbox', {name: /^Strength, annealed/})).toHaveCount(0);
   } finally {
     rmSync(file, {force: true});
   }

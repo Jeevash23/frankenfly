@@ -420,6 +420,8 @@ export const FAMILY_WORDS: Record<string, string> = {
   'cell-type': 'Cell type',
   boundary: 'Boundary',
   'erdos-renyi': 'Erdős–Rényi',
+  'strength-sa': 'Strength, annealed',
+  geometry: 'Geometry',
 };
 export const familyName = (family: string) => {
   const sign = family.endsWith('-sign');

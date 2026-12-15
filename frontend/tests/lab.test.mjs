@@ -256,6 +256,8 @@ test('shuffled wiring keeps the wiring and the weight-placement effects apart', 
   assert.equal(familyRows(result, 'turn_target_right', 'retuned').length, 1);
   assert.equal(groups[0].rows[0].stats.percentile, 99);
   assert.equal(familyName('cell-type-sign'), 'Cell type, by sign');
+  assert.equal(familyName('strength-sa'), 'Strength, annealed');
+  assert.equal(familyName('geometry'), 'Geometry');
   assert.equal(scoreTitle('open_loop.change.MBON / MBON-e1'), 'Change in MBON / MBON-e1');
   assert.equal(scoreTitle('turn_target_left'), 'Turn toward a target on the left');
   assert.deepEqual(keptWords(['connections', 'out_degree', 'in_degree', 'weights']), [
