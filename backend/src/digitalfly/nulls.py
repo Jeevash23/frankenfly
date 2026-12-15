@@ -50,6 +50,15 @@ set by a stated rule (RETUNE) so that it sits at the measured circuit's operatin
 effect (the weights null) and the wiring effect (the degree and strength nulls) side by side, never summed (Bertamini et
 al. 2026), and lists the scores whose effect has opposite signs in the two modes.
 
+Circuits with relative weights (format 4, such as a region-level connectome) get the same families with weights in
+place of synapse counts, except `strength`. Real weights are almost never equal, so grouping by equal weight would
+leave every connection alone. For them `strength` groups connections into STRENGTH_BINS equal-count bins of the
+measured weights instead (engineered): every node keeps its number of inputs in each bin ("in_degree_by_weight_bin",
+claimed and checked), its input weight is not kept and how far it moved is reported, and each draw states the bin edges.
+These families keep degrees or blocks, not the geometry or the exact strengths that null models for dense, spatially
+embedded region graphs often keep (docs/NULLS.md). On a complete graph the degree-preserving families have nothing to
+swap, so their draws keep the measured wiring; the report counts those draws.
+
 Labels: the neurons are data-derived, the rewired wiring is a null model (engineered), re-tuning is engineered, and
 results describe this simulation, not flies.
 """
@@ -68,7 +77,8 @@ from scipy import sparse
 from digitalfly import toolkit
 from digitalfly.api.models import ConnectomeParameters
 from digitalfly.neural import connectome
-from digitalfly.neural.connectome import CircuitData, input_population, load_circuit, transmitter_signs
+from digitalfly.neural.connectome import (CircuitData, input_population, load_circuit, relative_weights,
+                                         transmitter_signs)
 
 BASE = ("weights", "degree", "strength", "side", "super-class", "cell-type", "boundary", "erdos-renyi")
 FAMILIES = tuple(f for base in BASE for f in (base, f"{base}-sign"))
@@ -83,6 +93,7 @@ RETUNE = {"statistic": "largest mean readout activity over readout types and sid
           "match": "the closer end of the final bracket; matched when within 0.01 of the target",
           "ms": 500, "input": 1.0, "span": 256, "steps": 12, "tolerance": .01}
 MULTI_EDGES = ("repair", "keep")
+STRENGTH_BINS = 10  # relative weights: the strength family's equal-count weight bins (engineered)
 REPAIR_ROUNDS = 200
 REPAIR_STALL = 50  # rounds without fewer bad connections before giving up (a fully connected block has no other way)
 QUANTILES = (.025, .25, .5, .75, .975)
@@ -123,11 +134,27 @@ PROPERTIES = {
     "simple": "no repeated pairs, and no self-connections except the measured ones, each left in place",
     "input_readout_hops": "the fewest active connections from each side's input population to each readout type and side",
 }
+# Relative weights (format 4): the same checks in words about weight, and one more, kept by the binned strength family.
+RELATIVE_PROPERTIES = {
+    **{k: v.replace("synapse counts", "relative weights").replace("synapses", "weight") for k, v in PROPERTIES.items()},
+    "in_degree_by_weight_bin": "every node's number of inputs in each weight bin of the strength family",
+}
 
 
-def describe_family(family: str) -> str:
+def properties(data: CircuitData | None = None) -> dict:
+    """What the preservation report checks: PROPERTIES, and for relative weights RELATIVE_PROPERTIES."""
+    return RELATIVE_PROPERTIES if data is not None and relative_weights(data) else PROPERTIES
+
+
+def describe_family(family: str, relative: bool = False) -> str:
+    """The family in words; `relative` for a circuit with relative weights (format 4)."""
     base, sign = _split(family)
     text = DESCRIPTIONS[base]
+    if relative:
+        text = (f"As degree, permuted only among connections in the same weight bin ({STRENGTH_BINS} equal-count bins "
+                "of the measured relative weights): every node keeps its number of inputs in each bin, and its input "
+                "weight changes only within bins (reported, not kept)." if base == "strength" else
+                text.replace("synapse counts", "relative weights").replace("synapse count", "weight"))
     if sign:
         text += (" Also within the presynaptic neuron's sign class: each neuron keeps its excitatory, inhibitory and "
                  "sign-excluded in-degree." if base in GROUPED else
@@ -154,8 +181,10 @@ def families(text: str | None) -> list[str]:
     return list(dict.fromkeys(names))
 
 
-def settings_for(family: str, parameters: ConnectomeParameters, multi_edges: str = "repair") -> dict:
-    """The settings a family's draws depend on (with the circuit's SHA-256, the family and the seed, they fix a draw)."""
+def settings_for(family: str, parameters: ConnectomeParameters, multi_edges: str = "repair",
+                 data: CircuitData | None = None) -> dict:
+    """The settings a family's draws depend on (with the circuit's SHA-256, the family and the seed, they fix a draw).
+    With `data` of relative weights, the strength family's number of weight bins too."""
     base, sign = _split(family)
     if multi_edges not in MULTI_EDGES:
         raise ValueError(f"multi_edges must be one of {', '.join(MULTI_EDGES)}.")
@@ -166,6 +195,8 @@ def settings_for(family: str, parameters: ConnectomeParameters, multi_edges: str
         result["other_transmitters"] = parameters.other_transmitters
     if base == "boundary":
         result["input_types"], result["readout_types"] = parameters.input_types, parameters.readout_types
+    if base == "strength" and data is not None and relative_weights(data):
+        result["weight_bins"] = STRENGTH_BINS
     return result
 
 
@@ -176,7 +207,7 @@ def claims(family: str, data: CircuitData | None = None, parameters: ConnectomeP
     if base == "weights":
         kept = ["connections", "same_pairs", "out_degree", "in_degree", "weights", "type_blocks", "super_class_blocks",
                 "side_blocks", "sign_connections", "sign_in_degree", "reciprocity", "simple"]
-        if data is not None and parameters is not None and data.synapses.min() >= parameters.synapse_threshold:
+        if data is not None and parameters is not None and connectome.kept(data, parameters.synapse_threshold).all():
             kept.append("input_readout_hops")  # no connection can fall below the threshold
         if sign:
             kept.append("sign_synapses")
@@ -186,11 +217,13 @@ def claims(family: str, data: CircuitData | None = None, parameters: ConnectomeP
         kept = ["connections", "out_degree", "in_degree", "out_strength", "weights", "sign_connections", "sign_synapses"]
         kept += {"strength": ["in_strength"], "side": ["side_blocks"], "super-class": ["super_class_blocks"],
                  "cell-type": ["type_blocks", "type_block_synapses"], "boundary": ["boundary_connections"]}.get(base, [])
+        if base == "strength" and data is not None and relative_weights(data):  # binned: keeps in-degree per bin
+            kept = [k for k in kept if k != "in_strength"] + ["in_degree_by_weight_bin"]
         if sign:
             kept.append("sign_in_degree")
         if multi_edges == "repair":
             kept.append("simple")
-    return [p for p in PROPERTIES if p in kept]
+    return [p for p in properties(data) if p in kept]
 
 
 @dataclass
@@ -205,6 +238,7 @@ class Draw:
     post: np.ndarray
     synapses: np.ndarray
     repair: dict = field(default_factory=dict)
+    binning: dict = field(default_factory=dict)  # relative weights, strength family: the weight bins (weight_bins)
 
     @property
     def wiring_sha256(self) -> str:
@@ -231,6 +265,20 @@ def _rng(data: CircuitData, family: str, settings: dict, seed: int) -> np.random
     text = json.dumps({"circuit_sha256": data.sha256, "family": family, "settings": settings, "seed": int(seed)},
                       sort_keys=True)
     return np.random.default_rng(int.from_bytes(hashlib.sha256(text.encode()).digest()[:16], "little"))
+
+
+def weight_bins(weights, bins: int = STRENGTH_BINS) -> tuple[np.ndarray, dict]:
+    """(bin of each weight, description): equal-count bins of the measured relative weights, cut at their quantiles;
+    equal weights share a bin, so tied quantiles leave some bins empty. The description gives the edges, the counts and
+    the largest ratio of the highest to the lowest weight within a bin."""
+    weights = np.asarray(weights, dtype=np.float64)
+    edges = np.quantile(weights, np.linspace(0, 1, bins + 1)) if weights.size else np.zeros(bins + 1)
+    index = np.searchsorted(edges[1:-1], weights, side="right").astype(np.int64)
+    counts = np.bincount(index, minlength=bins)
+    ratios = [float(weights[index == b].max() / weights[index == b].min()) for b in range(bins) if counts[b]]
+    return index, {"bins": bins, "rule": "equal-count bins of the measured weights, cut at their quantiles (engineered)",
+                   "edges": edges.tolist(), "counts": counts.tolist(),
+                   "largest_ratio_within_bin": max(ratios, default=1.)}
 
 
 def _codes(values) -> np.ndarray:
@@ -344,7 +392,7 @@ def draw(data: CircuitData, family: str, seed: int, parameters: ConnectomeParame
     parameters = parameters or ConnectomeParameters(circuit=data.key if connectome.NAME_PATTERN.fullmatch(data.key) else
                                                     connectome.DEFAULT_CIRCUIT)
     base, sign = _split(family)
-    settings = settings_for(family, parameters, multi_edges)
+    settings = settings_for(family, parameters, multi_edges, data)
     rng = _rng(data, family, settings, seed)
     n, pre, post, syn = len(data.ids), data.pre, data.post, data.synapses
     sign_of = _sign_class(data, parameters.other_transmitters) if sign else None
@@ -365,8 +413,11 @@ def draw(data: CircuitData, family: str, seed: int, parameters: ConnectomeParame
             taken = np.concatenate([taken, a * n + b])
             new_pre.append(a), new_post.append(b), new_syn.append(syn[edges][rng.permutation(edges.size)])
         return Draw(**made, pre=np.concatenate(new_pre), post=np.concatenate(new_post), synapses=np.concatenate(new_syn))
-    columns = []
-    if base == "strength":
+    columns, binning = [], {}
+    if base == "strength" and relative_weights(data):  # real weights are rarely equal: equal-count weight bins
+        index, binning = weight_bins(syn, settings["weight_bins"])
+        columns.append(index)
+    elif base == "strength":
         columns.append(_codes(syn))
     elif base == "side":
         side = _codes(data.side)
@@ -426,16 +477,30 @@ def draw(data: CircuitData, family: str, seed: int, parameters: ConnectomeParame
                       connections_restored=int(restored.sum()))
         if passes > 1:
             repair["passes"] = passes
-    return Draw(**made, pre=pre.copy(), post=new_post, synapses=syn.copy(), repair=repair)
+    return Draw(**made, pre=pre.copy(), post=new_post, synapses=syn.copy(), repair=repair, binning=binning)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
 # The preservation report.
 
-def _blocks(a, b, weights=None):
+def _blocks(a, b, weights=None, exact=False):
     key = a.astype(np.int64) * (int(max(a.max(initial=0), b.max(initial=0))) + 1) + b
     keys, inverse = np.unique(key, return_inverse=True)
+    if weights is not None and exact:
+        return keys, _sums(inverse, weights, len(keys), True)
     return keys, np.bincount(inverse, weights=weights) if weights is not None else np.bincount(inverse)
+
+
+def _sums(index, weights, size: int, exact: bool) -> np.ndarray:
+    """Weights summed per index. Synapse counts sum exactly in any order; relative weights are summed with math.fsum,
+    which rounds the exact sum once, so a permutation of the same weights gives the same total to the last bit and the
+    preservation report can compare exactly."""
+    if not exact:
+        return np.bincount(index, weights=weights, minlength=size)
+    order = np.argsort(index, kind="stable")
+    bounds = np.searchsorted(index[order], np.arange(size + 1))
+    values = np.asarray(weights, dtype=np.float64)[order]
+    return np.array([math.fsum(values[bounds[k]:bounds[k + 1]]) for k in range(size)])
 
 
 def _hops(n, pre, post, active, sources, targets) -> int | None:
@@ -476,25 +541,33 @@ def measures(data: CircuitData, pre, post, synapses, parameters: ConnectomeParam
         outputs[data.type_members[name]] = True
     boundary = inputs[pre] | outputs[post]
     order = np.lexsort((synapses[boundary], post[boundary], pre[boundary]))
-    active = (synapses >= parameters.synapse_threshold) & (signs[pre] != 0)
+    active = (np.ones(pre.size, dtype=bool) if relative_weights(data) and connectome.kept(data, parameters.synapse_threshold).all()
+              else synapses >= parameters.synapse_threshold) & (signs[pre] != 0)
     hops = {f"{src_side} input → {name} {side_name}": _hops(n, pre, post, active, src, target)
             for src_side, src in (("left", left), ("right", right))
             for name, a, b in readouts for side_name, target in (("left", a), ("right", b))}
     side_names, sc_names = np.unique(np.asarray(data.side, dtype=str)), np.unique(np.asarray(data.super_class, dtype=str))
     sign_names = {0: "inhibitory", 1: "excluded", 2: "excitatory"}
+    extra, relative = {}, relative_weights(data)
+    if relative:  # the binned strength family's claim: each node's inputs per measured weight bin
+        edges = weight_bins(data.synapses, STRENGTH_BINS)[1]["edges"]
+        index = np.searchsorted(np.asarray(edges[1:-1]), synapses, side="right").astype(np.int64)
+        extra["in_degree_by_weight_bin"] = np.bincount(post * STRENGTH_BINS + index, minlength=STRENGTH_BINS * n)
     return {
+        **extra,
         "connections": int(pre.size),
         "same_pairs": np.sort(key),
         "out_degree": np.bincount(pre, minlength=n), "in_degree": np.bincount(post, minlength=n),
-        "out_strength": np.bincount(pre, weights=synapses, minlength=n),
-        "in_strength": np.bincount(post, weights=synapses, minlength=n),
+        "out_strength": _sums(pre, synapses, n, relative),
+        "in_strength": _sums(post, synapses, n, relative),
         "weights": np.sort(synapses),
         "type_blocks": _blocks(data.type_index[pre], data.type_index[post]),
-        "type_block_synapses": _blocks(data.type_index[pre], data.type_index[post], synapses),
+        "type_block_synapses": _blocks(data.type_index[pre], data.type_index[post], synapses, relative),
         "super_class_blocks": _blocks(sc[pre], sc[post]),
         "side_blocks": _side_table(side[pre], side[post], side_names),
         "sign_connections": {sign_names[c]: int((sign_class[pre] == c).sum()) for c in range(3)},
-        "sign_synapses": {sign_names[c]: float(synapses[sign_class[pre] == c].sum()) for c in range(3)},
+        "sign_synapses": {sign_names[c]: (math.fsum if relative else lambda v: float(v.sum()))(synapses[sign_class[pre] == c])
+                          for c in range(3)},
         "sign_in_degree": np.bincount(post * 3 + sign_class[pre], minlength=3 * n),
         "boundary_connections": (pre[boundary][order], post[boundary][order], synapses[boundary][order]),
         "reciprocity": float(np.isin(reverse, distinct).mean()) if distinct.size else 0.,
@@ -550,15 +623,15 @@ def preservation(data: CircuitData, d: Draw, parameters: ConnectomeParameters | 
     real = _real_measures(data, parameters)
     mine = measures(data, d.pre, d.post, d.synapses, parameters)
     claimed = claims(d.family, data, parameters, d.settings.get("multi_edges", "repair"))
-    checks = {}
-    for prop in PROPERTIES:
+    checks, relative = {}, relative_weights(data)
+    for prop in properties(data):
         kept = _equal(real[prop], mine[prop])
         checks[prop] = {"claimed": prop in claimed, "preserved": kept}
         if not isinstance(real[prop], (np.ndarray, tuple)):
             checks[prop].update(real=_shown(real[prop]), draw=_shown(mine[prop]))
     violations = [p for p in claimed if not checks[p]["preserved"]]
     weights_q = [0, .25, .5, .75, .9, .99, 1]
-    return {"family": d.family, "description": describe_family(d.family), "seed": d.seed, "settings": d.settings,
+    return {"family": d.family, "description": describe_family(d.family, relative), "seed": d.seed, "settings": d.settings,
             "parent": {"name": d.parent_key, "sha256": d.parent_sha256}, "wiring_sha256": d.wiring_sha256,
             "claims": claimed, "violations": violations, "ok": not violations, "checks": checks,
             "pairs_retained": float(np.isin(mine["_distinct_pairs"], real["_distinct_pairs"]).mean()),
@@ -568,7 +641,8 @@ def preservation(data: CircuitData, d: Draw, parameters: ConnectomeParameters | 
             "strength_change": {"in": strength_change(real["in_strength"], mine["in_strength"]),
                                 "out": strength_change(real["out_strength"], mine["out_strength"])},
             "repair": d.repair,
-            "properties": PROPERTIES,
+            **({"weights": data.weight_info, "weight_bins": d.binning or None} if relative else {}),
+            "properties": properties(data),
             "note": "Each check compares the draw with the measured wiring exactly. Active connections and hops use "
                     "the model's synapse threshold and sign rule. Unclaimed properties may be kept by chance."}
 
@@ -624,10 +698,13 @@ def write_draw(data: CircuitData, d: Draw, folder: Path, name: str | None = None
         provenance = dict(header["provenance"])
         provenance["null_draw"] = {
             "generator": f"digitalfly.nulls (digitalfly {__version__})", "family": d.family,
-            "description": describe_family(d.family), "settings": d.settings, "seed": d.seed,
+            "description": describe_family(d.family, relative_weights(data)), "settings": d.settings, "seed": d.seed,
             "parent": {"name": data.key, "title": data.name, "sha256": data.sha256},
-            "wiring_sha256": d.wiring_sha256, "claims": claims(d.family, multi_edges=d.settings.get("multi_edges", "repair")),
-            "repair": d.repair,
+            "wiring_sha256": d.wiring_sha256,
+            # The claims as for any circuit of this weight unit (the threshold-dependent hops claim is left out here).
+            "claims": claims(d.family, data if relative_weights(data) else None,
+                             multi_edges=d.settings.get("multi_edges", "repair")),
+            "repair": d.repair, **({"weight_bins": d.binning} if d.binning else {}),
             "label": "null model (engineered rewiring of data-derived neurons); not measured wiring"}
         header["provenance"] = provenance
         header["name"] = f"NULL DRAW, not measured wiring: {d.family} null of {data.name} (seed {d.seed})"
@@ -912,10 +989,11 @@ def retune(parameters: ConnectomeParameters, path: Path, target: float, types=No
 
 
 def task_hash(parameters: ConnectomeParameters, circuit_sha256: str, family: str, seed, specs, multi_edges: str,
-              score_seed: int, mode: str = "fixed") -> str:
+              score_seed: int, mode: str = "fixed", data: CircuitData | None = None) -> str:
     """A short identity of one scored wiring, for --resume: the parameters, circuit, family, its settings, seed,
-    scores and, for re-tuned scoring, the mode and the re-tuning rule."""
-    settings = None if family == "real" else settings_for(family, parameters, multi_edges)
+    scores and, for re-tuned scoring, the mode and the re-tuning rule. `data` adds the settings that depend on the
+    circuit's weight unit (the binned strength family of relative weights)."""
+    settings = None if family == "real" else settings_for(family, parameters, multi_edges, data)
     identity = {"parameters": toolkit.hashable(parameters.model_dump(mode="json")), "circuit_sha256": circuit_sha256,
                 "family": family, "settings": settings, "seed": seed, "scores": score_identity(specs),
                 "score_seed": score_seed}
@@ -958,6 +1036,9 @@ def _task(task):
                    repeated_pairs=report["checks"]["simple"]["draw"]["repeated_pairs"],
                    active_connections=report["active_connections"]["draw"],
                    groups_restored=d.repair.get("groups_restored"), preservation=compact(report))
+        if relative_weights(data):  # format 4 only: the weight unit, and whether the draw kept the measured wiring
+            row.update(weight_unit="relative",
+                       same_as_measured=d.wiring_sha256 == wiring_hash(data.pre, data.post, data.synapses))
         if spec["save"]:
             row["saved"] = str(save_draw(data, d, exist_ok=True))
             target = Path(row["saved"])
@@ -990,6 +1071,7 @@ def plan(parameters: ConnectomeParameters, family_names, draws: int, seed: int =
     seed, seed + 1, …, once per mode; each with the hash --resume uses. Re-tuned mode needs rate dynamics; its target
     is the measured circuit's operating point (RETUNE), whose own gain is the set one by construction."""
     data = load_circuit(parameters.circuit)
+    connectome.check_weights(data, parameters.dynamics, parameters.synapse_threshold)  # relative weights: refused early
     for f in family_names:
         if _split(f)[0] == "boundary":  # fails here, before anything runs, when the circuit has no boundary
             left, right, readouts = populations(data, parameters)
@@ -1026,7 +1108,7 @@ def plan(parameters: ConnectomeParameters, family_names, draws: int, seed: int =
               for m in modes for f in family_names for k in range(draws)]
     for spec in specs:
         spec["hash"] = task_hash(parameters, data.sha256, spec["family"], spec["seed"], scores, multi_edges, score_seed,
-                                 spec["mode"] or "fixed")
+                                 spec["mode"] or "fixed", data)
     return specs
 
 
@@ -1101,6 +1183,7 @@ def compare(rows: list[dict]) -> dict:
     score whose effect (measured − null mean) has opposite signs in the fixed and re-tuned modes. Rows with an error
     are left out."""
     rows = [r for r in rows if r is not None]
+    relative = any(r.get("weight_unit") == "relative" for r in rows)  # a circuit with relative weights (format 4)
     real = next((r for r in rows if r["family"] == "real" and not r.get("error")), None)
     real_scores = (real or {}).get("scores") or {}
     names = list(dict.fromkeys(k for r in rows if not r.get("error") for k in (r.get("scores") or {})))
@@ -1114,7 +1197,7 @@ def compare(rows: list[dict]) -> dict:
                 if p:
                     violated[p] = violated.get(p, 0) + 1
         retained = [r["pairs_retained"] for r in ok if r.get("pairs_retained") is not None]
-        item = {"family": family, "mode": mode, "description": describe_family(family), "draws": len(group),
+        item = {"family": family, "mode": mode, "description": describe_family(family, relative), "draws": len(group),
                 "errors": len(group) - len(ok), "draws_with_violations": sum(not r.get("ok", True) for r in ok),
                 "violated": violated, "claims": (ok[0].get("preservation") or {}).get("claims") if ok else None,
                 "pairs_retained_mean": float(np.mean(retained)) if retained else None,
@@ -1126,6 +1209,8 @@ def compare(rows: list[dict]) -> dict:
                 "self_loops": sum(r.get("self_loops") or 0 for r in ok),
                 "scores": {name: null_statistics(real_scores.get(name), [(r.get("scores") or {}).get(name) for r in ok])
                            for name in names}}
+        if relative:  # draws that could not move a connection (a complete graph has nothing to swap) are the measured wiring
+            item["draws_same_as_measured"] = sum(bool(r.get("same_as_measured")) for r in ok)
         if mode == "retuned":
             gains = [r["tuned_global_gain"] for r in ok if r.get("tuned_global_gain") is not None]
             item["retune"] = {"median_global_gain": _median(gains), "min_global_gain": min(gains, default=None),
@@ -1134,8 +1219,11 @@ def compare(rows: list[dict]) -> dict:
         result.append(item)
     found = {(f["family"], f["mode"]): f for f in result}
     decomposition = {}
+    # Relative weights: the binned strength family keeps each node's inputs per weight bin, not its input weight.
+    split = {("wiring_keeping_in_degree_per_weight_bin" if part == "wiring_keeping_in_strength" else part): family
+             for part, family in DECOMPOSITION.items()} if relative else DECOMPOSITION
     for mode in dict.fromkeys(f["mode"] for f in result):
-        parts = {part: found[(family, mode)] for part, family in DECOMPOSITION.items() if (family, mode) in found}
+        parts = {part: found[(family, mode)] for part, family in split.items() if (family, mode) in found}
         if "weight_placement" in parts and "wiring" in parts:
             decomposition[mode] = {name: {part: {"family": f["family"], **{k: f["scores"][name][k] for k in
                                                  ("mean", "sd", "effect_size", "p_two_sided", "percentile")}}
