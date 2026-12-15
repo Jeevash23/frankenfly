@@ -30,6 +30,10 @@ Most families move postsynaptic ends. Each connection keeps its presynaptic neur
 | `boundary` | Connections out of the sensor-input population and onto the readout population stay. The rest are permuted among themselves | As `degree`, plus every boundary connection with its synapses (an interior shuffle) |
 | `erdos-renyi` | The same number of connections between pairs drawn uniformly, with the synapse counts permuted onto them | The neurons, the number of connections and the synapse-count multiset |
 | `<family>-sign` | The same, also split by the presynaptic neuron's sign class | Also every neuron's number of excitatory, inhibitory and sign-excluded inputs. `weights-sign` permutes synapse counts within a sign class and `erdos-renyi-sign` draws each class's connections from that class's neurons, so both keep the synapses per sign class |
+| `strength-sa` | Relative weights only. Degree-preserving rewiring, then the weights placed by simulated annealing so that every node's strength comes close to the measured one ([below](#nulls-for-region-level-graphs)) | Degrees, the weight multiset, sign connection counts, a simple graph and, on an undirected circuit, symmetry. Strengths are kept approximately and the report says how closely |
+| `geometry` | Node positions only. Degree-preserving swaps made only within length bins, then the weights given to the connections by rank of length ([below](#nulls-for-region-level-graphs)) | Degrees, the number of connections in every length bin, the weight multiset, sign connection counts, a simple graph and, on an undirected circuit, symmetry |
+
+`base` (the default) and `all` name the first sixteen families, as before. `strength-sa` and `geometry` are named one by one, and they have no `-sign` version.
 
 The input and readout populations of `boundary` are the model's own. They are the visual projection neurons (or `--set input_types=…`) and the readout types (the circuit's default or `--set readout_types=…`). Sign classes follow the model's sign rule (`--set other_transmitters=…`).
 
@@ -54,10 +58,14 @@ Every draw is checked against the measured wiring, exactly, for each property be
 | `reciprocity` | The share of connected pairs whose reverse is also connected |
 | `simple` | No repeated pairs, and no self-connections except the measured ones, each left in place |
 | `input_readout_hops` | The fewest active connections from each side's input population to each readout type on each side |
+| `symmetric` | Undirected circuits only. The number of connections without their reverse, and of reverses with another weight. Every family claims it there |
+| `length_bins` | Circuits with node positions only. The number of connections in each length bin of the geometry null |
 
 Active connections are those the model uses, at its synapse threshold and with a nonzero sign. Properties a family does not claim can still be kept by chance, and the per-draw report lists them (`kept_unclaimed`). It also gives the draw's own values of the small measures (side table, sign counts, reciprocity, hops), the share of the measured pairs the draw kept (`pairs_retained`), and the repair counts.
 
 **Strength change.** A family can keep every degree and still move a lot of input. For each draw the report gives, separately for in- and out-strength, the median, 90th percentile and largest relative change per neuron (|draw − measured| ÷ measured, over neurons with any) and the share of neurons whose strength changed at all. The summary table prints the median and the largest change for each family. The `strength` family keeps in-strength exactly, so it separates "the same inputs, differently wired" from the degree null.
+
+**What is kept approximately.** On relative weights every report also has a `strength_fit` for in- and out-strength (the largest and median relative error over nodes, and the Pearson and Spearman correlations of measured and drawn strength), and on a circuit with node positions a `lengths` block (the mean connection length of each, the Kolmogorov-Smirnov distance between the two length distributions, and the Spearman correlation of weight with length in each). These are measured, never claimed, for every family. The summary table prints them.
 
 The command saves the full report of each family's first draw in the JSON output (`first_draw_preservation`) and a short report for every draw in the JSONL file. From Python, `nulls.preservation(data, draw, parameters)` returns the full report.
 
@@ -137,7 +145,7 @@ Every family works on such a circuit. `boundary` keeps the connections out of th
 
 ## From the app and the API
 
-The running app starts a comparison as a background job (`POST /api/experiments/nulls`). The request names the circuit, the families, the draws (at most 1,000 per family and 20,000 wirings in all), the modes, the multi-edge policy, the workers (at most 4) and optionally the open-loop score. It takes no score files and cannot save draws. Every request is checked before it is queued, and a refusal says what to change. The job saves its report under `runs/toolkit/app/`. `GET /api/reports/{id}` then gives the Markdown and each family's statistics without the per-draw rows, and the full JSON, CSV and statistics are downloads. Agents use the same score through the MCP server's `run_toolkit` (`--open-measure` and the other `--open-` options), and its `list_reports` and `get_report` tools read the results. [docs/USAGE.md](USAGE.md#experiments-and-reports-through-the-api) lists the endpoints.
+The running app starts a comparison as a background job (`POST /api/experiments/nulls`). The request names the circuit, the families (`strength-sa` and `geometry` only where they apply, refused by name otherwise), the draws (at most 1,000 per family and 20,000 wirings in all), the modes, the multi-edge policy, the workers (at most 4) and optionally the open-loop score. It takes no score files and cannot save draws. Every request is checked before it is queued, and a refusal says what to change. The job saves its report under `runs/toolkit/app/`. `GET /api/reports/{id}` then gives the Markdown and each family's statistics without the per-draw rows, and the full JSON, CSV and statistics are downloads. Agents use the same score through the MCP server's `run_toolkit` (`--open-measure` and the other `--open-` options), and its `list_reports` and `get_report` tools read the results. [docs/USAGE.md](USAGE.md#experiments-and-reports-through-the-api) lists the endpoints.
 
 ## Draws as circuit files
 
@@ -159,9 +167,61 @@ A region-level connectome (circuit format 4, [CONNECTOMES](CONNECTOMES.md#region
 
 **The scale of each wiring.** The rate dynamics divide a wiring's weights by its spectral radius, so every draw has its own. Each row of a comparison records it (`weight_scale` and `weight_scale_rule`). It is computed in serial arithmetic, so the same comparison gives the same numbers with any number of worker processes, and a resumed run cannot mix values computed under different thread counts ([CONNECTOMES](CONNECTOMES.md#dynamics-on-relative-weights)).
 
-**Dense graphs.** A complete graph leaves a degree-preserving family nothing to swap, and a dense one little. A draw whose only group cannot be repaired keeps the measured wiring. For relative weights each row says whether its draw is the measured wiring, and the comparison counts these draws per family. One of 100 degree draws of the 68-region human connectome (28% of pairs connected) kept the measured wiring.
+**Dense graphs.** A complete graph leaves a degree-preserving family nothing to swap, and a dense one little. A draw whose only group cannot be repaired keeps the measured wiring. For relative weights each row says whether its draw is the measured wiring, and the comparison counts these draws per family. Before undirected circuits were rewired as pairs, one of 100 degree draws of the 68-region human connectome (28% of pairs connected) kept the measured wiring. With double-edge swaps none of 100 did.
 
-**What is not offered.** For dense, spatially embedded region graphs the literature's nulls usually keep geometry or strength. Váša and Mišić (2022) review them. Weight-conserving randomisation keeps each node's strength approximately (Rubinov and Sporns 2011), and the simulated-annealing algorithm of Milisav et al. (2024) rewires a weighted network while matching every node's strength closely. Geometry-preserving nulls keep the distribution of connection lengths. DigitalFly offers none of these. Its families keep degrees, blocks or weight bins, rewire directed connections even when the source is undirected (the reciprocity check shows the asymmetry they create), and know nothing of distance. A result against them says the measured graph differs from graphs with the same degrees or weights. It does not say whether the difference goes beyond what space and strength explain.
+### Undirected circuits
+
+A circuit whose weights block says `"direction": "undirected"` holds each pair of nodes as two connections of the same weight. Every family treats such a circuit as unordered pairs and writes both directions of each, so every draw is as symmetric as the measured wiring, and every family claims `symmetric`.
+
+- `weights` permutes the pairs' weights among pairs. `erdos-renyi` draws unordered pairs.
+- The families that move partners use Maslov-Sneppen double-edge swaps. Two pairs (a, b) and (c, d) become (a, d) and (c, b) when the four nodes differ and neither new pair exists, so every node keeps its number of partners and the graph stays simple. Only pairs of the same group are swapped, oriented so that a and c share their labels and so do b and d (side, super class, cell type, sign class, and for `strength` the weight bin of each direction). Groups are the directed family's groups read on each side of a pair. A valid swap is made with probability 1/2, and a group stops after 20 valid swaps per pair or 100 attempts per pair. Without the coin a group with one other arrangement would always return to the measured one after an even number of swaps. A group in which no swap was made is counted under "Groups left measured".
+- A pair keeps its weights with one end, so a node's input weight moves and no family that moves partners claims output strength on an undirected circuit. Without sign groups, the weight from each sign class moves too.
+- Measured self-connections stay where they are with their weights.
+- `--multi-edges keep` is refused, since swaps never make a self-loop or a repeated pair.
+
+Directed circuits, every fly, larva and worm circuit among them, are drawn exactly as before. A test pins the draws of the committed fly circuits for every family against main's code.
+
+Before this version the families rewired the two connections of a pair independently, so draws of an undirected circuit were asymmetric. For the human cortex of the walk-through, only 42% of the connected pairs in a degree draw kept their reverse. Its comparison was rerun ([CONNECTOMES](CONNECTOMES.md#a-shuffled-wiring-comparison)).
+
+## Nulls for region-level graphs
+
+Studies of region-level connectomes usually compare against nulls that keep each region's strength or the lengths of the connections (Váša and Mišić 2022). Weight-conserving rewiring keeps strengths approximately too (Rubinov and Sporns 2011), and the annealing below was proposed to keep them more closely. Two such families are offered, named one by one (`--families strength-sa,geometry`). They follow the algorithms of netneurotools (BSD 3-Clause), rewritten in NumPy and plain Python ([NOTICE](../NOTICE)).
+
+```sh
+backend/.venv/bin/python scripts/toolkit.py nulls --set circuit=human-shafiei2019-dk68 --suggested \
+  --families degree,strength-sa,geometry --draws 100 --workers 2 \
+  --open-drive pericalcarine=0.5 --open-measure precentral --open-ms 1000 --open-average-ms 100
+```
+
+### strength-sa, strength kept approximately
+
+After Milisav et al. (2025), the method of netneurotools' `strength_preserving_rand_sa`. Relative weights only, since synapse counts have the `strength` family, which keeps input synapses exactly.
+
+1. **Rewiring.** An undirected circuit gets Maslov-Sneppen swaps of unordered pairs as above, without groups, about ten per pair. When the measured graph is connected, a swap that would split it is refused, as netneurotools does. A directed circuit gets the `degree` family's rewiring (postsynaptic ends permuted, then repaired), which keeps connectedness only by chance.
+2. **Annealing.** The weights are then permuted between connections. A move swaps the weights of two connections, picked at random. The energy is the mean squared difference between the measured and the drawn strength of every node, in units of the mean measured strength (output strength for an undirected circuit, output plus input strength for a directed one, as the paper adapts it). A move that lowers the energy is made, and one that raises it by Δ is made with probability exp(−Δ / T). The schedule is the paper's, 100 stages of 10,000 moves from T = 1,000, halving T after each stage. The draw takes the arrangement with the lowest energy seen.
+3. **The unit (engineered).** netneurotools anneals the strengths as they are. Here they are divided by their mean first, so that one schedule means the same for fibre densities near 0.01 and streamline counts in the thousands.
+
+Each draw records the schedule in its settings and, in its report and draw file, the starting and lowest energy, the moves made and whether connectedness was kept. Only Python floats and the draw's seeded generator are used, so a draw depends on its seed alone, whatever the number of threads or workers (a test runs one and two workers). A draw of the 68-region human graph takes about 1.5 s.
+
+Strengths are not claimed. On the human graph, over 100 draws, the median region's input weight was within 0.3% of the measured one and the correlation of measured and drawn strengths was at least 0.979, but the largest error in a draw was 13% in the median draw and 143% in the worst. With heavy-tailed weights the fit can be far worse, since a node whose strength rests on one large weight can only be matched if that weight lands on one of its own connections. The report gives the fit of every draw.
+
+### geometry, connection lengths kept within bins
+
+After Betzel and Bassett (2018), whose null keeps the degree sequence and the weight distribution exactly, and the length distribution and the relationship between weight and length approximately. The swap and bin rule are those of the authors' code as netneurotools ports it in `match_length_degree_distribution`, with replacement. It needs node positions and at most 2,000 nodes.
+
+- **Lengths** are the Euclidean distances between node positions, in mm.
+- **The bin rule.** Ten equal-width bins from the shortest to the longest distance between two nodes at different positions, over every pair of nodes, connected or not. Nodes at one position form a bin of their own.
+- **Swaps.** Pick a connection (x, y) at random. List every other connection (u, v) with four different nodes such that the new connections (x, u) and (y, v) do not exist and fall in the bins of (x, y) and (u, v). On an undirected circuit (u, v) may also be read as (v, u), which netneurotools does not do. Make one listed swap at random. A connection with none leaves the list. Directed connections (x → y) and (u → v) become (x → v) and (u → y). The draw stops after 20 swaps per node, the number netneurotools recommends, or when fewer than two connections remain on the list, and says which.
+- **Weights.** The measured weights, sorted by the length of their measured connection, go to the drawn connections sorted by length (ties by connection order). Each connection's weight is not kept, the weight multiset is exact and the relationship between weight and length is kept by rank.
+
+The report claims the number of connections in each length bin and checks it for every draw. How far lengths moved within bins is in its `lengths` block. On the human graph the length distributions of 100 draws differed from the measured one by a Kolmogorov-Smirnov distance of at most 0.031, where the degree null's differed by about 0.30. The count of swaps, the stop reason and the bin edges are in each draw's record.
+
+### What these nulls still do not do
+
+- No family keeps strength and geometry together, and `strength-sa` keeps strength only approximately.
+- `geometry` keeps lengths to the resolution of its bins, and gives weights by rank of length, which ties weight to length more tightly than the measured graph may.
+- They are not spatial permutation tests. Spin tests and their relatives (Váša and Mišić 2022) rotate maps of brain regions on the cortical sphere to ask whether two maps correspond, and they need surfaces that DigitalFly does not have. These nulls rewire a graph.
+- The positions of the human graph are the record's, in a unit assumed from their scale.
 
 ## Prior work
 
@@ -173,7 +233,7 @@ Null models of wiring are common, and most studies write their own. igraph rewir
 - The committed circuits are 3,000- and 4,000-neuron samples of the brain. Rewiring them says nothing about the wiring outside them.
 - Re-tuning sets one global gain by one engineered rule. Other rules, or tuning more parameters (Liu's protocols tune physiology more broadly), can give other answers.
 - Scores are open-loop turn commands of this model with assumed signs and engineered input and output. They describe the simulation, not flies.
-- On relative weights the families keep degrees, blocks or weight bins, not geometry or exact strengths ([above](#relative-weights)).
+- On relative weights the general families keep degrees, blocks or weight bins. `strength-sa` keeps strengths approximately and `geometry` keeps lengths within bins, not both at once, and neither is a spatial permutation test ([above](#nulls-for-region-level-graphs)).
 
 ## Citations
 
@@ -182,4 +242,6 @@ Null models of wiring are common, and most studies write their own. igraph rewir
 - Yavuz A. (2026) From published nervous system maps to runnable networks: the wiring stage of Phren@home. Zenodo, doi:10.5281/zenodo.24629456.
 - Váša F., Mišić B. (2022) Null models in network neuroscience. Nature Reviews Neuroscience 23:493-504. doi:10.1038/s41583-022-00601-9
 - Rubinov M., Sporns O. (2011) Weight-conserving characterization of complex functional brain networks. NeuroImage 56:2068-2079. doi:10.1016/j.neuroimage.2011.03.069
-- Milisav F., Bazinet V., Betzel R.F., Mišić B. (2024) A simulated annealing algorithm for randomizing weighted networks. Nature Computational Science 5:48-64. doi:10.1038/s43588-024-00735-z
+- Milisav F., Bazinet V., Betzel R.F., Mišić B. (2025) A simulated annealing algorithm for randomizing weighted networks. Nature Computational Science 5:48-64. doi:10.1038/s43588-024-00735-z
+- Betzel R.F., Bassett D.S. (2018) Specificity and robustness of long-distance connections in weighted, interareal connectomes. PNAS 115:E4880-E4889. doi:10.1073/pnas.1720186115
+- netneurotools, Network Neuroscience Lab (BSD 3-Clause). `strength_preserving_rand_sa` and `match_length_degree_distribution` in netneurotools/networks/randomize.py. https://github.com/netneurolab/netneurotools
