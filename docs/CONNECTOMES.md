@@ -143,7 +143,13 @@ backend/.venv/bin/python scripts/toolkit.py open-loop-scan --set circuit=larva-w
 
 Reports are saved as JSON and CSV under `runs/toolkit/` with their provenance, as for every toolkit command.
 
-To ask whether a result depends on the wiring, score the circuit against shuffled versions of it ([docs/NULLS.md](NULLS.md#circuits-without-a-body)). A score function built on `toolkit.open_loop` runs on every circuit, with or without a body.
+To ask whether a result depends on the wiring, score the circuit against shuffled versions of it ([docs/NULLS.md](NULLS.md#circuits-without-a-body)). The [open-loop score](NULLS.md#the-open-loop-score) of `nulls` (`--open-measure` with `--open-drive`) needs no code and runs on every circuit, with or without a body.
+
+## From the app and the API
+
+The running app does all of this without a terminal. `GET /api/connectome/recipes` lists the committed recipes with their licence and citations, whether their sources are downloaded and verified on this computer, and whether their circuit is already imported. `POST /api/connectome/import` imports one by name as a background job, and downloads its checked sources first when asked to. It takes recipe names only, never a file path or an upload. It refuses while the live run or an experiment uses that circuit, and it never replaces a circuit that another tool wrote.
+
+`POST /api/experiments/open-loop` and `POST /api/experiments/open-loop-scan` run the open-loop experiment and its scan as background jobs on any circuit. A request can start from the circuit's suggested parameters (`suggested`) and change any of them (`parameters`). Every cell type it names is checked against the circuit before anything is queued. The circuit list gives an imported circuit's default input and suggested parameters, and `GET /api/connectome/cell-types` lists its cell types for pickers. Results are saved under `runs/toolkit/app/` and read with `GET /api/reports`. [docs/USAGE.md](USAGE.md#experiments-and-reports-through-the-api) lists every endpoint.
 
 ## Walk-through: the *Drosophila* larva
 

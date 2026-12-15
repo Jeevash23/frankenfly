@@ -78,6 +78,27 @@ Liu (2026) shows that a measured wiring's advantage over its nulls can depend on
 
 Each re-tuned row records the gain, the operating point reached and the target. In some draws the operating point jumps across the target as the gain rises (activity running away), or no gain in the range reaches it. Those draws are marked "not reached" and scored at the closest gain found, and the report counts them. The report also lists every family and score whose effect (measured − null mean) has opposite signs in the two modes.
 
+## The open-loop score
+
+A score that needs no code. It drives named cell types with sensor-style input, applies any manipulations, and scores the mean activity of the measured cell types over the end of the run, as the [open-loop experiment](CONNECTOMES.md#open-loop-experiments) does. It works on every circuit, with a body or without one. Because it is not code, the app and agents may use it.
+
+```sh
+backend/.venv/bin/python scripts/toolkit.py nulls --set circuit=larva-winding2023 --suggested --set synapse_threshold=1 \
+  --set global_gain=0.002 --open-drive "sensory / olfactory=0.5" --open-silence KC --open-measure "MBON / MBON-e1" \
+  --families weights,degree --draws 100 --workers 2
+```
+
+| Option | What it does |
+| --- | --- |
+| `--open-measure TYPE` | A cell type whose mean activity is a score. Repeatable, at least one and at most 32 |
+| `--open-drive TYPE=VALUE` | Sensor-style input from 0 to 1, on both sides or one (`TYPE@left=0.5`). Repeatable |
+| `--open-silence TYPE`, `--open-scale TYPE=VALUE`, `--open-activate TYPE=VALUE` | Manipulations, as in `open-loop` |
+| `--open-ms`, `--open-average-ms` | The length of each run from rest (default 500 ms) and the final window that is averaged (default 100 ms) |
+
+Each measured type gives a column `score.open_loop.activity.TYPE`, its mean activity with the manipulations applied. With manipulations it also gives `score.open_loop.change.TYPE`, the change they make against the same run without them. The seed is `--score-seed`. The numbers are the ones `toolkit.open_loop` reports for the same settings, on the measured file and on each draw's file. From Python the score is `nulls.open_loop_score(measure, drive, manipulations, ms, average_ms)`, passed in `scores`.
+
+The score is part of each wiring's task hash, so `--resume` scores the wirings again whenever the score changes. On a circuit without a body the built-in turn scores are left out, and the command says so. A circuit with a body runs both. `--suggested` starts from the circuit's suggested parameters, as in `open-loop`. The drive, the manipulations and the score are engineered, and the scores describe the simulation, not the animal.
+
 ## Writing a score function
 
 A score is any function that takes the model's `ConnectomeParameters` and the path of a circuit file and returns a dict of numbers. It runs once for the measured circuit (with its own file) and once per draw (with the draw's temporary file). In re-tuned mode it receives the re-tuned parameters.
@@ -95,7 +116,7 @@ def score(parameters, path):
 
 ### Circuits without a body
 
-A circuit imported without a body ([docs/CONNECTOMES.md](CONNECTOMES.md)) has no turn command. The built-in scores and re-tuning read one, so both are refused for it, by name, before anything runs. Score such a circuit with a function built on the open-loop experiment, in fixed mode. `toolkit.open_loop` takes the same `path=`.
+A circuit imported without a body ([docs/CONNECTOMES.md](CONNECTOMES.md)) has no turn command. The built-in scores and re-tuning read one, so both are refused for it, by name, before anything runs. Score such a circuit in fixed mode with [the open-loop score](#the-open-loop-score), or with a function of your own built on the open-loop experiment. `toolkit.open_loop` takes the same `path=`.
 
 ```python
 # larva_scores.py
@@ -113,6 +134,10 @@ backend/.venv/bin/python scripts/toolkit.py nulls --set circuit=larva-winding202
 ```
 
 Every family works on such a circuit. `boundary` keeps the connections out of the circuit's default input, since there is no readout population. A circuit with neither population has no boundary, and `boundary` is then refused instead of quietly becoming the `degree` null. The `-sign` families split by the sign rule the file carries.
+
+## From the app and the API
+
+The running app starts a comparison as a background job (`POST /api/experiments/nulls`). The request names the circuit, the families, the draws (at most 1,000 per family and 20,000 wirings in all), the modes, the multi-edge policy, the workers (at most 4) and optionally the open-loop score. It takes no score files and cannot save draws. Every request is checked before it is queued, and a refusal says what to change. The job saves its report under `runs/toolkit/app/`. `GET /api/reports/{id}` then gives the Markdown and each family's statistics without the per-draw rows, and the full JSON, CSV and statistics are downloads. Agents use the same score through the MCP server's `run_toolkit` (`--open-measure` and the other `--open-` options), and its `list_reports` and `get_report` tools read the results. [docs/USAGE.md](USAGE.md#experiments-and-reports-through-the-api) lists the endpoints.
 
 ## Draws as circuit files
 

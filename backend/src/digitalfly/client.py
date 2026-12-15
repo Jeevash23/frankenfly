@@ -218,6 +218,66 @@ class Client:
         return self._post("/api/scorecards/run", {"model": model, "dynamics": dynamics, "engine": engine,
                                                   **({"circuit": circuit} if circuit else {})})
 
+    # Experiments as background jobs, connectome recipes and saved toolkit reports
+    def open_loop(self, circuit: str, **request) -> dict:
+        """Start an open-loop experiment in a background job: {"job", "report"}. Fields as POST
+        /api/experiments/open-loop takes them: drive [{cell_type, side, value}], manipulations, measure, ms, average_ms,
+        seed, suggested, parameters. Follow it with wait_for_job(), then read report(result["report"])."""
+        return self._post("/api/experiments/open-loop", {"circuit": circuit, **request})
+
+    def open_loop_scan(self, circuit: str, target, **request) -> dict:
+        """Start an open-loop scan in a background job (target cell types; mode, value, side, types, drive, workers)."""
+        return self._post("/api/experiments/open-loop-scan", {"circuit": circuit, "target": list(target), **request})
+
+    def nulls(self, circuit: str, **request) -> dict:
+        """Start a shuffled-wiring comparison in a background job (families, draws, modes, open_loop: {drive,
+        measure, manipulations, ms, average_ms, seed}, builtin, workers, suggested, parameters)."""
+        return self._post("/api/experiments/nulls", {"circuit": circuit, **request})
+
+    def recipes(self) -> dict:
+        """The committed connectome recipes, whether their sources are verified here and whether they are imported."""
+        return self._get("/api/connectome/recipes")
+
+    def import_recipe(self, recipe: str, fetch: bool = False) -> dict:
+        """Import a committed recipe by name in a background job ({"job"}); fetch downloads its sources first."""
+        return self._post("/api/connectome/import", {"recipe": recipe, "fetch": fetch})
+
+    def cell_types(self, circuit: str, q: str = "", offset: int = 0, limit: int = 200,
+                   super_class: str | None = None) -> dict:
+        """A circuit's cell types with neurons per side and super class, sorted by name and filtered by text."""
+        return self._get("/api/connectome/cell-types", circuit=circuit, q=q, offset=offset, limit=limit,
+                         **({"super_class": super_class} if super_class else {}))
+
+    def reports(self, offset: int = 0, limit: int = 50, **filters) -> dict:
+        """Saved toolkit reports, newest first; filters: command, circuit, source (app, agent, command line)."""
+        return self._get("/api/reports", offset=offset, limit=limit,
+                         **{k: v for k, v in filters.items() if v is not None})
+
+    def report(self, report_id: str) -> dict:
+        """One report: its Markdown, a bounded summary of its JSON and download paths for every file."""
+        return self._get(f"/api/reports/{urllib.parse.quote(report_id, safe=':')}")
+
+    def download_report(self, report_id: str, kind: str = "json", destination=None) -> dict:
+        """Save one of a report's files (json, csv, md, statistics or jsonl): {path, bytes}."""
+        name = report_id.rpartition(":")[2]
+        ending = {"statistics": "-statistics.csv"}.get(kind, f".{kind}")
+        return self.download(f"/api/reports/{urllib.parse.quote(report_id, safe=':')}/files/{urllib.parse.quote(kind)}",
+                             destination or f"{name}{ending}")
+
+    def wait_for_job(self, job_id: str, timeout: float = 600.0, interval: float = 0.5) -> dict:
+        """Poll the job list until the job has finished (done, failed or cancelled) and return it. Raises
+        TimeoutError, or KeyError when the job is no longer listed."""
+        deadline = time.monotonic() + timeout
+        while True:
+            job = next((j for j in self.jobs()["jobs"] if j["id"] == job_id), None)
+            if job is None:
+                raise KeyError(f"No job {job_id} in the job list.")
+            if job["status"] in ("done", "failed", "cancelled"):
+                return job
+            if time.monotonic() >= deadline:
+                raise TimeoutError(f"Job {job_id} did not finish within {timeout:g} s (status {job['status']}).")
+            time.sleep(interval)
+
     # Comparisons (matched-seed trials run by the app, saved to the run library)
     def start_comparison(self, config, conditions=("control",), seeds=(42, 43), custom_conditions=(),
                          cell_type: str | None = None, max_speed: bool = False) -> dict:

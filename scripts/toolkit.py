@@ -36,6 +36,7 @@ several (a comparison). Every result describes this simulation, not fly behavior
 """
 import argparse
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -117,9 +118,19 @@ def shown(path):
 write_csv, TrialLog = toolkit.write_csv, toolkit.TrialLog
 
 
+def write_text(path, text):
+    """Write a whole file at once: a reader (the app's report list) never sees half of it."""
+    part = path.with_name(f".{path.name}.{os.getpid()}.part")
+    try:
+        part.write_text(text)
+        part.replace(path)
+    finally:
+        part.unlink(missing_ok=True)
+
+
 def save(stem, rows, report, circuits=()):
     report = {**report, "provenance": toolkit.provenance(circuits)}
-    toolkit.with_ending(stem, ".json").write_text(json.dumps(report, indent=1, default=str))
+    write_text(toolkit.with_ending(stem, ".json"), json.dumps(report, indent=1, default=str))
     if rows:
         write_csv(toolkit.with_ending(stem, ".csv"), rows)
     print(f"\nSaved {shown(stem)}.json" + (f" and {shown(stem)}.csv" if rows else ""))
@@ -717,13 +728,14 @@ HEADLINE = ("turn_target_right", "turn_target_left", "equal_input_turn", "steeri
             "mirror_asymmetry", "readout_activity_equal")
 
 
-def null_report_markdown(base, comparison, draws, scores) -> str:
+def null_report_markdown(base, comparison, draws, scores, open_score=None, turns=True) -> str:
     def number(v, fmt="{:+.3f}"):
         return "—" if v is None else fmt.format(v)
     families = comparison["families"]
     modes = list(dict.fromkeys(f["mode"] for f in families))
     lines = [f"Circuit {base.circuit}, {base.dynamics} dynamics: the measured wiring against {draws} null draws per "
-             f"family, scored in {' and '.join(modes)} mode. Positive turn = rightward.\n",
+             f"family, scored in {' and '.join(modes)} mode." + (" Positive turn = rightward." if turns else "") + "\n",
+             *([f"Open-loop score (engineered drive, no body): {open_score}.\n"] if open_score else []),
              "| Family | Draws | Claims kept in | Violated | Pairs kept from the measured wiring | In-strength change, "
              "median (largest) | Out-strength change, median (largest) | Groups left measured |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
@@ -750,8 +762,17 @@ def null_report_markdown(base, comparison, draws, scores) -> str:
                          f" to {number(r['max_global_gain'], '{:.3g}')}) | {r['not_reached']} |")
     real = (comparison["real"] or {}).get("scores") or {}
     names = [n for n in HEADLINE if n in real] + [n for n in real if "." in n] if scores else []
+    def note(name):
+        if name in comparison["score_notes"]:
+            return comparison["score_notes"][name]
+        for prefix, text in (("open_loop.activity.", "open-loop mean activity of {} (with the manipulations, if any)"),
+                             ("open_loop.change.", "change in the open-loop mean activity of {} that the manipulations "
+                                                   "make")):
+            if name.startswith(prefix):
+                return text.format(name.removeprefix(prefix))
+        return "user score"
     for name in names:
-        lines += ["", f"**{name}**: {comparison['score_notes'].get(name, 'user score')}. Measured: {number(real.get(name))}.\n",
+        lines += ["", f"**{name}**: {note(name)}. Measured: {number(real.get(name))}.\n",
                   "| Family | " + ("Mode | " if len(modes) > 1 else "") + "Null mean ± SD | Null 2.5–97.5% | "
                   "Measured percentile | Effect size | p (two-sided) |",
                   "| --- | " + ("--- | " if len(modes) > 1 else "") + "--- | --- | --- | --- | --- |"]
@@ -785,11 +806,34 @@ def null_report_markdown(base, comparison, draws, scores) -> str:
     return "\n".join(lines)
 
 
+def open_score(args):
+    """The declarative open-loop score from --open-measure, --open-drive and the --open- manipulations, or None."""
+    from digitalfly import nulls as nl
+    named = args.open_drive or args.open_silence or args.open_scale or args.open_activate
+    if not args.open_measure:
+        if named:
+            sys.exit("The open-loop score measures cell types: add --open-measure TYPE (repeatable).")
+        return None
+    changes = [{"name": n, "side": s, "mode": "silence"} for n, s in map(_target, args.open_silence)]
+    for flag, mode, values in (("--open-activate", "activate", args.open_activate), ("--open-scale", "scale", args.open_scale)):
+        changes += [{"name": n, "side": s, "mode": mode, "value": v} for n, s, v in (_valued(t, flag) for t in values)]
+    return nl.open_loop_score(args.open_measure, [_valued(t, "--open-drive") for t in args.open_drive], changes,
+                              args.open_ms, args.open_average_ms)
+
+
 def nulls(args):
     from digitalfly import nulls as nl
-    base = parameters(args.set)
+    from digitalfly.neural.connectome import load_circuit
+    base = open_parameters(args)
     names = nl.families(args.families)
-    scores = ([] if args.no_builtin or args.check_only else ["builtin"]) + ([] if args.check_only else args.score)
+    spec = open_score(args)
+    builtin = not (args.no_builtin or args.check_only)
+    if builtin and spec is not None and getattr(load_circuit(base.circuit), "body", "fly") != "fly":
+        builtin = False  # a circuit without a body has no turn command: its open-loop score stands alone
+        print(f"The {base.circuit} circuit has no body, so the built-in turn scores are left out and the open-loop "
+              "score is used alone.")
+    scores = ([] if not builtin else ["builtin"]) + ([] if args.check_only or spec is None else [spec]) \
+        + ([] if args.check_only else args.score)
     if args.resume and not args.out:
         sys.exit("--resume needs --out naming the earlier output.")
     if args.save and len(names) * args.draws > 20:
@@ -804,20 +848,27 @@ def nulls(args):
           f"{', '.join(names)}, {' and '.join(modes)}) on {args.workers} worker(s); finished rows go to {shown(log.jsonl)} …",
           flush=True)
 
+    done = [0]
+
     def finished(index, row):
         log.add(row)
         if row["error"]:
             print(f"{row['family']} draw {row['draw']} ({row['mode']}) failed: {row['error']}", file=sys.stderr, flush=True)
+        done[0] += 1
+        if args.progress:
+            print(f"@progress {done[0] / max(1, len(todo)):.3f}", flush=True)
     new = nl.run(base, workers=args.workers, on_result=finished, skip=set(log.saved), specs=specs)
     rows = [n if n is not None else log.saved[s["hash"]] for n, s in zip(new, specs)]
     comparison = nl.compare(rows)
-    text = null_report_markdown(base, comparison, args.draws, bool(scores))
+    text = null_report_markdown(base, comparison, args.draws, bool(scores),
+                                nl.describe_open_loop_score(spec) if spec is not None and not args.check_only else None,
+                                turns="builtin" in scores)
     print("\n" + text)
     examples = {}
     data = nl.load_circuit(base.circuit)
     for name in names:  # the full preservation report of each family's first draw
         examples[name] = nl.preservation(data, nl.draw(data, name, args.seed, base, args.multi_edges), base)
-    toolkit.with_ending(stem, ".md").write_text(text + "\n")
+    write_text(toolkit.with_ending(stem, ".md"), text + "\n")
     stats = [{"family": f["family"], "mode": f["mode"], "score": k, **{x: y for x, y in s.items() if x != "quantiles"},
               **{f"q{q}": v for q, v in (s.get("quantiles") or {}).items()}}
              for f in comparison["families"] for k, s in f["scores"].items()]
@@ -856,6 +907,20 @@ def add_nulls_command(commands):
     n.add_argument("--workers", type=int, default=1, help="Parallel processes, one wiring each (default 1)")
     n.add_argument("--resume", action="store_true", help="Skip wirings already saved without an error in --out's .jsonl")
     n.add_argument("--out", help="Output file stem (.json, .csv, .md and .jsonl are written)")
+    n.add_argument("--suggested", action="store_true",
+                   help="Start from the circuit's suggested parameters (engineered starting values, if it has any)")
+    n.add_argument("--progress", action="store_true", help="Print @progress lines as wirings finish (for the app)")
+    o = n.add_argument_group("open-loop score", "A score that needs no code: drive cell types, optionally manipulate "
+                             "others, and score the mean activity of the measured types. Works with or without a body; "
+                             "without a body the built-in turn scores are left out.")
+    o.add_argument("--open-measure", action="append", default=[], help="Cell type whose mean activity is a score (repeatable)")
+    o.add_argument("--open-drive", action="append", default=[],
+                   help="TYPE=VALUE or TYPE@left=VALUE: sensor-style input 0-1 (repeatable)")
+    o.add_argument("--open-silence", action="append", default=[], help="TYPE or TYPE@left|right to silence (repeatable)")
+    o.add_argument("--open-activate", action="append", default=[], help="TYPE=VALUE: clamped rate 0-1 (rate) or Hz (spiking)")
+    o.add_argument("--open-scale", action="append", default=[], help="TYPE=VALUE: output × VALUE (0-2)")
+    o.add_argument("--open-ms", type=int, default=500, help="Milliseconds of each open-loop run (default 500)")
+    o.add_argument("--open-average-ms", type=int, default=100, help="Average over this final window (default 100)")
     n.set_defaults(handler=nulls)
 
 
@@ -1043,17 +1108,22 @@ def open_loop(args):
                                args.seed)
     done = "; ".join(f"{i['cell_type']}{_side_text(i)} {i['effect']}" for i in result["interventions"]) or "none"
     driven = ", ".join(f"{n}{_side_text({'side': s})} at {v:g}" for n, s, v in drive) or "none"
-    print(f"Circuit {result['circuit']} ({result['species']}), {result['dynamics']} dynamics, open loop, "
-          f"{result['ms']} ms, mean of the last {result['average_ms']} ms. Drive: {driven}. Manipulations: {done}.\n")
-    print(f"| Cell type | Neurons (L/R) | Without | With | Change | Change L | Change R |\n| --- | --- | --- | --- | --- | --- | --- |")
+    lines = [f"Circuit {result['circuit']} ({result['species']}), {result['dynamics']} dynamics, open loop, "
+             f"{result['ms']} ms, mean of the last {result['average_ms']} ms. Drive: {driven}. Manipulations: {done}.\n",
+             "| Cell type | Neurons (L/R) | Without | With | Change | Change L | Change R |",
+             "| --- | --- | --- | --- | --- | --- | --- |"]
     for r in result["rows"][:args.top]:
         flag = " (driven)" if r["driven"] else " (manipulated)" if r["manipulated_type"] else ""
         sides = " | ".join("—" if r[f"change_{s}"] is None else f"{r[f'change_{s}']:+.4f}" for s in ("left", "right"))
-        print(f"| {r['cell_type']}{flag} | {r['neurons']} ({r['left']}/{r['right']}) | {r['baseline']:.4f} | "
-              f"{r['manipulated']:.4f} | {r['change']:+.4f} | {sides} |")
-    print(f"\nUnits: {result['units']}. Signs: {result['labels']['signs']}. {result['note']}")
-    save(output_stem("open-loop", args.out), result["rows"], {"command": "open-loop", "parameters": p.model_dump(),
-                                                               **result}, [p.circuit])
+        lines.append(f"| {r['cell_type']}{flag} | {r['neurons']} ({r['left']}/{r['right']}) | {r['baseline']:.4f} | "
+                     f"{r['manipulated']:.4f} | {r['change']:+.4f} | {sides} |")
+    if len(result["rows"]) > args.top:
+        lines.append(f"\nThe first {args.top} of {len(result['rows'])} rows; all are in the JSON and CSV.")
+    lines.append(f"\nUnits: {result['units']}. Signs: {result['labels']['signs']}. {result['note']}")
+    print("\n".join(lines))
+    stem = output_stem("open-loop", args.out)
+    write_text(toolkit.with_ending(stem, ".md"), "\n".join(lines) + "\n")
+    save(stem, result["rows"], {"command": "open-loop", "parameters": p.model_dump(), **result}, [p.circuit])
 
 
 def open_loop_scan(args):
@@ -1061,18 +1131,26 @@ def open_loop_scan(args):
     if (args.value is None) != (args.mode == "silence"):
         sys.exit("--mode scale and --mode activate need --value; silencing takes none.")
     drive = [_valued(t, "--drive") for t in args.drive]
+    def progress(done, total):
+        if args.progress:
+            print(f"@progress {done / max(1, total):.3f}", flush=True)
     scan = toolkit.open_loop_scan(p, args.target, drive, args.mode, args.value or 0., args.side, args.type or None,
-                                  args.workers, args.ms, args.average_ms, args.seed)
-    print(f"Circuit {scan['circuit']} ({scan['species']}), {scan['dynamics']} dynamics, open loop: each of "
-          f"{scan['types_scanned']} cell types {args.mode}d in turn; target {', '.join(scan['target'])} at "
-          f"{scan['baseline_target_activity']:.4f} without manipulation.\n")
-    print("| Cell type | Neurons (L/R) | Target activity | Change |\n| --- | --- | --- | --- |")
+                                  args.workers, args.ms, args.average_ms, args.seed, on_progress=progress)
+    lines = [f"Circuit {scan['circuit']} ({scan['species']}), {scan['dynamics']} dynamics, open loop: each of "
+             f"{scan['types_scanned']} cell types {args.mode}d in turn; target {', '.join(scan['target'])} at "
+             f"{scan['baseline_target_activity']:.4f} without manipulation.\n",
+             "| Cell type | Neurons (L/R) | Target activity | Change |", "| --- | --- | --- | --- |"]
     for r in scan["rows"][:args.top]:
         result = f"{r['target_activity']:.4f} | {r['change']:+.4f}" if r["error"] is None else f"failed: {r['error']} | —"
-        print(f"| {r['cell_type']}{' (driven)' if r['driven'] else ''} | {r['neurons']} ({r['left']}/{r['right']}) | {result} |")
-    print(f"\n{scan['note']}")
-    save(output_stem("open-loop-scan", args.out), scan["rows"], {"command": "open-loop-scan",
-                                                                  "parameters": p.model_dump(), **scan}, [p.circuit])
+        lines.append(f"| {r['cell_type']}{' (driven)' if r['driven'] else ''} | {r['neurons']} ({r['left']}/{r['right']}) "
+                     f"| {result} |")
+    if len(scan["rows"]) > args.top:
+        lines.append(f"\nThe first {args.top} of {len(scan['rows'])} rows; all are in the JSON and CSV.")
+    lines.append(f"\n{scan['note']}")
+    print("\n".join(lines))
+    stem = output_stem("open-loop-scan", args.out)
+    write_text(toolkit.with_ending(stem, ".md"), "\n".join(lines) + "\n")
+    save(stem, scan["rows"], {"command": "open-loop-scan", "parameters": p.model_dump(), **scan}, [p.circuit])
     if scan["errors"]:
         sys.exit(f"{scan['errors']} of {scan['types_scanned']} cell types failed (see the error column); the others are saved.")
 
@@ -1093,6 +1171,7 @@ def add_open_loop_commands(commands):
     s.add_argument("--side", choices=["both", "left", "right"], default="both")
     s.add_argument("--type", action="append", default=[], help="Only scan these cell types (repeatable)")
     s.add_argument("--workers", type=int, default=1, help="Parallel processes (default 1)")
+    s.add_argument("--progress", action="store_true", help="Print @progress lines as cell types finish (for the app)")
     s.set_defaults(handler=open_loop_scan)
     for sub in (o, s):
         sub.add_argument("--set", action="append", default=[], help="KEY=VALUE ConnectomeParameters setting (repeatable)")

@@ -18,7 +18,7 @@ from digitalfly.api.models import (CONFIG_SIZE_LIMIT, SERVING_REQUEST, Intervent
 from digitalfly.neural.connectome import circuit_summary, list_circuits, load_circuit, trace_paths
 from digitalfly.neural.model import NAMES as ENGINEERED_UNITS, RateCircuit
 from digitalfly.data.builds import BuildManager, BuildRequest, catalog, catalog_ready
-from digitalfly.data import jobs as background, presets
+from digitalfly.data import experiments, jobs as background, presets, reports
 from digitalfly import scorecard as scorecards
 from digitalfly import explore
 from digitalfly import nwb as nwb_export, provenance
@@ -35,7 +35,10 @@ from digitalfly.simulation.worker import PUBLISH_INTERVAL, Invalid, Rejected, Si
 
 # Request bodies are at most 16 KB, except these. A preset holds a configuration, so all three take the same size.
 BODY_LIMITS = {"/api/connectivity/import": 2_000_000, "/api/explore/neuroglancer": 1_000_000, "/api/reset": CONFIG_SIZE_LIMIT,
-               "/api/batch/start": CONFIG_SIZE_LIMIT, "/api/configs": CONFIG_SIZE_LIMIT}
+               "/api/batch/start": CONFIG_SIZE_LIMIT, "/api/configs": CONFIG_SIZE_LIMIT,
+               # Experiments name up to 64 cell types of up to 120 characters each; a scan up to 2,000.
+               "/api/experiments/open-loop": 65536, "/api/experiments/nulls": 65536,
+               "/api/experiments/open-loop-scan": 400_000}
 
 
 @lru_cache(maxsize=8)
@@ -298,6 +301,38 @@ def create_app(config: RunConfig | None = None, render: bool = True):
     @app.get("/api/connectome/circuits")
     def connectome_circuits():
         return {"circuits": list_circuits(), "active": current_parameters().circuit}
+
+    @app.get("/api/connectome/cell-types", responses={200: {"model": reports.CellTypePage}})
+    def connectome_cell_types(circuit: str = Query(..., pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$"),
+                              q: str = Query("", max_length=200), super_class: str | None = Query(None, max_length=200),
+                              offset: int = Query(0, ge=0), limit: int = Query(200, ge=1, le=1000)):
+        """A circuit's cell types for pickers, sorted by name: neurons on each side and the most common super class."""
+        try:
+            return reports.cell_types(circuit, q, super_class, offset, limit)
+        except FileNotFoundError as exc:
+            raise HTTPException(404, f"There is no circuit named {circuit}.") from exc
+        except (OSError, ValueError) as exc:
+            raise HTTPException(422, f"The {circuit} circuit cannot be read: {exc}") from exc
+
+    @app.get("/api/connectome/recipes", responses={200: {"model": reports.RecipeList}})
+    def connectome_recipes():
+        """The committed connectome recipes, whether their sources are downloaded and verified, and whether their
+        circuit is imported."""
+        return {"recipes": reports.list_recipes()}
+
+    @app.post("/api/connectome/import", status_code=202, responses={202: {"model": experiments.JobAccepted}})
+    def connectome_import(body: experiments.ImportRequest):
+        """Import a committed recipe by name in a background job (kind "import"), downloading its sources first with
+        fetch. The job's result is the import summary."""
+        try:
+            job = experiments.submit_import(jobs, body, worker.circuits_in_use(), builds.building())
+        except experiments.Refused as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except experiments.Conflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(503, str(exc)) from exc
+        return {"job": jobs.describe(job), "report": None}
 
     @app.get("/api/connectome/paths")
     def connectome_paths(source: str, target: str, max_hops: int = 4, limit: int = 10):
@@ -615,6 +650,64 @@ def create_app(config: RunConfig | None = None, render: bool = True):
         except RuntimeError as exc:
             raise HTTPException(503, str(exc)) from exc
         return {"job": jobs.describe(job)}
+
+    # Experiments as background jobs (digitalfly/data/experiments.py), and the reports they and others saved.
+    def experiment(submit, body):
+        refuse_building({body.circuit})
+        try:
+            job, report = submit(jobs, ROOT, body)
+        except experiments.Refused as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except experiments.Conflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(503, str(exc)) from exc
+        return {"job": jobs.describe(job), "report": report}
+
+    @app.post("/api/experiments/open-loop", status_code=202, responses={202: {"model": experiments.JobAccepted}})
+    def experiment_open_loop(body: experiments.OpenLoopRequest):
+        """Run an open-loop experiment in a background job (kind "open-loop"); its report id is `report`."""
+        return experiment(experiments.submit_open_loop, body)
+
+    @app.post("/api/experiments/open-loop-scan", status_code=202, responses={202: {"model": experiments.JobAccepted}})
+    def experiment_open_loop_scan(body: experiments.OpenLoopScanRequest):
+        """Run an open-loop scan in a background job (kind "open-loop-scan"); its report id is `report`."""
+        return experiment(experiments.submit_open_loop_scan, body)
+
+    @app.post("/api/experiments/nulls", status_code=202, responses={202: {"model": experiments.JobAccepted}})
+    def experiment_nulls(body: experiments.NullsRequest):
+        """Run a shuffled-wiring comparison in a background job (kind "nulls"); its report id is `report`."""
+        return experiment(experiments.submit_nulls, body)
+
+    @app.get("/api/reports", responses={200: {"model": reports.ReportPage}})
+    def report_list(response: Response, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=500),
+                    command: str | None = Query(None, max_length=64),
+                    circuit: str | None = Query(None, pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$"),
+                    source: Literal["app", "agent", "command line"] | None = None):
+        """Saved toolkit reports (runs/toolkit/, its app/ and mcp/ folders), newest first. Filters combine with AND;
+        X-Total-Count and `total` count the matches."""
+        items, unreadable = reports.list_reports(ROOT)
+        items = [i for i in items if (command is None or i["command"] == command)
+                 and (circuit is None or i["circuit"] == circuit) and (source is None or i["source"] == source)]
+        response.headers["X-Total-Count"] = str(len(items))
+        return {"reports": items[offset:offset + limit], "total": len(items), "unreadable": unreadable}
+
+    @app.get("/api/reports/{report_id}", responses={200: {"model": reports.ReportDetail}})
+    def report_detail(report_id: str):
+        """One report: its Markdown, a bounded summary of its JSON and links to download every file."""
+        try:
+            return reports.report_detail(ROOT, report_id)
+        except (KeyError, OSError) as exc:
+            raise HTTPException(404, "Report not found.") from exc
+
+    @app.get("/api/reports/{report_id}/files/{kind}",
+             responses={200: {"content": {"application/json": {}, "text/csv": {}, "text/markdown": {}}}})
+    def report_download(report_id: str, kind: Literal["json", "csv", "md", "statistics", "jsonl"]):
+        try:
+            path = reports.report_file(ROOT, report_id, kind)
+        except KeyError as exc:
+            raise HTTPException(404, "This report has no such file.") from exc
+        return FileResponse(path, filename=path.name, media_type=reports.FILES[kind][1])
 
     @app.post("/api/runs/{key}/replay", status_code=202)
     def replay_saved_run(key: str, body: StrictModel):

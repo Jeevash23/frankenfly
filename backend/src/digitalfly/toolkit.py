@@ -807,10 +807,11 @@ def _scan_one(task):
 
 def open_loop_scan(parameters: ConnectomeParameters, target: list[str], drive=None, mode: str = "silence",
                    value: float = 0., side: str = "both", cell_types: list[str] | None = None, workers: int = 1,
-                   ms: int = 500, average_ms: int = 100, seed: int = 0) -> dict:
+                   ms: int = 500, average_ms: int = 100, seed: int = 0, on_progress=None) -> dict:
     """Manipulate each cell type in turn (silence, scale or activate, on one side or both) under the same drive, and
     rank the types by how much the mean activity of the `target` types changes: the body-free ablation scan, for any
-    circuit. The target types themselves are not scanned. A type whose run fails gets a row with an `error`."""
+    circuit. The target types themselves are not scanned. A type whose run fails gets a row with an `error`.
+    `on_progress(done, total)` is called as runs finish (the unmanipulated run counts as one)."""
     if mode not in ("silence", "scale", "activate") or side not in ("both", "left", "right"):
         raise ValueError("Choose mode silence, scale or activate and side both, left or right.")
     if mode == "activate" and not value > 0:
@@ -831,11 +832,18 @@ def open_loop_scan(parameters: ConnectomeParameters, target: list[str], drive=No
     names = [n for n in names if n not in skipped]
     tasks = [(parameters.model_dump(), str(data.path), name, list(target), items, ms, average_ms, seed, mode, side, value)
              for name in [None] + names]
+    results = []
+
+    def collect(found):  # in task order either way
+        for result in found:
+            results.append(result)
+            if on_progress is not None:
+                on_progress(len(results), len(tasks))
     if workers > 1:
         with thread_limit(workers), _pool(workers) as pool:
-            results = list(pool.map(_scan_one, tasks, chunksize=16))
+            collect(pool.map(_scan_one, tasks, chunksize=16))
     else:
-        results = [_scan_one(task) for task in tasks]
+        collect(_scan_one(task) for task in tasks)
     _, base, error = results[0]
     if error:
         raise RuntimeError(f"The unmanipulated circuit could not run: {error}")
