@@ -159,6 +159,8 @@ backend/.venv/bin/python scripts/toolkit.py neuroglancer --cell-type DNa02 --cel
 
 `trials` writes each trial to a `.jsonl` file and the CSV as soon as it finishes. A trial that fails (for example a FlyGym body that becomes numerically unstable) is saved as a row with an `error` column and the others carry on; the command then exits with an error. A worker process that dies (for example out of memory) costs no trials: the ones it took down run again on their own. Rerun the same command with `--resume` and the same `--out` to run only the trials that are missing or failed; it warns when saved trials were computed by another version of the code. Trials keep no per-sample recording, so `--duration` has no 300-second limit. Every saved report records the git commit, the command line, the circuits with their SHA-256 and the package versions.
 
+`nulls` scores the measured circuit against rewired versions of its wiring and reports, for every draw, what the rewiring kept. It is described in [shuffled-wiring comparisons](NULLS.md).
+
 `readouts` prints the turn command for a target held still at fixed bearings (the research guide's table "What the circuits compute"). `robustness` reruns the bias and readout analyses, and optionally short reach trials, under several modelling assumptions (sign rule, synapse threshold, readout pooling and weights, dynamics, circuit, seed) and reports which conclusions hold in every variant; it saves and resumes like `trials`. See [How sensitive is a result to the modelling assumptions?](RESEARCH.md#how-sensitive-is-a-result-to-the-modelling-assumptions)
 
 To compare with a real fly, fetch the recorded DNa02 data once (71 MB; `./scripts/setup.sh --with recording` does the same) and compare it with an exported run:

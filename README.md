@@ -24,6 +24,7 @@ Everything runs on your own computer, in your browser.</p>
 - **Shape the motor path.** Weight and pool the readout neurons, and add a delay and a low-pass between the descending neurons and the legs, with a warning when the motor command saturates.
 - **Run experiments.** Start from a one-click first experiment or a saved preset, script timed stimulus changes, compare conditions (including the two brains and labeled conditions of your own) across matched random seeds, and read each comparison's means, intervals and paired differences. Keep every trial in a run library you can filter, tag and annotate; export runs as CSV, JSON and ZIP (share-safe if you publish them), and replay them exactly, or have the app verify the replay in the background.
 - **Test your assumptions.** Rerun an analysis over sign rules, synapse thresholds, readout pooling and weights, dynamics, seeds and side-balanced circuits, and see which conclusions survive every variant.
+- **Ask whether the wiring matters.** Score a circuit against hundreds of rewired versions of itself from sixteen null families, each with a report of exactly what it kept ([shuffled-wiring comparisons](docs/NULLS.md)).
 - **See through FlyVis eyes (optional).** Run the rendered eye images through FlyVis, a connectome-constrained model of the fly's optic lobe, and let its cell types drive the circuit's visual neurons through FlyWire wiring.
 - **Compare with a real fly.** Import a published recording of both DNa02 neurons in a walking fly and fit how its turning follows them, side by side with the model, leaving out the epochs when the fly was stimulated.
 - **Score a model against published experiments.** A validation scorecard activates or silences the cell types that published experiments did (DNa02, DNp09, MDN and others), measures the fly's behavior and gives pass, partial or fail by rules fixed in advance, with each source cited; tests the model or the body cannot express yet are listed as not testable or blocked.
@@ -91,6 +92,7 @@ All simulation runs in Python; the browser only displays it. Physics advances ev
 - [Usage guide](docs/USAGE.md): controls, presets, saved runs, replay, scripting the app and troubleshooting
 - [Research guide](docs/RESEARCH.md): a first experiment, signal definitions, data sources, analyses and limits
 - [Connectomes](docs/CONNECTOMES.md): importing other animals' wiring tables, circuit format 3, open-loop experiments and the larva
+- [Shuffled-wiring comparisons](docs/NULLS.md): null families, preservation reports, re-tuning and score functions
 - [Architecture](docs/ARCHITECTURE.md): the closed loop, equations, timing and safety boundaries
 - [Dependencies](docs/DEPENDENCIES.md): pinned versions, CI and how to reproduce validation
 - [Status](STATUS.md): what's implemented and how it was validated

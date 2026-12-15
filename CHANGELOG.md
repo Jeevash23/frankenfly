@@ -6,7 +6,7 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
-The brain layer opens to other animals ([docs/CONNECTOMES.md](docs/CONNECTOMES.md)).
+The brain layer opens to other animals ([docs/CONNECTOMES.md](docs/CONNECTOMES.md)). Circuits can be scored against shuffled versions of their wiring ([docs/NULLS.md](docs/NULLS.md)).
 
 ### Added
 
@@ -14,6 +14,8 @@ The brain layer opens to other animals ([docs/CONNECTOMES.md](docs/CONNECTOMES.m
 - **A generic importer.** `scripts/import_connectome.py` (logic in `digitalfly.data.importer`) turns a neuron table and an edge list or matrix into a format-3 circuit in `data/circuits/local/`, from a recipe file or from flags. It checks unique IDs, edges to listed neurons, whole positive synapse counts, repeated edges (summed), self-loops (reported), missing types and sides (filled only as the recipe says) and name lengths, and it requires a licence and a citation. `fetch` downloads a recipe's sources with size and SHA-256 checks.
 - **The *Drosophila* larva.** The recipe `larva-winding2023` imports the brain connectome of Winding et al. 2023 (2,956 neurons, 110,677 connections, CC BY 4.0) from the authors' supplementary data on Europe PMC. The data has no transmitters, so the circuit's sign rule says so and runs need `other_transmitters=excitatory` as an explicit assumption.
 - **Open-loop experiments without a body.** `toolkit.open_loop` and `toolkit.open_loop_scan`, and the `open-loop` and `open-loop-scan` toolkit commands, drive chosen cell types, silence, scale or activate others and report the measured types' mean activity against the unmanipulated run, or rank every type by its effect on target types. They work on every circuit.
+- Shuffled-wiring comparisons ([docs/NULLS.md](docs/NULLS.md)). `digitalfly.nulls` and `scripts/toolkit.py nulls` score a circuit against null versions of its wiring from sixteen seeded families (weight shuffle, degree, strength, side, super class, cell type, boundary and Erdős–Rényi, each with a sign-preserving variant). Every draw has a preservation report that checks what its family claims to keep against the measured wiring, flags anything claimed and not kept, and gives how far each neuron's in- and out-strength moved. Draws are written as labelled circuit files that every analysis can load, never under the measured circuit's name. The harness reports percentiles, effect sizes and empirical p-values, scores with fixed parameters or with each draw's global gain re-tuned to the measured operating point (engineered), keeps the wiring and weight-placement effects apart, takes score functions of your own, runs in parallel and resumes.
+- `toolkit.hold` and `toolkit.bias_curve` take an optional `path` to run a circuit file directly. Without it nothing changes.
 
 ### Changed
 
