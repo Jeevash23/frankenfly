@@ -13,6 +13,8 @@ export type CircuitEntry = {
   body?: string | null;
   dataset?: string | null;
   sign_rule?: string | null;
+  // Region-level circuits (format 4) say that their weights are relative, not synapse counts.
+  weights?: {unit?: string | null} | null;
   committed?: boolean;
   error?: string;
 };
@@ -41,6 +43,8 @@ export type Plate = {
   neurons: number;
   connections: number;
   cellTypes: number;
+  // Its nodes are brain regions and its weights relative, so the plate counts regions, not neurons.
+  regions: boolean;
   body: boolean;
   note: string;
   source: string;
@@ -58,8 +62,9 @@ const KNOWN: Record<string, {latin: string; detail: string; name: string; source
   },
   larva: {latin: 'Drosophila melanogaster', detail: 'first-instar larva', name: 'The larva'},
   worm: {latin: 'Caenorhabditis elegans', detail: 'hermaphrodite', name: 'The worm'},
+  human: {latin: 'Homo sapiens', detail: 'adult cortex, by region', name: 'The human cortex'},
 };
-const ORDER = ['fly', 'larva', 'worm'];
+const ORDER = ['fly', 'larva', 'worm', 'human'];
 
 const LARVA_RECIPE = 'larva-winding2023';
 
@@ -74,8 +79,15 @@ export function sourceLine(
   return [cited, licence].filter(Boolean).join(' · ');
 }
 
-function note(key: string, body: boolean, signRule: string | null | undefined): string {
+function note(
+  key: string,
+  body: boolean,
+  signRule: string | null | undefined,
+  regions = false,
+): string {
   if (body) return 'It has a body. It walks, turns and sees in the Workbench.';
+  if (regions)
+    return 'No body. Its nodes are brain regions and its weights are fibre densities, not synapse counts. They carry no signs, so every connection is assumed to excite. It runs in open-loop experiments and the explorer.';
   const signs =
     signRule === 'none'
       ? ' Its wiring carries no signs, so every synapse is assumed to excite.'
@@ -112,6 +124,7 @@ export function plates(circuits: CircuitEntry[], recipes: RecipeEntry[] = []): P
     const species = largest?.species ?? recipe?.species ?? null;
     const [latin, detail] = known ? [known.latin, known.detail] : splitSpecies(species ?? key);
     const body = key === 'fly' || members.some((c) => c.body && c.body !== 'none');
+    const regions = largest?.weights?.unit === 'relative';
     plates.push({
       key,
       numeral: '',
@@ -124,8 +137,9 @@ export function plates(circuits: CircuitEntry[], recipes: RecipeEntry[] = []): P
       neurons: largest?.neurons ?? 0,
       connections: largest?.connections ?? 0,
       cellTypes: largest?.cell_types ?? 0,
+      regions,
       body,
-      note: note(key, body, largest?.sign_rule),
+      note: note(key, body, largest?.sign_rule, regions),
       source:
         known?.source ??
         (sourceLine(largest?.dataset ?? recipe?.dataset, largest?.license ?? recipe?.license) ||

@@ -596,6 +596,7 @@ export function animalKey(species: string | null | undefined): string {
   if (/larva/i.test(species)) return 'larva';
   if (/elegans/i.test(species)) return 'worm';
   if (/drosophila/i.test(species)) return 'fly';
+  if (/homo sapiens/i.test(species)) return 'human';
   const words = species
     .replace(/\(.*?\)/g, '')
     .trim()

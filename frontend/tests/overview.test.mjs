@@ -182,3 +182,34 @@ test('the front-page poke asks the real model and says the answer in a sentence'
   assert.equal(pokeSentence('X', 0, 0, f), 'X stayed silent.');
   assert.ok(edgeWidth(5555) <= 5 && edgeWidth(5555) > edgeWidth(5));
 });
+
+test('a region-level brain gets a plate that counts regions and says what its weights are', async () => {
+  const {plates} = await import('../src/overview/plates.ts');
+  const human = {
+    name: 'human-shafiei2019-dk68',
+    neurons: 68,
+    connections: 1282,
+    cell_types: 34,
+    species: 'Homo sapiens',
+    body: 'none',
+    sign_rule: 'none',
+    license: 'CC BY 4.0',
+    dataset: 'Consensus structural connectome (Shafiei et al. 2020)',
+    weights: {unit: 'relative'},
+  };
+  const shown = plates([
+    {name: 'fafb783-dna02', neurons: 3000, connections: 78615, cell_types: 1257},
+    human,
+  ]);
+  const plate = shown.find((p) => p.key === 'human');
+  assert.equal(plate.name, 'The human cortex');
+  assert.equal(plate.latin, 'Homo sapiens');
+  assert.equal(plate.regions, true);
+  assert.equal(plate.neurons, 68);
+  assert.match(plate.note, /brain regions/);
+  assert.match(plate.note, /fibre densities, not synapse counts/);
+  assert.doesNotMatch(plate.note, /synapse is assumed/);
+  assert.equal(plate.source, 'Shafiei et al. 2020 · CC BY 4.0');
+  // The fly's plate is unchanged by the new field.
+  assert.equal(shown.find((p) => p.key === 'fly').regions, false);
+});

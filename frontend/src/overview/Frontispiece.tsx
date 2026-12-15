@@ -88,7 +88,7 @@ function PlateCard({plate}: {plate: Plate}) {
         {plate.present ? (
           <dl className="plate-numbers">
             <div>
-              <dt>Neurons</dt>
+              <dt>{plate.regions ? 'Regions' : 'Neurons'}</dt>
               <dd>
                 <CountUp value={plate.neurons} seen={seen} />
               </dd>
@@ -99,12 +99,14 @@ function PlateCard({plate}: {plate: Plate}) {
                 <CountUp value={plate.connections} seen={seen} />
               </dd>
             </div>
-            <div>
-              <dt>Cell types</dt>
-              <dd>
-                <CountUp value={plate.cellTypes} seen={seen} />
-              </dd>
-            </div>
+            {!plate.regions && (
+              <div>
+                <dt>Cell types</dt>
+                <dd>
+                  <CountUp value={plate.cellTypes} seen={seen} />
+                </dd>
+              </div>
+            )}
           </dl>
         ) : (
           <p className="plate-missing">
