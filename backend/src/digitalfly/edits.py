@@ -501,6 +501,10 @@ def _apply(data, operations) -> tuple[_State, list[dict]]:
 
 # ------------------------------------------------------------------------------------------------------ the report
 
+def _n(count: int, word: str) -> str:
+    return f"{count:,} {word if count == 1 else word + 's'}"
+
+
 def _op_words(record: dict, changes: dict, relative: bool) -> str:
     """One operation and what it changed, in a plain sentence."""
     w = _words(relative)
@@ -513,7 +517,7 @@ def _op_words(record: dict, changes: dict, relative: bool) -> str:
         return (f"Cut {between}. {n:,} {'connection' if n == 1 else 'connections'} and "
                 f"{amount(changes['amount_removed'])} {w['amount']} removed.")
     if kind == "scale":
-        text = (f"Scale {between} by {record['factor']:g}. {changes['connections_changed']:,} connections go from "
+        text = (f"Scale {between} by {record['factor']:g}. {_n(changes['connections_changed'], 'connection')} go from "
                 f"{amount(changes['amount_before'])} to {amount(changes['amount_after'])} {w['amount']}.")
         if changes.get("held_at_one"):
             text += f" {changes['held_at_one']:,} were held at 1 synapse."
@@ -521,13 +525,14 @@ def _op_words(record: dict, changes: dict, relative: bool) -> str:
     if kind == "remove":
         n = changes["neurons_removed"]
         return (f"Remove {_shown(record['parts'])}. {n:,} {w['member'] if n == 1 else w['members']} and "
-                f"{changes['connections_removed']:,} connections ({amount(changes['amount_removed'])} {w['amount']}) "
+                f"{_n(changes['connections_removed'], 'connection')} ({amount(changes['amount_removed'])} {w['amount']}) "
                 "removed.")
     if kind == "sign":
         said = "no sign" if record["sign"] == "unknown" else record["sign"]
         n = changes["neurons_changed"]
+        sends = "it sends" if n == 1 else "they send"
         return (f"Set {_shown(record['parts'])} to {said}. {n:,} {w['member'] if n == 1 else w['members']} and the "
-                f"{changes['connections_resigned']:,} connections they send change sign.")
+                f"{_n(changes['connections_resigned'], 'connection')} {sends} change sign.")
     n = changes["connections_added"]
     return (f"Add {amount(record['amount'])} {w['amount']} {'each ' if n > 1 else ''}from {between}. {n:,} invented "
             f"{'connection' if n == 1 else 'connections'}.")

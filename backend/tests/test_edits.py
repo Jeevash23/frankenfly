@@ -493,3 +493,49 @@ def test_committed_circuits_and_their_list_are_unchanged(local):
         assert data.edit is None
         assert not {"edited", "null_draw"} & set(data.info)
     assert ConnectomeParameters().circuit == "fafb783-dna02"
+
+
+# ------------------------------------------------------------------------------------------------- the command line
+
+def toolkit_script():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("toolkit_script_edits", ROOT / "scripts/toolkit.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def run_edit(monkeypatch, capsys, *arguments):
+    module = toolkit_script()
+    monkeypatch.setattr("sys.argv", ["toolkit.py", "edit", *arguments])
+    module.main()
+    return capsys.readouterr().out
+
+
+def test_the_command_line_keeps_the_order_of_its_operations_and_a_dry_run_writes_no_circuit(local, tmp_path,
+                                                                                             monkeypatch, capsys):
+    out = run_edit(monkeypatch, capsys, "toy-brain", "--remove", "Solo", "--cut", "LCa@left>DNx;same-side",
+                   "--scale", "Inh>DNx=2", "--dry-run", "--out", str(tmp_path / "dry"))
+    assert "1. Remove Solo. 1 neuron and 1 connection (5 synapses) removed." in out
+    assert "2. Cut LCa (left) onto DNx on the same side." in out and "3. Scale Inh onto DNx by 2." in out
+    assert "Not saved (a dry run)" in out and not list(local.glob("edit-*"))
+    report = json.loads((tmp_path / "dry.json").read_text())
+    assert report["command"] == "edit" and report["dry_run"] and [o["op"] for o in report["operations"]] == \
+        ["remove", "cut", "scale"]
+    out = run_edit(monkeypatch, capsys, "toy-brain", "--op", json.dumps(cut(["LCa", "Solo"], "DNx")), "--name", "cli",
+                   "--note", "Does DNx need its inputs?", "--out", str(tmp_path / "saved"))
+    assert "Saved as edit-cli." in out and saved("edit-cli").edit["note"] == "Does DNx need its inputs?"
+    assert "| edit-cli | toy-brain |" in run_edit(monkeypatch, capsys, "--list")
+    with pytest.raises(SystemExit, match="exists already"):
+        run_edit(monkeypatch, capsys, "toy-brain", "--cut", "LCa>DNx", "--name", "cli", "--out", str(tmp_path / "x"))
+    with pytest.raises(SystemExit, match="Use --cut PRE>POST"):
+        run_edit(monkeypatch, capsys, "toy-brain", "--cut", "LCa", "--dry-run")
+    with pytest.raises(SystemExit, match="Give at least one operation"):
+        run_edit(monkeypatch, capsys, "toy-brain")
+    assert '"deleted": "edit-cli"' in run_edit(monkeypatch, capsys, "--delete", "edit-cli")
+
+
+def test_the_command_line_takes_a_saved_set_by_name(local, tmp_path, monkeypatch, capsys):
+    partsets.create(partsets.PartSetRequest(circuit="toy-brain", name="Inputs", parts=["LCa", "Solo"]))
+    out = run_edit(monkeypatch, capsys, "toy-brain", "--cut", "set:inputs>DNx", "--dry-run", "--out", str(tmp_path / "s"))
+    assert "Cut LCa, Solo onto DNx. 3 connections and 27 synapses removed." in out
