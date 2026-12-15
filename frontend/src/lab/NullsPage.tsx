@@ -8,7 +8,6 @@ import {
   FAMILY_KEEPS,
   MAX_WIRINGS,
   NULLS_EMPTY,
-  REGION_NAMES,
   allowedFamilies,
   hasBody,
   isUndirected,
@@ -151,7 +150,7 @@ export function NullsPage({
                       onChange={(e) => toggleFamily(f, e.target.checked)}
                     />
                     <span>
-                      <strong>{REGION_NAMES[f] ?? familyName(f)}</strong>
+                      <strong>{familyName(f)}</strong>
                       <small className="family-effect">
                         {effectOf(f) === 'other'
                           ? ''

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {
   FAMILY_KEEPS,
   NULLS_EMPTY,
-  REGION_NAMES,
   allowedFamilies,
   hasBody,
   isUndirected,
@@ -137,5 +136,8 @@ test('the region shuffles appear only for brains they apply to, without a by-sig
     ),
     /undirected/,
   );
-  for (const f of ['strength-sa', 'geometry']) assert.ok(FAMILY_KEEPS[f] && REGION_NAMES[f]);
+  for (const f of ['strength-sa', 'geometry']) assert.ok(FAMILY_KEEPS[f]);
+  // Geometry compares every pair of regions, so a brain above 2,000 nodes is not offered it.
+  assert.deepEqual(regionFamilies({...human, neurons: 68}), ['strength-sa', 'geometry']);
+  assert.deepEqual(regionFamilies({...human, neurons: 2001}), ['strength-sa']);
 });

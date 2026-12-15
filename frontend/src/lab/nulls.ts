@@ -33,10 +33,8 @@ export const FAMILY_KEEPS: Record<string, string> = {
 // Shuffles for region-level brains, offered only where they apply: strength-sa needs real-valued
 // (relative) weights, geometry needs each region's position. They have no by-sign version.
 export const REGION_FAMILIES = ['strength-sa', 'geometry'] as const;
-export const REGION_NAMES: Record<string, string> = {
-  'strength-sa': 'Strength, annealed',
-  geometry: 'Geometry',
-};
+// The geometry null compares every pair of regions, so it stops at this many (as the server does).
+export const GEOMETRY_MAX_NODES = 2000;
 
 export const MAX_WIRINGS = 20_000;
 
@@ -91,13 +89,16 @@ type CircuitInfo = {
   suggested_parameters?: Record<string, unknown> | null;
   weights?: {unit?: string; direction?: string} | null;
   positions?: {unit?: string; space?: string} | null;
+  neurons?: number | null;
 };
 
 // The region-level shuffles this brain can use.
 export function regionFamilies(c: CircuitInfo | undefined): string[] {
   if (!c) return [];
   return REGION_FAMILIES.filter((f) =>
-    f === 'strength-sa' ? c.weights?.unit === 'relative' : !!c.positions,
+    f === 'strength-sa'
+      ? c.weights?.unit === 'relative'
+      : !!c.positions && (c.neurons ?? 0) <= GEOMETRY_MAX_NODES,
   );
 }
 
