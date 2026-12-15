@@ -63,7 +63,7 @@
     "body": "none"
   },
   "notes": [
-    "Each synapse table row is one presynaptic site with its listed partners; every listed partner counts one synapse, as in the paper (\"for polyadic synapses, each postsynaptic partner is counted as a separate synapse\"). A partner listed twice in a row counts twice.",
+    "Each synapse table row is one presynaptic site with its listed partners. Every listed partner counts one synapse, the way the paper's supplementary tables count polyadic synapses, and a partner listed twice in a row counts twice.",
     "Neuron IDs are numbered 1 to 180 and the names (AVAL, ...) are kept as the neurons' names. The cell type is the neuron class of Wang et al. 2024 (AVAL and AVAR are AVA). Side comes from the name: a final L or R, otherwise center (as for AVM, RMED or DVA).",
     "Only chemical synapses: the model has no electrical synapses, and gap junctions were only partly annotated and left out by the authors too.",
     "No pharyngeal neurons (the pharynx is outside the volume), and none of the ventral or dorsal cord motor neurons; head motor neurons and the command interneurons are included. Muscles are dropped, so no motor output is measured."
