@@ -839,6 +839,121 @@ def add_plugin_commands(commands):
         if command.add_arguments:
             command.add_arguments(c)
         c.set_defaults(handler=command.run)
+
+# ---------------------------------------------------------------------------------------- open-loop experiments
+# The body-free "perturb X, measure Y" for any circuit, imported animals without a body included (docs/CONNECTOMES.md).
+
+def _target(text: str) -> tuple[str, str]:
+    """TYPE or TYPE@left / TYPE@right: a cell type and the side it applies to."""
+    name, at, side = text.rpartition("@")
+    if at and side in ("left", "right", "both"):
+        return name.strip(), side
+    return text.strip(), "both"
+
+
+def _valued(text: str, flag: str) -> tuple[str, str, float]:
+    target, sep, raw = text.rpartition("=")
+    if not sep or not target:
+        sys.exit(f"Use {flag} TYPE=VALUE (or TYPE@left=VALUE), not {text!r}.")
+    try:
+        return (*_target(target), float(raw))
+    except ValueError:
+        sys.exit(f"{flag} {text!r}: {raw!r} is not a number.")
+
+
+def open_parameters(args) -> ConnectomeParameters:
+    """--set settings, starting from the circuit's suggested parameters with --suggested (labelled engineered)."""
+    chosen = {k.removeprefix(PREFIX): v for k, v in settings(args.set).items()}
+    if args.suggested:
+        from digitalfly.neural.connectome import load_circuit
+        suggested = load_circuit(chosen.get("circuit", ConnectomeParameters().circuit)).defaults.get("suggested_parameters")
+        if not suggested:
+            sys.exit("This circuit suggests no starting parameters; set them with --set.")
+        print(f"Suggested starting parameters (engineered, not fitted): {json.dumps(suggested)}")
+        chosen = {**suggested, **chosen}
+    return ConnectomeParameters.model_validate(chosen)
+
+
+def open_manipulations(args) -> list[dict]:
+    items = [{"name": n, "side": s, "mode": "silence"} for n, s in map(_target, args.silence)]
+    for flag, mode, values in (("--activate", "activate", args.activate), ("--scale", "scale", args.scale)):
+        items += [{"name": n, "side": s, "mode": mode, "value": v} for n, s, v in (_valued(t, flag) for t in values)]
+    return items
+
+
+def _side_text(item):
+    return "" if item.get("side", "both") == "both" else f" ({item['side']})"
+
+
+def open_loop(args):
+    p = open_parameters(args)
+    drive = [_valued(t, "--drive") for t in args.drive]
+    result = toolkit.open_loop(p, open_manipulations(args), drive, args.measure or None, args.ms, args.average_ms,
+                               args.seed)
+    done = "; ".join(f"{i['cell_type']}{_side_text(i)} {i['effect']}" for i in result["interventions"]) or "none"
+    driven = ", ".join(f"{n}{_side_text({'side': s})} at {v:g}" for n, s, v in drive) or "none"
+    print(f"Circuit {result['circuit']} ({result['species']}), {result['dynamics']} dynamics, open loop, "
+          f"{result['ms']} ms, mean of the last {result['average_ms']} ms. Drive: {driven}. Manipulations: {done}.\n")
+    print(f"| Cell type | Neurons (L/R) | Without | With | Change | Change L | Change R |\n| --- | --- | --- | --- | --- | --- | --- |")
+    for r in result["rows"][:args.top]:
+        flag = " (driven)" if r["driven"] else " (manipulated)" if r["manipulated_type"] else ""
+        sides = " | ".join("—" if r[f"change_{s}"] is None else f"{r[f'change_{s}']:+.4f}" for s in ("left", "right"))
+        print(f"| {r['cell_type']}{flag} | {r['neurons']} ({r['left']}/{r['right']}) | {r['baseline']:.4f} | "
+              f"{r['manipulated']:.4f} | {r['change']:+.4f} | {sides} |")
+    print(f"\nUnits: {result['units']}. Signs: {result['labels']['signs']}. {result['note']}")
+    save(output_stem("open-loop", args.out), result["rows"], {"command": "open-loop", "parameters": p.model_dump(),
+                                                               **result}, [p.circuit])
+
+
+def open_loop_scan(args):
+    p = open_parameters(args)
+    if (args.value is None) != (args.mode == "silence"):
+        sys.exit("--mode scale and --mode activate need --value; silencing takes none.")
+    drive = [_valued(t, "--drive") for t in args.drive]
+    scan = toolkit.open_loop_scan(p, args.target, drive, args.mode, args.value or 0., args.side, args.type or None,
+                                  args.workers, args.ms, args.average_ms, args.seed)
+    print(f"Circuit {scan['circuit']} ({scan['species']}), {scan['dynamics']} dynamics, open loop: each of "
+          f"{scan['types_scanned']} cell types {args.mode}d in turn; target {', '.join(scan['target'])} at "
+          f"{scan['baseline_target_activity']:.4f} without manipulation.\n")
+    print("| Cell type | Neurons (L/R) | Target activity | Change |\n| --- | --- | --- | --- |")
+    for r in scan["rows"][:args.top]:
+        result = f"{r['target_activity']:.4f} | {r['change']:+.4f}" if r["error"] is None else f"failed: {r['error']} | —"
+        print(f"| {r['cell_type']}{' (driven)' if r['driven'] else ''} | {r['neurons']} ({r['left']}/{r['right']}) | {result} |")
+    print(f"\n{scan['note']}")
+    save(output_stem("open-loop-scan", args.out), scan["rows"], {"command": "open-loop-scan",
+                                                                  "parameters": p.model_dump(), **scan}, [p.circuit])
+    if scan["errors"]:
+        sys.exit(f"{scan['errors']} of {scan['types_scanned']} cell types failed (see the error column); the others are saved.")
+
+
+def add_open_loop_commands(commands):
+    o = commands.add_parser("open-loop", help="Drive and manipulate cell types with no body; measure mean activity "
+                                              "against the unmanipulated run (any circuit, any animal)")
+    o.add_argument("--silence", action="append", default=[], help="TYPE or TYPE@left|right to silence (repeatable)")
+    o.add_argument("--activate", action="append", default=[], help="TYPE=VALUE: clamped rate 0-1 (rate) or Hz (spiking)")
+    o.add_argument("--scale", action="append", default=[], help="TYPE=VALUE: output × VALUE (0-2)")
+    o.add_argument("--measure", action="append", default=[], help="Cell type to report (repeatable; default every type)")
+    o.set_defaults(handler=open_loop)
+    s = commands.add_parser("open-loop-scan", help="Manipulate each cell type in turn with no body and rank the change "
+                                                   "in the target types' mean activity")
+    s.add_argument("--target", action="append", required=True, help="Cell type to measure (repeatable)")
+    s.add_argument("--mode", choices=["silence", "scale", "activate"], default="silence")
+    s.add_argument("--value", type=float, help="The scale factor or activation for --mode scale or activate")
+    s.add_argument("--side", choices=["both", "left", "right"], default="both")
+    s.add_argument("--type", action="append", default=[], help="Only scan these cell types (repeatable)")
+    s.add_argument("--workers", type=int, default=1, help="Parallel processes (default 1)")
+    s.set_defaults(handler=open_loop_scan)
+    for sub in (o, s):
+        sub.add_argument("--set", action="append", default=[], help="KEY=VALUE ConnectomeParameters setting (repeatable)")
+        sub.add_argument("--suggested", action="store_true",
+                         help="Start from the circuit's suggested parameters (engineered starting values, if it has any)")
+        sub.add_argument("--drive", action="append", default=[],
+                         help="TYPE=VALUE or TYPE@left=VALUE: sensor-style input 0-1 to a cell type (repeatable)")
+        sub.add_argument("--ms", type=int, default=500, help="Milliseconds of the run (default 500)")
+        sub.add_argument("--average-ms", type=int, default=100, help="Average over this final window (default 100)")
+        sub.add_argument("--seed", type=int, default=0)
+        sub.add_argument("--top", type=int, default=25, help="Rows to print (all are saved)")
+        sub.add_argument("--out", help="Output file stem (.csv and .json are written)")
 # ---------------------------------------------------------------------------------------------------------------------
 
 
@@ -928,6 +1043,7 @@ def main():
     add_scorecard_command(commands)
     add_explore_commands(commands)
     add_plugin_commands(commands)
+    add_open_loop_commands(commands)
     args = parser.parse_args()
     try:
         args.handler(args)

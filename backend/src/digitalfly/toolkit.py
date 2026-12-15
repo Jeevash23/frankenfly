@@ -8,6 +8,8 @@ Use it from Python or through scripts/toolkit.py:
     toolkit.run_trials(toolkit.grid(config, **{"seed": [1, 2, 3], "connectome_parameters.dynamics": ["rate", "spiking"]}),
                        workers=4)
     toolkit.ablation_scan(toolkit.ConnectomeParameters(), left=.5, right=.5)
+    toolkit.open_loop(toolkit.ConnectomeParameters(circuit="larva-winding2023", other_transmitters="excitatory"),
+                      drive=[("sensory / olfactory", "both", .5)], measure=["MBON"])
 
 Every run is built from a validated RunConfig, so a result is reproduced by its configuration and
 seed. The model's labels still apply: wiring data-derived, signs assumed, dynamics and the sensor
@@ -39,7 +41,8 @@ import subprocess
 import sys
 import numpy as np
 from digitalfly.api.models import CellTypeIntervention, ConnectomeParameters, Interventions, RunConfig, SensorState, Stimulus
-from digitalfly.neural.connectome import ConnectomeCircuit, load_circuit
+from digitalfly.neural.connectome import (ConnectomeCircuit, SIGN_BASES, describe_signs, load_circuit, require_body,
+                                         signs_label, structure_label)
 from digitalfly.simulation.engines import CONTROL_DT
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -511,6 +514,7 @@ def hold(parameters: ConnectomeParameters, left: float, right: float, ms: int = 
          interventions: Interventions | None = None, seed: int = 0, average_ms: int = 0) -> dict:
     """Open loop: clamp the two sensor values for `ms` milliseconds and report the circuit's output,
     averaged over the last `average_ms` (useful for spiking dynamics)."""
+    require_body(load_circuit(parameters.circuit), "a turn analysis (hold, bias, ablation, robustness or readouts)")
     model = ConnectomeCircuit(parameters)
     model.reset(seed)
     sensors, interventions = SensorState(left=left, right=right), interventions or Interventions()
@@ -580,6 +584,7 @@ def ablation_scan(parameters: ConnectomeParameters, left: float = .5, right: flo
     named = [check.model_copy(update={"name": n}) for n in cell_types or ["every cell type"]]
     Interventions.model_construct(cell_types=named).for_dynamics(parameters.dynamics)
     data = load_circuit(parameters.circuit)
+    require_body(data, "an ablation scan of the turn command")
     unknown = [n for n in cell_types or [] if n not in data.type_members]
     if unknown:
         raise ValueError(f"Not a cell type in the {data.key} circuit: {', '.join(unknown)}.")
@@ -619,6 +624,245 @@ def ablation_scan(parameters: ConnectomeParameters, left: float = .5, right: flo
             "side": side, "value": None if mode == "silence" else value, "intact_turn": intact,
             "types_scanned": len(rows), "errors": sum(r["error"] is not None for r in rows), "skipped": skipped,
             "rows": rows, "note": note}
+
+
+# ------------------------------------------------------------------------------------------- open-loop experiments
+# The body-free form of "perturb X, measure Y", for any circuit, including imported ones of other animals that have no
+# body or steering readout (docs/CONNECTOMES.md).
+
+DRIVE_MAX = 1.  # drive values are sensor-style inputs, 0 to 1 like the fly's sensor values
+
+_open_models = {}  # per worker process: the last open-loop model, rebuilt when the parameters change
+
+
+def _drive_items(drive) -> list[tuple[str, str, float]]:
+    """Drive as (cell type, side, value) items, from tuples or {"cell_type", "side", "value"} dicts."""
+    items = []
+    for item in drive or []:
+        name, side, value = (item["cell_type"], item.get("side", "both"), item["value"]) if isinstance(item, dict) else item
+        if side not in ("both", "left", "right"):
+            raise ValueError(f"A drive's side is both, left or right, not {side!r}.")
+        if not (isinstance(value, (int, float)) and 0 <= float(value) <= DRIVE_MAX):
+            raise ValueError(f"A drive value is a sensor-style input from 0 to {DRIVE_MAX:g}, not {value!r} ({name}).")
+        items.append((str(name), side, float(value)))
+    return items
+
+
+def _drive_vector(data, items) -> np.ndarray | None:
+    if not items:
+        return None
+    vector = np.zeros(len(data.ids))
+    for name, side, value in items:
+        members = data.members(name, None if side == "both" else side)
+        if not len(members):
+            raise ValueError(f"{name} has no {side} neurons in the {data.key} circuit.")
+        vector[members] = value  # a later item for the same neurons replaces an earlier one
+    return vector
+
+
+def _interventions(manipulations) -> Interventions:
+    if isinstance(manipulations, Interventions):
+        return manipulations
+    return Interventions(cell_types=[m if isinstance(m, CellTypeIntervention) else CellTypeIntervention.model_validate(m)
+                                     for m in manipulations or []])
+
+
+def _open_model(parameters: ConnectomeParameters, path: Path | None = None) -> ConnectomeCircuit:
+    """The open-loop model of these parameters; `path` pins the circuit file (worker processes get the file the
+    calling process resolved, so they never load another circuit of the same name)."""
+    data = load_circuit(path or parameters.circuit)
+    key = (json.dumps(parameters.model_dump(mode="json"), sort_keys=True), str(data.path), data.sha256)
+    model = _open_models.get(key)
+    if model is None:
+        _open_models.clear()
+        model = _open_models[key] = ConnectomeCircuit(parameters, path=data.path, open_loop=True)
+        if model.counts["connections_active"] == 0:
+            data = model.data
+            basis = SIGN_BASES[data.sign_rule["basis"]] if data.sign_rule else "the fly transmitter rule"
+            raise ValueError(f"Every connection of the {data.key} circuit is excluded by its sign rule ({basis}) or the "
+                             f"synapse threshold, so nothing would spread. Set other_transmitters=excitatory to count "
+                             "the unsigned connections as excitatory (an assumption), or lower synapse_threshold.")
+    return model
+
+
+def _window_activity(model: ConnectomeCircuit, interventions: Interventions, drive, ms: int, average_ms: int,
+                     seed: int) -> np.ndarray:
+    """Mean activity of every neuron over the last `average_ms` of `ms` open-loop steps from a reset."""
+    model.reset(seed)
+    model.set_drive(drive)
+    sensors, total, window = SensorState(), np.zeros(len(model.data.ids)), max(1, min(average_ms, ms))
+    for step in range(ms):
+        model.advance(sensors, interventions)
+        if step >= ms - window:
+            total += model.activity
+    return total / window
+
+
+def _type_means(data, activity: np.ndarray, side: str | None = None) -> np.ndarray:
+    weights = np.ones(len(data.ids)) if side is None else (data.side == side).astype(np.float64)
+    sums = np.bincount(data.type_index, weights=activity * weights, minlength=len(data.type_names))
+    counts = np.bincount(data.type_index, weights=weights, minlength=len(data.type_names))
+    return np.divide(sums, counts, out=np.full(len(sums), np.nan), where=counts > 0)
+
+
+def _check_open_loop(parameters, ms, average_ms):
+    if not 1 <= ms <= 10_000 or not 0 <= average_ms <= ms:
+        raise ValueError("Choose 1-10,000 ms and an averaging window no longer than the run.")
+    if parameters.dynamics == "spiking" and average_ms < 50:
+        _log("Spiking activity is noisy: average over 50 ms or more (average_ms) for stable means.")
+
+
+def _open_labels(data, dynamics: str) -> dict:
+    return {"structure": structure_label(data), "signs": signs_label(data),
+            "dynamics": "published model (Shiu et al. 2024 parameters)" if dynamics == "spiking" else "engineered",
+            "drive": "engineered: sensor-style input to chosen cell types",
+            "manipulations": "engineered: silence, scale or activate (an uncalibrated stand-in for optogenetics)",
+            "result": "describes this simulation, not the animal"}
+
+
+def open_loop(parameters: ConnectomeParameters, manipulations=None, drive=None, measure: list[str] | None = None,
+              ms: int = 500, average_ms: int = 100, seed: int = 0, limit: int | None = None) -> dict:
+    """Open loop, no body: drive chosen cell types with sensor-style input, manipulate cell types (silence, scale or
+    activate, as Interventions or CellTypeIntervention items) for `ms` milliseconds, and report the mean activity of
+    the measured cell types (default: every type) over the last `average_ms`, against the same run without the
+    manipulations (same drive, same seed). Works for every circuit, with or without a body or steering readout.
+
+    `drive` is a list of (cell type, side, value) or {"cell_type", "side", "value"} items, value 0 to 1: rate
+    dynamics add input gain × value to the neurons' input; spiking dynamics give them Poisson input at input gain ×
+    value × input_rate_hz. Activity is the rate (rate dynamics) or firing rate ÷ rate scale (spiking); a scaled type
+    shows its scaled output, as in the closed-loop model. Rows are sorted by the size of the change."""
+    _check_open_loop(parameters, ms, average_ms)
+    interventions = check_open_interventions(parameters, _interventions(manipulations))
+    model = _open_model(parameters)
+    data = model.data
+    items = _drive_items(drive)
+    vector = _drive_vector(data, items)
+    names = list(measure) if measure else list(data.type_names)
+    for name in names:
+        data.members(name)  # a ValueError naming a type the circuit lacks
+    base = _window_activity(model, Interventions(), vector, ms, average_ms, seed)
+    manipulated = _window_activity(model, interventions, vector, ms, average_ms, seed)
+    applied = model._applied.items if model._applied is not None else []
+    columns = {}
+    for label, activity in (("baseline", base), ("manipulated", manipulated)):
+        columns[label] = _type_means(data, activity)
+        for side in ("left", "right"):
+            columns[f"{label}_{side}"] = _type_means(data, activity, side)
+    index = [data.type_names.index(n) for n in names]
+    rows = []
+    for name, t in zip(names, index):
+        members = data.type_members[name]
+        b, m = float(columns["baseline"][t]), float(columns["manipulated"][t])
+        row = {"cell_type": name, "neurons": int(len(members)), "left": int((data.side[members] == "left").sum()),
+               "right": int((data.side[members] == "right").sum()), "baseline": b, "manipulated": m, "change": m - b}
+        for side in ("left", "right"):
+            bs, ms_ = columns[f"baseline_{side}"][t], columns[f"manipulated_{side}"][t]
+            row[f"change_{side}"] = None if np.isnan(bs) else float(ms_ - bs)
+        row["driven"] = any(name == d[0] for d in items)
+        row["manipulated_type"] = any(name == i["cell_type"] for i in applied)
+        rows.append(row)
+    # By the size of the change; with no manipulation every change is 0, so by activity instead.
+    rows.sort(key=(lambda r: -abs(r["change"])) if applied else (lambda r: -r["baseline"]))
+    p = parameters
+    return {"circuit": data.key, "species": data.species, "body": data.body, "dynamics": p.dynamics, "ms": ms,
+            "average_ms": max(1, min(average_ms, ms)), "seed": seed,
+            "drive": [{"cell_type": n, "side": s, "value": v} for n, s, v in items], "interventions": applied,
+            "types_measured": len(rows), "rows": rows if limit is None else rows[:limit],
+            "counts": model.counts, "signs": describe_signs(data, p.other_transmitters),
+            "units": "firing rate (spikes/s) ÷ rate scale" if p.dynamics == "spiking" else "dimensionless rate",
+            "labels": _open_labels(data, p.dynamics),
+            "note": "change = mean activity with the manipulations − without them (same drive, same seed); rows sorted "
+                    "by |change| (by activity when nothing is manipulated). Driven and manipulated types are flagged: "
+                    "their change is set by the manipulation "
+                    "itself. Results describe this simulation, not the animal."}
+
+
+def check_open_interventions(parameters: ConnectomeParameters, interventions: Interventions) -> Interventions:
+    interventions.for_dynamics(parameters.dynamics)
+    data = load_circuit(parameters.circuit)
+    from digitalfly.api.models import check_interventions
+    return check_interventions(interventions, data)
+
+
+def _scan_one(task):
+    """(cell type, mean target activity per target, error) with one type manipulated, or none for the baseline."""
+    parameters, path, name, targets, items, ms, average_ms, seed, mode, side, value = task
+    try:
+        parameters = ConnectomeParameters.model_validate(parameters)
+        model = _open_model(parameters, Path(path))
+        data = model.data
+        interventions = Interventions() if name is None else \
+            Interventions(cell_types=[CellTypeIntervention(name=name, side=side, mode=mode, value=value)])
+        activity = _window_activity(model, interventions, _drive_vector(data, items), ms, average_ms, seed)
+        return name, [float(activity[data.type_members[t]].mean()) for t in targets], None
+    except Exception as exc:
+        return name, None, f"{type(exc).__name__}: {exc}"
+
+
+def open_loop_scan(parameters: ConnectomeParameters, target: list[str], drive=None, mode: str = "silence",
+                   value: float = 0., side: str = "both", cell_types: list[str] | None = None, workers: int = 1,
+                   ms: int = 500, average_ms: int = 100, seed: int = 0) -> dict:
+    """Manipulate each cell type in turn (silence, scale or activate, on one side or both) under the same drive, and
+    rank the types by how much the mean activity of the `target` types changes: the body-free ablation scan, for any
+    circuit. The target types themselves are not scanned. A type whose run fails gets a row with an `error`."""
+    if mode not in ("silence", "scale", "activate") or side not in ("both", "left", "right"):
+        raise ValueError("Choose mode silence, scale or activate and side both, left or right.")
+    if mode == "activate" and not value > 0:
+        raise ValueError("Activation needs a value above 0: Hz in spiking dynamics, a clamped rate in rate dynamics.")
+    if not target:
+        raise ValueError("Name at least one target cell type to measure.")
+    _check_open_loop(parameters, ms, average_ms)
+    check = CellTypeIntervention(name="probe", side=side, mode=mode, value=value)
+    Interventions.model_construct(cell_types=[check]).for_dynamics(parameters.dynamics)
+    model = _open_model(parameters)
+    data = model.data
+    items = _drive_items(drive)
+    _drive_vector(data, items)
+    for name in list(target) + list(cell_types or []):
+        data.members(name)
+    names = [n for n in (cell_types or data.type_names) if n not in target]
+    skipped = [n for n in names if side != "both" and not len(data.members(n, side))]
+    names = [n for n in names if n not in skipped]
+    tasks = [(parameters.model_dump(), str(data.path), name, list(target), items, ms, average_ms, seed, mode, side, value)
+             for name in [None] + names]
+    if workers > 1:
+        with thread_limit(workers), _pool(workers) as pool:
+            results = list(pool.map(_scan_one, tasks, chunksize=16))
+    else:
+        results = [_scan_one(task) for task in tasks]
+    _, base, error = results[0]
+    if error:
+        raise RuntimeError(f"The unmanipulated circuit could not run: {error}")
+    weights = np.array([len(data.type_members[t]) for t in target], dtype=np.float64)
+
+    def pooled(values):  # mean over every target neuron, so larger types weigh more
+        return float(np.dot(values, weights) / weights.sum())
+    rows = []
+    for name, values, error in results[1:]:
+        members = data.type_members[name]
+        row = {"cell_type": name, "neurons": int(len(members)), "left": int((data.side[members] == "left").sum()),
+               "right": int((data.side[members] == "right").sum()), "target_activity": None, "change": None,
+               "error": error}
+        if error is None:
+            row["target_activity"] = pooled(values)
+            row["change"] = row["target_activity"] - pooled(base)
+            row.update({f"change {t}": v - b for t, v, b in zip(target, values, base)} if len(target) > 1 else {})
+        row["driven"] = any(name == d[0] for d in items)
+        rows.append(row)
+    rows.sort(key=lambda r: (r["error"] is not None, -abs(r["change"] or 0)))
+    done = {"silence": "silenced", "scale": f"output scaled ×{value:g}",
+            "activate": f"activated at {value:g} Hz" if parameters.dynamics == "spiking" else f"clamped at rate {value:g}"}[mode]
+    return {"circuit": data.key, "species": data.species, "body": data.body, "dynamics": parameters.dynamics,
+            "target": list(target), "baseline_target_activity": pooled(base),
+            "baseline_by_target": dict(zip(target, base)), "drive": [{"cell_type": n, "side": s, "value": v} for n, s, v in items],
+            "mode": mode, "side": side, "value": None if mode == "silence" else value, "ms": ms,
+            "average_ms": max(1, min(average_ms, ms)), "seed": seed, "types_scanned": len(rows),
+            "errors": sum(r["error"] is not None for r in rows), "skipped": skipped, "rows": rows,
+            "counts": model.counts, "signs": describe_signs(data, parameters.other_transmitters),
+            "labels": _open_labels(data, parameters.dynamics),
+            "note": f"change = mean target activity with the type {done}{'' if side == 'both' else f' on the {side}'} − "
+                    "without it (same drive, same seed), pooled over every target neuron. Results describe this "
+                    "simulation, not the animal."}
 
 
 def wilson_interval(successes: int, n: int, level: float = .95) -> tuple[float, float] | None:
