@@ -508,10 +508,11 @@ class TrialLog:
 
 
 def hold(parameters: ConnectomeParameters, left: float, right: float, ms: int = 500,
-         interventions: Interventions | None = None, seed: int = 0, average_ms: int = 0) -> dict:
+         interventions: Interventions | None = None, seed: int = 0, average_ms: int = 0, path: Path | None = None) -> dict:
     """Open loop: clamp the two sensor values for `ms` milliseconds and report the circuit's output,
-    averaged over the last `average_ms` (useful for spiking dynamics)."""
-    model = ConnectomeCircuit(parameters)
+    averaged over the last `average_ms` (useful for spiking dynamics). `path` runs that circuit file instead of the
+    one `parameters.circuit` names (a null draw, digitalfly.nulls)."""
+    model = ConnectomeCircuit(parameters, path=path)
     model.reset(seed)
     sensors, interventions = SensorState(left=left, right=right), interventions or Interventions()
     turns, readouts = [], []
@@ -525,15 +526,15 @@ def hold(parameters: ConnectomeParameters, left: float, right: float, ms: int = 
 
 
 def bias_curve(parameters: ConnectomeParameters, levels=(.25, .5, .75, 1.), differences=(-.4, -.2, 0., .2, .4),
-               ms: int = 500, average_ms: int = 0, seed: int = 0) -> dict:
+               ms: int = 500, average_ms: int = 0, seed: int = 0, path: Path | None = None) -> dict:
     """Turn commands over a grid of sensor inputs, and the mirror test: a left-right symmetric circuit gives
-    turn(a, b) = −turn(b, a), so turn(x, x) = 0. Positive turns are rightward."""
+    turn(a, b) = −turn(b, a), so turn(x, x) = 0. Positive turns are rightward. `path` as for `hold`."""
     rows = []
     for level, difference in itertools.product(levels, differences):
         left, right = level - difference / 2, level + difference / 2
         if 0 <= left <= 1 and 0 <= right <= 1:
             rows.append({"level": level, "right_minus_left": difference,
-                         **hold(parameters, left, right, ms, seed=seed, average_ms=average_ms)})
+                         **hold(parameters, left, right, ms, seed=seed, average_ms=average_ms, path=path)})
     turn = {(r["level"], r["right_minus_left"]): r["turn"] for r in rows}
     mirror = [abs(turn[(lv, d)] + turn[(lv, -d)]) for lv, d in turn if d > 0 and (lv, -d) in turn]
     span = max(abs(t) for t in turn.values()) or 1.
