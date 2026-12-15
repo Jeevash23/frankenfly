@@ -417,7 +417,7 @@ def partners(graph: Graph, query: str, direction: str = "upstream", group: str =
         "groups": groups, "rows": rows, "running_circuit": running and running["circuit"],
         "rule": ((f"Every connection (relative weights, no threshold). Fraction: the row's weight ÷ all the weight "
                   if graph.relative else f"Connections of at least {threshold} synapses. Fraction: the row's synapses ÷ every synapse ")
-                 + f"{'onto' if direction == 'upstream' else 'from'} the query neurons. "
+                 + f"{'onto' if direction == 'upstream' else 'from'} the query {'nodes' if graph.relative else 'neurons'}. "
                  + graph.sign_text(other_transmitters)),
     }
 
@@ -535,6 +535,7 @@ def paths(graph: Graph, source: str, target: str, mode: str = "strongest", level
     return {
         "graph": graph.key, "source": src_labels, "target": dst_labels, "mode": mode, "level": level,
         "threshold": threshold, "max_hops": max_hops, "paths": rows, "connected": bool(rows),
+        **({"weights": graph.weight_info} if graph.relative else {}),
         "candidate_connections": int(reachable), "running_circuit": running and running["circuit"],
         "rule": ((f"Every connection (relative weights, no threshold). Step strength f: weight onto the next "
                   f"{'cell type' if level == 'cell_type' else 'neuron'} ÷ all its input weight; a path's strength "
@@ -658,6 +659,7 @@ def influence(graph: Graph, query: str, direction: str = "from", group: str = "c
     return {
         "graph": graph.key, "query": labels, "side": side, "direction": direction, "group": group,
         "threshold": threshold, "signed": signed, "query_neurons": int(len(neurons)),
+        **({"weights": graph.weight_info} if graph.relative else {}),
         "query_self": float(x[neurons].sum()), "rows": rows, "nonzero": counted,
         "neurons_reached": int((shown != 0).sum()), "running_circuit": running and running["circuit"],
         "model": {"lambda": op["lambda"], "scale_rule": op["rule"], "spectral_target": SPECTRAL_TARGET,

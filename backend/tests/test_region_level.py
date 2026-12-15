@@ -586,6 +586,14 @@ def test_the_app_runs_experiments_on_a_relative_circuit_and_refuses_what_counts_
     importer.build(region_recipe(work), out_dir=folders["local"])
     listed = {c["name"]: c for c in client.get("/api/connectome/circuits").json()["circuits"]}["toy-cortex"]
     assert listed["version"] == 4 and listed["weights"]["unit"] == "relative"
+    # The Explorer's graph list says which graphs have relative weights, and only those.
+    graphs = {g["key"]: g for g in client.get("/api/explore/graphs").json()["graphs"]}
+    assert graphs["toy-cortex"]["weights"]["unit"] == "relative" and "weights" not in graphs["mini-brain"]
+    for kind, query in (("partners", {"query": "M"}), ("paths", {"source": "V", "target": "F"}),
+                        ("influence", {"query": "V"})):
+        answer = client.get(f"/api/explore/{kind}", params={"graph": "toy-cortex", "threshold": 1, **query}).json()
+        assert answer["weights"]["unit"] == "relative", kind
+        assert "synapse" not in answer["rule"].lower(), kind
     body = {"circuit": "toy-cortex", "suggested": True, "drive": [{"cell_type": "V", "side": "left", "value": .5}],
             "manipulations": [{"name": "M", "mode": "silence"}], "measure": ["F", "M"], "ms": 400}
     job = follow(client, start(client, "/api/experiments/open-loop", body)["job"])

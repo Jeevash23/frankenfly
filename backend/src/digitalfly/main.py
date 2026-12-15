@@ -386,11 +386,12 @@ def create_app(config: RunConfig | None = None, render: bool = True):
         brain = {"key": explore.BRAIN, "title": "Whole brain (FlyWire v783)", "available": explore.brain_available(),
                  **({} if explore.brain_available() else {"reason": "Prepare the FlyWire archive first: "
                      "backend/.venv/bin/python scripts/build_circuit.py prepare"})}
-        # Imported circuits of other datasets (format 3) also say what they are, so the page credits them correctly.
+        # Imported circuits of other datasets (format 3) also say what they are, so the page credits them correctly;
+        # format 4 adds what its relative weights are, so the page never calls them synapses.
         return {"graphs": [brain, *({"key": c["name"], "title": c.get("title", c["name"]), "available": "error" not in c,
                                      "neurons": c.get("neurons"), "connections": c.get("connections"),
                                      "committed": c.get("committed"),
-                                     **{k: c[k] for k in ("species", "dataset", "release", "license", "body", "sign_rule")
+                                     **{k: c[k] for k in ("species", "dataset", "release", "license", "body", "sign_rule", "weights")
                                         if "species" in c and k in c}} for c in list_circuits())],
                 "running": config["connectome_parameters"]["circuit"] if config["neural_model"] == "connectome" else None,
                 "neuroglancer": {"host": explore.NEUROGLANCER, "sources": explore.NG_SOURCES}}
