@@ -35,7 +35,7 @@ sits on the presynaptic neuron here) stay as they were:
 Self-loops and repeated pairs. Permuting postsynaptic ends can create both. By default ("repair") they are removed by
 random swaps of postsynaptic ends between connections of the same group, which keep every count above; a group that
 cannot be repaired in 200 rounds keeps its measured wiring and the draw says so. multi_edges="keep" leaves them, as
-the owner's whole-brain nulls do; the model then sums a repeated pair's synapses.
+an earlier whole-brain null study did; the model then sums a repeated pair's synapses.
 
 Each draw is reproducible from (circuit SHA-256, family, the settings the family uses, seed), has a content hash of its
 wiring, and comes with a preservation report that checks what the family claims to keep against the measured wiring
@@ -245,7 +245,7 @@ def _groups(columns: list[np.ndarray], size: int) -> np.ndarray:
 
 
 def _permute_within(groups: np.ndarray, values: np.ndarray, rng: np.random.Generator) -> np.ndarray:
-    """Values permuted uniformly among positions with the same group (as the owner's whole-brain nulls do)."""
+    """Values permuted uniformly among positions with the same group (as an earlier whole-brain null study did)."""
     base = np.argsort(groups, kind="stable")
     shuffled = np.lexsort((rng.random(groups.size), groups))
     out = values.copy()

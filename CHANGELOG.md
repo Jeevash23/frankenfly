@@ -6,6 +6,11 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+### Added
+
+- Shuffled-wiring comparisons ([docs/NULLS.md](docs/NULLS.md)). `digitalfly.nulls` and `scripts/toolkit.py nulls` score a circuit against null versions of its wiring from sixteen seeded families (weight shuffle, degree, strength, side, super class, cell type, boundary and Erdős–Rényi, each with a sign-preserving variant). Every draw has a preservation report that checks what its family claims to keep against the measured wiring, flags anything claimed and not kept, and gives how far each neuron's in- and out-strength moved. Draws are written as labelled circuit files that every analysis can load, never under the measured circuit's name. The harness reports percentiles, effect sizes and empirical p-values, scores with fixed parameters or with each draw's global gain re-tuned to the measured operating point (engineered), keeps the wiring and weight-placement effects apart, takes score functions of your own, runs in parallel and resumes.
+- `toolkit.hold` and `toolkit.bias_curve` take an optional `path` to run a circuit file directly. Without it nothing changes.
+
 ## [0.7.0] - 2026-11-13
 
 Version-bump commit `2ec23c9`.
