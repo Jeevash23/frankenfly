@@ -11,6 +11,7 @@ export type RouteId =
   | 'reports'
   | 'jobs'
   | 'scorecard'
+  | 'nulls'
   | 'explorer'
   | 'animals'
   | 'build'
@@ -111,6 +112,16 @@ export const ROUTES: readonly RouteInfo[] = [
     description:
       'Published perturbation → behaviour results, scored for each model by fixed rules.',
     keywords: 'validation tests pass fail published',
+  },
+  {
+    id: 'nulls',
+    path: '/validate/shuffled-wiring',
+    group: 'Validate',
+    label: 'Shuffled wiring',
+    title: 'Shuffled wiring',
+    description:
+      'Ask whether a result needs this wiring, against shuffled copies that keep some of it.',
+    keywords: 'nulls null models shuffle rewire degree weights strength preservation',
   },
   {
     id: 'explorer',

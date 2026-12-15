@@ -14,6 +14,7 @@ import {AgentsPage} from './extend/AgentsPage';
 import {ReportsPage} from './lab/ReportsPage';
 import {OpenLoopPage} from './lab/OpenLoopPage';
 import {AnimalsPage} from './lab/AnimalsPage';
+import {NullsPage} from './lab/NullsPage';
 import {Overview, type QuickAction} from './overview/Overview';
 import {ConnectomeCircuitView} from './connectome/CircuitView';
 import {BuildPanel} from './connectome/BuildPanel';
@@ -561,6 +562,14 @@ export default function App() {
                   disabled={disabled}
                   autoScore={intent === 'score'}
                   autoScoreDone={clearIntent}
+                />
+              ) : page === 'nulls' ? (
+                <NullsPage
+                  jobs={jobs}
+                  jobsLoaded={jobsLoaded}
+                  refreshJobs={refreshJobs}
+                  cancelJob={(id) => void cancelJob(id)}
+                  focusCircuit={route.params.get('circuit')}
                 />
               ) : page === 'explorer' ? (
                 <ExplorePanel

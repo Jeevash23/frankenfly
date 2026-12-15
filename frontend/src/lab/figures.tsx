@@ -274,11 +274,13 @@ function NullStrip({
   stats,
   domain,
   label,
+  axis = false,
 }: {
   values: number[] | null;
   stats: ScoreStats;
   domain: [number, number];
   label: string;
+  axis?: boolean;
 }) {
   const [box, measured] = useWidth<HTMLDivElement>(420);
   const width = Math.max(160, measured);
@@ -343,6 +345,12 @@ function NullStrip({
           </g>
         )}
       </svg>
+      {axis && (
+        <span className="strip-ends" aria-hidden>
+          <span>{num(domain[0])}</span>
+          <span>{num(domain[1])}</span>
+        </span>
+      )}
     </div>
   );
 }
@@ -364,19 +372,21 @@ export function NullsFigure({
   const [mode, setMode] = useState(result.modes?.[0] ?? 'fixed');
   const groups = useMemo(() => familyRows(result, score, mode), [result, score, mode]);
   const draws = useMemo(() => (csv ? drawValues(csv, score) : null), [csv, score]);
-  const domain = useMemo(() => {
-    const all: number[] = [];
-    for (const g of groups)
-      for (const r of g.rows) {
-        const s = r.stats;
-        if (!s) continue;
-        if (s.real !== null) all.push(s.real);
-        const v = draws?.get(`${r.family} ${r.mode}`);
-        if (v?.length) all.push(...v);
-        else for (const k of ['min', 'max'] as const) if (s[k] !== null) all.push(s[k] as number);
-      }
-    return stripDomain(all);
-  }, [groups, draws]);
+  const [shared, setShared] = useState(true);
+  // Every value a row draws: the measured one and its draws (or the range its statistics give).
+  const rowValues = (r: {family: string; mode: string; stats: ScoreStats | null}) => {
+    const s = r.stats;
+    if (!s) return [];
+    const out: number[] = s.real !== null ? [s.real] : [];
+    const v = draws?.get(`${r.family} ${r.mode}`);
+    if (v?.length) out.push(...v);
+    else for (const k of ['min', 'max'] as const) if (s[k] !== null) out.push(s[k] as number);
+    return out;
+  };
+  const domain = useMemo(
+    () => stripDomain(groups.flatMap((g) => g.rows.flatMap(rowValues))),
+    [groups, draws],
+  );
   const real = result.comparison.real.scores?.[score];
   if (!names.length)
     return <p className="lab-empty-line">This comparison has no scores to draw.</p>;
@@ -402,6 +412,10 @@ export function NullsFigure({
             ))}
           </div>
         )}
+        <label className="check-row nulls-shared">
+          <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} />
+          <span>One axis for every kind</span>
+        </label>
         <p className="nulls-real">
           <span className="lab-kicker">Measured wiring</span>
           <strong>{num(real ?? null)}</strong>
@@ -440,7 +454,8 @@ export function NullsFigure({
                       <NullStrip
                         values={values}
                         stats={s}
-                        domain={domain}
+                        domain={shared ? domain : stripDomain(rowValues(r))}
+                        axis={!shared}
                         label={`${familyName(r.family)}: measured ${num(s.real)}, draws ${num(s.quantiles?.['0.025'])} to ${num(s.quantiles?.['0.975'])}`}
                       />
                     ) : (
@@ -474,7 +489,7 @@ export function NullsFigure({
           </section>
         ))}
       </div>
-      <div className="null-axis" aria-hidden>
+      <div className="null-axis" aria-hidden hidden={!shared}>
         <span className="null-axis-scale">
           <span>{num(domain[0])}</span>
           <span>{scoreTitle(score)}</span>

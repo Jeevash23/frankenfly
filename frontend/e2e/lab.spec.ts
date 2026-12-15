@@ -70,3 +70,27 @@ test('Other animals lists the larva recipe with its licence, its files and one w
       .first(),
   ).toBeVisible();
 });
+
+test('a small shuffled-wiring run keeps the wiring and weight-placement effects apart', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  await openApp(page, '#/validate/shuffled-wiring?circuit=fafb783-dna02');
+  const form = page.getByRole('form', {name: 'Shuffled-wiring comparison'});
+  await expect(form.getByRole('combobox').first()).toHaveValue('fafb783-dna02');
+  await form.getByRole('checkbox', {name: /^Strength/}).uncheck();
+  await form.getByLabel('Draws of each').fill('2');
+  await expect(form.getByText('4 wirings to score, plus the measured one.')).toBeVisible();
+  await form.getByRole('button', {name: 'Run the comparison'}).click();
+  const answer = page.getByRole('region', {name: 'The answer'});
+  await expect(answer.getByRole('heading', {name: 'Where the measured wiring sits'})).toBeVisible({
+    timeout: 120_000,
+  });
+  const wiring = answer.getByRole('region', {name: 'The wiring effect'});
+  const placement = answer.getByRole('region', {name: 'The weight-placement effect'});
+  await expect(wiring.getByText('Degree', {exact: true})).toBeVisible();
+  await expect(placement.getByText('Weights', {exact: true})).toBeVisible();
+  await expect(wiring.getByText('Weights', {exact: true})).toHaveCount(0);
+  await expect(answer.getByText('Every draw kept its claims').first()).toBeVisible();
+  await expect(answer.locator('.strip-measured').first()).toBeVisible();
+});

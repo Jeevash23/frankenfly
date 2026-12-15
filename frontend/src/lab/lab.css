@@ -1287,3 +1287,90 @@
   color: var(--ink-green);
   white-space: pre-wrap;
 }
+
+/* ---- Shuffled wiring: the kinds of shuffle as a checked list ---------------------------------- */
+.family-list {
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.family-list li {
+  border-bottom: 1px solid var(--line-soft);
+}
+.check-row.family {
+  align-items: flex-start;
+  margin: 0;
+  padding: 7px 0;
+}
+.check-row.family input,
+.check-group .check-row input {
+  margin-top: 3px;
+}
+.check-row.family > span,
+.check-group .check-row > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  line-height: 1.45;
+}
+.check-row.family strong {
+  font-weight: 600;
+}
+.check-row.family small {
+  flex-basis: 100%;
+  font-size: var(--text-min);
+  color: var(--ink-muted);
+}
+.check-row.family small.family-effect {
+  flex-basis: auto;
+  font-family: var(--mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-label);
+}
+.check-row.family small.family-effect:empty {
+  display: none;
+}
+.check-group {
+  margin: 4px 0 0;
+}
+.check-group .check-row {
+  align-items: flex-start;
+  margin: 8px 0 0;
+}
+.lab-hint.wirings {
+  margin: 12px 0 0;
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  color: var(--ink-strong);
+}
+.lab-hint.wirings.over {
+  color: var(--ink-error);
+}
+.open-score {
+  margin: 10px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px dashed var(--line-strong);
+}
+.open-score > .lab-field-label {
+  margin: 12px 0 6px;
+}
+.open-score > .lab-field-label:first-child {
+  margin-top: 0;
+}
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--ink-strong);
+}
+.nulls-shared {
+  margin: 0 0 8px;
+}
+.strip-ends {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 10px;
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  color: var(--ink-label);
+}
