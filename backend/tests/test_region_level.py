@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import numpy as np
 import pytest
+from scipy import sparse
 from digitalfly import explore, nulls, toolkit
 from digitalfly.api.models import ConnectomeParameters
 from digitalfly.data import experiments, importer
@@ -427,6 +428,138 @@ def test_the_comparison_splits_wiring_and_weight_placement_with_the_binned_label
     comparison = nulls.compare(nulls.run(rate(), ["weights", "degree", "strength"], draws=2, scores=(spec,)))
     parts = comparison["wiring_vs_weight_placement"]["fixed"]["open_loop.activity.F"]
     assert set(parts) == {"weight_placement", "wiring", "wiring_keeping_in_degree_per_weight_bin"}
+
+
+def _whole_then_fractions(tmp_path, local, later):
+    """A directed 60-node format-4 circuit whose first 1,500 weights are whole numbers 1 to 49. Later ones are "half"
+    (each gets 0.5 more) or "small" (0.25, below 1)."""
+    n, rng = 60, np.random.default_rng(0)
+    matrix = np.zeros((n, n))
+    a, b = np.nonzero(~np.eye(n, dtype=bool))
+    matrix[a, b] = rng.integers(1, 50, a.size).astype(float)
+    matrix[a[1500:], b[1500:]] = matrix[a[1500:], b[1500:]] + .5 if later == "half" else .25
+    regions = "name,hemi,lobe\n" + "".join(f"R{k // 2},{'lh' if k % 2 == 0 else 'rh'},x\n" for k in range(n))
+    recipe = region_recipe(tmp_path, matrix, regions, weights={"unit": "relative", "quantity": "q", "direction": "directed"})
+    importer.build(recipe, out_dir=local)
+    return connectome.load_circuit("toy-cortex")
+
+
+@pytest.mark.parametrize("later", ["half", "small"])
+def test_a_saved_null_draw_keeps_every_relative_weight_exactly(tmp_path, local, later):
+    """Review: the number type of a draw file was chosen from its first 1,000 weights, so later halves were truncated
+    (and weights below 1 became 0). It now follows the weight kind and every weight."""
+    data = _whole_then_fractions(tmp_path, local, later)
+    assert data.synapses[:1000].tolist() == np.round(data.synapses[:1000]).tolist()  # whole at first
+    d = nulls.draw(data, "weights", 0, rate())
+    loaded = CircuitData(nulls.write_draw(data, d, tmp_path / "draws"))
+    assert loaded.synapses.tolist() == d.synapses.tolist()
+    spec = nulls.open_loop_score(["R5"], [("R0", "both", .5)])
+    row = nulls.run(rate(), ["weights"], draws=1, scores=(spec,))[1]
+    good = tmp_path / "good"
+    exact = nulls.write_draw(data, nulls.draw(data, "weights", 0, rate()), good)
+    assert row["score.open_loop.activity.R5"] == nulls.open_loop_scores(rate(), exact, spec)["open_loop.activity.R5"]
+
+
+# Draw files of the committed fly circuit, written by main's code at 865ad2e: they must not change by one byte.
+FLY_DRAWS = {"weights": "3df5c5eb64b11465", "strength": "789ec1dbacc98f49", "degree": "e391452eb5f11ff7"}
+
+
+def test_draw_files_of_synapse_count_circuits_are_byte_identical_to_mains(tmp_path):
+    data = connectome.load_circuit("fafb783-dna02")
+    for family, expected in FLY_DRAWS.items():
+        path = nulls.write_draw(data, nulls.draw(data, family, 3, ConnectomeParameters(circuit=data.key)), tmp_path)
+        assert hashlib.sha256(path.read_bytes()).hexdigest()[:16] == expected, family
+
+
+def _graph(n, pre, post, weight):
+    from types import SimpleNamespace
+    return SimpleNamespace(ids=list(range(n)), pre=np.asarray(pre), post=np.asarray(post),
+                           synapses=np.asarray(weight, dtype=np.float64))
+
+
+def test_a_large_graph_without_a_cycle_is_recognised_at_any_size():
+    """Review: above 2,000 nodes ARPACK returned noise for a nilpotent matrix (a 2,100-node chain gave 0.387)."""
+    rng = np.random.default_rng(1)
+    n = 2100
+    chain = _graph(n, np.arange(n - 1), np.arange(1, n), rng.random(n - 1) + .1)
+    scale = connectome.relative_scale(chain, np.ones(n - 1, dtype=bool))
+    assert scale["rule"] == "largest in-strength" and scale["value"] == chain.synapses.max()
+    n = 2500
+    a, b = rng.integers(0, n, 20_000), rng.integers(0, n, 20_000)
+    keep = a < b  # edges go from lower to higher index: no cycle
+    dag = _graph(n, a[keep], b[keep], rng.random(int(keep.sum())) + .01)
+    assert connectome.relative_scale(dag, np.ones(int(keep.sum()), dtype=bool))["rule"] == "largest in-strength"
+    assert connectome.perron_root(sparse.csr_matrix((dag.synapses, (dag.post, dag.pre)), shape=(n, n)))["value"] == 0
+
+
+def test_the_spectral_radius_of_a_large_graph_is_exact_or_says_how_far_it_may_be():
+    rng = np.random.default_rng(2)
+    n = 2100
+    weights = rng.random(n) + .5
+    ring = sparse.csr_matrix((weights, (np.r_[1:n, 0], np.arange(n))), shape=(n, n))  # a directed cycle
+    root = connectome.perron_root(ring)
+    true = float(np.exp(np.log(weights).mean()))  # a cycle's spectral radius is the geometric mean of its weights
+    assert root["cycles"] and abs(root["value"] - true) <= max(root["relative_bound"], 1e-12) * true
+    if root["relative_bound"] > connectome.PERRON["tolerance"]:
+        assert "did not converge" in root["method"]
+    a, b = rng.integers(0, n, 40_000), rng.integers(0, n, 40_000)
+    dense = sparse.csr_matrix((rng.random(a.size), (a, b)), shape=(n, n))
+    root = connectome.perron_root(dense)
+    assert root["method"].startswith("power iteration with") and root["relative_bound"] <= connectome.PERRON["tolerance"]
+    assert root["value"] == pytest.approx(float(np.abs(np.linalg.eigvals(dense.toarray())).max()), rel=1e-11)
+
+
+THREADS = """import json, sys
+sys.path.insert(0, {src!r})
+import numpy as np
+from types import SimpleNamespace
+from digitalfly.neural import connectome
+rng = np.random.default_rng(3)
+n = 448
+upper = np.triu(rng.random((n, n)) < .05, 1) * rng.lognormal(-6, 2, (n, n))
+matrix = upper + upper.T
+pre, post = np.nonzero(matrix)
+graph = SimpleNamespace(ids=list(range(n)), pre=pre, post=post, synapses=matrix[pre, post])
+print(json.dumps([repr(connectome.relative_scale(graph, np.ones(pre.size, dtype=bool))["value"]),
+                  repr(float(np.abs(np.linalg.eigvals(matrix)).max()))]))
+"""
+
+
+def test_the_spectral_radius_does_not_depend_on_the_number_of_threads(tmp_path):
+    """Review: dense eigenvalues moved in the last bits between 1 and 4 BLAS threads at 219 regions and more, and null
+    workers get cpu_count // workers threads. The scale now uses serial sparse arithmetic only."""
+    import os
+    import subprocess
+    import sys
+    script = tmp_path / "threads.py"
+    script.write_text(THREADS.format(src=str(ROOT / "backend/src")))
+    found = []
+    for threads in ("1", "4"):
+        env = {**os.environ, **{v: threads for v in toolkit.THREAD_VARIABLES}}
+        done = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, env=env, timeout=300)
+        assert done.returncode == 0, done.stderr
+        found.append(json.loads(done.stdout))
+    assert found[0][0] == found[1][0]  # the scale, to the last bit
+    assert float(found[0][0]) == pytest.approx(float(found[0][1]), rel=1e-11)  # and the same number as LAPACK's
+
+
+def test_null_comparisons_record_the_scale_of_every_wiring(cortex):
+    spec = nulls.open_loop_score(["F"], [("V", "both", .5)])
+    rows = nulls.run(rate(), ["degree"], draws=2, scores=(spec,))
+    assert rows[0]["family"] == "real" and rows[0]["weight_scale_rule"] == "spectral radius"
+    assert all(r["weight_scale"] > 0 for r in rows)
+    assert rows[0]["weight_scale"] == ConnectomeCircuit(rate(), open_loop=True).weight_scale["value"]
+
+
+def test_weights_too_large_to_sum_are_refused_with_a_sentence(tmp_path, local, cortex):
+    with pytest.raises(importer.RecipeError, match="Divide every weight by one constant"):
+        importer.build(region_recipe(tmp_path, MATRIX * 1e308), out_dir=local, name="huge")
+    _, summary = cortex
+    payload = json.loads(Path(summary["path"]).read_text())
+    payload["edges"]["synapses"] = [1e308] * len(payload["edges"]["synapses"])
+    (tmp_path / "huge.json").write_text(json.dumps(payload))
+    with pytest.raises(ValueError, match="cannot be computed"):
+        CircuitData(tmp_path / "huge.json")
 
 
 # ------------------------------------------------------------------------------------------------- the app API
