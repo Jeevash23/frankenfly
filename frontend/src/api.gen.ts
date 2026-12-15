@@ -772,14 +772,7 @@ export interface JobAccepted {
 export interface JobInfo {
   id: string;
   kind:
-    | 'build'
-    | 'replay'
-    | 'scorecard'
-    | 'open-loop'
-    | 'open-loop-scan'
-    | 'nulls'
-    | 'import'
-    | 'fit';
+    'build' | 'replay' | 'scorecard' | 'open-loop' | 'open-loop-scan' | 'nulls' | 'import' | 'fit';
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
   label: string;
   target: string | null;

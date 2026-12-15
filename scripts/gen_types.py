@@ -183,6 +183,8 @@ class Generator:
         options = top_level(value, " | ")
         if len(line) <= WIDTH:
             return [line]
+        if len(options) > 1 and len(f"{indent}  {value}{end}") <= WIDTH:  # Prettier: the union on the next line
+            return [f"{indent}{head}", f"{indent}  {value}{end}"]
         if len(options) > 1:
             return [f"{indent}{head}"] + [f"{indent}  | {option}" for option in options[:-1]] + \
                 [f"{indent}  | {options[-1]}{end}"]
