@@ -1,0 +1,55 @@
+{
+  "format": "digitalfly-connectome-recipe",
+  "version": 1,
+  "name": "larva-winding2023",
+  "title": "Drosophila larva brain (Winding et al. 2023)",
+  "species": "Drosophila melanogaster (first-instar larva)",
+  "specimen": "One first-instar (L1) larva: the brain neurons reconstructed from the L1 CNS EM volume (Winding et al. 2023)",
+  "dataset": "Larval Drosophila brain connectome (Winding et al. 2023)",
+  "release": "Science 379 eadd9330, Supplementary Data S1 (all-all matrix) and S2 (pairs and cell types)",
+  "coverage": "Every brain neuron in the published all-all connectivity matrix (2,952) and every neuron of the pairs table; all connections with at least one synapse, summed over the four compartment types (axo-dendritic, axo-axonic, dendro-dendritic, dendro-axonic)",
+  "license": "CC BY 4.0",
+  "attribution": "Winding M., Pedigo B.D., Barnes C.L. et al. for the larval brain connectome and its annotations, as deposited with the Europe PMC author manuscript",
+  "citations": [
+    "Winding M., Pedigo B.D., Barnes C.L., Patsolic H.G., Park Y., Kazimiers T., Fushiki A., Andrade I.V., Khandelwal A., Valdes-Aleman J., Li F., Randel N., Barsotti E., Correia A., Fetter R.D., Hartenstein V., Priebe C.E., Vogelstein J.T., Cardona A., Zlatic M. (2023) The connectome of an insect brain. Science 379:eadd9330. doi:10.1126/science.add9330"
+  ],
+  "sources": ["winding2023-supplement"],
+  "neurons": {
+    "file": "winding2023/Supplementary_Data_S2.csv",
+    "layout": "pairs",
+    "left_id": "left_id",
+    "right_id": "right_id",
+    "missing": ["no pair"],
+    "cell_type": ["celltype", "additional_annotations"],
+    "cell_type_skip": ["no official annotation"],
+    "cell_type_split": ";",
+    "cell_type_max_parts": 5,
+    "super_class": "celltype",
+    "cell_class": "level_7_cluster",
+    "cell_class_prefix": "cluster "
+  },
+  "edges": {
+    "file": "winding2023/Supplementary_Data_S1.zip",
+    "member": "Supplementary-Data-S1/all-all_connectivity_matrix.csv",
+    "layout": "matrix"
+  },
+  "unlisted_neurons": "keep",
+  "missing_cell_type": "unannotated",
+  "missing_side": "unknown",
+  "duplicates": "sum",
+  "self_loops": "keep",
+  "signs": {
+    "basis": "none",
+    "text": "Winding et al. 2023 give no transmitter or sign for these neurons, so the file assumes none. Every connection is \"other\": excluded unless other_transmitters is excitatory, which treats them all as excitatory (an assumption, not data)."
+  },
+  "defaults": {
+    "body": "none",
+    "input": {"super_class": "sensory"},
+    "suggested_parameters": {"other_transmitters": "excitatory"}
+  },
+  "notes": [
+    "Neurons in the matrix but not in Data S2 are kept with cell type \"unannotated\" and side \"unknown\".",
+    "Cell type joins the S2 cell type and the parts of its extra annotation (split at ';', repeats and \"no official annotation\" left out), keeping the first five parts so every name fits the 120-character limit; the import report counts the types this merges.",
+    "No electrical synapses, neuromodulation or transmitter identities; the ventral nerve cord is not included."
+  ]
+}

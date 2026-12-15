@@ -44,6 +44,12 @@ type GraphInfo = {
   available: boolean;
   reason?: string;
   neurons?: number;
+  // Imported circuits of other datasets (format 3).
+  species?: string;
+  dataset?: string;
+  release?: string;
+  license?: string;
+  sign_rule?: string;
 };
 type Result = {kind: Query; data: any; seconds: number};
 type Link = {url: string; neurons: number; truncated: boolean; label: string};
@@ -569,8 +575,19 @@ export function ExplorePanel({
             : kind === 'paths'
               ? 'Strongest: the path whose steps carry the largest product of input fractions. Fewest steps: the shortest path, ties broken by strength. Further rows are the best path through each other connection.'
               : 'A linear steady state after the BANC influence calculator: signed synapse counts, rescaled so the largest real eigenvalue is 0.99, with constant input to the stimulated neurons. An approximation of polysynaptic reach, not a simulation.'}{' '}
-          Signs are assumed from predicted transmitters. FlyWire v783 data, CC BY-NC 4.0: credit the
-          FlyWire Consortium.
+          {graph?.dataset ? (
+            <>
+              Signs follow the circuit file&apos;s own rule
+              {graph.sign_rule === 'none' ? ' (the source gives none)' : ''}; each result states it.{' '}
+              {graph.dataset} ({graph.species}), {graph.license}: cite its source. No Neuroglancer
+              links.
+            </>
+          ) : (
+            <>
+              Signs are assumed from predicted transmitters. FlyWire v783 data, CC BY-NC 4.0: credit
+              the FlyWire Consortium.
+            </>
+          )}
         </p>
       </section>
 

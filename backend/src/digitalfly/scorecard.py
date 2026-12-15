@@ -467,8 +467,10 @@ def run(target: Target, engine: str = "toy", seeds=None, duration_s: float | Non
         chosen += plugin_tests(None if list(plugins) == ["all"] else list(plugins))
     data = None
     if target.model == "connectome":
-        from digitalfly.neural.connectome import load_circuit
-        data = target.parameters().check_against_circuit(load_circuit(target.parameters().circuit))
+        from digitalfly.neural.connectome import load_circuit, require_body
+        data = load_circuit(target.parameters().circuit)
+        require_body(data, "the fly scorecard, whose tests score the fly body's behaviour")
+        data = target.parameters().check_against_circuit(data)
     readout = _readout(target, data)
     plans = {t["id"]: plan(t, target, data) for t in chosen}
     conditions = {}  # label → (stimulus, interventions); tests that share a condition share its trials

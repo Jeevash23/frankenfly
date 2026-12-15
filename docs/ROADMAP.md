@@ -73,7 +73,16 @@ Alongside: a **UI refresh**. That means a home dashboard (recent runs, scorecard
 - **K. Interchange.** SONATA and NeuroML export of circuits, so they run in NEST, BMTK or NetPyNE and can be listed on Open Source Brain.
 - **L. Release.** A docs site with tutorials, a software paper (JOSS-style), and a stable plugin and file-format API.
 
-Later, once the fly core is solid: a flight body (flybody), larval or worm connectomes, and shared run links for collaborators.
+Later, once the fly core is solid: a flight body (flybody) and shared run links for collaborators.
+
+### Beyond the adult fly (started December 2026)
+
+The hub now reaches past the adult fly. Circuit format 3 and the generic importer load any wiring table of neurons and synapse counts as a brain, with its own species, licence and sign rule ([CONNECTOMES.md](CONNECTOMES.md)). Brains without a body run in open-loop experiments and the explorer. The first is the *Drosophila* larva (Winding et al. 2023). Next steps, each its own decision:
+
+- A second animal through a recipe alone, such as *C. elegans* (Cook et al. 2019 or Witvliet et al. 2021), to show that the importer needs no code per animal.
+- Sign data for the larva from published transmitter studies, as a separate, cited sign table rather than an assumption.
+- Weights other than synapse counts (region-level connectomes), which need their own dynamics.
+- A body for another animal, which is a project of its own.
 
 ## Steps only the owner can take
 

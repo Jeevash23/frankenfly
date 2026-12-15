@@ -13,6 +13,7 @@ import {
   VIEW,
 } from '../src/connectome/layout.ts';
 import {
+  bodiless,
   buildProblem,
   defaultBuild,
   parseTypes,
@@ -106,6 +107,16 @@ test('circuits built with balanced sides are recognised from the circuit list', 
   assert.equal(sideBalanced({name: 'b', build: {balance_sides: false}}), false);
   assert.equal(sideBalanced({name: 'c'}), false); // servers before v0.6
   assert.equal(sideBalanced(undefined), false);
+});
+
+test('imported circuits without a body are recognised from the circuit list', () => {
+  assert.equal(
+    bodiless({name: 'larva', body: 'none', species: 'Drosophila melanogaster (larva)'}),
+    true,
+  );
+  assert.equal(bodiless({name: 'fly', body: 'fly'}), false);
+  assert.equal(bodiless({name: 'fafb783-dna02'}), false); // formats 1 and 2 list no body: the fly's
+  assert.equal(bodiless(undefined), false);
 });
 
 test('seed suggestions rank prefix matches first and population lists split on semicolons', () => {

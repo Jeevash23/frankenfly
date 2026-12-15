@@ -233,12 +233,13 @@ class ConnectomeParameters(StrictModel):
         if self.backend == "torch":
             from digitalfly.neural.gpu import device
             device()  # a ValueError saying why the GPU backend is unavailable
-        from digitalfly.neural.connectome import INPUT_SUPER_CLASS, bridge_path, load_bridge, load_circuit
+        from digitalfly.neural.connectome import bridge_path, default_input, load_bridge, load_circuit, require_body
         if data is None:
             try:
                 data = load_circuit(self.circuit)
             except (OSError, ValueError) as exc:
                 raise ValueError(f"The {self.circuit} circuit is unavailable: {exc}") from exc
+        require_body(data, "a closed-loop run, the Workbench, the scorecard or a turn command")
         readout = self.readout_types or data.defaults["readout_types"]
         if not readout:
             raise ValueError(f"Choose readout cell types: the {self.circuit} circuit has no default steering readout.")
@@ -255,12 +256,15 @@ class ConnectomeParameters(StrictModel):
             if not {"left", "right"} <= set(data.side[inputs]):
                 raise ValueError("The input cell types need neurons on both sides.")
         else:
-            inputs = np.flatnonzero(data.super_class == INPUT_SUPER_CLASS)
+            mask, described = default_input(data)
+            inputs = np.flatnonzero(mask)
             for side in ("left", "right"):
                 if not (data.side[inputs] == side).any():
                     raise ValueError(f"The {data.key} circuit has no visual projection neurons on the {side} side, so "
                                      "its default visual input cannot steer. Choose input cell types with neurons on "
-                                     "both sides.")
+                                     "both sides." if data.version < 3 else
+                                     f"The {data.key} circuit's default input ({described}) has no neurons on the "
+                                     f"{side} side. Choose input cell types with neurons on both sides.")
         if flyvis:
             if not bridge_path(data).is_file():
                 raise ValueError(f"The {data.key} circuit has no FlyVis bridge. Build it with "

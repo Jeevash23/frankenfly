@@ -1,0 +1,37 @@
+[
+  {
+    "name": "winding2023-supplement",
+    "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC7614541/supplementaryFiles",
+    "folder": "winding2023",
+    "release": "Winding et al. 2023, Science 379 eadd9330: Supplementary Data S1 and S2 of the author manuscript (Europe PMC PMC7614541, EMS175448)",
+    "provider": "Europe PMC supplementary-files service (the author manuscript deposited by the funders)",
+    "documentation": "https://europepmc.org/article/PMC/PMC7614541",
+    "license": "CC BY 4.0 (the Europe PMC author manuscript and its supplementary files)",
+    "content": "Data S1: adjacency matrices of the larval brain (all connections and the aa, ad, da and dd compartment types), with neuron skeleton IDs as row and column labels. Data S2: left/right homologous pairs of brain neurons with cell type, extra annotations and level-7 cluster",
+    "download": "a zip bundle of every supplementary file, figures and the supplementary PDF included, built by the server on each request",
+    "bytes": null,
+    "bundle_bytes_observed": 10942755,
+    "hash_scope": "The bundle is rebuilt on every request (its file dates change), so it has no fixed hash. The two members below are checked against their own size and SHA-256 and kept; the bundle is deleted.",
+    "members": [
+      {
+        "member": "EMS175448-supplement-Supplementary_Data_S1.zip",
+        "save_as": "Supplementary_Data_S1.zip",
+        "bytes": 1054841,
+        "sha256": "258d79eb8e0891b6c42ee67e33b8efcf6505c641cdac7f1f7bc33f985857a695",
+        "contains": {
+          "Supplementary-Data-S1/all-all_connectivity_matrix.csv": {
+            "bytes": 34914576,
+            "sha256": "94d51a821217048acf711f4feb71693a8487f2547540c6f2f25896c60e2348e3"
+          }
+        }
+      },
+      {
+        "member": "EMS175448-supplement-Supplementary_Data_S2.csv",
+        "save_as": "Supplementary_Data_S2.csv",
+        "bytes": 65148,
+        "sha256": "477250fc559684f0e898a12016f41221bfa320012e378ab7ae8c5125c7776f7e"
+      }
+    ],
+    "retrieved_utc": "2026-12-15"
+  }
+]

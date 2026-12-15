@@ -6,6 +6,21 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+The brain layer opens to other animals ([docs/CONNECTOMES.md](docs/CONNECTOMES.md)).
+
+### Added
+
+- **Circuit format 3.** A circuit file can now name its species and carry its own sign rule, a sign per transmitter or sign class with where the rule comes from (assumed from transmitters, given by the source, or unknown). It may also declare no body. Provenance needs the dataset, release, specimen, licence, coverage, citations and hashed sources. The explorer, model descriptions, exports and the methods draft follow the file's rule and dataset.
+- **A generic importer.** `scripts/import_connectome.py` (logic in `digitalfly.data.importer`) turns a neuron table and an edge list or matrix into a format-3 circuit in `data/circuits/local/`, from a recipe file or from flags. It checks unique IDs, edges to listed neurons, whole positive synapse counts, repeated edges (summed), self-loops (reported), missing types and sides (filled only as the recipe says) and name lengths, and it requires a licence and a citation. `fetch` downloads a recipe's sources with size and SHA-256 checks.
+- **The *Drosophila* larva.** The recipe `larva-winding2023` imports the brain connectome of Winding et al. 2023 (2,956 neurons, 110,677 connections, CC BY 4.0) from the authors' supplementary data on Europe PMC. The data has no transmitters, so the circuit's sign rule says so and runs need `other_transmitters=excitatory` as an explicit assumption.
+- **Open-loop experiments without a body.** `toolkit.open_loop` and `toolkit.open_loop_scan`, and the `open-loop` and `open-loop-scan` toolkit commands, drive chosen cell types, silence, scale or activate others and report the measured types' mean activity against the unmanipulated run, or rank every type by its effect on target types. They work on every circuit.
+
+### Changed
+
+- Circuits without a body are refused with a sentence naming the circuit wherever a turn command or the fly body is needed (closed-loop runs and the Workbench, hold, bias and ablation analyses, robustness and readout tables, the scorecard). Neuroglancer links say why they are refused for data that is not FlyWire v783. The app lists such circuits with their animal and does not offer them to the Workbench.
+
+**Replay compatibility.** Format 1 and 2 circuits load and compute exactly as before, and their circuit-list entries, descriptions and exports are unchanged. Every new behaviour needs a format-3 file or a new function. No default changed.
+
 ## [0.7.0] - 2026-11-13
 
 Version-bump commit `2ec23c9`.

@@ -24,6 +24,10 @@ export const BALANCE_NOTE =
 export const sideBalanced = (info: {build?: {balance_sides?: boolean}} | undefined) =>
   info?.build?.balance_sides === true;
 
+// An imported circuit without a body has no steering readout: it runs only open loop (scripts/toolkit.py
+// open-loop) and in the explorer, never in the Workbench.
+export const bodiless = (info: {body?: string} | undefined) => info?.body === 'none';
+
 // Plain-language problems with a build request, or null when it can be sent.
 export function buildProblem(
   request: BuildRequest,

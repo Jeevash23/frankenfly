@@ -5,7 +5,7 @@ import {fmt} from '../format';
 import {throttled} from '../draft';
 import {useEffect, useRef, useState} from 'react';
 import {useCircuitList} from '../connectome/useCircuit';
-import {sideBalanced} from '../connectome/build';
+import {bodiless, sideBalanced} from '../connectome/build';
 
 type FlyVisStatus = {
   available: boolean;
@@ -92,8 +92,9 @@ function CircuitSelect({
             onChange={(e) => choose(e.target.value, current.dynamics)}
           >
             {listed.map((c) => (
-              <option key={c.name} value={c.name}>
+              <option key={c.name} value={c.name} disabled={bodiless(c)}>
                 {c.name}
+                {bodiless(c) ? ` · ${c.species ?? 'another animal'}, no body: open loop only` : ''}
                 {c.neurons ? ` · ${c.neurons.toLocaleString()} neurons` : ''}
                 {c.committed === false ? ' · local' : ''}
                 {sideBalanced(c) ? ' · left/right balanced' : ''}
