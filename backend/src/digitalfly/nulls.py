@@ -1,0 +1,847 @@
+"""Shuffled-wiring comparisons: score a circuit against many null (rewired) versions of itself.
+
+    from digitalfly import nulls
+    from digitalfly.api.models import ConnectomeParameters
+    from digitalfly.neural.connectome import load_circuit
+    p = ConnectomeParameters(circuit="fafb783-steering")
+    data = load_circuit(p.circuit)
+    d = nulls.draw(data, "cell-type", seed=3, parameters=p)
+    nulls.preservation(data, d, p)["violations"]          # [] when the draw kept all it claims to keep
+    path = nulls.write_draw(data, d, folder)               # a digitalfly-circuit file any analysis can load
+    rows = nulls.run(p, ["degree", "cell-type"], draws=100, workers=2)
+    nulls.compare(rows)
+
+Every family keeps the neurons and their labels (cell type, side, super class, transmitter) and the number of
+connections, and changes only which neurons connect and with how many synapses. Families that move connections keep
+each connection's presynaptic neuron and synapse count and permute postsynaptic ends among the connections of a group
+(stub permutation), so out-degree, in-degree within the group, out-strength and the sign of every connection (which
+sits on the presynaptic neuron here) stay as they were:
+
+  weights        topology fixed; synapse counts permuted across all connections
+  degree         one group: every connection
+  side           groups by (presynaptic side, postsynaptic side)
+  super-class    groups by (presynaptic super class, postsynaptic super class)
+  cell-type      groups by (presynaptic cell type, postsynaptic cell type)
+  boundary       connections out of the sensor-input population and onto the readout population fixed; the interior
+                 connections form one group (an interior shuffle, after Park 2026)
+  erdos-renyi    the same neurons and number of connections, pairs drawn uniformly (no self-loops or repeats) and the
+                 synapse counts permuted onto them
+  <family>-sign  the same, with groups also split by the presynaptic neuron's sign class under the model's sign rule:
+                 every neuron keeps how many excitatory, inhibitory and sign-excluded inputs it has (weights-sign
+                 permutes synapse counts within a sign class; erdos-renyi-sign draws each class's connections from that
+                 class's neurons)
+
+Self-loops and repeated pairs. Permuting postsynaptic ends can create both. By default ("repair") they are removed by
+random swaps of postsynaptic ends between connections of the same group, which keep every count above; a group that
+cannot be repaired in 200 rounds keeps its measured wiring and the draw says so. multi_edges="keep" leaves them, as
+the owner's whole-brain nulls do; the model then sums a repeated pair's synapses.
+
+Each draw is reproducible from (circuit SHA-256, family, the settings the family uses, seed), has a content hash of its
+wiring, and comes with a preservation report that checks what the family claims to keep against the measured wiring
+and flags anything claimed but not kept. Labels: the neurons are data-derived, the rewired wiring is a null model
+(engineered), and results describe this simulation, not flies.
+"""
+from dataclasses import dataclass, field
+import hashlib
+import importlib.util
+import io
+import json
+import math
+from pathlib import Path
+import tempfile
+import numpy as np
+from scipy import sparse
+from digitalfly import toolkit
+from digitalfly.api.models import ConnectomeParameters
+from digitalfly.neural import connectome
+from digitalfly.neural.connectome import CircuitData, input_population, load_circuit, transmitter_signs
+
+BASE = ("weights", "degree", "side", "super-class", "cell-type", "boundary", "erdos-renyi")
+FAMILIES = tuple(f for base in BASE for f in (base, f"{base}-sign"))
+GROUPED = {"degree": (), "side": ("side",), "super-class": ("super_class",), "cell-type": ("type",), "boundary": ()}
+MULTI_EDGES = ("repair", "keep")
+REPAIR_ROUNDS = 200
+REPAIR_STALL = 50  # rounds without fewer bad connections before giving up (a fully connected block has no other way)
+QUANTILES = (.025, .25, .5, .75, .975)
+SCOPE = ("Null wirings keep the circuit's neurons and change its connections; scores are properties of this model on "
+         "measured and rewired wiring, with assumed signs and engineered input and output, not evidence about flies.")
+DESCRIPTIONS = {
+    "weights": "Topology fixed; synapse counts permuted across all connections.",
+    "degree": "Directed degree-preserving: postsynaptic ends permuted across all connections; each connection keeps its "
+              "presynaptic neuron and synapse count.",
+    "side": "As degree, permuted only among connections with the same (presynaptic side, postsynaptic side).",
+    "super-class": "As degree, permuted only among connections with the same (presynaptic, postsynaptic) super class.",
+    "cell-type": "As degree, permuted only among connections with the same (presynaptic, postsynaptic) cell type.",
+    "boundary": "Connections out of the sensor-input population and onto the readout population fixed; the other "
+                "(interior) connections get the degree permutation among themselves.",
+    "erdos-renyi": "The same neurons and number of connections; pairs drawn uniformly without self-loops or repeats; "
+                   "synapse counts permuted onto them.",
+}
+# What each check measures, for reports.
+PROPERTIES = {
+    "connections": "number of connections",
+    "same_pairs": "the same connected (pre, post) pairs",
+    "out_degree": "every neuron's out-degree",
+    "in_degree": "every neuron's in-degree",
+    "out_strength": "every neuron's output synapses",
+    "in_strength": "every neuron's input synapses",
+    "weights": "the multiset of synapse counts",
+    "type_blocks": "connections between every pair of cell types",
+    "type_block_synapses": "synapses between every pair of cell types",
+    "super_class_blocks": "connections between every pair of super classes",
+    "side_blocks": "connections between every pair of sides",
+    "sign_connections": "connections from excitatory, inhibitory and sign-excluded neurons",
+    "sign_synapses": "synapses from excitatory, inhibitory and sign-excluded neurons",
+    "sign_in_degree": "every neuron's excitatory, inhibitory and sign-excluded in-degree",
+    "boundary_connections": "every connection out of the input population or onto the readout population, with its synapses",
+    "reciprocity": "the fraction of connected pairs whose reverse is connected",
+    "simple": "no self-loops or repeated pairs (as in the measured wiring)",
+    "input_readout_hops": "the fewest active connections from each side's input population to each readout type and side",
+}
+
+
+def describe_family(family: str) -> str:
+    base, sign = _split(family)
+    text = DESCRIPTIONS[base]
+    if sign:
+        text += (" Also within the presynaptic neuron's sign class: each neuron keeps its excitatory, inhibitory and "
+                 "sign-excluded in-degree." if base in GROUPED else
+                 " Synapse counts permuted only within a sign class." if base == "weights" else
+                 " Each sign class keeps its number of connections, drawn from that class's neurons.")
+    return text
+
+
+def _split(family: str) -> tuple[str, bool]:
+    if family not in FAMILIES:
+        raise ValueError(f"{family!r} is not a null family; choose from {', '.join(FAMILIES)}.")
+    return family.removesuffix("-sign"), family.endswith("-sign")
+
+
+def families(text: str | None) -> list[str]:
+    """Family names from a comma-separated list; "all" is every family, "base" the seven without -sign."""
+    if not text or text == "base":
+        return list(BASE)
+    if text == "all":
+        return list(FAMILIES)
+    names = [f.strip() for f in text.split(",") if f.strip()]
+    for name in names:
+        _split(name)
+    return list(dict.fromkeys(names))
+
+
+def settings_for(family: str, parameters: ConnectomeParameters, multi_edges: str = "repair") -> dict:
+    """The settings a family's draws depend on (with the circuit's SHA-256, the family and the seed, they fix a draw)."""
+    base, sign = _split(family)
+    if multi_edges not in MULTI_EDGES:
+        raise ValueError(f"multi_edges must be one of {', '.join(MULTI_EDGES)}.")
+    result = {}
+    if base in GROUPED:
+        result["multi_edges"] = multi_edges
+    if sign:
+        result["other_transmitters"] = parameters.other_transmitters
+    if base == "boundary":
+        result["input_types"], result["readout_types"] = parameters.input_types, parameters.readout_types
+    return result
+
+
+def claims(family: str, data: CircuitData | None = None, parameters: ConnectomeParameters | None = None,
+           multi_edges: str = "repair") -> list[str]:
+    """What a family keeps by construction (the preservation report checks each)."""
+    base, sign = _split(family)
+    if base == "weights":
+        kept = ["connections", "same_pairs", "out_degree", "in_degree", "weights", "type_blocks", "super_class_blocks",
+                "side_blocks", "sign_connections", "sign_in_degree", "reciprocity", "simple"]
+        if data is not None and parameters is not None and data.synapses.min() >= parameters.synapse_threshold:
+            kept.append("input_readout_hops")  # no connection can fall below the threshold
+        if sign:
+            kept.append("sign_synapses")
+    elif base == "erdos-renyi":
+        kept = ["connections", "weights", "simple"] + (["sign_connections", "sign_synapses"] if sign else [])
+    else:
+        kept = ["connections", "out_degree", "in_degree", "out_strength", "weights", "sign_connections", "sign_synapses"]
+        kept += {"side": ["side_blocks"], "super-class": ["super_class_blocks"],
+                 "cell-type": ["type_blocks", "type_block_synapses"], "boundary": ["boundary_connections"]}.get(base, [])
+        if sign:
+            kept.append("sign_in_degree")
+        if multi_edges == "repair":
+            kept.append("simple")
+    return [p for p in PROPERTIES if p in kept]
+
+
+@dataclass
+class Draw:
+    """One null wiring of a circuit: the new connection arrays and what made them."""
+    family: str
+    seed: int
+    settings: dict
+    parent_key: str
+    parent_sha256: str
+    pre: np.ndarray
+    post: np.ndarray
+    synapses: np.ndarray
+    repair: dict = field(default_factory=dict)
+
+    @property
+    def wiring_sha256(self) -> str:
+        return wiring_hash(self.pre, self.post, self.synapses)
+
+    @property
+    def name(self) -> str:
+        """A circuit name (file stem) that cannot be mistaken for the measured circuit's."""
+        tail = f"-{self.family}-s{self.seed}-{self.wiring_sha256[:8]}"
+        return f"null-{self.parent_key[:64 - 5 - len(tail)]}{tail}"
+
+
+def wiring_hash(pre, post, synapses) -> str:
+    """SHA-256 of the connections as a set: sorted (pre, post, synapses), little-endian int64, int64, float64."""
+    pre, post, synapses = (np.asarray(a) for a in (pre, post, synapses))
+    order = np.lexsort((synapses, post, pre))
+    digest = hashlib.sha256()
+    for array, kind in ((pre, "<i8"), (post, "<i8"), (synapses, "<f8")):
+        digest.update(np.ascontiguousarray(array[order], dtype=kind).tobytes())
+    return digest.hexdigest()
+
+
+def _rng(data: CircuitData, family: str, settings: dict, seed: int) -> np.random.Generator:
+    text = json.dumps({"circuit_sha256": data.sha256, "family": family, "settings": settings, "seed": int(seed)},
+                      sort_keys=True)
+    return np.random.default_rng(int.from_bytes(hashlib.sha256(text.encode()).digest()[:16], "little"))
+
+
+def _codes(values) -> np.ndarray:
+    return np.unique(np.asarray(values, dtype=str), return_inverse=True)[1].astype(np.int64)
+
+
+def _sign_class(data: CircuitData, other_transmitters: str) -> np.ndarray:
+    """0 for inhibitory, 1 for sign-excluded, 2 for excitatory: per neuron, under the model's sign rule."""
+    return (transmitter_signs(data, other_transmitters) + 1).astype(np.int64)
+
+
+def _groups(columns: list[np.ndarray], size: int) -> np.ndarray:
+    if not columns:
+        return np.zeros(size, dtype=np.int64)
+    return np.unique(np.stack(columns, axis=1), axis=0, return_inverse=True)[1].reshape(-1).astype(np.int64)
+
+
+def _permute_within(groups: np.ndarray, values: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """Values permuted uniformly among positions with the same group (as the owner's whole-brain nulls do)."""
+    base = np.argsort(groups, kind="stable")
+    shuffled = np.lexsort((rng.random(groups.size), groups))
+    out = values.copy()
+    out[base] = values[shuffled]
+    return out
+
+
+def _bad(n: int, pre, post, rng) -> np.ndarray:
+    """Self-loops, and every copy of a repeated pair but one (chosen at random)."""
+    key = pre * n + post
+    order = np.lexsort((rng.random(key.size), key))
+    repeated = np.zeros(key.size, dtype=bool)
+    repeated[order[1:][key[order][1:] == key[order][:-1]]] = True
+    return repeated | (pre == post)
+
+
+def _repair(n, pre, post, groups, movable, rng, rounds=REPAIR_ROUNDS) -> tuple[np.ndarray, dict]:
+    """Remove self-loops and repeated pairs among movable connections by swapping postsynaptic ends with random
+    connections of the same group; each swap keeps every degree and every group's count. Stops after `rounds` rounds,
+    or after REPAIR_STALL rounds without progress, and returns the groups still bad, which the caller restores to their
+    measured wiring."""
+    post = post.copy()
+    members = np.flatnonzero(movable)
+    if not members.size:
+        return post, {"swaps": 0, "rounds": 0, "unrepaired_groups": []}
+    members = members[np.argsort(groups[members], kind="stable")]
+    labels, first, counts = np.unique(groups[members], return_index=True, return_counts=True)
+    swaps, fewest, since = 0, None, 0
+    for round_ in range(rounds):
+        bad = np.flatnonzero(_bad(n, pre, post, rng) & movable)
+        if not bad.size:
+            return post, {"swaps": swaps, "rounds": round_, "unrepaired_groups": []}
+        if fewest is None or bad.size < fewest:
+            fewest, since = bad.size, 0
+        else:
+            since += 1
+            if since >= REPAIR_STALL:
+                break
+        slot = np.searchsorted(labels, groups[bad])
+        partner = members[first[slot] + (rng.random(bad.size) * counts[slot]).astype(np.int64)]
+        new_a, new_b = pre[bad] * n + post[partner], pre[partner] * n + post[bad]
+        keys = np.sort(pre * n + post)
+        def taken(k):
+            at = np.searchsorted(keys, k)
+            return (at < keys.size) & (keys[np.minimum(at, keys.size - 1)] == k)
+        ok = (partner != bad) & (pre[bad] != post[partner]) & (pre[partner] != post[bad]) & (new_a != new_b) \
+            & ~taken(new_a) & ~taken(new_b)
+        bad, partner, new_a, new_b = bad[ok], partner[ok], new_a[ok], new_b[ok]
+        # One swap per connection and per new pair in a round, so accepted swaps cannot collide with each other.
+        involved, seen = np.concatenate([bad, partner]), np.concatenate([new_a, new_b])
+        _, inv, cnt = np.unique(involved, return_inverse=True, return_counts=True)
+        _, kinv, kcnt = np.unique(seen, return_inverse=True, return_counts=True)
+        single = (cnt[inv] == 1) & (kcnt[kinv] == 1)
+        keep = single[:bad.size] & single[bad.size:]
+        bad, partner = bad[keep], partner[keep]
+        post[bad], post[partner] = post[partner], post[bad]
+        swaps += int(bad.size)
+    bad = np.flatnonzero(_bad(n, pre, post, rng) & movable)
+    return post, {"swaps": swaps, "rounds": round_ + 1, "unrepaired_groups": sorted(set(groups[bad].tolist()))}
+
+
+def _erdos_renyi(n: int, count: int, pres: np.ndarray, rng, taken: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """`count` distinct pairs (pre from `pres`, post any neuron), no self-loops and none of the keys in `taken`."""
+    if count > pres.size * (n - 1):
+        raise ValueError("Too many connections for an Erdős–Rényi draw from these neurons.")
+    chosen = np.array([], dtype=np.int64)
+    while chosen.size < count:
+        want = int((count - chosen.size) * 1.2) + 64
+        a, b = pres[rng.integers(0, pres.size, want)], rng.integers(0, n, want)
+        key = a[a != b] * n + b[a != b]
+        key = key[~np.isin(key, taken) & ~np.isin(key, chosen)]
+        _, first = np.unique(key, return_index=True)
+        chosen = np.concatenate([chosen, key[np.sort(first)]])
+    chosen = chosen[:count]
+    return chosen // n, chosen % n
+
+
+def populations(data: CircuitData, parameters: ConnectomeParameters):
+    """(left input neurons, right input neurons, [(readout type, left neurons, right neurons)]) as the model uses them."""
+    left, right = input_population(data, parameters.input_types)
+    types = parameters.readout_types or data.defaults["readout_types"]
+    return left, right, [(t, data.members(t, "left"), data.members(t, "right")) for t in types]
+
+
+def draw(data: CircuitData, family: str, seed: int, parameters: ConnectomeParameters | None = None,
+         multi_edges: str = "repair") -> Draw:
+    """One null wiring of `data` from `family`, reproducible from the circuit's SHA-256, the family, its settings
+    (`settings_for`: the sign rule for -sign families, the populations for boundary, the multi-edge policy) and the
+    seed. `parameters` supplies the sign rule and the input and readout populations (default parameters otherwise)."""
+    parameters = parameters or ConnectomeParameters(circuit=data.key if connectome.NAME_PATTERN.fullmatch(data.key) else
+                                                    connectome.DEFAULT_CIRCUIT)
+    base, sign = _split(family)
+    settings = settings_for(family, parameters, multi_edges)
+    rng = _rng(data, family, settings, seed)
+    n, pre, post, syn = len(data.ids), data.pre, data.post, data.synapses
+    sign_of = _sign_class(data, parameters.other_transmitters) if sign else None
+    made = {"family": family, "seed": int(seed), "settings": settings, "parent_key": data.key,
+            "parent_sha256": data.sha256}
+    if base == "weights":
+        groups = sign_of[pre] if sign else np.zeros(pre.size, dtype=np.int64)
+        return Draw(**made, pre=pre.copy(), post=post.copy(), synapses=_permute_within(groups, syn, rng))
+    if base == "erdos-renyi":
+        classes = sign_of[pre] if sign else np.zeros(pre.size, dtype=np.int64)
+        new_pre, new_post, new_syn = [], [], []
+        taken = np.array([], dtype=np.int64)
+        for c in np.unique(classes):
+            edges = np.flatnonzero(classes == c)
+            pres = np.flatnonzero(sign_of == c) if sign else np.arange(n)
+            a, b = _erdos_renyi(n, edges.size, pres, rng, taken)
+            taken = np.concatenate([taken, a * n + b])
+            new_pre.append(a), new_post.append(b), new_syn.append(syn[edges][rng.permutation(edges.size)])
+        return Draw(**made, pre=np.concatenate(new_pre), post=np.concatenate(new_post), synapses=np.concatenate(new_syn))
+    columns = []
+    if base == "side":
+        side = _codes(data.side)
+        columns += [side[pre], side[post]]
+    elif base == "super-class":
+        sc = _codes(data.super_class)
+        columns += [sc[pre], sc[post]]
+    elif base == "cell-type":
+        columns += [data.type_index[pre], data.type_index[post]]
+    movable = np.ones(pre.size, dtype=bool)
+    if base == "boundary":
+        left, right, readouts = populations(data, parameters)
+        inputs = np.zeros(n, dtype=bool)
+        inputs[np.concatenate([left, right])] = True
+        outputs = np.zeros(n, dtype=bool)
+        for name, _, _ in readouts:
+            outputs[data.type_members[name]] = True
+        movable = ~(inputs[pre] | outputs[post])
+        columns.append(movable.astype(np.int64))  # fixed connections are their own group, restored below
+    if sign:
+        columns.append(sign_of[pre])
+    groups = _groups(columns, pre.size)
+    new_post = _permute_within(groups, post, rng)
+    new_post[~movable] = post[~movable]
+    repair = {"policy": multi_edges}
+    if multi_edges == "repair":
+        new_post, info = _repair(n, pre, new_post, groups, movable, rng)
+        restored = np.isin(groups, info["unrepaired_groups"]) & movable
+        new_post[restored] = post[restored]
+        repair.update(swaps=info["swaps"], rounds=info["rounds"], groups_restored=len(info["unrepaired_groups"]),
+                      connections_restored=int(restored.sum()))
+    return Draw(**made, pre=pre.copy(), post=new_post, synapses=syn.copy(), repair=repair)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The preservation report.
+
+def _blocks(a, b, weights=None):
+    key = a.astype(np.int64) * (int(max(a.max(initial=0), b.max(initial=0))) + 1) + b
+    keys, inverse = np.unique(key, return_inverse=True)
+    return keys, np.bincount(inverse, weights=weights) if weights is not None else np.bincount(inverse)
+
+
+def _hops(n, pre, post, active, sources, targets) -> int | None:
+    """Fewest connections from any source to any target, over active connections (None if unreachable)."""
+    graph = sparse.csr_matrix((np.ones(int(active.sum())), (pre[active], post[active])), shape=(n, n))
+    seen = np.zeros(n, dtype=bool)
+    frontier = np.unique(sources)
+    seen[frontier] = True
+    goal = np.zeros(n, dtype=bool)
+    goal[targets] = True
+    for depth in range(n):
+        if goal[frontier].any():
+            return depth
+        nxt = np.unique(graph[frontier].indices)
+        frontier = nxt[~seen[nxt]]
+        if not frontier.size:
+            return None
+        seen[frontier] = True
+    return None
+
+
+def measures(data: CircuitData, pre, post, synapses, parameters: ConnectomeParameters) -> dict:
+    """Every quantity the preservation report compares, for one wiring of the circuit's neurons."""
+    n = len(data.ids)
+    pre, post, synapses = np.asarray(pre, dtype=np.int64), np.asarray(post, dtype=np.int64), np.asarray(synapses, dtype=np.float64)
+    signs = transmitter_signs(data, parameters.other_transmitters)
+    sign_class = (signs + 1).astype(np.int64)
+    key = pre * n + post
+    pairs = np.unique(key)
+    distinct = pairs[pairs // n != pairs % n]
+    reverse = (distinct % n) * n + distinct // n
+    side, sc = _codes(data.side), _codes(data.super_class)
+    left, right, readouts = populations(data, parameters)
+    inputs = np.zeros(n, dtype=bool)
+    inputs[np.concatenate([left, right])] = True
+    outputs = np.zeros(n, dtype=bool)
+    for name, _, _ in readouts:
+        outputs[data.type_members[name]] = True
+    boundary = inputs[pre] | outputs[post]
+    order = np.lexsort((synapses[boundary], post[boundary], pre[boundary]))
+    active = (synapses >= parameters.synapse_threshold) & (signs[pre] != 0)
+    hops = {f"{src_side} input → {name} {side_name}": _hops(n, pre, post, active, src, target)
+            for src_side, src in (("left", left), ("right", right))
+            for name, a, b in readouts for side_name, target in (("left", a), ("right", b))}
+    side_names, sc_names = np.unique(np.asarray(data.side, dtype=str)), np.unique(np.asarray(data.super_class, dtype=str))
+    sign_names = {0: "inhibitory", 1: "excluded", 2: "excitatory"}
+    return {
+        "connections": int(pre.size),
+        "same_pairs": np.sort(key),
+        "out_degree": np.bincount(pre, minlength=n), "in_degree": np.bincount(post, minlength=n),
+        "out_strength": np.bincount(pre, weights=synapses, minlength=n),
+        "in_strength": np.bincount(post, weights=synapses, minlength=n),
+        "weights": np.sort(synapses),
+        "type_blocks": _blocks(data.type_index[pre], data.type_index[post]),
+        "type_block_synapses": _blocks(data.type_index[pre], data.type_index[post], synapses),
+        "super_class_blocks": _blocks(sc[pre], sc[post]),
+        "side_blocks": _side_table(side[pre], side[post], side_names),
+        "sign_connections": {sign_names[c]: int((sign_class[pre] == c).sum()) for c in range(3)},
+        "sign_synapses": {sign_names[c]: float(synapses[sign_class[pre] == c].sum()) for c in range(3)},
+        "sign_in_degree": np.bincount(post * 3 + sign_class[pre], minlength=3 * n),
+        "boundary_connections": (pre[boundary][order], post[boundary][order], synapses[boundary][order]),
+        "reciprocity": float(np.isin(reverse, distinct).mean()) if distinct.size else 0.,
+        "simple": {"self_loops": int((pre == post).sum()), "repeated_pairs": int(key.size - pairs.size)},
+        "input_readout_hops": hops,
+        "_super_class_names": sc_names.tolist(),
+        "_active_connections": int(active.sum()),
+        "_distinct_pairs": pairs,
+    }
+
+
+def _side_table(a, b, names) -> dict:
+    """Connections between every pair of sides, as {"left → right": count}."""
+    counts = np.bincount(a * len(names) + b, minlength=len(names) ** 2)
+    return {f"{names[k // len(names)]} → {names[k % len(names)]}": int(c) for k, c in enumerate(counts) if c}
+
+
+def _equal(x, y) -> bool:
+    if isinstance(x, tuple):
+        return len(x) == len(y) and all(np.array_equal(a, b) for a, b in zip(x, y))
+    if isinstance(x, np.ndarray):
+        return np.array_equal(x, y)
+    return x == y
+
+
+def _shown(value):
+    """A short form of a measure for the report: small tables in full, arrays by size."""
+    if isinstance(value, (dict, int, float)) or value is None:
+        return value
+    if isinstance(value, tuple):
+        return {"entries": int(len(value[0]))}
+    return {"entries": int(len(value))}
+
+
+_real_cache = {}
+
+
+def _real_measures(data: CircuitData, parameters: ConnectomeParameters) -> dict:
+    key = (data.sha256, parameters.synapse_threshold, parameters.other_transmitters,
+           tuple(parameters.input_types or ()), tuple(parameters.readout_types or ()))
+    if key not in _real_cache:
+        _real_cache.clear()
+        _real_cache[key] = measures(data, data.pre, data.post, data.synapses, parameters)
+    return _real_cache[key]
+
+
+def preservation(data: CircuitData, d: Draw, parameters: ConnectomeParameters | None = None) -> dict:
+    """The honesty report for one draw: for every property, whether the family claims to keep it and whether the
+    draw kept it, compared exactly with the measured wiring; `violations` lists what was claimed and not kept."""
+    parameters = parameters or ConnectomeParameters()
+    if d.parent_sha256 != data.sha256:
+        raise ValueError("This draw was made from another version of the circuit.")
+    real = _real_measures(data, parameters)
+    mine = measures(data, d.pre, d.post, d.synapses, parameters)
+    claimed = claims(d.family, data, parameters, d.settings.get("multi_edges", "repair"))
+    checks = {}
+    for prop in PROPERTIES:
+        kept = _equal(real[prop], mine[prop])
+        checks[prop] = {"claimed": prop in claimed, "preserved": kept}
+        if not isinstance(real[prop], (np.ndarray, tuple)):
+            checks[prop].update(real=_shown(real[prop]), draw=_shown(mine[prop]))
+    violations = [p for p in claimed if not checks[p]["preserved"]]
+    weights_q = [0, .25, .5, .75, .9, .99, 1]
+    return {"family": d.family, "description": describe_family(d.family), "seed": d.seed, "settings": d.settings,
+            "parent": {"name": d.parent_key, "sha256": d.parent_sha256}, "wiring_sha256": d.wiring_sha256,
+            "claims": claimed, "violations": violations, "ok": not violations, "checks": checks,
+            "pairs_retained": float(np.isin(mine["_distinct_pairs"], real["_distinct_pairs"]).mean()),
+            "active_connections": {"real": real["_active_connections"], "draw": mine["_active_connections"]},
+            "weight_quantiles": {"quantiles": weights_q, "real": np.quantile(real["weights"], weights_q).tolist(),
+                                 "draw": np.quantile(mine["weights"], weights_q).tolist()},
+            "repair": d.repair,
+            "properties": PROPERTIES,
+            "note": "Each check compares the draw with the measured wiring exactly. Active connections and hops use "
+                    "the model's synapse threshold and sign rule. Unclaimed properties may be kept by chance."}
+
+
+def compact(report: dict) -> dict:
+    """A short preservation report for per-draw rows: claims, violations, what else happened to be kept, and the
+    draw's values of the small measures (side table, sign counts, reciprocity, self-loops and repeats, hops)."""
+    checks = report["checks"]
+    return {"claims": report["claims"], "violations": report["violations"], "ok": report["ok"],
+            "kept_unclaimed": [p for p, c in checks.items() if c["preserved"] and not c["claimed"]],
+            "draw": {p: checks[p]["draw"] for p in ("side_blocks", "sign_connections", "reciprocity", "simple",
+                                                    "input_readout_hops")},
+            "pairs_retained": report["pairs_retained"], "active_connections": report["active_connections"]["draw"],
+            "repair": report["repair"]}
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Draws as circuit files.
+
+def write_draw(data: CircuitData, d: Draw, folder: Path, name: str | None = None, overwrite: bool = False) -> Path:
+    """Write a draw as a digitalfly-circuit file (the parent's format) in `folder`, named `d.name` unless `name` is
+    given. Its header is the parent's, every field kept, except the title, which says it is a null draw, the kind,
+    which says the wiring is not data-derived, and a `null_draw` block added to its provenance."""
+    if d.parent_sha256 != data.sha256:
+        raise ValueError("This draw was made from another version of the circuit.")
+    raw = data.path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != data.sha256:
+        raise ValueError(f"{data.path.name} changed on disk since it was loaded.")
+    name = name or d.name
+    if not connectome.NAME_PATTERN.fullmatch(name) or not name.startswith("null-"):
+        raise ValueError(f"{name!r} is not a valid null-draw name: it must start with null- and be a valid circuit name.")
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{name}{data.path.suffix}"
+    if path.exists() and not overwrite:
+        raise FileExistsError(f"{path} exists.")
+    from digitalfly import __version__
+
+    def label(header):
+        header = dict(header)
+        provenance = dict(header["provenance"])
+        provenance["null_draw"] = {
+            "generator": f"digitalfly.nulls (digitalfly {__version__})", "family": d.family,
+            "description": describe_family(d.family), "settings": d.settings, "seed": d.seed,
+            "parent": {"name": data.key, "title": data.name, "sha256": data.sha256},
+            "wiring_sha256": d.wiring_sha256, "claims": claims(d.family, multi_edges=d.settings.get("multi_edges", "repair")),
+            "repair": d.repair,
+            "label": "null model (engineered rewiring of data-derived neurons); not measured wiring"}
+        header["provenance"] = provenance
+        header["name"] = f"NULL DRAW, not measured wiring: {d.family} null of {data.name} (seed {d.seed})"
+        if "kind" in header:
+            header["kind"] = (f"Null draw ({d.family}): the neurons and their labels are the parent's; the connections "
+                              f"were rewired by digitalfly.nulls and are not data-derived. Parent: {header['kind']}")
+        return header
+    tmp = path.with_name(path.name + ".part")
+    if data.path.suffix == ".npz":
+        with np.load(io.BytesIO(raw), allow_pickle=False) as archive:
+            arrays = {key: archive[key] for key in archive.files}
+        header = label(json.loads(str(arrays["header"])))
+        arrays["header"] = np.array(json.dumps(header))
+        for key, values in (("edge_pre", d.pre), ("edge_post", d.post), ("edge_synapses", d.synapses)):
+            arrays[key] = np.asarray(values).astype(arrays[key].dtype)
+        with tmp.open("wb") as handle:
+            np.savez_compressed(handle, **arrays)
+    else:
+        content = json.loads(raw)
+        content = label(content)
+        kind = int if all(float(s).is_integer() for s in data.synapses[:1000]) else float
+        content["edges"] = {**content["edges"], "pre": d.pre.tolist(), "post": d.post.tolist(),
+                            "synapses": [kind(s) for s in d.synapses.tolist()]}
+        tmp.write_text(json.dumps(content, separators=(",", ":")))
+    tmp.replace(path)
+    return path
+
+
+def save_draw(data: CircuitData, d: Draw) -> Path:
+    """Write a draw into data/circuits/local/ under its own name (never the measured circuit's), so the app and every
+    analysis can load it by name."""
+    if d.name in {c.get("name") for c in connectome.list_circuits()}:
+        raise FileExistsError(f"A circuit named {d.name} exists already.")
+    return write_draw(data, d, connectome.LOCAL_DIR)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Scores and the harness.
+
+def builtin_scores(parameters: ConnectomeParameters, path: Path | None = None, seed: int = 0) -> dict:
+    """The open-loop scores of the bias curve (toolkit.bias_curve, held as robustness.HOLD_MS gives for "bias"):
+    turn commands for input 0.3 / 0.7 (target right), 0.7 / 0.3 (target left) and 0.5 / 0.5, whether the first two
+    turn toward the stronger input (1 or 0, a turn within ±0.01 counts as none), the steering contrast (right − left
+    turn), the mirror asymmetry, each readout type's right − left activity, and the mean readout activity."""
+    from digitalfly import robustness
+    ms, average = robustness.HOLD_MS["bias"][parameters.dynamics]
+    curve = toolkit.bias_curve(parameters, ms=ms, average_ms=average, seed=seed, path=path)
+    rows = {(r["level"], r["right_minus_left"]): r for r in curve["rows"]}
+    right, left, equal = rows[(.5, .4)], rows[(.5, -.4)], rows[(.5, 0.)]
+    types = [u[:-2] for u in equal["readout"] if u.endswith(" L") and u[:-2] + " R" in equal["readout"]
+             and not u.startswith(("Visual input", "Input"))]
+    scores = {"turn_target_right": right["turn"], "turn_target_left": left["turn"], "equal_input_turn": equal["turn"],
+              "abs_equal_input_turn": abs(equal["turn"]),
+              "steering_contrast": right["turn"] - left["turn"],
+              "toward_right": float(robustness.direction(right["turn"]) == "right"),
+              "toward_left": float(robustness.direction(left["turn"]) == "left"),
+              "mirror_asymmetry": curve["mirror_asymmetry"]}
+    scores["toward_both"] = float(scores["toward_right"] and scores["toward_left"])
+    for t in types:
+        for label, row in (("equal", equal), ("target_right", right), ("target_left", left)):
+            scores[f"{t}_right_minus_left_{label}"] = row["readout"][f"{t} R"] - row["readout"][f"{t} L"]
+    scores["readout_activity_equal"] = float(np.mean([equal["readout"][f"{t} {s}"] for t in types for s in "LR"]))
+    return scores
+
+
+SCORE_NOTES = {
+    "turn_target_right": "turn command, input 0.3 / 0.7 (positive = rightward, toward the stronger input)",
+    "turn_target_left": "turn command, input 0.7 / 0.3 (negative = toward the stronger input)",
+    "equal_input_turn": "turn command, input 0.5 / 0.5: the side bias",
+    "abs_equal_input_turn": "size of the side bias",
+    "steering_contrast": "turn (target right) − turn (target left); positive steers toward the stronger input",
+    "toward_right": "1 when the target-right turn is rightward (beyond ±0.01)",
+    "toward_left": "1 when the target-left turn is leftward (beyond ±0.01)",
+    "toward_both": "1 when both turn toward the stronger input",
+    "mirror_asymmetry": "toolkit.bias_curve's mirror test (0 for a left-right symmetric circuit)",
+    "readout_activity_equal": "mean readout activity with input 0.5 / 0.5 (near 0: a silent readout)",
+}
+
+
+def load_score(spec: str):
+    """`path/to/file.py:function` → the function, which takes (ConnectomeParameters, circuit file path) and returns a
+    dict of floats."""
+    file, sep, name = spec.rpartition(":")
+    if not sep or not file or not name:
+        raise ValueError(f"Give a score as path/to/file.py:function, not {spec!r}.")
+    path = Path(file).resolve()
+    if not path.is_file():
+        raise FileNotFoundError(f"There is no score file {file}.")
+    module_spec = importlib.util.spec_from_file_location(f"digitalfly_null_score_{path.stem}", path)
+    module = importlib.util.module_from_spec(module_spec)
+    module_spec.loader.exec_module(module)
+    function = getattr(module, name, None)
+    if not callable(function):
+        raise ValueError(f"{file} has no function {name}.")
+    return function
+
+
+def score_identity(specs) -> list:
+    """What the scores are, for hashes: "builtin", or a user score's spec and its file's SHA-256."""
+    result = []
+    for spec in specs:
+        if spec == "builtin":
+            result.append(spec)
+        else:
+            file = spec.rpartition(":")[0]
+            result.append({"score": spec, "sha256": hashlib.sha256(Path(file).read_bytes()).hexdigest()})
+    return result
+
+
+def _score(parameters, path, specs, seed, file=None) -> dict:
+    """Every score of one wiring. Built-in scores run `path` (None: the circuit `parameters` names); score functions
+    receive `path`, or `file` (the measured circuit's file) when `path` is None."""
+    scores = {}
+    for spec in specs:
+        if spec == "builtin":
+            values = builtin_scores(parameters, path, seed)
+        else:
+            values = load_score(spec)(parameters, path or file)
+            if not isinstance(values, dict):
+                raise TypeError(f"Score {spec} returned {type(values).__name__}, not a dict of floats.")
+            name = spec.rpartition(":")[2]
+            values = {f"{name}.{k}": v for k, v in values.items()}
+        for key, value in values.items():
+            if value is not None and not isinstance(value, (int, float, np.integer, np.floating)):
+                raise TypeError(f"Score {key} is {type(value).__name__}, not a number.")
+            scores[key] = None if value is None else float(value)
+    return scores
+
+
+def task_hash(parameters: ConnectomeParameters, circuit_sha256: str, family: str, seed, specs, multi_edges: str,
+              score_seed: int) -> str:
+    """A short identity of one scored wiring, for --resume: the parameters, circuit, family, its settings, seed and
+    scores."""
+    settings = None if family == "real" else settings_for(family, parameters, multi_edges)
+    text = json.dumps({"parameters": toolkit.hashable(parameters.model_dump(mode="json")), "circuit_sha256": circuit_sha256,
+                       "family": family, "settings": settings, "seed": seed, "scores": score_identity(specs),
+                       "score_seed": score_seed}, sort_keys=True, default=str)
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def _flat(row: dict) -> dict:
+    """The row with each score also as its own column (score.<name>), for CSV."""
+    return {**row, **{f"score.{k}": v for k, v in (row.get("scores") or {}).items()}}
+
+
+def _task(task):
+    """(index, row): score the measured circuit (family "real") or one draw written to a temporary file."""
+    index, spec = task
+    p = ConnectomeParameters.model_validate(spec["parameters"])
+    row = {"family": spec["family"], "draw": spec["draw"], "seed": spec["seed"], "config_hash": spec["hash"]}
+    path = None
+    try:
+        data = load_circuit(p.circuit)
+        if data.sha256 != spec["circuit_sha256"]:
+            raise ValueError(f"The {p.circuit} circuit changed while the comparison ran.")
+        if spec["family"] == "real":
+            row.update(wiring_sha256=wiring_hash(data.pre, data.post, data.synapses), circuit_sha256=data.sha256)
+            row["scores"] = _score(p, None, spec["scores"], spec["score_seed"], data.path) if spec["scores"] else {}
+            return index, _flat({**row, "error": None})
+        d = draw(data, spec["family"], spec["seed"], p, spec["multi_edges"])
+        report = preservation(data, d, p)
+        row.update(wiring_sha256=d.wiring_sha256, draw_name=d.name, circuit_sha256=data.sha256, ok=report["ok"],
+                   violations="+".join(report["violations"]) or None, pairs_retained=report["pairs_retained"],
+                   reciprocity=report["checks"]["reciprocity"]["draw"],
+                   self_loops=report["checks"]["simple"]["draw"]["self_loops"],
+                   repeated_pairs=report["checks"]["simple"]["draw"]["repeated_pairs"],
+                   active_connections=report["active_connections"]["draw"],
+                   groups_restored=d.repair.get("groups_restored"), preservation=compact(report))
+        if spec["save"]:
+            row["saved"] = str(save_draw(data, d))
+            path = None
+            if spec["scores"]:
+                row["scores"] = _score(p, Path(row["saved"]), spec["scores"], spec["score_seed"])
+        elif spec["scores"]:
+            folder = Path(spec["folder"]) if spec["folder"] else Path(tempfile.gettempdir())
+            path = write_draw(data, d, folder, overwrite=True)
+            row["scores"] = _score(p, path, spec["scores"], spec["score_seed"])
+        else:
+            row["scores"] = {}
+        return index, _flat({**row, "error": None})
+    except Exception as exc:
+        return index, {**row, "error": f"{type(exc).__name__}: {exc}"}
+    finally:
+        if path is not None:
+            path.unlink(missing_ok=True)
+
+
+def plan(parameters: ConnectomeParameters, family_names, draws: int, seed: int = 0, scores=("builtin",),
+         multi_edges: str = "repair", score_seed: int = 0, save: bool = False) -> list[dict]:
+    """The wirings to score: the measured circuit first, then `draws` draws of every family with seeds
+    seed, seed + 1, …; each with the hash --resume uses."""
+    data = load_circuit(parameters.circuit)
+    for f in family_names:
+        _split(f)
+    for spec in scores:
+        if spec != "builtin":
+            load_score(spec)  # a missing file or function fails before anything runs
+    base = {"parameters": parameters.model_dump(mode="json"), "circuit_sha256": data.sha256, "scores": list(scores),
+            "multi_edges": multi_edges, "score_seed": score_seed, "save": save}
+    specs = [{**base, "family": "real", "draw": None, "seed": None}]
+    specs += [{**base, "family": f, "draw": k, "seed": seed + k} for f in family_names for k in range(draws)]
+    for spec in specs:
+        spec["hash"] = task_hash(parameters, data.sha256, spec["family"], spec["seed"], scores, multi_edges, score_seed)
+    return specs
+
+
+def run(parameters: ConnectomeParameters, family_names=BASE, draws: int = 100, seed: int = 0, scores=("builtin",),
+        workers: int = 1, on_result=None, skip=(), multi_edges: str = "repair", score_seed: int = 0,
+        save: bool = False, specs: list[dict] | None = None) -> list[dict]:
+    """Score the measured circuit and `draws` draws of each family. Rows follow `plan`'s order (specs whose hash is in
+    `skip` are left out and come back as None); each draw is written to a temporary file, scored and deleted (with
+    `save`, written into data/circuits/local/ and kept). Every draw and score depends only on its own seed, so the
+    rows do not depend on the number of workers. A wiring that fails becomes a row with an `error` text; a worker
+    process that dies costs no rows (as in toolkit.run_trials). `on_result(index, row)` is called as each finishes."""
+    specs = specs if specs is not None else plan(parameters, family_names, draws, seed, scores, multi_edges, score_seed, save)
+    rows = [None] * len(specs)
+    with tempfile.TemporaryDirectory(prefix="digitalfly-nulls-") as folder:
+        tasks = [(k, {**s, "folder": folder}) for k, s in enumerate(specs) if s["hash"] not in set(skip)]
+
+        def finished(index, row):
+            rows[index] = row
+            if on_result is not None:
+                on_result(index, row)
+        if workers <= 1:
+            for task in tasks:
+                finished(*_task(task))
+        else:
+            def failed(task, error):
+                s = task[1]
+                return {"family": s["family"], "draw": s["draw"], "seed": s["seed"], "config_hash": s["hash"],
+                        "error": error}
+            with toolkit.thread_limit(workers):
+                toolkit._parallel(_task, tasks, workers, finished, failed)
+    return rows
+
+
+def null_statistics(real: float | None, values) -> dict:
+    """The real value against a null distribution: mean, SD (n − 1), quantiles, the real value's percentile (mid-rank:
+    100 × (below + half the ties) / n), a standardised effect size (real − mean) / SD and an empirical two-sided p-value
+    with the +1 correction, min(1, 2 × min(1 + #null ≥ real, 1 + #null ≤ real) / (n + 1))."""
+    values = np.asarray([v for v in values if v is not None and math.isfinite(v)], dtype=np.float64)
+    n = int(values.size)
+    result = {"real": real, "n": n, "mean": None, "sd": None, "quantiles": None, "percentile": None,
+              "effect_size": None, "p_two_sided": None}
+    if not n:
+        return result
+    result.update(mean=float(values.mean()), sd=float(values.std(ddof=1)) if n > 1 else None,
+                  quantiles=dict(zip([f"{q:g}" for q in QUANTILES], np.quantile(values, QUANTILES).tolist())),
+                  min=float(values.min()), max=float(values.max()))
+    if real is None or not math.isfinite(real):
+        return result
+    below, equal, above = int((values < real).sum()), int((values == real).sum()), int((values > real).sum())
+    result["percentile"] = 100 * (below + equal / 2) / n
+    result["effect_size"] = (real - result["mean"]) / result["sd"] if result["sd"] else None
+    result["p_two_sided"] = min(1., 2 * min(1 + above + equal, 1 + below + equal) / (n + 1))
+    return result
+
+
+def compare(rows: list[dict]) -> dict:
+    """Per family: how its draws kept what it claims (draws with violations, which properties, pairs retained), and
+    for every score the real value against the family's draws (null_statistics). Rows with an error are left out."""
+    rows = [r for r in rows if r is not None]
+    real = next((r for r in rows if r["family"] == "real" and not r.get("error")), None)
+    names = list(dict.fromkeys(k for r in rows if not r.get("error") for k in (r.get("scores") or {})))
+    result = []
+    for family in dict.fromkeys(r["family"] for r in rows if r["family"] != "real"):
+        group = [r for r in rows if r["family"] == family]
+        ok = [r for r in group if not r.get("error")]
+        violated = {}
+        for r in ok:
+            for p in (r.get("violations") or "").split("+"):
+                if p:
+                    violated[p] = violated.get(p, 0) + 1
+        retained = [r["pairs_retained"] for r in ok if r.get("pairs_retained") is not None]
+        item = {"family": family, "description": describe_family(family), "draws": len(group), "errors": len(group) - len(ok),
+                "draws_with_violations": sum(not r.get("ok", True) for r in ok), "violated": violated,
+                "claims": (ok[0].get("preservation") or {}).get("claims") if ok else None,
+                "pairs_retained_mean": float(np.mean(retained)) if retained else None,
+                "groups_restored": sum(r.get("groups_restored") or 0 for r in ok),
+                "repeated_pairs": sum(r.get("repeated_pairs") or 0 for r in ok),
+                "self_loops": sum(r.get("self_loops") or 0 for r in ok),
+                "scores": {name: null_statistics((real or {}).get("scores", {}).get(name),
+                                                 [(r.get("scores") or {}).get(name) for r in ok]) for name in names}}
+        result.append(item)
+    return {"real": real and {"scores": real.get("scores"), "wiring_sha256": real.get("wiring_sha256")},
+            "families": result, "scope": SCOPE, "score_notes": SCORE_NOTES,
+            "method": "Each family's draws come from seeds seed … seed + draws − 1. Percentile: mid-rank. Effect size: "
+                      "(real − null mean) / null SD. p: empirical two-sided with the +1 correction. Rows with an error "
+                      "are left out."}
