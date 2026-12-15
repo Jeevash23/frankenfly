@@ -65,6 +65,11 @@ WEIGHT_UNITS = {  # what a circuit's edge weights are: "synapses" for formats 1 
 RELATIVE_SCALE = ("spectral radius of the nonnegative matrix of the weights of the connections the model uses (rows "
                   "postsynaptic), so that the global gain is the spectral radius of |W|; below 1 the linear part of "
                   "the rate dynamics is stable")
+# Relative weights must sum to at most this, so that every sum and the spectral radius stay finite.
+MAX_TOTAL_WEIGHT = 1e300
+TOO_LARGE = ("The relative weights sum to {total:.3g}, above {limit:.0e}, so their sums and spectral radius cannot be "
+             "computed. Divide every weight by one constant: relative weights have no fixed unit, and the rate dynamics "
+             "give the same result.").replace("{limit:.0e}", f"{MAX_TOTAL_WEIGHT:.0e}")
 BODIES = ("fly", "none")  # format 3: the body a circuit's readout drives; "none" runs open loop only
 SIGN_BASES = {  # format 3: where a file's sign rule comes from, and the label its signs carry
     "transmitter": "assumed from the transmitter of the presynaptic neuron",
@@ -225,6 +230,8 @@ class CircuitData:
         if self.version >= RELATIVE_VERSION:  # relative weights: any finite real number above 0
             if not np.isfinite(self.synapses).all() or (self.synapses <= 0).any():
                 raise ValueError("Circuit weights must be finite numbers above 0.")
+            if not self.synapses.sum() <= MAX_TOTAL_WEIGHT:
+                raise ValueError(TOO_LARGE.format(total=float(self.synapses.sum())))
         elif not np.isfinite(self.synapses).all() or (self.synapses < 1).any():
             raise ValueError("Circuit synapse counts must be positive." + (
                 " Relative weights (such as a region-level connectome) are circuit format 4." if self.version == 3 else ""))
@@ -415,29 +422,79 @@ def kept(data, threshold: int) -> np.ndarray:
     return data.synapses >= threshold
 
 
+PERRON = {"tolerance": 1e-13, "max_iterations": 200_000, "dense_fallback_rows": 2000}
+
+
+def perron_root(matrix) -> dict:
+    """The spectral radius ρ of a square nonnegative sparse matrix, computed so that it cannot depend on the number of
+    BLAS threads: only SciPy's serial sparse products and elementwise NumPy arithmetic, in a fixed order.
+
+    ρ is the largest spectral radius of the matrix's strongly connected components (the eigenvalues of a reducible
+    matrix are those of its components). A component of one node contributes its self-connection, so a matrix with no
+    component of two or more nodes and no self-connection has no cycle and ρ = 0 exactly. Each larger component is
+    irreducible: power iteration on A + sI (s its largest row sum, which makes it aperiodic) from a vector of ones
+    converges, and the Collatz-Wielandt bounds min (Ax)_i / x_i ≤ ρ ≤ max (Ax)_i / x_i hold at every step. It stops
+    when they agree to PERRON["tolerance"] (relative) and returns their midpoint. When they do not converge within
+    PERRON["max_iterations"], a component of at most PERRON["dense_fallback_rows"] rows uses dense eigenvalues (whose
+    last bits can depend on the thread count, which the result says) and a larger one returns the midpoint with the
+    width of the bounds. The result says which happened."""
+    from scipy.sparse import csgraph
+    m = sparse.csr_matrix(matrix, dtype=np.float64)
+    m.sum_duplicates()
+    m.eliminate_zeros()
+    if not m.nnz:
+        return {"value": 0., "cycles": False, "method": "no connection", "iterations": 0, "relative_bound": 0.}
+    count, label = csgraph.connected_components(m, directed=True, connection="strong")
+    sizes = np.bincount(label, minlength=count)
+    diag = m.diagonal()
+    value, method, iterations, bound = float(diag.max(initial=0.)), "the largest self-connection", 0, 0.
+    cycles = bool((sizes > 1).any() or (diag > 0).any())
+    for c in np.flatnonzero(sizes > 1):
+        members = np.flatnonzero(label == c)
+        block = m[members][:, members].tocsr()
+        shift = float(np.asarray(block.sum(axis=1)).max())
+        x = np.ones(members.size)
+        low = high = 0.
+        for step in range(PERRON["max_iterations"]):
+            y = block @ x + shift * x
+            ratio = y / x
+            low, high = float(ratio.min()) - shift, float(ratio.max()) - shift
+            x = y / y.max()
+            if high - low <= PERRON["tolerance"] * high or not (x > 0).all():
+                break
+        iterations = max(iterations, step + 1)
+        width = (high - low) / high if high > 0 else 0.
+        if np.isfinite(low) and np.isfinite(high) and (x > 0).all() and width <= PERRON["tolerance"]:
+            root, how = (low + high) / 2, "power iteration with Collatz-Wielandt bounds"
+        elif members.size <= PERRON["dense_fallback_rows"]:
+            root = float(np.abs(np.linalg.eigvals(block.toarray())).max())
+            how, width = ("dense eigenvalues, since the power iteration did not converge (the last bits can depend "
+                          "on the number of BLAS threads)"), 0.
+        else:
+            root, how = (low + high) / 2, "power iteration that did not converge: the midpoint of its bounds"
+        bound = max(bound, width)
+        if root >= value:
+            value, method = root, how
+    return {"value": value, "cycles": cycles, "method": method, "iterations": iterations, "relative_bound": bound}
+
+
 def spectral_radius(matrix) -> float:
-    """The largest |eigenvalue| of a square sparse matrix (dense eigenvalues up to 2,000 rows, deterministic)."""
-    n = matrix.shape[0]
-    if not matrix.nnz:
-        return 0.
-    if n <= 2000:
-        return float(np.abs(np.linalg.eigvals(matrix.toarray())).max())
-    from scipy.sparse import linalg as sparse_linalg
-    values = sparse_linalg.eigs(matrix.astype(np.float64), k=1, which="LM", v0=np.ones(n), tol=1e-8,
-                                return_eigenvectors=False, maxiter=n * 20)
-    return float(np.abs(values).max())
+    """The spectral radius of a square nonnegative sparse matrix (perron_root)."""
+    return perron_root(matrix)["value"]
 
 
 def relative_scale(data, active: np.ndarray) -> dict:
     """What the rate dynamics divide relative weights by (engineered): the spectral radius ρ of the nonnegative matrix
-    of the active connections' weights, so that the global gain is the spectral radius of |W|. A matrix with no cycle
-    has ρ = 0, and its weights are divided by their largest in-strength instead (the rule says so)."""
+    of the active connections' weights (perron_root, which no thread or worker count changes), so that the global gain
+    is the spectral radius of |W|. A matrix with no cycle has ρ = 0, and its weights are divided by their largest
+    in-strength instead (the rule says so)."""
     n = len(data.ids)
     matrix = sparse.csr_matrix((data.synapses[active], (data.post[active], data.pre[active])), shape=(n, n))
     matrix.sum_duplicates()
-    rho = spectral_radius(matrix)
-    if rho > 1e-12 * max(float(matrix.data.max(initial=0)), 1e-300):
-        return {"rule": "spectral radius", "value": rho, "text": RELATIVE_SCALE}
+    root = perron_root(matrix)
+    if root["cycles"] and root["value"] > 0:
+        return {"rule": "spectral radius", "value": root["value"], "text": RELATIVE_SCALE,
+                "method": root["method"], "iterations": root["iterations"], "relative_bound": root["relative_bound"]}
     strength = float(np.asarray(matrix.sum(axis=1)).max(initial=0)) if matrix.nnz else 0.
     if strength > 0:
         return {"rule": "largest in-strength", "value": strength,

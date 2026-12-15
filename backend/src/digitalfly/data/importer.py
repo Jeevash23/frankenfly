@@ -769,6 +769,9 @@ def build(recipe: dict, out_dir: Path | None = None, fmt: str = "auto", name: st
         raise RecipeError(f"{duplicates} edges repeat a neuron pair; set duplicates to sum to add them up.")
     if is_relative:  # relative weights stay real numbers: summed, never rounded
         counts = np.bincount(inverse, weights=weight)
+        from digitalfly.neural.connectome import MAX_TOTAL_WEIGHT, TOO_LARGE
+        if not counts.sum() <= MAX_TOTAL_WEIGHT:
+            raise RecipeError(TOO_LARGE.format(total=float(counts.sum())))
     else:
         counts = np.bincount(inverse, weights=weight).round().astype(np.int64)
     pre, post = (unique // n).astype(np.int64), (unique % n).astype(np.int64)

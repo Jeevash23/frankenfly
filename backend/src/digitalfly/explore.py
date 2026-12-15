@@ -53,7 +53,7 @@ from scipy import sparse
 from scipy.sparse import csgraph
 from scipy.sparse import linalg as sparse_linalg
 from digitalfly.api.models import StrictModel
-from digitalfly.neural.connectome import CLASSIC_SIGNS, SIGN_BASES, load_circuit, sign_table
+from digitalfly.neural.connectome import CLASSIC_SIGNS, SIGN_BASES, load_circuit, perron_root, sign_table
 
 ROOT = Path(__file__).resolve().parents[3]
 ARCHIVE = ROOT / ".cache/circuits/fafb783-connectome.npz"
@@ -577,6 +577,14 @@ def _operator(graph: Graph, layer: Layer, signed: bool, other_transmitters: str)
         weight = (graph.signs(other_transmitters)[layer.pre] if signed else 1.0) * layer.syn
         nz = weight != 0
         w = sparse.csr_matrix((weight[nz], (layer.post[nz], layer.pre[nz])), shape=(n, n))  # rows post, columns pre
+        if graph.relative and not (w.data < 0).any():
+            # Relative weights with no inhibition: λ is the Perron root, computed so that no thread count changes it and
+            # a graph without a cycle is recognised at any size (perron_root), whatever the weights' unit.
+            root = perron_root(w)
+            rule, lam = (f"spectral radius (Perron root, {root['method']})", root["value"]) if root["cycles"] else \
+                ("largest row sum of W (W has no cycle)", float(w.sum(axis=1).max()) if w.nnz else 1.0)
+            system = (sparse.identity(n, format="csr") - w * (SPECTRAL_TARGET / lam)).tocsr()
+            return {"system": system, "transposed": system.T.tocsr(), "lambda": lam, "rule": rule, "weights": int(w.nnz)}
         rule, lam = "largest real eigenvalue", _leading_real(w) if w.nnz else 0.0
         if not lam > 1e-9:
             rule, lam = "spectral radius of |W| (W has no positive real eigenvalue)", _spectral_radius(abs(w)) if w.nnz else 0.0
