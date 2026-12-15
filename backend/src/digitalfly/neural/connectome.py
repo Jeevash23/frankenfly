@@ -67,6 +67,7 @@ RELATIVE_SCALE = ("spectral radius of the nonnegative matrix of the weights of t
                   "the rate dynamics is stable")
 # Relative weights must sum to at most this, so that every sum and the spectral radius stay finite.
 MAX_TOTAL_WEIGHT = 1e300
+POSITION_UNIT = "mm"  # optional node positions (formats 3 and 4): millimetres in a named coordinate space
 TOO_LARGE = ("The relative weights sum to {total:.3g}, above {limit:.0e}, so their sums and spectral radius cannot be "
              "computed. Divide every weight by one constant: relative weights have no fixed unit, and the rate dynamics "
              "give the same result.").replace("{limit:.0e}", f"{MAX_TOTAL_WEIGHT:.0e}")
@@ -132,6 +133,8 @@ def _describe(path: Path, raw: bytes, header: dict) -> dict:
                  "suggested_label": defaults.get("suggested_label")}
     if header["version"] >= RELATIVE_VERSION:  # only format 4 adds this key: what its weights are
         extra["weights"] = header.get("weights")
+    if header["version"] >= 3 and isinstance(header.get("positions"), dict):  # only files with node positions
+        extra["positions"] = {k: header["positions"].get(k) for k in ("unit", "space")}
     return {"name": path.stem, "title": header["name"], "committed": path.parent == CIRCUIT_DIR,
             "format": path.suffix[1:], "version": header["version"], "neurons": counts.get("neurons"),
             "connections": counts.get("connections"), "cell_types": counts.get("cell_types"),
@@ -238,8 +241,10 @@ class CircuitData:
         # Formats 1 and 2 are FlyWire v783 circuits for the fly body, with the fixed transmitter rule (sign_rule None).
         self.species, self.sign_rule, self.body = "Drosophila melanogaster", None, "fly"
         self.weight_unit, self.weight_info = "synapses", None  # formats 1 to 3 count synapses
+        self.positions, self.position_info = None, None  # optional node positions (format 3 and 4 only)
         if self.version >= 3:
             self._load_v3(header, lookups)
+            self._load_positions(header, neurons, n)
         elif self.version == 1:  # v0.3 files describe one DNa02 pair
             dna02 = self.provenance["dna02"]
             self.seeds = [{"seed": "DNa02", "cell_types": ["DNa02"], "left": [dna02["left"]],
@@ -299,6 +304,28 @@ class CircuitData:
         if unknown:
             raise ValueError(f"Circuit defaults name cell types it lacks: {', '.join(unknown)}.")
         self.seeds = self.provenance.get("seeds", [])
+
+    def _load_positions(self, header, neurons, n: int):
+        """Optional node positions (formats 3 and 4): a `positions` block in the header naming the unit (millimetres)
+        and the coordinate space, and a position per node (neurons.position, n × 3). Only the shuffled-wiring families
+        that keep geometry read them; every other part of DigitalFly ignores them."""
+        block, values = header.get("positions"), neurons.get("position")
+        if block is None and values is None:
+            return
+        if not isinstance(block, dict) or block.get("unit") != POSITION_UNIT or not isinstance(block.get("space"), str) \
+                or not block["space"].strip():
+            raise ValueError('Node positions need a positions block in the header with "unit": "mm" and a "space" '
+                             "naming the coordinate space.")
+        if values is None:
+            raise ValueError("The header declares node positions and the file holds none (neurons.position).")
+        try:
+            array = np.asarray(values)
+            array = array.astype(np.float64) if array.dtype.kind in "iuf" else None
+        except ValueError:  # rows of different lengths
+            array = None
+        if array is None or array.shape != (n, 3) or not np.isfinite(array).all():
+            raise ValueError(f"Node positions must be {n} rows of three finite numbers (x, y, z in mm).")
+        self.positions, self.position_info = array, dict(block)
 
     def members(self, cell_type: str, side: str | None = None) -> np.ndarray:
         if cell_type not in self.type_members:

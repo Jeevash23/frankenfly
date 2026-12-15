@@ -213,6 +213,57 @@ def read_square(path, member: str | None = None, fmt: str | None = None, variabl
     return matrix
 
 
+def read_numbers(path, member: str | None = None, fmt: str | None = None, variable=None) -> np.ndarray:
+    """A table of numbers without labels, rows × columns: a MATLAB variable, or a CSV/TSV of numbers only."""
+    if (fmt or "").lower() == "mat":
+        try:
+            values = np.asarray(_mat_variable(_open_bytes(Path(path), member), variable, Path(path).name), dtype=np.float64)
+        except (TypeError, ValueError):
+            raise RecipeError(f"The MATLAB variable at {variable} is not a table of numbers.") from None
+    else:
+        text = _open_bytes(Path(path), member).decode("utf-8-sig")
+        delimiter = "\t" if _format(Path(path), member, fmt) == "tsv" else ","
+        try:
+            values = np.array([[float(v) for v in r] for r in csv.reader(io.StringIO(text), delimiter=delimiter) if r],
+                              dtype=np.float64)
+        except ValueError:
+            raise RecipeError(f"{Path(path).name} holds a value that is not a number, or rows of different lengths.") from None
+    if values.ndim != 2:
+        raise RecipeError(f"The table of numbers has shape {values.shape}; it must be rows × columns.")
+    return values
+
+
+def _positions(recipe: dict, table: dict, n: int, report: dict) -> tuple[np.ndarray, Path | None]:
+    """(n × 3 node positions in mm, the file they came from when it is not the neuron table) from recipe["positions"]:
+    three neuron-table columns, or a table of numbers whose row k is the neuron table's row k. Refused unless every node
+    has three finite numbers. The report gives the range and the pairs of nodes at one position."""
+    spec, path = recipe["positions"], None
+    if spec.get("columns"):
+        try:
+            values = np.array([[float(v) for v in _column(table, c, "neuron")] for c in spec["columns"]], dtype=np.float64).T
+        except ValueError:
+            raise RecipeError(f"The position columns {', '.join(spec['columns'])} hold a value that is not a number.") from None
+    else:
+        path = _resolve(recipe, spec)
+        values = read_numbers(path, spec.get("member"), spec.get("format"), spec.get("variable"))
+    if values.shape != (n, 3):
+        raise RecipeError(f"The positions are a table of shape {values.shape}; they need one row of three numbers (x, y, "
+                          f"z in mm) for each of the {n} rows of the neuron table, in its order.")
+    if not np.isfinite(values).all():
+        k = int(np.flatnonzero(~np.isfinite(values).all(axis=1))[0])
+        raise RecipeError(f"The position of neuron-table row {k + 2} is not three finite numbers.")
+    from scipy.spatial.distance import pdist
+    distance = pdist(values) if n <= 3000 else None  # every pair, for the report (skipped for large tables)
+    upper = distance if distance is not None else np.array([])
+    report["positions"] = {"nodes": n, "unit": "mm", "space": spec["space"],
+                           "min": values.min(axis=0).tolist() if n else None,
+                           "max": values.max(axis=0).tolist() if n else None,
+                           **({"pairs_at_one_position": int((upper == 0).sum()),
+                               "nearest_pair_mm": float(upper.min()) if upper.size else None,
+                               "farthest_pair_mm": float(upper.max()) if upper.size else None} if distance is not None else {})}
+    return values, path
+
+
 def read_matrix(path, member: str | None = None, fmt: str | None = None):
     """(pre IDs, post IDs, weights) of the non-zero cells of a dense matrix: header row and first column are IDs."""
     raw = _open_bytes(Path(path), member).decode("utf-8-sig")
@@ -346,6 +397,25 @@ def check_recipe(recipe: dict) -> dict:
         if suggested is not None and (suggested.get("dynamics") == "spiking" or suggested.get("synapse_threshold", 1) != 1):
             raise RecipeError("Relative weights run with rate dynamics and no synapse threshold: suggest neither "
                               "spiking dynamics nor a synapse_threshold other than 1.")
+    positions = recipe.get("positions")
+    if positions is not None:
+        if not isinstance(positions, dict) or positions.get("unit") != "mm" \
+                or not isinstance(positions.get("space"), str) or not positions["space"].strip():
+            raise RecipeError('positions needs "unit": "mm" and "space", the coordinate space the positions are in.')
+        if bool(positions.get("columns")) == bool(positions.get("file")):
+            raise RecipeError("positions gives either columns (three columns of the neuron table, x, y and z) or a file "
+                              "(a table of three numbers per row in the neuron table's order), not both or neither.")
+        columns = positions.get("columns")
+        if columns is not None and (not isinstance(columns, list) or len(columns) != 3
+                                    or not all(isinstance(c, str) and c for c in columns)):
+            raise RecipeError("positions.columns names three neuron-table columns: x, y and z.")
+        unknown = set(positions) - {"unit", "space", "text", "columns", "file", "member", "format", "variable"}
+        if unknown:
+            raise RecipeError(f"Unknown positions settings: {', '.join(sorted(unknown))}.")
+        if neurons.get("layout", "rows") != "rows":
+            raise RecipeError("Node positions need one neuron-table row per neuron (layout rows).")
+        if recipe.get("unlisted_neurons", "error") == "keep":
+            raise RecipeError("Node positions cover the neuron table only, so unlisted_neurons cannot be keep.")
     return recipe
 
 
@@ -708,6 +778,7 @@ def build(recipe: dict, out_dir: Path | None = None, fmt: str = "auto", name: st
     report = {}
     rows = _neurons(recipe, table, report)
     report = {"neuron_rows": len(rows), **report}
+    positions, position_path = _positions(recipe, table, len(rows), report) if recipe.get("positions") else (None, None)
     ids = [r["id"].strip() for r in rows]
     seen, repeated = set(), []
     for i in ids:
@@ -843,7 +914,7 @@ def build(recipe: dict, out_dir: Path | None = None, fmt: str = "auto", name: st
         if not start.any():
             raise RecipeError(f"The default input {spec} has no neurons.")
     hop = _hops(n, pre, post, np.flatnonzero(start))
-    sources = _sources(recipe, neuron_path, edge_path)
+    sources = _sources(recipe, neuron_path, edge_path, *([position_path] if position_path else []))
     if recipe["neurons"].get("transmitter_table"):
         nt = recipe["neurons"]["transmitter_table"]
         sources.append({**file_record(transmitter_table_path(recipe)), "role": "transmitter table",
@@ -894,13 +965,18 @@ def build(recipe: dict, out_dir: Path | None = None, fmt: str = "auto", name: st
                         if suggested is not None else {})},
         "lookups": lookups,
     }
+    if positions is not None:  # only a recipe with positions adds them, so every other import stays as it was
+        header["positions"] = {"unit": "mm", "space": recipe["positions"]["space"],
+                               "text": recipe["positions"].get("text") or "Node positions as the source gives them.",
+                               "label": "data-derived node positions, read only by the null families that keep geometry"}
     out_dir = Path(out_dir or OUT_DIR)
     out_dir.mkdir(parents=True, exist_ok=True)
     fmt = fmt if fmt != "auto" else ("json" if len(counts) <= JSON_EDGE_LIMIT else "npz")
     path = out_dir / f"{name}.{fmt}"
     if fmt == "json":
         payload = {**header, "neurons": {"id": [str(i) for i in number_ids], **{k: v.tolist() for k, v in columns.items()},
-                                         "hop": hop.tolist(), **({"name": names} if names else {})},
+                                         "hop": hop.tolist(), **({"name": names} if names else {}),
+                                         **({"position": positions.tolist()} if positions is not None else {})},
                    "edges": {"pre": pre.tolist(), "post": post.tolist(), "synapses": counts.tolist()}}
         _write_atomic(path, lambda handle: handle.write(json.dumps(payload, separators=(",", ":")).encode()))
     else:
@@ -908,6 +984,7 @@ def build(recipe: dict, out_dir: Path | None = None, fmt: str = "auto", name: st
             handle, header=np.array(json.dumps(header)), neuron_id=np.array(number_ids, dtype=np.int64),
             **{f"neuron_{k}": v for k, v in columns.items()}, neuron_hop=hop.astype(np.int32),
             **({"neuron_name": np.array(names, dtype=str)} if names else {}),
+            **({"neuron_position": positions} if positions is not None else {}),
             edge_pre=pre.astype(np.int32), edge_post=post.astype(np.int32),
             # A count above the int32 range is kept whole in int64, never wrapped; relative weights stay float64.
             edge_synapses=counts.astype(np.float64) if is_relative else
@@ -919,6 +996,7 @@ def build(recipe: dict, out_dir: Path | None = None, fmt: str = "auto", name: st
     return {"name": name, "path": str(path), "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest(),
             "neurons": n, "connections": int(len(counts)), **amount,
             **({"weights": header["weights"]} if is_relative else {}),
+            **({"positions": header["positions"]} if positions is not None else {}),
             "cell_types": len(lookups["cell_type"]), "sign_rule": sign_rule["basis"], "body": body, "report": report,
             "replaced": [p.name for p in replaced]}
 
@@ -1077,6 +1155,15 @@ def recipe_from_flags(args) -> dict:
     return recipe
 
 
+def _positions_line(r: dict) -> list[str]:
+    if "positions" not in r:
+        return []
+    q = r["positions"]
+    pairs = (f", {q['pairs_at_one_position']:,} pairs of nodes at one position, nearest pair {q['nearest_pair_mm']:.3g} mm "
+             f"apart, farthest {q['farthest_pair_mm']:.3g} mm" if q.get("nearest_pair_mm") is not None else "")
+    return [f"Node positions in mm ({q['space']}) for all {q['nodes']:,} nodes{pairs}."]
+
+
 def describe(summary: dict) -> str:
     r = summary["report"]
     loops = r["self_loops"]
@@ -1098,7 +1185,7 @@ def describe(summary: dict) -> str:
             f"{r['nodes_without_inputs']['count']:,} without inputs, {r['nodes_without_connections']['count']:,} with "
             f"none; {r['unlisted_neurons']['count']:,} nodes only in the edge table ({r['unlisted_neurons']['policy']}); "
             f"{r['missing_cell_type']:,} without a cell type and {r['missing_side']:,} without a side."]
-            + ([f"Replaced the earlier import {', '.join(summary['replaced'])}."] if summary.get("replaced") else []))
+            + _positions_line(r) + ([f"Replaced the earlier import {', '.join(summary['replaced'])}."] if summary.get("replaced") else []))
     lines = [f"Wrote {summary['path']} ({summary['bytes']:,} bytes, SHA-256 {summary['sha256'][:12]}…).",
              f"{summary['neurons']:,} neurons, {summary['connections']:,} connections, {summary['synapses']:,} synapses, "
              f"{summary['cell_types']:,} cell types. Sign rule: {summary['sign_rule']}. Body: {summary['body']}.",
@@ -1113,6 +1200,7 @@ def describe(summary: dict) -> str:
                      + f", {t['neurons_unmatched']:,} unmatched (sign rule's missing value)"
                      + (f"; {len(t['rows_deciding_no_neuron'])} rows decided no neuron" if t["rows_deciding_no_neuron"] else "")
                      + ".")
+    lines += _positions_line(r)
     if summary.get("replaced"):
         lines.append(f"Replaced the earlier import {', '.join(summary['replaced'])}.")
     return "\n".join(lines)
