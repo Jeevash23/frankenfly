@@ -671,7 +671,8 @@ def compact(report: dict) -> dict:
             "draw": {p: checks[p]["draw"] for p in ("side_blocks", "sign_connections", "reciprocity", "simple",
                                                     "input_readout_hops")},
             "pairs_retained": report["pairs_retained"], "active_connections": report["active_connections"]["draw"],
-            "strength_change": report["strength_change"], "repair": report["repair"]}
+            "strength_change": report["strength_change"], "repair": report["repair"],
+            **({"weight_bins": report["weight_bins"]} if report.get("weight_bins") else {})}
 
 
 # ---------------------------------------------------------------------------------------------------------------------

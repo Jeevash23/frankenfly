@@ -467,7 +467,8 @@ def partners(args):
     column = "Weight" if relative else "Synapses"
     total = (f"weight {result['total_weight']:.4g}" if relative else f"{result['total_synapses']:,} synapses")
     kept = "every connection (relative weights)" if relative else f"connections ≥ {args.threshold} synapses"
-    print(f"{args.direction.capitalize()} partners of {', '.join(result['query'])} ({q['count']} neurons, "
+    print(f"{args.direction.capitalize()} partners of {', '.join(result['query'])} ({q['count']} "
+          f"{'nodes' if relative else 'neurons'}, "
           f"{q['left']} left / {q['right']} right) in {graph.title}, {kept}: "
           f"{total} from {result['groups']:,} {args.group.replace('_', ' ')}s.\n")
     if args.group == "cell_type":
