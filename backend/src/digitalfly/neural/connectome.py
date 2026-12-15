@@ -19,6 +19,11 @@ set; "mean" pooling divides by the number of types). A more active right DNa02 t
 (Rayshubskiy et al. 2025); FlyGym's HybridTurningController turns right when the left legs' amplitude exceeds
 the right's. Motor: the command [forward + turn, forward − turn] passes an optional delay line and first-order
 low-pass, updated every neural step (both off by default), then motor = 1.4 × clip(command, 0, 1).
+
+Format 3 files (any animal, written by digitalfly.data.importer) carry their own species, provenance and sign rule
+(a sign per transmitter or sign class, or none, with where it comes from), and may declare no body: such a circuit has
+no steering readout and runs only open loop (open_loop=True, toolkit.open_loop) and in the explorer. Formats 1 and 2
+load and compute exactly as before: FlyWire data, the fixed transmitter rule above, the fly body. See docs/CONNECTOMES.md.
 """
 import hashlib
 import io
@@ -42,6 +47,14 @@ NAME_PATTERN = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 INPUT_SUPER_CLASS = "visual_projection"
 CLASSIC_SIGNS = {"acetylcholine": 1, "gaba": -1, "glutamate": -1}
 OTHER_TRANSMITTERS = ("dopamine", "serotonin", "octopamine", "unknown")
+VERSIONS = (1, 2, 3)
+BODIES = ("fly", "none")  # format 3: the body a circuit's readout drives; "none" runs open loop only
+SIGN_BASES = {  # format 3: where a file's sign rule comes from, and the label its signs carry
+    "transmitter": "assumed from the transmitter of the presynaptic neuron",
+    "source": "given by the source table (data-derived sign classes)",
+    "none": "unknown: the source gives no transmitter or sign",
+}
+REQUIRED_PROVENANCE = ("dataset", "release", "specimen", "license", "coverage", "citations", "sources")
 MOTOR_SCALE = 1.4  # Same descending-to-amplitude scale as the engineered model.
 TRACE_TYPES = 5
 DISPLAY_TYPES = 1500  # larger circuits show the types nearest the readout in the circuit view
@@ -83,7 +96,12 @@ def _describe(path: Path, raw: bytes, header: dict) -> dict:
     if header["version"] == 1:
         seeds, readout = ["DNa02"], ["DNa02"]
     else:
-        seeds, readout = [s["seed"] for s in prov["seeds"]], header["defaults"]["readout_types"]
+        seeds, readout = [s["seed"] for s in prov.get("seeds", [])], header["defaults"]["readout_types"]
+    extra = {}
+    if header["version"] >= 3:  # only format 3 adds keys, so older circuits list exactly as before
+        extra = {"species": header.get("species"), "body": header["defaults"].get("body", "fly"),
+                 "dataset": prov.get("dataset"), "release": prov.get("release"),
+                 "sign_rule": (header.get("sign_rule") or {}).get("basis")}
     return {"name": path.stem, "title": header["name"], "committed": path.parent == CIRCUIT_DIR,
             "format": path.suffix[1:], "version": header["version"], "neurons": counts.get("neurons"),
             "connections": counts.get("connections"), "cell_types": counts.get("cell_types"),
@@ -91,7 +109,7 @@ def _describe(path: Path, raw: bytes, header: dict) -> dict:
             "build": {**{k: build.get(k) for k in ["synapse_threshold", "hops", "neuron_cap", "whole_brain", "seeds"]},
                       "balance_sides": bool(build.get("balance_sides"))},  # absent before v0.6 and in unbalanced builds
             "coverage": prov.get("coverage"), "license": prov.get("license"), "bytes": len(raw),
-            "sha256": hashlib.sha256(raw).hexdigest()}
+            "sha256": hashlib.sha256(raw).hexdigest(), **extra}
 
 
 @lru_cache(maxsize=64)
@@ -103,7 +121,7 @@ def _info(path: str, mtime_ns: int) -> dict:
             header = json.loads(str(archive["header"]))
     else:
         header = json.loads(raw)
-    if header.get("format") != "digitalfly-circuit" or header.get("version") not in (1, 2):
+    if header.get("format") != "digitalfly-circuit" or header.get("version") not in VERSIONS:
         raise ValueError(f"{path.name} is not a DigitalFly circuit file.")
     return _describe(path, raw, header)
 
@@ -119,8 +137,21 @@ def _whole(values, field: str, size: int | None = None) -> np.ndarray:
     return array.astype(np.int64)
 
 
+def _sign_rule(rule, transmitters: list[str]) -> dict:
+    """A format-3 sign rule, checked: a basis, a text and a sign (+1, −1, 0, or null for "other") for every name."""
+    if not isinstance(rule, dict) or rule.get("basis") not in SIGN_BASES or not isinstance(rule.get("signs"), dict):
+        raise ValueError(f"A format-3 circuit needs a sign_rule with a basis ({', '.join(SIGN_BASES)}) and signs.")
+    bad = {k: v for k, v in rule["signs"].items() if v not in (1, -1, 0, None) or isinstance(v, bool)}
+    if bad:
+        raise ValueError(f"Sign rule values must be 1, -1, 0 or null: {bad}.")
+    missing = [t for t in transmitters if t not in rule["signs"]]
+    if missing:
+        raise ValueError(f"The sign rule gives no sign for {', '.join(map(str, missing))}.")
+    return rule
+
+
 class CircuitData:
-    """One circuit file (format 1 or 2, JSON or NumPy), validated once and shared by every model."""
+    """One circuit file (format 1, 2 or 3, JSON or NumPy), validated once and shared by every model."""
 
     def __init__(self, path: Path):
         try:
@@ -130,7 +161,7 @@ class CircuitData:
 
     def _load(self, path: Path):
         raw, header, neurons, edges = _read(path)
-        if header.get("format") != "digitalfly-circuit" or header.get("version") not in (1, 2):
+        if header.get("format") != "digitalfly-circuit" or header.get("version") not in VERSIONS:
             raise ValueError(f"{path.name} is not a DigitalFly circuit file.")
         self.path = path
         self.info = _describe(path, raw, header)
@@ -165,12 +196,16 @@ class CircuitData:
             raise ValueError("Circuit edge arrays differ in length.")
         if not np.isfinite(self.synapses).all() or (self.synapses < 1).any():
             raise ValueError("Circuit synapse counts must be positive.")
-        if self.version == 1:  # v0.3 files describe one DNa02 pair
+        # Formats 1 and 2 are FlyWire v783 circuits for the fly body, with the fixed transmitter rule (sign_rule None).
+        self.species, self.sign_rule, self.body = "Drosophila melanogaster", None, "fly"
+        if self.version == 3:
+            self._load_v3(header, lookups)
+        elif self.version == 1:  # v0.3 files describe one DNa02 pair
             dna02 = self.provenance["dna02"]
             self.seeds = [{"seed": "DNa02", "cell_types": ["DNa02"], "left": [dna02["left"]],
                            "right": [dna02["right"]], "other": []}]
             self.defaults = {"readout_types": ["DNa02"], "input": INPUT_SUPER_CLASS}
-        else:
+        elif self.version == 2:
             self.seeds = self.provenance["seeds"]
             self.defaults = header["defaults"]
         self.type_counts = np.bincount(self.type_index, minlength=len(self.type_names))
@@ -178,6 +213,35 @@ class CircuitData:
         bounds = np.searchsorted(self.type_index[order], np.arange(len(self.type_names) + 1))
         self.type_members = {name: order[bounds[i]:bounds[i + 1]] for i, name in enumerate(self.type_names)}
         self.build_threshold = int(self.provenance.get("build", {}).get("synapse_threshold", 5))
+
+    def _load_v3(self, header, lookups):
+        """Format 3: any animal. Species, the required provenance, a sign rule and defaults that may declare no body."""
+        missing = [k for k in REQUIRED_PROVENANCE if k not in self.provenance]
+        if missing:
+            raise ValueError(f"A format-3 circuit's provenance needs {', '.join(missing)}.")
+        if any(not isinstance(s, dict) or not s.get("sha256") for s in self.provenance["sources"]):
+            raise ValueError("Every source in a format-3 circuit's provenance needs its SHA-256.")
+        self.species = str(header["species"])
+        self.sign_rule = _sign_rule(header["sign_rule"], list(lookups["transmitter"]))
+        # Whole synapse counts only: thresholds, the explorer and the spiking weights all count synapses.
+        if (self.synapses != np.round(self.synapses)).any():
+            raise ValueError("Format-3 weights must be whole synapse counts of at least 1.")
+        self.defaults = dict(header["defaults"])
+        self.body = self.defaults.get("body", "fly")
+        if self.body not in BODIES:
+            raise ValueError(f"Circuit body must be one of {', '.join(BODIES)}, not {self.body!r}.")
+        readout = self.defaults.get("readout_types")
+        if not isinstance(readout, list) or (self.body == "none" and readout):
+            raise ValueError("A circuit without a body has no steering readout: its readout_types must be [].")
+        unknown = [t for t in readout if t not in lookups["cell_type"]]
+        spec = self.defaults.get("input")
+        if spec is not None:
+            if not isinstance(spec, dict) or len(spec) != 1 or not ({"super_class", "cell_types"} & set(spec)):
+                raise ValueError('A default input is {"super_class": name} or {"cell_types": [names]}.')
+            unknown += [t for t in spec.get("cell_types", []) if t not in lookups["cell_type"]]
+        if unknown:
+            raise ValueError(f"Circuit defaults name cell types it lacks: {', '.join(unknown)}.")
+        self.seeds = self.provenance.get("seeds", [])
 
     def members(self, cell_type: str, side: str | None = None) -> np.ndarray:
         if cell_type not in self.type_members:
@@ -250,15 +314,89 @@ def known_cell_types(circuit: str = DEFAULT_CIRCUIT) -> set[str]:
     return set(load_circuit(circuit).type_names)
 
 
+def sign_table(data, other_transmitters: str) -> dict:
+    """Sign per transmitter name: the file's rule (format 3), where null means "other" (0 when excluded, +1 when
+    `other_transmitters` is "excitatory"), or the fixed fly rule of formats 1 and 2 for the names it knows."""
+    other = 1 if other_transmitters == "excitatory" else 0
+    rule = getattr(data, "sign_rule", None)
+    if rule is None:
+        return {nt: CLASSIC_SIGNS.get(nt, other) for nt in dict.fromkeys(data.transmitter.tolist())}
+    return {name: other if sign is None else sign for name, sign in rule["signs"].items()}
+
+
 def transmitter_signs(data: CircuitData, other_transmitters: str) -> np.ndarray:
     other = 1 if other_transmitters == "excitatory" else 0
-    return np.array([CLASSIC_SIGNS.get(nt, other) for nt in data.transmitter], dtype=np.float64)
+    if getattr(data, "sign_rule", None) is None:  # formats 1 and 2: the fixed fly rule, as always
+        return np.array([CLASSIC_SIGNS.get(nt, other) for nt in data.transmitter], dtype=np.float64)
+    table = sign_table(data, other_transmitters)
+    return np.array([table[nt] for nt in data.transmitter], dtype=np.float64)
+
+
+def describe_signs(data, other_transmitters: str) -> dict:
+    """The sign rule in words, for descriptions and exports: the fly rule's text for formats 1 and 2 (unchanged), the
+    file's own rule for format 3."""
+    rule = getattr(data, "sign_rule", None)
+    if rule is None:
+        return {"acetylcholine": "+1 (assumed)", "gaba": "-1 (assumed)", "glutamate": "-1 (assumed)",
+                "dopamine, serotonin, octopamine, unknown": "excluded (assumed)" if other_transmitters == "excluded"
+                else "+1 (assumed, Shiu et al. 2024 convention)"}
+    label = "data-derived, as the source gives it" if rule["basis"] == "source" else "assumed"
+    out = {}
+    for name, sign in rule["signs"].items():
+        if sign is None:
+            out[name] = ("excluded (no sign: other_transmitters is excluded)" if other_transmitters == "excluded"
+                         else "+1 (assumed: other_transmitters is excitatory)")
+        else:
+            out[name] = {1: "+1", -1: "-1", 0: "0 (excluded)"}[sign] + f" ({label})"
+    return {**out, "rule": f"{SIGN_BASES[rule['basis']]}. {rule.get('text', '')}".strip()}
+
+
+def signs_label(data) -> str:
+    rule = getattr(data, "sign_rule", None)
+    if rule is None:
+        return "assumed"
+    return {"transmitter": "assumed from transmitters (the file's rule)", "source": "data-derived sign classes",
+            "none": "assumed: the source gives no signs"}[rule["basis"]]
+
+
+def structure_label(data) -> str:
+    """Where the wiring comes from, for labels: FlyWire v783 for formats 1 and 2, the file's dataset for format 3."""
+    if data.version < 3:
+        return "data-derived (FlyWire v783)"
+    return f"data-derived ({data.provenance['dataset']} {data.provenance['release']})"
+
+
+def no_body_text(data, what: str) -> str:
+    return (f"The {data.key} circuit ({data.species}) has no steering readout and no body: it was imported to run "
+            f"open loop only, so it cannot be used for {what}. Use the open-loop experiment (scripts/toolkit.py "
+            "open-loop, digitalfly.toolkit.open_loop) or the explorer instead.")
+
+
+def require_body(data, what: str = "a closed-loop run or a turn command"):
+    """Raise ValueError when the circuit has no body (format 3, body "none"): no silent zero turn."""
+    if getattr(data, "body", "fly") != "fly":
+        raise ValueError(no_body_text(data, what))
+
+
+def default_input(data) -> tuple[np.ndarray, str]:
+    """(mask over neurons, description) of the circuit's default sensor input: every visual projection neuron for
+    formats 1 and 2; for format 3 the file's default input, or none."""
+    if data.version < 3:
+        return data.super_class == INPUT_SUPER_CLASS, f"super class {INPUT_SUPER_CLASS}"
+    spec = data.defaults.get("input")
+    if spec is None:
+        return np.zeros(len(data.ids), dtype=bool), "none (the circuit declares no default input)"
+    if "super_class" in spec:
+        return data.super_class == spec["super_class"], f"super class {spec['super_class']}"
+    return np.isin(data.type_index, [data.type_names.index(t) for t in spec["cell_types"]]), \
+        f"cell types {', '.join(spec['cell_types'])}"
 
 
 def input_population(data: CircuitData, input_types: list[str] | None) -> tuple[np.ndarray, np.ndarray]:
-    """Left and right sensor-input neurons: the named cell types, or every visual projection neuron."""
+    """Left and right sensor-input neurons: the named cell types, or the circuit's default input (every visual
+    projection neuron in formats 1 and 2)."""
     if input_types is None:
-        visual = data.super_class == INPUT_SUPER_CLASS
+        visual = default_input(data)[0]
         return np.flatnonzero(visual & (data.side == "left")), np.flatnonzero(visual & (data.side == "right"))
     return tuple(np.unique(np.concatenate([data.members(t, side) for t in input_types])) for side in ("left", "right"))
 
@@ -435,8 +573,13 @@ class ConnectomeCircuit:
     """A connectome circuit with rate (default) or spiking dynamics and configurable populations."""
     kind = "connectome"
 
-    def __init__(self, parameters: ConnectomeParameters | None = None, path: Path | None = None):
+    def __init__(self, parameters: ConnectomeParameters | None = None, path: Path | None = None,
+                 open_loop: bool = False):
         self.path = path  # an explicit file (tests); otherwise parameters.circuit names one
+        # Open loop (toolkit.open_loop): no body, so a steering readout and a two-sided input are optional, and circuits
+        # without a body (format 3, body "none") load. turn() and motor() then refuse when there is no readout.
+        self.open_loop = open_loop
+        self._drive = None  # per-neuron input drive set by set_drive (open loop), used like a FlyVis drive
         self.data = None
         self.spiking = None
         self._torch_rate = None  # rate dynamics on the torch backend (neural/gpu.py); self.rates is then unused
@@ -456,6 +599,8 @@ class ConnectomeCircuit:
         source, data = self.path or parameters.circuit, self.data
         if data is None or (data.path != source if isinstance(source, Path) else data.key != source):
             data = load_circuit(source)
+        if not self.open_loop:
+            require_body(data, "a closed-loop run, the Workbench or a turn command")
         if self.visual is not None:  # FlyVis drives the circuit: its input neurons must be reachable
             check_flyvis_inputs(data, parameters.input_types)
         self._visual_checked = self.visual is not None
@@ -474,7 +619,7 @@ class ConnectomeCircuit:
         self.parameters = parameters.model_copy(deep=True)
         p = self.parameters
         readout_types = p.readout_types if p.readout_types is not None else data.defaults["readout_types"]
-        if not readout_types:
+        if not readout_types and not self.open_loop:
             raise ValueError(f"Choose readout cell types: the {data.key} circuit has no default steering readout.")
         unweighted = sorted(set(p.readout_weights or {}) - set(readout_types))
         if unweighted:
@@ -487,8 +632,8 @@ class ConnectomeCircuit:
             self.readouts.append((name, left, right))
         self._readout_weights = [float((p.readout_weights or {}).get(name, 1.)) for name in readout_types]
         self.input_left, self.input_right = input_population(data, p.input_types)
-        input_label = "Visual input" if p.input_types is None else "Input"
-        if not len(self.input_left) or not len(self.input_right):
+        input_label = "Visual input" if p.input_types is None and data.version < 3 else "Input"
+        if (not len(self.input_left) or not len(self.input_right)) and not self.open_loop:
             raise ValueError("The chosen input population has no neurons on one side.")
         self.speed = np.unique(np.concatenate([data.members(t) for t in p.speed_types])) if p.speed_types else None
         self.unit_names = [f"{name} {side}" for name, _, _ in self.readouts for side in ("L", "R")] + \
@@ -694,10 +839,22 @@ class ConnectomeCircuit:
         self.visual, self._visual_drive = responses, drive
         return float(drive[self.input_left].mean()), float(drive[self.input_right].mean())
 
+    def set_drive(self, drive: np.ndarray | None):
+        """Open loop: drive chosen neurons directly, one value per neuron (0 elsewhere), in place of the left/right
+        sensor values, the way a FlyVis drive does: input gain × drive is added to the rate input, or sets each
+        neuron's Poisson rate in spiking dynamics. None returns to the sensor values."""
+        if drive is None:
+            self._drive = None
+            return
+        drive = np.asarray(drive, dtype=np.float64)
+        if drive.shape != (len(self.data.ids),) or not np.isfinite(drive).all() or (drive < 0).any():
+            raise ValueError(f"A drive is one value of at least 0 per neuron ({len(self.data.ids)}).")
+        self._drive = drive
+
     def advance(self, sensors: SensorState, interventions: Interventions, dt: float = .001):
         m = self._applied = self.manipulation(interventions)
         silenced = m.silenced
-        visual = self._visual_drive if self.visual is not None else None
+        visual = self._visual_drive if self.visual is not None else self._drive
         if self.spiking is not None:
             substeps = dt * 1000 / LIF["dt_ms"]  # the spiking network follows dt in whole 0.1 ms substeps
             if round(substeps) < 1 or not math.isclose(substeps, round(substeps)):
@@ -733,6 +890,9 @@ class ConnectomeCircuit:
 
     def turn(self) -> float:
         """Positive when the readout's right side is more active: a rightward turn command."""
+        if not self.readouts:  # open loop without a readout: refuse rather than report a silent zero turn
+            require_body(self.data, "a turn command")
+            raise ValueError(f"No readout cell types are set for the {self.data.key} circuit, so there is no turn command.")
         p = self.parameters
         total = sum(w * (self._activity_of(right).mean() - self._activity_of(left).mean())
                     for w, (_, left, right) in zip(self._readout_weights, self.readouts))
@@ -787,7 +947,7 @@ class ConnectomeCircuit:
     def readout(self) -> list[float]:
         r = self.activity
         values = [float(r[side].mean()) for _, left, right in self.readouts for side in (left, right)]
-        values += [float(r[self.input_left].mean()), float(r[self.input_right].mean()), float(r.mean())]
+        values += [float(r[side].mean()) if len(side) else 0. for side in (self.input_left, self.input_right)] + [float(r.mean())]
         return values + ([float(r[self.speed].mean())] if self.speed is not None else [])
 
     def type_means(self) -> np.ndarray:
@@ -813,7 +973,8 @@ class ConnectomeCircuit:
                              + ("; Poisson spikes at input rate × input gain × that drive" if spiking else ""))
         else:
             input_mapping = ((f"Engineered: the left/right sensor value × input gain drives every neuron of {', '.join(p.input_types)} on that side"
-                              if p.input_types else "Engineered: the left/right sensor value × input gain drives every visual projection neuron on that side")
+                              if p.input_types else "Engineered: the left/right sensor value × input gain drives every visual projection neuron on that side"
+                              if data.version < 3 else f"Engineered: the left/right sensor value × input gain drives the circuit's default input ({default_input(data)[1]}) on that side")
                              + (" as Poisson spikes (input rate × sensor)" if spiking else ""))
         readout = ", ".join(name if p.readout_weights is None else f"{w:g} × {name}"
                             for w, (name, _, _) in zip(self._readout_weights, self.readouts))
@@ -831,7 +992,8 @@ class ConnectomeCircuit:
             "neurons": len(data.ids), "cell_types": len(data.type_names), **self.counts,
             "readout": [{"cell_type": name, "left": [data.ids[i] for i in left], "right": [data.ids[i] for i in right]}
                         for name, left, right in self.readouts],
-            "input_population": {"cell_types": p.input_types or f"super class {INPUT_SUPER_CLASS}",
+            **({"species": data.species, "sign_rule": data.sign_rule["basis"]} if data.version >= 3 else {}),
+            "input_population": {"cell_types": p.input_types or default_input(data)[1],
                                  "left": int(len(self.input_left)), "right": int(len(self.input_right))},
             "speed_population": p.speed_types or None,
             "dynamics": p.dynamics,
@@ -843,9 +1005,7 @@ class ConnectomeCircuit:
             "equation": ("Shiu et al. 2024 LIF: dv/dt = (v_rest − v + g)/tau_m, dg/dt = −g/tau_s; spike → g_post += sign × synapses × w_syn after 1.8 ms"
                          if spiking else "r += dt/tau * (clip(W @ r + input, 0, 1) - r); W_ij = sign(j) * synapses(j->i) * global_gain"),
             "spiking_constants": LIF if spiking else None,
-            "signs": {"acetylcholine": "+1 (assumed)", "gaba": "-1 (assumed)", "glutamate": "-1 (assumed)",
-                      "dopamine, serotonin, octopamine, unknown": "excluded (assumed)" if p.other_transmitters == "excluded"
-                      else "+1 (assumed, Shiu et al. 2024 convention)"},
+            "signs": describe_signs(data, p.other_transmitters),
             "input_mapping": input_mapping,
             "flyvis_bridge": {"file": str(bridge.relative_to(ROOT)) if bridge.is_relative_to(ROOT) else bridge.name,
                               "signs": "unsigned: every FlyVis cell type's input counts as excitatory"} if flyvis else None,
@@ -857,7 +1017,7 @@ class ConnectomeCircuit:
             "motor_clipped_fraction": self.motor_clipped_fraction,
             # The interventions in force when described (for an export: at its end; events hold the schedule).
             "interventions": self._applied.items if self._applied is not None else [],
-            "labels": {"structure": "data-derived", "signs": "assumed", "dynamics": "engineered" if not spiking else "published model (Shiu et al. 2024 parameters)",
+            "labels": {"structure": "data-derived", "signs": signs_label(data), "dynamics": "engineered" if not spiking else "published model (Shiu et al. 2024 parameters)",
                        "input_mapping": "engineered, unsigned FlyVis bridge" if flyvis else "engineered",
                        "output_mapping": "engineered, direction from literature",
                        "motor_path": "engineered (readout weights and pooling, delay, low-pass)",
@@ -882,7 +1042,8 @@ def _display_types(data: CircuitData, keep: set[int], limit: int) -> np.ndarray:
 def circuit_summary(parameters: ConnectomeParameters | None = None, limit: int = DISPLAY_TYPES) -> dict:
     """Cell-type view of a circuit for display: counts, layers and sign-aggregated connections."""
     parameters = parameters or ConnectomeParameters()
-    model = ConnectomeCircuit(parameters.model_copy(update={"dynamics": "rate"}))
+    bodiless = getattr(load_circuit(parameters.circuit), "body", "fly") != "fly"  # shown with no readout, open loop
+    model = ConnectomeCircuit(parameters.model_copy(update={"dynamics": "rate"}), open_loop=bodiless)
     data = model.data
     signs = transmitter_signs(data, parameters.other_transmitters)
     active = (data.synapses >= parameters.synapse_threshold) & (signs[data.pre] != 0)
@@ -942,7 +1103,10 @@ def circuit_summary(parameters: ConnectomeParameters | None = None, limit: int =
         "edges": {"pre": (unique // 2 // n_types).tolist(), "post": (unique // 2 % n_types).tolist(),
                   "sign": np.where(unique % 2 == 1, 1, -1).tolist(), "synapses": synapses.astype(np.int64).tolist(),
                   "connections": connections.tolist()},
-        "labels": {"structure": "data-derived (FlyWire v783)", "signs": "assumed from predicted transmitters",
+        **({"species": data.species, "body": data.body, "sign_rule": describe_signs(data, parameters.other_transmitters)}
+           if data.version >= 3 else {}),
+        "labels": {"structure": structure_label(data),
+                   "signs": "assumed from predicted transmitters" if data.version < 3 else signs_label(data),
                    "layout": "layers are hop distance to the seeds, not anatomy"},
     }
 

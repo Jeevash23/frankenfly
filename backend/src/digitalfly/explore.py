@@ -1,5 +1,8 @@
 """Connectivity explorer: partners, paths and influence over the whole FlyWire v783 brain or any circuit.
 
+Imported circuits of other animals (format 3, docs/CONNECTOMES.md) work the same way: their neurons, types and counts
+come from their own dataset, their signs from the rule the file carries, and they have no Neuroglancer link.
+
 Every query runs on one *graph*: "brain" (all 144,837 neurons and 15.1 million connections of the prepared archive
 in .cache/circuits/, which `scripts/build_circuit.py prepare` writes) or a circuit file by name (committed or built
 locally). A query first keeps the connections of at least `threshold` synapses (default 5). Nothing is downloaded.
@@ -45,7 +48,7 @@ from scipy import sparse
 from scipy.sparse import csgraph
 from scipy.sparse import linalg as sparse_linalg
 from digitalfly.api.models import StrictModel
-from digitalfly.neural.connectome import CLASSIC_SIGNS, load_circuit
+from digitalfly.neural.connectome import CLASSIC_SIGNS, SIGN_BASES, load_circuit, sign_table
 
 ROOT = Path(__file__).resolve().parents[3]
 ARCHIVE = ROOT / ".cache/circuits/fafb783-connectome.npz"
@@ -106,8 +109,9 @@ class Graph:
     """Neurons and connections of one graph, with lookups shared by every query."""
 
     def __init__(self, key, title, kind, ids, type_names, type_index, side, super_class, transmitter, pre, post,
-                 synapses, provenance):
+                 synapses, provenance, sign_rule=None):
         self.key, self.title, self.kind, self.provenance = key, title, kind, provenance
+        self.sign_rule = sign_rule  # a format-3 file's own rule; None: the fly rule (CLASSIC_SIGNS)
         self.ids = np.asarray(ids, dtype=np.int64)
         self.type_names = np.asarray(type_names, dtype=object)
         self.type_index = np.asarray(type_index, dtype=np.int64)
@@ -214,9 +218,22 @@ class Graph:
     def signs(self, other_transmitters: str = "excluded") -> np.ndarray:
         if other_transmitters not in self._signs:
             other = 1.0 if other_transmitters == "excitatory" else 0.0
-            self._signs[other_transmitters] = np.array([CLASSIC_SIGNS.get(nt, other) for nt in self.transmitter],
-                                                       dtype=np.float64)
+            if self.sign_rule is None:
+                self._signs[other_transmitters] = np.array([CLASSIC_SIGNS.get(nt, other) for nt in self.transmitter],
+                                                           dtype=np.float64)
+            else:
+                table = sign_table(self, other_transmitters)
+                self._signs[other_transmitters] = np.array([table[nt] for nt in self.transmitter], dtype=np.float64)
         return self._signs[other_transmitters]
+
+    def sign_text(self, other_transmitters: str = "excluded") -> str:
+        """The sign rule in one sentence: the fly rule, or the file's own rule for an imported circuit."""
+        other = "+1" if other_transmitters == "excitatory" else "0 (excluded)"
+        if self.sign_rule is None:
+            return SIGN_RULE.format(other=other)
+        named = "; ".join(f"{name} {other if sign is None else {1: '+1', -1: '−1', 0: '0'}[sign]}"
+                          for name, sign in self.sign_rule["signs"].items())
+        return f"Signs {SIGN_BASES[self.sign_rule['basis']]} (the circuit file's rule): {named}."
 
 
 # ---------------------------------------------------------------------------------------------- loading graphs
@@ -244,7 +261,8 @@ def _circuit(path: str, sha256: str) -> Graph:
                  data.type_index, data.side, data.super_class, data.transmitter, data.pre, data.post, data.synapses,
                  {"dataset": prov.get("dataset"), "release": prov.get("release"), "license": prov.get("license"),
                   "attribution": prov.get("attribution", ATTRIBUTION), "coverage": prov.get("coverage"),
-                  "sha256": sha256})
+                  "sha256": sha256, **({"species": data.species} if data.version >= 3 else {})},
+                 sign_rule=data.sign_rule)
 
 
 def brain_available() -> bool:
@@ -376,7 +394,7 @@ def partners(graph: Graph, query: str, direction: str = "upstream", group: str =
         "total_synapses": int(total), "groups": groups, "rows": rows, "running_circuit": running and running["circuit"],
         "rule": (f"Connections of at least {threshold} synapses. Fraction: the row's synapses ÷ every synapse "
                  f"{'onto' if direction == 'upstream' else 'from'} the query neurons. "
-                 + SIGN_RULE.format(other="+1" if other_transmitters == "excitatory" else "0 (excluded)")),
+                 + graph.sign_text(other_transmitters)),
     }
 
 
@@ -500,7 +518,7 @@ def paths(graph: Graph, source: str, target: str, mode: str = "strongest", level
                  + ("Strongest: the largest product (Dijkstra on −ln f). " if mode == "strongest" else
                     "Shortest: the fewest steps, ties broken by strength. ")
                  + "The first path is the optimum; the others are the best path through each other connection. "
-                 + SIGN_RULE.format(other="+1" if other_transmitters == "excitatory" else "0 (excluded)")
+                 + graph.sign_text(other_transmitters)
                  + " Net sign multiplies the steps' signs."),
     }
 
@@ -614,7 +632,7 @@ def influence(graph: Graph, query: str, direction: str = "from", group: str = "c
                  f"synapses, W̃ = {SPECTRAL_TARGET} W ÷ λ ({op['rule']}), s = 1 on the query neurons. "
                  + ("Each row sums r over its neurons (the query neurons excluded)." if direction == "from" else
                     "Each row is the influence on the query neurons, summed, of stimulating the row's neurons.")
-                 + (" " + SIGN_RULE.format(other="+1" if other_transmitters == "excitatory" else "0 (excluded)")
+                 + (" " + graph.sign_text(other_transmitters)
                     if signed else " Unsigned: every connection counts as excitatory.")
                  + " A linear approximation: no rectification, thresholds or simulated dynamics."),
     }
@@ -635,7 +653,9 @@ def neuroglancer(graph: Graph | None, groups: list[dict], title: str = "DigitalF
         raise ExploreError("Give at least one group of neurons.")
     if graph is not None and (graph.provenance.get("release") not in ("v783", None)
                               or graph.provenance.get("dataset") not in ("FlyWire FAFB", None)):
-        raise ExploreError(f"{graph.title} is not FlyWire v783 data, so its IDs are not in the public segmentation.")
+        raise ExploreError(f"{graph.title} is not FlyWire v783 data ({graph.provenance.get('dataset')} "
+                           f"{graph.provenance.get('release')}), so its IDs are not in FlyWire's public segmentation "
+                           "and DigitalFly has no Neuroglancer link for it.")
     layers = [{"type": "image", "source": NG_SOURCES["em"], "name": "FAFB EM", "visible": False},
               {"type": "segmentation", "source": NG_SOURCES["brain_mesh"], "name": "brain outline", "segments": ["1"],
                "objectAlpha": 0.08, "segmentColors": {"1": "#9e9e9e"}, "pick": False}]
