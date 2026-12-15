@@ -86,6 +86,9 @@ export type CircuitInfo = {
   body?: 'fly' | 'none';
   dataset?: string;
   sign_rule?: 'transmitter' | 'source' | 'none';
+  // Copies that are not measured wiring: an edited brain (a what-if) and a shuffled-wiring draw.
+  edited?: {parent?: string | null; root?: string | null; operations?: number; text?: string[]};
+  null_draw?: {parent?: string | null; family?: string | null; seed?: number | null};
 };
 export type BuildStatus = {
   status: 'idle' | 'running' | 'done' | 'failed';

@@ -19,6 +19,20 @@ class Stimulus(StrictModel):
 
 
 CellTypeName = Annotated[str, Field(min_length=1, max_length=120)]
+
+
+class EditedCircuit(StrictModel):
+    """What lists and answers say of an edited copy of a circuit (digitalfly.edits): a what-if, never measured
+    wiring. Only edited copies carry it."""
+    parent: str | None
+    parent_sha256: str | None
+    root: str | None = Field(description="The measured circuit the chain of edits starts from")
+    operations: int = Field(description="Operations of this edit")
+    chain_operations: int = Field(description="Operations of this edit and of every edit it was made from")
+    invented_connections: int
+    rewired: bool = Field(default=False, description="A shuffled-wiring draw is one of the steps it was made from")
+    text: list[str] = Field(description="This edit's operations in words")
+    label: str | None
 CircuitName = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$")]
 DEFAULT_CIRCUIT = "fafb783-dna02"
 

@@ -298,6 +298,15 @@ export interface Vision {
 
 // Request bodies and documented responses (/api/openapi.json).
 
+/** Add invented connections from every pre neuron onto every post neuron where none exists. */
+export interface Add {
+  op: 'add';
+  pre: Parts;
+  post: Parts;
+  pairs?: 'all' | 'same-side' | 'crossing';
+  amount: number;
+}
+
 export interface BatchRequest {
   config: RunConfigInput;
   seeds?: number[];
@@ -439,11 +448,188 @@ export interface CustomCondition {
   connectome_parameters?: Record<string, unknown> | null;
 }
 
+/** Remove every connection from the pre parts onto the post parts. */
+export interface Cut {
+  op: 'cut';
+  pre: Parts;
+  post: Parts;
+  pairs?: 'all' | 'same-side' | 'crossing';
+}
+
 /** Sensor-style input (engineered) to one cell type's neurons on one side or both, from 0 to 1. */
 export interface DriveItem {
   cell_type: string;
   side?: 'both' | 'left' | 'right';
   value: number;
+}
+
+export interface EditAxis {
+  key: string;
+  removed: boolean;
+  resigned: boolean;
+}
+
+export interface EditCell {
+  row: number;
+  column: number;
+  before: number;
+  after: number;
+  sign_before: number;
+  sign_after: number;
+  changed: boolean;
+}
+
+/** One part's strongest inputs and outputs before and after the edit. */
+export interface EditCloseUp {
+  cell_type: string;
+  inputs: EditPartner[];
+  outputs: EditPartner[];
+  self_before: number;
+  self_after: number;
+  removed: boolean;
+  resigned: boolean;
+  neurons_before: number;
+  neurons_after: number;
+  sign_before: string;
+  sign_after: string;
+}
+
+/** One edited brain on this computer (GET /api/edits). */
+export interface EditItem {
+  name: string;
+  title: string | null;
+  format: string;
+  version: number | null;
+  parent: string | null;
+  parent_title: string | null;
+  parent_sha256: string | null;
+  parent_exists: boolean;
+  parent_changed: boolean;
+  chain: Record<string, unknown>[];
+  operations: Record<string, unknown>[];
+  text: string[];
+  note: string | null;
+  invented_connections: number;
+  parts_removed: string[];
+  body: string;
+  neurons: number | null;
+  connections: number | null;
+  editor_version: number | null;
+  bytes: number;
+  sha256: string;
+}
+
+export interface EditList {
+  edits: EditItem[];
+}
+
+export interface EditListed {
+  names: string[];
+  count: number;
+}
+
+/**
+ * The cells of the part-to-part matrix the edit touches, before and after (rows send, columns receive).
+ */
+export interface EditMatrix {
+  rows: EditAxis[];
+  columns: EditAxis[];
+  cells: EditCell[];
+}
+
+/** One operation as the file records it, with what it changed in numbers and in a sentence. */
+export interface EditOperation {
+  number: number;
+  op: string;
+  text: string;
+  changes: Record<string, unknown>;
+  pre?: EditPartsRecord | null;
+  post?: EditPartsRecord | null;
+  parts?: EditPartsRecord | null;
+  pairs?: string | null;
+  factor?: number | null;
+  sign?: string | null;
+  amount?: number | null;
+  invented?: boolean | null;
+}
+
+export interface EditPartner {
+  cell_type: string;
+  before: number;
+  after: number;
+  sign_before: number;
+  sign_after: number;
+  removed: boolean;
+}
+
+export interface EditPartsRecord {
+  types: string[];
+  side: string;
+  set?: Record<string, string> | null;
+}
+
+/**
+ * What an edit changes, before and after saving (POST /api/edits/preview, and inside POST /api/edits).
+ */
+export interface EditReport {
+  parent: Record<string, unknown>;
+  name: string;
+  title: string;
+  note: string | null;
+  words: Record<string, string>;
+  operations: EditOperation[];
+  totals: Record<string, Record<string, unknown>>;
+  lost_inputs: EditListed;
+  lost_outputs: EditListed;
+  signs: Record<string, Record<string, EditSignClass>>;
+  body: Record<string, unknown>;
+  format: Record<string, unknown>;
+  invented: number;
+  warnings: string[];
+  chain: Record<string, unknown>[];
+  labels: Record<string, string>;
+  matrix: EditMatrix;
+  close_up: EditCloseUp | null;
+}
+
+/** POST /api/edits/preview: what an edit would change, before anything is written. */
+export interface EditRequest {
+  parent: string;
+  operations: (Cut | Scale | Remove | SetSign | Add)[];
+  name?: string | null;
+  note?: string | null;
+  focus?: string | null;
+}
+
+export interface EditSaved {
+  name: string;
+  format: string;
+  sha256: string;
+  bytes: number;
+  replaced: boolean;
+  title: string;
+  report: EditReport;
+}
+
+export interface EditSignClass {
+  neurons: number;
+  amount: number;
+}
+
+/**
+ * What lists and answers say of an edited copy of a circuit (digitalfly.edits): a what-if, never measured
+ * wiring. Only edited copies carry it.
+ */
+export interface EditedCircuit {
+  parent: string | null;
+  parent_sha256: string | null;
+  root: string | null;
+  operations: number;
+  chain_operations: number;
+  invented_connections: number;
+  rewired?: boolean;
+  text: string[];
+  label: string | null;
 }
 
 export interface ExportRequest {
@@ -762,6 +948,15 @@ export interface Partner {
   share: number;
 }
 
+/**
+ * Cell types (regions in format 4) by exact name, a saved set by id, or both, on one side or both.
+ */
+export interface Parts {
+  types?: string[];
+  set?: string | null;
+  side?: 'both' | 'left' | 'right';
+}
+
 export interface PartsBrain {
   circuit: string;
   title: string;
@@ -785,6 +980,7 @@ export interface PartsBrain {
   sign_rule: string;
   labels: Record<string, string>;
   classes: PartsClass[];
+  edited?: EditedCircuit | null;
 }
 
 export interface PartsClass {
@@ -862,6 +1058,12 @@ export interface RecipeItem {
 
 export interface RecipeList {
   recipes: RecipeItem[];
+}
+
+/** Remove the neurons of some parts, with every connection to or from them. */
+export interface Remove {
+  op: 'remove';
+  parts: Parts;
 }
 
 /** The latest replay check of a saved run (its replay.json, from scripts/replay.py --save). */
@@ -960,6 +1162,25 @@ export interface RunPage {
   runs: RunItem[];
 }
 
+/** POST /api/edits: save the edit as a circuit under edit-NAME. */
+export interface SaveRequest {
+  parent: string;
+  operations: (Cut | Scale | Remove | SetSign | Add)[];
+  name?: string | null;
+  note?: string | null;
+  focus?: string | null;
+  replace?: boolean;
+}
+
+/** Multiply those connections by a factor (synapse counts round to whole numbers, at least 1). */
+export interface Scale {
+  op: 'scale';
+  pre: Parts;
+  post: Parts;
+  pairs?: 'all' | 'same-side' | 'crossing';
+  factor: number;
+}
+
 /**
  * POST /api/scorecards/run: score one model in a background job (default circuit for the connectome model).
  */
@@ -968,6 +1189,13 @@ export interface ScorecardRequest {
   circuit?: string | null;
   dynamics?: 'rate' | 'spiking';
   engine?: 'toy' | 'flygym';
+}
+
+/** Set the sign of the neurons of some parts. */
+export interface SetSign {
+  op: 'sign';
+  parts: Parts;
+  sign: 'excitatory' | 'inhibitory' | 'unknown';
 }
 
 export interface Shutdown {
@@ -1039,6 +1267,8 @@ export interface RequestBodies {
   'POST /api/connectome/build': BuildRequest;
   'POST /api/connectome/import': ImportRequest;
   'POST /api/connectome/parameters': ConnectomeParametersInput;
+  'POST /api/edits': SaveRequest;
+  'POST /api/edits/preview': EditRequest;
   'POST /api/experiments/nulls': NullsRequest;
   'POST /api/experiments/open-loop': OpenLoopRequest;
   'POST /api/experiments/open-loop-scan': OpenLoopScanRequest;
@@ -1067,6 +1297,8 @@ export interface Responses {
   'GET /api/batches/{batch_id}/summary': BatchSummary;
   'GET /api/connectome/cell-types': CellTypePage;
   'GET /api/connectome/recipes': RecipeList;
+  'GET /api/edits': EditList;
+  'POST /api/edits/preview': EditReport;
   'GET /api/parts': PartsBrain;
   'GET /api/parts/matrix': PartsMatrix;
   'GET /api/parts/members': MemberPage;

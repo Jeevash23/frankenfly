@@ -10,6 +10,7 @@ validation scorecard and the connectivity explorer (partners, route, influence, 
     backend/.venv/bin/python scripts/toolkit.py compare --recording fly1.mat --recording fly2.mat --run runs/<a> --run runs/<b>
     backend/.venv/bin/python scripts/toolkit.py circuits
     backend/.venv/bin/python scripts/toolkit.py sign-coverage larva-winding2023-signed
+    backend/.venv/bin/python scripts/toolkit.py edit fafb783-dna02 --cut "PS049>DNa02" --sign DNa02=inhibitory --dry-run
     backend/.venv/bin/python scripts/toolkit.py scorecard --all
     backend/.venv/bin/python scripts/toolkit.py partners --query DNa02 --direction upstream
     backend/.venv/bin/python scripts/toolkit.py route --source LC10a --target DNa02 --mode strongest --level neuron
@@ -862,10 +863,27 @@ def open_score(args):
                               args.open_ms, args.open_average_ms)
 
 
+# An edited brain (digitalfly.edits) is a what-if, so its reports never call it the measured wiring.
+EDITED_WORDS = (("the measured wiring", "the edited brain"), ("measured wiring", "edited brain's wiring"),
+                ("the measured circuit's", "the edited brain's"), ("the measured circuit", "the edited brain"),
+                ("the measured one", "the edited brain"), ("measured and rewired", "edited and rewired"),
+                ("measured − null", "edited − null"), ("Measured percentile", "Edited-brain percentile"),
+                ("Measured:", "Edited brain:"), ("Measured", "Edited brain"),
+                ("from the measured", "from the edited brain's"), ("measured and the drawn", "edited brain's and the drawn"))
+
+
+def as_edited(text: str) -> str:
+    for old, new in EDITED_WORDS:
+        text = text.replace(old, new)
+    return text
+
+
 def nulls(args):
     from digitalfly import nulls as nl
-    from digitalfly.neural.connectome import load_circuit
+    from digitalfly.neural.connectome import edit_summary, load_circuit, structure_label
     base = open_parameters(args)
+    edited = load_circuit(base.circuit).edit
+    words = as_edited if edited else (lambda text: text)
     names = nl.families(args.families)
     spec = open_score(args)
     builtin = not (args.no_builtin or args.check_only)
@@ -885,9 +903,9 @@ def nulls(args):
     stem = output_stem("nulls", args.out)
     log = TrialLog(stem, args.resume)
     todo = [s for s in specs if s["hash"] not in log.saved]
-    print(f"Scoring {len(todo)} of {len(specs)} wirings of {base.circuit} (the measured one and {args.draws} draws of "
-          f"{', '.join(names)}, {' and '.join(modes)}) on {args.workers} worker(s); finished rows go to {shown(log.jsonl)} …",
-          flush=True)
+    print(words(f"Scoring {len(todo)} of {len(specs)} wirings of {base.circuit} (the measured one and {args.draws} draws "
+                f"of {', '.join(names)}, {' and '.join(modes)}) on {args.workers} worker(s); finished rows go to "
+                f"{shown(log.jsonl)} …"), flush=True)
 
     done = [0]
 
@@ -901,9 +919,12 @@ def nulls(args):
     new = nl.run(base, workers=args.workers, on_result=finished, skip=set(log.saved), specs=specs)
     rows = [n if n is not None else log.saved[s["hash"]] for n, s in zip(new, specs)]
     comparison = nl.compare(rows)
-    text = null_report_markdown(base, comparison, args.draws, bool(scores),
-                                nl.describe_open_loop_score(spec) if spec is not None and not args.check_only else None,
-                                turns="builtin" in scores)
+    text = words(null_report_markdown(base, comparison, args.draws, bool(scores),
+                                      nl.describe_open_loop_score(spec) if spec is not None and not args.check_only
+                                      else None, turns="builtin" in scores))
+    if edited:  # the report's own scope and labels say what the circuit is
+        comparison["scope"] = as_edited(comparison["scope"])
+        text = f"{structure_label(load_circuit(base.circuit))[:1].upper()}{structure_label(load_circuit(base.circuit))[1:]}.\n\n" + text
     print("\n" + text)
     examples = {}
     data = nl.load_circuit(base.circuit)
@@ -920,6 +941,7 @@ def nulls(args):
          {"command": "nulls", "parameters": base.model_dump(), "families": names, "draws": args.draws, "seed": args.seed,
           "multi_edges": args.multi_edges, "modes": modes, "scores": scores, "score_seed": args.score_seed, "errors": errors,
           "comparison": comparison, "first_draw_preservation": examples,
+          **({"edited": edit_summary(edited), "labels": {"structure": structure_label(data)}} if edited else {}),
           "rows": [{k: v for k, v in r.items() if k != "preservation"} for r in rows]}, [base.circuit])
     print(f"Also saved {shown(stem)}.md" + (f" and {shown(stem)}-statistics.csv" if stats else "")
           + f"; per-draw preservation reports are in {shown(log.jsonl)}.")
@@ -1263,6 +1285,216 @@ def add_open_loop_commands(commands):
         sub.add_argument("--top", type=int, default=25, help="Rows to print (all are saved)")
         sub.add_argument("--out", help="Output file stem (.csv and .json are written)")
 # ---------------------------------------------------------------------------------------------------------------------
+# Edited brains (digitalfly.edits): a changed copy of a circuit, a what-if and never measured wiring.
+
+class _Ordered(argparse.Action):
+    """Keep every operation flag in the order given, across flags."""
+    def __call__(self, parser, namespace, values, option_string=None):
+        items = list(getattr(namespace, "operations", None) or [])
+        items.append((self.dest, values))
+        namespace.operations = items
+
+
+def _edit_parts(text: str, parent: str, flag: str) -> dict:
+    """TYPE, TYPE@left|right, or set:NAME (a set saved on the Parts page, by name or id) with an optional @side."""
+    target, side = _target(text)
+    if target.startswith("set:"):
+        from digitalfly.data import partsets
+        wanted = target[4:].strip()
+        found = [s for s in partsets.list_sets() if s["id"] == wanted] or \
+            [s for s in partsets.list_sets(parent) if s["name"].casefold() == wanted.casefold()]
+        if not found:
+            sys.exit(f"{flag} {text!r}: there is no saved set named {wanted!r} for {parent}.")
+        return {"set": found[0]["id"], "side": side}
+    if not target:
+        sys.exit(f"{flag} {text!r} names no part.")
+    return {"types": [target], "side": side}
+
+
+def _edit_between(text: str, parent: str, flag: str, valued: bool) -> dict:
+    """PRE>POST, PRE>POST=VALUE, each with an optional ;same-side or ;crossing."""
+    body, _, pairs = text.partition(";")
+    pairs = pairs.strip() or "all"
+    if pairs not in ("all", "same-side", "crossing"):
+        sys.exit(f"{flag} {text!r}: the pairs after ; are same-side or crossing.")
+    number = None
+    if valued:
+        body, sep, raw = body.rpartition("=")
+        try:
+            number = float(raw) if sep else None
+        except ValueError:
+            number = None
+        if number is None:
+            sys.exit(f"Use {flag} PRE>POST=VALUE, not {text!r}.")
+    pre, sep, post = body.partition(">")
+    if not sep or not pre.strip() or not post.strip():
+        sys.exit(f"Use {flag} PRE>POST (a part, a > and a part), not {text!r}.")
+    item = {"pre": _edit_parts(pre.strip(), parent, flag), "post": _edit_parts(post.strip(), parent, flag),
+            "pairs": pairs}
+    return item, number
+
+
+def edit_operations(items, parent: str) -> list[dict]:
+    out = []
+    for flag, text in items or []:
+        if flag == "cut":
+            out.append({"op": "cut", **_edit_between(text, parent, "--cut", False)[0]})
+        elif flag in ("scale", "add"):
+            item, number = _edit_between(text, parent, f"--{flag}", True)
+            out.append({"op": flag, **item, ("factor" if flag == "scale" else "amount"): number})
+        elif flag == "remove":
+            out.append({"op": "remove", "parts": _edit_parts(text, parent, "--remove")})
+        elif flag == "sign":
+            target, sep, word = text.rpartition("=")
+            if not sep or word.strip() not in ("excitatory", "inhibitory", "unknown"):
+                sys.exit(f"Use --sign TYPE=excitatory|inhibitory|unknown, not {text!r}.")
+            out.append({"op": "sign", "parts": _edit_parts(target, parent, "--sign"), "sign": word.strip()})
+        elif flag == "op":
+            try:
+                out.append(json.loads(text))
+            except json.JSONDecodeError as exc:
+                sys.exit(f"--op {text!r} is not JSON: {exc}.")
+        elif flag == "ops_file":
+            try:
+                loaded = json.loads(Path(text).read_text())
+            except (OSError, json.JSONDecodeError) as exc:
+                sys.exit(f"--ops-file {text}: {exc}")
+            out += loaded if isinstance(loaded, list) else loaded.get("operations", [])
+    return out
+
+
+def _amount_text(value, relative):
+    return f"{value:,.4g}" if relative else f"{int(round(value)):,}"
+
+
+def edit_markdown(report: dict, saved: dict | None) -> str:
+    relative = report["parent"]["relative"]
+    w = report["words"]
+    t = report["totals"]
+    lines = [f"# {report['title']}\n",
+             f"Parent: {report['parent']['name']}"
+             + (f" ({report['parent']['title']})" if report['parent']['title'] != report['parent']['name'] else "")
+             + f", SHA-256 "
+             f"{report['parent']['sha256'][:12]}. " + (f"Saved as {saved['name']}." if saved else
+                                                     f"Not saved (a dry run). It would be {report['name']}.")]
+    if report.get("note"):
+        lines.append(f"\nThe question: {report['note']}")
+    lines.append("\n## Operations\n")
+    lines += [f"{o['number']}. {o['text']}" for o in report["operations"]]
+    lines += ["\n## Before and after\n", "| | Before | After | Removed | Added |", "| --- | --- | --- | --- | --- |",
+              f"| {w['members'].capitalize()} | {t['neurons']['before']:,} | {t['neurons']['after']:,} | "
+              f"{t['neurons']['removed']:,} | 0 |",
+              f"| Connections | {t['connections']['before']:,} | {t['connections']['after']:,} | "
+              f"{t['connections']['removed']:,} | {t['connections']['added']:,} |",
+              f"| {w['amount'].capitalize()} | {_amount_text(t['amount']['before'], relative)} | "
+              f"{_amount_text(t['amount']['after'], relative)} | {_amount_text(t['amount']['removed'], relative)} | "
+              f"{_amount_text(t['amount']['added'], relative)} |",
+              f"| {w['parts'].capitalize()} | {t['parts']['before']:,} | {t['parts']['after']:,} | "
+              f"{len(t['parts']['removed']):,} | 0 |"]
+    if t["connections"]["scaled"]:
+        lines.append(f"\n{t['connections']['scaled']:,} connections were scaled, from "
+                     f"{_amount_text(t['amount']['scaled_before'], relative)} to "
+                     f"{_amount_text(t['amount']['scaled_after'], relative)} {w['amount']}.")
+    if t["connections"]["resigned"]:
+        lines.append(f"{t['connections']['resigned']:,} connections changed sign.")
+    lines += ["\n## Signs\n", f"| Sign | {w['members'].capitalize()} before | After | {w['amount'].capitalize()} before "
+              "| After |", "| --- | --- | --- | --- | --- |"]
+    for word in ("excitatory", "inhibitory", "unsigned"):
+        b, a = report["signs"]["before"][word], report["signs"]["after"][word]
+        lines.append(f"| {word} | {b['neurons']:,} | {a['neurons']:,} | {_amount_text(b['amount'], relative)} | "
+                     f"{_amount_text(a['amount'], relative)} |")
+    for key, words in (("lost_inputs", "lost every input"), ("lost_outputs", "lost every output")):
+        item = report[key]
+        if item["count"]:
+            more = f" and {item['count'] - len(item['names'])} more" if item["count"] > len(item["names"]) else ""
+            lines.append(f"\n{item['count']:,} {w['parts']} {words}: {', '.join(item['names'])}{more}.")
+    lines.append(f"\n{report['body']['text']}")
+    if report["format"].get("text"):
+        lines.append(report["format"]["text"])
+    for warning in report["warnings"]:
+        lines.append(f"\nNote: {warning}")
+    lines.append("\nAn edited brain is a what-if, not measured wiring. Results on it describe this simulation of a "
+                 "changed brain, not the animal.")
+    return "\n".join(lines)
+
+
+def edit(args):
+    from digitalfly import edits
+    if args.list:
+        items = edits.list_edits()
+        print("| Edited brain | Parent | Operations | Body |\n| --- | --- | --- | --- |")
+        for item in items:
+            changed = " (parent changed since)" if item["parent_changed"] else "" if item["parent_exists"] else \
+                " (parent gone)"
+            print(f"| {item['name']} | {item['parent']}{changed} | {' '.join(item['text'])} | {item['body']} |")
+        if not items:
+            print("| none yet | | | |")
+        return
+    in_use = set()
+    if args.delete or args.replace:  # ask every running app what it uses, so nothing in use is replaced or deleted
+        in_use, silent = edits.apps_busy()
+        if silent and not args.force:
+            sys.exit(f"The command line cannot tell whether the edit is in use: {', '.join(silent)} did not answer. "
+                     "Wait for it, stop it, or add --force if you are sure nothing uses the edit.")
+    if args.delete:
+        try:
+            print(json.dumps(edits.delete(args.delete, in_use=in_use)))
+        except (edits.EditRefused, edits.EditConflict) as exc:
+            sys.exit(str(exc))
+        return
+    if not args.parent:
+        sys.exit("Name the circuit to edit (the parent), or use --list or --delete NAME.")
+    operations = edit_operations(getattr(args, "operations", None), args.parent)
+    if not operations:
+        sys.exit("Give at least one operation: --cut, --scale, --remove, --sign, --add, --op or --ops-file.")
+    try:
+        if args.dry_run:
+            report, saved = edits.preview(args.parent, operations, args.name, args.note), None
+        else:
+            saved = edits.save(args.parent, operations, args.name, args.note, replace=args.replace, in_use=in_use)
+            report = saved.pop("report")
+    except (edits.EditRefused, edits.EditConflict) as exc:
+        sys.exit(str(exc))
+    text = edit_markdown(report, saved)
+    print(text)
+    stem = output_stem("edit", args.out)
+    write_text(toolkit.with_ending(stem, ".md"), text + "\n")
+    save(stem, [], {"command": "edit", "circuit": args.parent, "dry_run": bool(args.dry_run), "saved": saved,
+                    "operations": operations, "report": report},
+         [args.parent] + ([saved["name"]] if saved else []))
+
+
+def add_edit_command(commands):
+    e = commands.add_parser("edit", help="Make an edited copy of a circuit (a what-if, not measured wiring): cut, "
+                                         "scale, remove, re-sign or add connections, in order")
+    e.add_argument("parent", nargs="?", help="The circuit to edit (scripts/toolkit.py circuits lists them)")
+    e.add_argument("--cut", action=_Ordered, dest="cut", metavar="PRE>POST[;same-side|crossing]",
+                   help="Remove every connection from PRE onto POST (a part is TYPE, TYPE@left|right or set:NAME)")
+    e.add_argument("--scale", action=_Ordered, dest="scale", metavar="PRE>POST=FACTOR[;pairs]",
+                   help="Multiply those connections (synapse counts round half up and keep at least 1)")
+    e.add_argument("--remove", action=_Ordered, dest="remove", metavar="TYPE[@side]",
+                   help="Remove a part's neurons (or one side of them) with all their connections")
+    e.add_argument("--sign", action=_Ordered, dest="sign", metavar="TYPE[@side]=excitatory|inhibitory|unknown",
+                   help="Set the sign of a part's neurons")
+    e.add_argument("--add", action=_Ordered, dest="add", metavar="PRE>POST=AMOUNT[;pairs]",
+                   help="Add invented connections of AMOUNT synapses (or weight) where none exist")
+    e.add_argument("--op", action=_Ordered, dest="op", metavar="JSON",
+                   help="One operation as JSON, as the API takes it (for several parts on a side)")
+    e.add_argument("--ops-file", action=_Ordered, dest="ops_file", metavar="FILE",
+                   help="A JSON list of operations (or an object with \"operations\")")
+    e.add_argument("--name", help="Save as edit-NAME (default: the parent's name and a short hash)")
+    e.add_argument("--note", help="The question the edit is made for, in a sentence (kept in the file)")
+    e.add_argument("--replace", action="store_true", help="Replace an earlier edit of this name (never anything else)")
+    e.add_argument("--dry-run", action="store_true", help="Print the report and write no circuit")
+    e.add_argument("--force", action="store_true",
+                   help="Replace or delete even when a running app cannot be asked whether it uses the edit")
+    e.add_argument("--list", action="store_true", help="List the edited brains on this computer")
+    e.add_argument("--delete", metavar="NAME", help="Delete an edited brain (only one the editor wrote)")
+    e.add_argument("--out", help="Output file stem for the report (.md and .json are written)")
+    e.set_defaults(handler=edit, operations=[])
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 
 
 def main():
@@ -1353,6 +1585,7 @@ def main():
     add_explore_commands(commands)
     add_plugin_commands(commands)
     add_open_loop_commands(commands)
+    add_edit_command(commands)
     args = parser.parse_args()
     try:
         args.handler(args)

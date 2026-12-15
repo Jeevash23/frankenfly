@@ -338,6 +338,8 @@ def check_recipe(recipe: dict) -> dict:
     name = _need(recipe, "name")
     if not NAME.fullmatch(name) or name == "local" or name.endswith(".flyvis"):
         raise RecipeError(f"{name!r} is not a valid circuit name (lowercase letters, digits, '.', '_' and '-').")
+    if name.startswith("edit-"):  # reserved for edited brains (digitalfly.edits), so an import is never taken for one
+        raise RecipeError(f"{name!r} starts with edit-, which is kept for edited brains. Choose another name.")
     for key in ("title", "species", "specimen", "dataset", "release", "coverage"):
         _need(recipe, key)
     _need(recipe, "license")

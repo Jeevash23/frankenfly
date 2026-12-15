@@ -138,6 +138,14 @@ def _describe(path: Path, raw: bytes, header: dict) -> dict:
         extra["weights"] = header.get("weights")
     if header["version"] >= 3 and isinstance(header.get("positions"), dict):  # only files with node positions
         extra["positions"] = {k: header["positions"].get(k) for k in ("unit", "space")}
+    # Copies that are not measured wiring say so, and of what (only they add these keys): edited brains
+    # (digitalfly.edits) and shuffled-wiring draws (digitalfly.nulls).
+    if isinstance(prov.get("edit"), dict):
+        extra["edited"] = edit_summary(prov["edit"])
+    if isinstance(prov.get("null_draw"), dict):
+        null = prov["null_draw"]
+        extra["null_draw"] = {"parent": (null.get("parent") or {}).get("name"), "family": null.get("family"),
+                              "seed": null.get("seed")}
     return {"name": path.stem, "title": header["name"], "committed": path.parent == CIRCUIT_DIR,
             "format": path.suffix[1:], "version": header["version"], "neurons": counts.get("neurons"),
             "connections": counts.get("connections"), "cell_types": counts.get("cell_types"),
@@ -160,6 +168,26 @@ def _info(path: str, mtime_ns: int) -> dict:
     if header.get("format") != "digitalfly-circuit" or header.get("version") not in VERSIONS:
         raise ValueError(f"{path.name} is not a DigitalFly circuit file.")
     return _describe(path, raw, header)
+
+
+def edit_summary(block: dict) -> dict:
+    """What the circuit list says of an edited copy (digitalfly.edits): its parent, the measured circuit it descends
+    from, how many operations made it and whether it has invented connections."""
+    chain = block.get("chain") or []
+    parent = block.get("parent") or {}
+    return {"parent": parent.get("name"), "parent_sha256": parent.get("sha256"),
+            "root": (chain[0] or {}).get("name") if chain else parent.get("name"),
+            "operations": len(block.get("operations") or []),
+            "chain_operations": sum(len(c.get("operations") or []) for c in chain) + len(block.get("operations") or []),
+            "invented_connections": int(block.get("invented_connections") or 0),
+            "rewired": any((c or {}).get("kind") == "null draw" for c in chain),
+            "text": list(block.get("text") or [])[:20], "label": block.get("label")}
+
+
+def classic_fly(data) -> bool:
+    """Format 1 and 2 FlyWire circuits, and their edited copies written as format 3 (digitalfly.edits), which keep
+    format 2's input population, unit names and sign texts."""
+    return data.version < 3 or getattr(data, "classic_fly", False)
 
 
 def _whole(values, field: str, size: int | None = None) -> np.ndarray:
@@ -210,6 +238,10 @@ class CircuitData:
         self.name = header["name"]
         self.key = path.stem
         self.provenance = header["provenance"]
+        # An edited copy's record (digitalfly.edits), or None for every other circuit.
+        self.edit = self.provenance.get("edit") if isinstance(self.provenance.get("edit"), dict) else None
+        # An edited copy of a format 1 or 2 fly circuit, written as format 3, that keeps format 2's wording.
+        self.classic_fly = isinstance(header.get("classic_fly"), dict)
         lookups = header["lookups"]
         self.ids = [str(i) for i in np.asarray(neurons["id"]).tolist()]
         n = len(self.ids)
@@ -535,21 +567,40 @@ def relative_scale(data, active: np.ndarray) -> dict:
     return {"rule": "none", "value": 1., "text": "no active connection, so nothing to scale"}
 
 
+def _edited(data) -> dict | None:
+    return getattr(data, "edit", None)
+
+
+def _edited_ops(data, *kinds) -> int:
+    edit = _edited(data)
+    chain = [*(c.get("operations") or [] for c in edit.get("chain") or []), edit.get("operations") or []] if edit else []
+    return sum(1 for ops in chain for op in ops if op.get("op") in kinds)
+
+
 def weights_label(data) -> str:
-    """What the weights are, for labels."""
+    """What the weights are, for labels. An edited copy whose weights were scaled or added says so."""
+    edited = _edited_ops(data, "scale", "add") if _edited(data) else 0
+    tail = "; some scaled or invented by an edit (what-if)" if edited else ""
     if not relative_weights(data):
-        return "data-derived synapse counts"
-    return f"data-derived relative weights ({data.weight_info['quantity']}), not synapse counts"
+        return "data-derived synapse counts" + tail if not edited else f"edited: synapse counts{tail}"
+    text = f"relative weights ({data.weight_info['quantity']}), not synapse counts"
+    return f"edited: {text}{tail}" if edited else f"data-derived {text}"
 
 
 def describe_signs(data, other_transmitters: str) -> dict:
     """The sign rule in words, for descriptions and exports: the fly rule's text for formats 1 and 2 (unchanged), the
     file's own rule for format 3."""
     rule = getattr(data, "sign_rule", None)
-    if rule is None:
-        return {"acetylcholine": "+1 (assumed)", "gaba": "-1 (assumed)", "glutamate": "-1 (assumed)",
-                "dopamine, serotonin, octopamine, unknown": "excluded (assumed)" if other_transmitters == "excluded"
-                else "+1 (assumed, Shiu et al. 2024 convention)"}
+    if rule is None or getattr(data, "classic_fly", False):
+        out = {"acetylcholine": "+1 (assumed)", "gaba": "-1 (assumed)", "glutamate": "-1 (assumed)",
+               "dopamine, serotonin, octopamine, unknown": "excluded (assumed)" if other_transmitters == "excluded"
+               else "+1 (assumed, Shiu et al. 2024 convention)"}
+        for name, entry in ((rule or {}).get("edited") or {}).items():  # an edited fly copy: its edited signs too
+            sign = rule["signs"].get(name, entry.get("sign"))
+            said = ("excluded (no sign)" if other_transmitters == "excluded" else "+1 (other_transmitters is "
+                    "excitatory)") if sign is None else {1: "+1", -1: "-1", 0: "0 (excluded)"}[sign]
+            out[name] = f"{said} (edited: set by an edit, a what-if)"
+        return out
     label = "data-derived, as the source gives it" if rule["basis"] == "source" else "assumed"
     out = {}
     for name, sign in rule["signs"].items():
@@ -565,12 +616,37 @@ def signs_label(data) -> str:
     rule = getattr(data, "sign_rule", None)
     if rule is None:
         return "assumed"
-    return {"transmitter": "assumed from transmitters (the file's rule)", "source": "data-derived sign classes",
+    text = {"transmitter": "assumed from transmitters (the file's rule)", "source": "data-derived sign classes",
             "none": "assumed: the source gives no signs"}[rule["basis"]]
+    if getattr(data, "classic_fly", False) and not rule.get("edited"):
+        return "assumed"  # an edited fly copy whose signs were not edited reads as its format-2 parent
+    if _edited(data) and rule.get("edited"):  # an edited copy whose signs were set by an edit
+        names = sorted({v.get("base", k) for k, v in rule["edited"].items()})
+        return f"edited: {text.split(':')[0]}, and set by an edit for some neurons (what-if; transmitters " \
+               f"{', '.join(names[:5])})"
+    return text
 
 
 def structure_label(data) -> str:
-    """Where the wiring comes from, for labels: FlyWire v783 for formats 1 and 2, the file's dataset for format 3."""
+    """Where the wiring comes from, for labels: FlyWire v783 for formats 1 and 2, the file's dataset for format 3.
+    An edited copy (digitalfly.edits) says it is one, of what, and that it is not measured wiring."""
+    edit = _edited(data)
+    if edit:
+        chain = edit.get("chain") or [{}]
+        root = chain[0] or {}
+        n = _edited_ops(data, "cut", "scale", "remove", "sign", "add")
+        invented = "; includes invented connections" if int(edit.get("invented_connections") or 0) \
+            or _edited_ops(data, "add") else ""
+        null = data.provenance.get("null_draw")
+        if isinstance(null, dict):  # a shuffled-wiring draw of an edited brain: both facts
+            return (f"edited and rewired: a shuffled-wiring draw ({null.get('family')}) of "
+                    f"{(null.get('parent') or {}).get('name', 'an edited brain')}, a what-if copy of "
+                    f"{root.get('name', 'measured wiring')} changed by {n} {'edit' if n == 1 else 'edits'}; not "
+                    f"measured wiring{invented}")
+        rewired = any((c or {}).get("kind") == "null draw" for c in chain)
+        return (f"edited: a what-if copy of {root.get('name', 'its parent')}, "
+                + ("rewired by a shuffled-wiring draw and " if rewired else "")
+                + f"changed by {n} {'edit' if n == 1 else 'edits'}; not measured wiring{invented}")
     if data.version < 3:
         return "data-derived (FlyWire v783)"
     return f"data-derived ({data.provenance['dataset']} {data.provenance['release']})"
@@ -843,7 +919,7 @@ class ConnectomeCircuit:
             self.readouts.append((name, left, right))
         self._readout_weights = [float((p.readout_weights or {}).get(name, 1.)) for name in readout_types]
         self.input_left, self.input_right = input_population(data, p.input_types)
-        input_label = "Visual input" if p.input_types is None and data.version < 3 else "Input"
+        input_label = "Visual input" if p.input_types is None and classic_fly(data) else "Input"
         if (not len(self.input_left) or not len(self.input_right)) and not self.open_loop:
             raise ValueError("The chosen input population has no neurons on one side.")
         self.speed = np.unique(np.concatenate([data.members(t) for t in p.speed_types])) if p.speed_types else None
@@ -1191,7 +1267,7 @@ class ConnectomeCircuit:
         else:
             input_mapping = ((f"Engineered: the left/right sensor value × input gain drives every neuron of {', '.join(p.input_types)} on that side"
                               if p.input_types else "Engineered: the left/right sensor value × input gain drives every visual projection neuron on that side"
-                              if data.version < 3 else f"Engineered: the left/right sensor value × input gain drives the circuit's default input ({default_input(data)[1]}) on that side")
+                              if classic_fly(data) else f"Engineered: the left/right sensor value × input gain drives the circuit's default input ({default_input(data)[1]}) on that side")
                              + (" as Poisson spikes (input rate × sensor)" if spiking else ""))
         readout = ", ".join(name if p.readout_weights is None else f"{w:g} × {name}"
                             for w, (name, _, _) in zip(self._readout_weights, self.readouts))
@@ -1237,7 +1313,9 @@ class ConnectomeCircuit:
             "motor_clipped_fraction": self.motor_clipped_fraction,
             # The interventions in force when described (for an export: at its end; events hold the schedule).
             "interventions": self._applied.items if self._applied is not None else [],
-            "labels": {"structure": "data-derived", "signs": signs_label(data), "dynamics": "engineered" if not spiking else "published model (Shiu et al. 2024 parameters)",
+            # An edited copy (digitalfly.edits) says so; every other circuit's description is as before.
+            **({"edited": edit_summary(data.edit)} if data.edit else {}),
+            "labels": {"structure": structure_label(data) if data.edit else "data-derived", "signs": signs_label(data), "dynamics": "engineered" if not spiking else "published model (Shiu et al. 2024 parameters)",
                        "input_mapping": "engineered, unsigned FlyVis bridge" if flyvis else "engineered",
                        "output_mapping": "engineered, direction from literature",
                        "motor_path": "engineered (readout weights and pooling, delay, low-pass)",
@@ -1322,6 +1400,7 @@ def circuit_summary(parameters: ConnectomeParameters | None = None, limit: int =
                       "inputs": {"left": into(left), "right": into(right)}} for name, left, right in model.readouts],
         "provenance": {k: data.provenance[k] for k in ["dataset", "release", "specimen", "license", "coverage"]},
         "citations": data.provenance.get("citations", []),
+        **({"edited": edit_summary(data.edit)} if data.edit else {}),
         "types": types,
         "edges": {"pre": (unique // 2 // n_types).tolist(), "post": (unique // 2 % n_types).tolist(),
                   "sign": np.where(unique % 2 == 1, 1, -1).tolist(), "synapses": amounts(synapses),

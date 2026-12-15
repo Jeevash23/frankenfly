@@ -179,6 +179,15 @@
 .lab-tag[data-kind='engineered'] {
   border-style: dotted;
 }
+/* An edited brain is a what-if: its tag is the one red thing in the labels. */
+.lab-tag[data-kind='edited'],
+.lab-tag[data-kind='invented'] {
+  border-color: var(--signal);
+  color: var(--signal);
+}
+.lab-tag[data-kind='invented'] {
+  border-style: dashed;
+}
 
 /* ---- Job progress ----------------------------------------------------------------------------- */
 .lab-progress {

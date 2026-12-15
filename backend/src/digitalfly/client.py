@@ -234,6 +234,31 @@ class Client:
         measure, manipulations, ms, average_ms, seed}, builtin, workers, suggested, parameters)."""
         return self._post("/api/experiments/nulls", {"circuit": circuit, **request})
 
+    # Edited brains: changed copies of a circuit, a what-if and never measured wiring (docs/EDITS.md)
+    def preview_edit(self, parent: str, operations, name: str | None = None, note: str | None = None,
+                     focus: str | None = None) -> dict:
+        """What an edit would change (operations: cut, scale, remove, sign, add, as docs/EDITS.md gives them),
+        in numbers and words. Writes nothing."""
+        body = {"parent": parent, "operations": [_plain(o) for o in operations]}
+        body.update({k: v for k, v in (("name", name), ("note", note), ("focus", focus)) if v is not None})
+        return self._post("/api/edits/preview", body)
+
+    def save_edit(self, parent: str, operations, name: str | None = None, note: str | None = None,
+                  replace: bool = False) -> dict:
+        """Save an edit as the circuit edit-NAME ({"name", "sha256", "report", ...}). replace=True replaces an
+        earlier edit of that name, never anything else."""
+        body = {"parent": parent, "operations": [_plain(o) for o in operations], "replace": replace}
+        body.update({k: v for k, v in (("name", name), ("note", note)) if v is not None})
+        return self._post("/api/edits", body)
+
+    def edits(self) -> dict:
+        """The edited brains on this computer, with their parents and operations in words."""
+        return self._get("/api/edits")
+
+    def delete_edit(self, name: str) -> dict:
+        """Delete an edited brain (edit-NAME). Measured circuits can never be deleted this way."""
+        return self.request("DELETE", f"/api/edits/{urllib.parse.quote(name, safe='')}")[0]
+
     def recipes(self) -> dict:
         """The committed connectome recipes, whether their sources are verified here and whether they are imported."""
         return self._get("/api/connectome/recipes")

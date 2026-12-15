@@ -2,7 +2,7 @@ import {useEffect, useMemo, useState, type FormEvent} from 'react';
 import {ArrowRight, Plus, X} from 'lucide-react';
 import type {Job} from '../types';
 import {routeHash} from '../route';
-import {familyName, effectOf, EFFECT_WORDS} from './lab';
+import {familyName, effectOf, EFFECT_WORDS, wiringWords} from './lab';
 import {
   BASE_FAMILIES,
   FAMILY_KEEPS,
@@ -238,7 +238,8 @@ export function NullsPage({
               </label>
             </div>
             <p className={`lab-hint wirings${count > MAX_WIRINGS ? ' over' : ''}`}>
-              {count.toLocaleString('en-GB')} wirings to score, plus the measured one.
+              {count.toLocaleString('en-GB')} wirings to score, plus{' '}
+              {circuit?.edited ? 'the edited brain itself' : 'the measured one'}.
             </p>
           </fieldset>
 
@@ -460,7 +461,11 @@ export function NullsPage({
             <>
               <header className="lab-head">
                 <p className="lab-kicker">{run.detail.circuit} · shuffled wiring</p>
-                <h2 className="lab-title">Where the measured wiring sits</h2>
+                <h2 className="lab-title">
+                  Where{' '}
+                  {wiringWords(!!(run.detail.summary as {edited?: unknown} | null)?.edited).the}{' '}
+                  sits
+                </h2>
               </header>
               <ReportView detail={run.detail} compact />
               <p className="lab-links">

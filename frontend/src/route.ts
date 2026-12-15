@@ -13,6 +13,7 @@ export type RouteId =
   | 'scorecard'
   | 'nulls'
   | 'parts'
+  | 'edit'
   | 'explorer'
   | 'animals'
   | 'build'
@@ -134,6 +135,17 @@ export const ROUTES: readonly RouteInfo[] = [
       'Open any brain by its parts, see who connects to whom, and highlight what matters.',
     keywords:
       'parts hierarchy super class cell type region neuron matrix highlight sets mark pick group',
+  },
+  {
+    id: 'edit',
+    path: '/connectome/edit',
+    group: 'Connectome',
+    label: 'Edit a brain',
+    title: 'Edit a brain',
+    description:
+      'Make a changed copy of a brain and ask what the change does. A what-if, never measured wiring.',
+    keywords:
+      'edit lesion cut remove ablate scale sign excitatory inhibitory add invented what-if copy compare',
   },
   {
     id: 'explorer',

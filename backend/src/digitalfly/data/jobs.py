@@ -272,9 +272,16 @@ def submit_replay(jobs: JobManager, directory: Path) -> Job:
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise FileNotFoundError("Saved run not found or unreadable.") from exc
     command = [sys.executable, str(ROOT / "scripts/replay.py"), str(directory), "--save", "--progress"]
-    return jobs.submit("replay", f"Replay {directory.name}", command, target=directory.name,
-                       env=lambda: replay_environment(engine), finish=verdict_result,
-                       duplicate="A replay of this run is already waiting or running.")
+    job = jobs.submit("replay", f"Replay {directory.name}", command, target=directory.name,
+                      env=lambda: replay_environment(engine), finish=verdict_result,
+                      duplicate="A replay of this run is already waiting or running.")
+    try:  # the circuit the replay loads, so that it is not replaced or deleted meanwhile
+        config = json.loads((directory / "metadata.json").read_text())["initial_config"]
+        if config.get("neural_model") == "connectome" and job is not None:
+            job.circuit = config["connectome_parameters"]["circuit"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return job
 
 
 def submit_scorecard(jobs: JobManager, model: str, engine: str, circuit: str | None = None, dynamics: str = "rate",
@@ -284,9 +291,12 @@ def submit_scorecard(jobs: JobManager, model: str, engine: str, circuit: str | N
                "--progress"]
     if model == "connectome":
         command += ["--circuit", circuit, "--set", f"dynamics={dynamics}"]
-    return jobs.submit("scorecard", label or f"Scorecard {key}", command, target=key,
-                       env=lambda: replay_environment(engine),
-                       duplicate="This model's scorecard is already waiting or running.")
+    job = jobs.submit("scorecard", label or f"Scorecard {key}", command, target=key,
+                      env=lambda: replay_environment(engine),
+                      duplicate="This model's scorecard is already waiting or running.")
+    if model == "connectome" and job is not None:
+        job.circuit = circuit  # not replaced or deleted while the scorecard runs
+    return job
 
 def _writer_alive(path: Path) -> bool:
     # The circuit builder names partial files .NAME.PID.part (scripts/build_circuit.py write_atomic).
@@ -306,6 +316,7 @@ def remove_leftovers(root: Path, age_s: float | None = None) -> list[str]:
         candidates += [*runs.glob(".tmp-*"), *runs.glob(".deleting-*"), *runs.glob("*/.replay.json.*.part")]
     if local.is_dir() and not local.is_symlink():
         candidates += [path for path in local.glob(".*.part") if not _writer_alive(path)]
+        candidates += [*local.glob(".edit-*.part.json"), *local.glob(".edit-*.part.npz")]  # edits' unfinished copies
     removed = []
     for path in sorted(candidates):
         try:

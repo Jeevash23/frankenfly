@@ -340,6 +340,19 @@ The diamond beside a part picks it. Picked parts are the brain's **highlight**: 
 
 Wherever the experiment forms take cell types, a set or the highlight can be chosen instead: **Drive a set**, **Silence a set** and **Measure a set** in Open loop, and the drive, silence and measure lists of the open-loop score in Shuffled wiring. A set expands to its parts, and a line says how many were added (a drive or change list holds 32 rows, and a measured list 64).
 
+## Edit a brain
+
+**Connectome → Edit a brain** (`#/connectome/edit`) makes a changed copy of a brain and asks what the change does. The copy is always marked as edited. It is a what-if, never measured wiring, and [EDITS](EDITS.md) describes the operations and the file.
+
+- **The brain.** Any brain on this computer, or an edited one for an edit of an edit.
+- **The edits, in order.** Choose **Cut**, **Scale**, **Remove**, **Set a sign** or **Add**, name the parts it acts on (cell types or regions by name, one side or both, a saved set or the highlight), and add it. Each edit is checked against the brain as the ones before it left it, and a refusal is said where you acted. Edits can be moved up or down and removed. Choosing a partner in the drawing starts a cut of its connection.
+- **What will change.** Before anything is saved, the numbers before and after, one part close up with its strongest inputs and outputs and every line the edit changes in red with its number (dashed and crossed when cut, a faint trace of the old width when scaled, dotted when invented, a red ending for a new sign, a struck node when removed), the cells of the matrix the edit touches, each operation in words with what it changed, the parts that lost every input or output, the sign classes before and after, whether the copy keeps a body, and its labels.
+- **Save it.** Under `edit-NAME`, with the question it asks in a sentence. An earlier edit of the same name is replaced only when asked.
+- **Ask the question.** The same open-loop experiment, with the same drive, settings and seed, runs on the brain and on its edit as two background jobs, and the two answers are drawn side by side with the difference in red. A part the edit removed is said, never drawn as zero.
+- **Edited brains.** Every edited brain on this computer, with its parent, its operations in words and its question, links to the Parts page, Open loop and Shuffled wiring, and a delete that asks twice.
+
+The address keeps the brain, the operations and the part in focus (`?parent=NAME&ops=[...]&focus=TYPE`, and `edit=edit-NAME` for the question), so an edit can be linked to before it is saved. A part's close-up on the Parts page links here with that part as the receiver.
+
 ## Experiments in the app
 
 These pages run the experiments of [the API below](#experiments-and-reports-through-the-api) as background jobs, follow them in **Jobs**, and draw the answer when the report is saved. Every result keeps its labels (data-derived, assumed, engineered) and the line that results describe the simulation, not the animal. A page remembers its last result for the browser tab.
@@ -369,6 +382,10 @@ The app starts the open-loop experiments, the shuffled-wiring comparison and rec
 | `GET /api/parts/matrix?circuit=NAME` | The amounts between super classes, or (`level=cell_type`, `rows`, `columns`, `focus`) between cell types, split by sign, `limit` 2 to 150 rows and columns |
 | `GET /api/sets`, `POST /api/sets` | Saved sets of parts (`?circuit=NAME` for one brain), and save one: `{"circuit", "name", "parts"}` |
 | `PUT /api/sets/{id}`, `DELETE /api/sets/{id}` | Rename a set or replace its parts (`{"name"}`, `{"parts"}` or both), or delete it |
+| `POST /api/edits/preview` | What an edit would change: `{"parent", "operations", "name"?, "note"?, "focus"?}` ([EDITS](EDITS.md#through-the-api-and-agents)). Writes nothing |
+| `POST /api/edits`, `GET /api/edits` | Save an edit as the circuit `edit-NAME` (`replace` for an earlier edit of that name), and list the edited brains |
+| `DELETE /api/edits/{name}` | Delete an edited brain the editor wrote; measured circuits are refused |
+| `GET /api/edits/busy` | The circuits the app is using now, which no edit may replace or delete (the command line asks this) |
 | `GET /api/reports` | Saved toolkit reports, newest first, from the app, agents and the command line |
 | `GET /api/reports/{id}` | One report's Markdown and a bounded summary of its JSON |
 | `GET /api/reports/{id}/files/{kind}` | Download its `json`, `csv`, `md`, `statistics` or `jsonl` file |
@@ -460,6 +477,8 @@ Tools marked read-only carry the MCP `readOnlyHint` and start their description 
 | `export_run`, `export_nwb`, `replay_check` | Save the live run; write a saved run as NWB (a copy goes to `runs/downloads/`); check a run replays | writes files |
 | `build_circuit`, `run_scorecard`, `cancel_job`, `cancel_comparison` | Background jobs in the app | starts or stops jobs |
 | `run_trials`, `run_toolkit` | Trials and sweeps, or one toolkit command (bias, ablation, robustness, readouts, scorecard, compare, metrics, explorer, open-loop, open-loop-scan, nulls with the built-in or open-loop scores, plugin commands), in a separate process; results go to `runs/toolkit/mcp/` | writes files |
+| `preview_edit`, `list_edits` | What an edit of a brain would change, and the edited brains on this computer ([EDITS](EDITS.md)) | read-only |
+| `save_edit`, `delete_edit` | Save an edited brain as `edit-NAME`, or delete one the editor wrote; names only, never paths | writes or deletes an edited brain |
 | `import_recipe` | Import a committed connectome recipe by name (such as `larva-winding2023`) as a local circuit, optionally downloading its checked sources | writes a local circuit |
 
 **Limits on the toolkit tools.**
@@ -468,7 +487,7 @@ Tools marked read-only carry the MCP `readOnlyHint` and start their description 
 - The server chooses where results are written, so `--out` and similar options are refused.
 - Toolkit scorecards are never published as the app's latest card.
 
-**What no tool can do.** Nothing deletes or overwrites saved runs, presets or circuits. The only tools that can lose data, `reset_run` and `start_comparison`, refuse while the live run has recorded samples unless the call says `discard_current: true`. Export first to keep the run.
+**What no tool can do.** Nothing deletes or overwrites saved runs, presets or measured circuits. `delete_edit` deletes only edited brains the editor wrote. The only tools that can lose data, `reset_run` and `start_comparison`, refuse while the live run has recorded samples unless the call says `discard_current: true`. Export first to keep the run.
 
 ### Audit log
 

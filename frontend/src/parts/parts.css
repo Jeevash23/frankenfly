@@ -939,3 +939,25 @@
     }
   }
 }
+
+/* An edited copy says so where its plate names it: a what-if, in the one red. */
+.pp-edited {
+  margin: 4px 0 14px;
+  padding-left: 12px;
+  border-left: 2px solid var(--signal);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ink-strong);
+}
+.pp-edited p {
+  margin: 0;
+}
+.pp-edited ol {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--ink-muted);
+}
+.pp-edited a {
+  color: inherit;
+  text-underline-offset: 3px;
+}

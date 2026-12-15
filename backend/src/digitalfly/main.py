@@ -19,6 +19,7 @@ from digitalfly.neural.connectome import circuit_summary, list_circuits, load_ci
 from digitalfly.neural.model import NAMES as ENGINEERED_UNITS, RateCircuit
 from digitalfly.data.builds import BuildManager, BuildRequest, catalog, catalog_ready
 from digitalfly.data import experiments, jobs as background, partsets, presets, reports
+from digitalfly import edits as brain_edits
 from digitalfly import parts as brain_parts
 from digitalfly import scorecard as scorecards
 from digitalfly import explore
@@ -41,7 +42,9 @@ BODY_LIMITS = {"/api/connectivity/import": 2_000_000, "/api/explore/neuroglancer
                "/api/experiments/open-loop": 65536, "/api/experiments/nulls": 65536,
                "/api/experiments/open-loop-scan": 400_000,
                # A named set holds up to 500 parts of up to 120 characters each.
-               "/api/sets": 65536}
+               "/api/sets": 65536,
+               # An edit holds up to 50 operations, each naming up to 500 parts on a side.
+               "/api/edits": 2_000_000, "/api/edits/preview": 2_000_000}
 # The same limit for every address under these (a set's id follows /api/sets/).
 BODY_PREFIX_LIMITS = {"/api/sets/": 65536}
 
@@ -85,9 +88,15 @@ def create_app(config: RunConfig | None = None, render: bool = True):
         # Folders and files that interrupted exports, deletions and builds left behind more than an hour ago.
         app.state.removed_leftovers = await asyncio.to_thread(background.remove_leftovers, ROOT)
         worker.start()
+        try:  # where this app listens, so the command line can ask it which circuits it uses (digitalfly.edits)
+            registered = brain_edits.register_app(ROOT / ".cache" / "apps", worker.instance_id, f"http://127.0.0.1:{port}")
+        except OSError:
+            registered = None
         try:
             yield
         finally:
+            if registered is not None:
+                registered.unlink(missing_ok=True)
             await asyncio.to_thread(jobs.close)
             await asyncio.to_thread(worker.close)
 
@@ -404,6 +413,60 @@ def create_app(config: RunConfig | None = None, render: bool = True):
     def sets_delete(set_id: str):
         return sets_call(partsets.delete, set_id)
 
+    # Edited brains (digitalfly/edits.py): changed copies of a circuit, a what-if and never measured wiring. Even a
+    # whole-brain edit takes a few seconds, so it runs in the request (in FastAPI's thread pool), not as a job.
+    def circuits_busy() -> set[str]:
+        busy = set(worker.circuits_in_use())
+        for kind in background.KINDS:  # every kind of job: experiments, scorecards, replays, builds and imports
+            for job in jobs.active(kind):
+                busy.add(getattr(job, "circuit", None))
+                if kind in ("import", "build"):
+                    busy.add(job.target)
+        building = builds.building()
+        return {name for name in busy | ({building} if building else set()) if isinstance(name, str)}
+
+    def edits_call(function, *arguments, **options):
+        try:
+            return function(*arguments, **options)
+        except FileNotFoundError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except brain_edits.EditConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except brain_edits.EditRefused as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except OSError as exc:
+            raise HTTPException(503, f"The edited brain could not be written: {exc.strerror or exc}.") from exc
+
+    @app.post("/api/edits/preview", responses={200: {"model": brain_edits.EditReport}})
+    def edits_preview(body: brain_edits.EditRequest):
+        """What an edit would change, in numbers, words and the cells of the matrix it touches. Writes nothing."""
+        return edits_call(brain_edits.preview, body.parent, body.operations, body.name, body.note, body.focus)
+
+    @app.post("/api/edits", status_code=201, responses={201: {"model": brain_edits.EditSaved}})
+    def edits_save(body: brain_edits.SaveRequest):
+        """Save an edit as a circuit named edit-NAME. Refuses any name the editor did not write, and with replace
+        an earlier edit only while no run or experiment uses it."""
+        return edits_call(brain_edits.save, body.parent, body.operations, body.name, body.note,
+                          replace=body.replace, in_use=circuits_busy())
+
+    @app.get("/api/edits/busy")
+    def edits_busy():
+        """The circuits this app is using now (its run, comparisons and every kind of job), which no edit may replace
+        or delete. The command line asks this before it replaces or deletes an edit."""
+        return {"busy": sorted(circuits_busy())}
+
+    @app.get("/api/edits", responses={200: {"model": brain_edits.EditList}})
+    def edits_list():
+        """The edited brains on this computer, each with its parent and its operations in words."""
+        return {"edits": edits_call(brain_edits.list_edits)}
+
+    @app.delete("/api/edits/{name}")
+    def edits_delete(name: str):
+        """Delete an edited brain. Only circuits the editor wrote can be deleted here, never a measured one."""
+        if not re.fullmatch(r"edit-[a-z0-9][a-z0-9_-]{0,57}", name):
+            raise HTTPException(422, f"{name[:80]!r} is not an edited brain's name: those start with edit-.")
+        return edits_call(brain_edits.delete, name, in_use=circuits_busy())
+
     @app.get("/api/connectome/recipes", responses={200: {"model": reports.RecipeList}})
     def connectome_recipes():
         """The committed connectome recipes, whether their sources are downloaded and verified, and whether their
@@ -482,7 +545,9 @@ def create_app(config: RunConfig | None = None, render: bool = True):
                                      "neurons": c.get("neurons"), "connections": c.get("connections"),
                                      "committed": c.get("committed"),
                                      **{k: c[k] for k in ("species", "dataset", "release", "license", "body", "sign_rule", "weights")
-                                        if "species" in c and k in c}} for c in list_circuits())],
+                                        if "species" in c and k in c},
+                                     # Copies that are not measured wiring say so (only they have these keys).
+                                     **{k: c[k] for k in ("edited", "null_draw") if k in c}} for c in list_circuits())],
                 "running": config["connectome_parameters"]["circuit"] if config["neural_model"] == "connectome" else None,
                 "neuroglancer": {"host": explore.NEUROGLANCER, "sources": explore.NG_SOURCES}}
 

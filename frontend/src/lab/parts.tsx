@@ -255,6 +255,13 @@ export type Circuit = {
   suggested_parameters?: Record<string, unknown> | null;
   suggested_label?: string | null;
   readout_types?: string[];
+  edited?: {
+    parent?: string | null;
+    root?: string | null;
+    operations?: number;
+    text?: string[];
+  } | null;
+  null_draw?: {parent?: string | null; family?: string | null; seed?: number | null} | null;
   error?: string;
 };
 
@@ -275,9 +282,16 @@ export function useCircuits(reload = 0): {circuits: Circuit[] | null; error: str
   return {circuits, error};
 }
 
-// "Drosophila larva brain (Winding et al. 2023)", or the name for the fly's own circuits.
+// "Drosophila larva brain (Winding et al. 2023)", or the name for the fly's own circuits. Copies
+// that are not measured wiring say what they are copies of.
 export const circuitTitle = (c: Circuit) =>
-  c.title && c.title !== c.name ? `${c.name} · ${c.title}` : c.name;
+  c.edited
+    ? `${c.name} · edited copy of ${c.edited.parent ?? 'another brain'}, not measured`
+    : c.null_draw
+      ? `${c.name} · shuffled copy of ${c.null_draw.parent ?? 'another brain'}`
+      : c.title && c.title !== c.name
+        ? `${c.name} · ${c.title}`
+        : c.name;
 
 // Cell-type suggestions for a field, from the circuit's own list, as the reader types.
 function useCellTypeSuggestions(circuit: string, query: string) {
