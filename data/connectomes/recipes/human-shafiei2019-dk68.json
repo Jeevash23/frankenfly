@@ -1,0 +1,68 @@
+{
+  "format": "digitalfly-connectome-recipe",
+  "version": 1,
+  "name": "human-shafiei2019-dk68",
+  "title": "Human cortex, 68 regions: group consensus structural connectome (Shafiei et al. 2020, Lausanne scale 1)",
+  "species": "Homo sapiens",
+  "specimen": "A group consensus of 70 healthy adults (Lausanne cohort of Griffa et al. 2019, 27 women, age 28.8 ± 9.1 years): diffusion spectrum imaging and deterministic streamline tractography, one network for the group",
+  "dataset": "Consensus structural and functional connectome from 70 young healthy adults (Shafiei et al.)",
+  "release": "Zenodo record 3067849 (DOI 10.5281/zenodo.3067849), Consensus_Connectomes.mat, scale 1 (68 regions)",
+  "coverage": "The 68 cortical regions of the Desikan-Killiany atlas (Lausanne scale 1), 34 per hemisphere. No subcortical regions, cerebellum or brainstem. Each node is a region, not a neuron",
+  "license": "CC BY 4.0",
+  "attribution": "Shafiei G., Markello R. et al. and Mišić B. for the consensus connectome; Griffa A., Alemán-Gómez Y. and Hagmann P. for the participants' structural connectomes",
+  "citations": [
+    "Shafiei G., Markello R.D., Makowski C., Talpalaru A., Kirschner M., Devenyi G.A., Guma E., Hagmann P., Cashman N.R., Lepage M., Chakravarty M.M., Dagher A., Mišić B. (2020) Spatial patterning of tissue volume loss in schizophrenia reflects brain network architecture. Biological Psychiatry 87:727-735. doi:10.1016/j.biopsych.2019.09.031",
+    "Shafiei G., Markello R., Talpalaru T. et al. (2019) Consensus structural and functional connectome from 70 young healthy adults [data set]. Zenodo. doi:10.5281/zenodo.3067849",
+    "Griffa A., Alemán-Gómez Y., Hagmann P. (2019) Structural and functional connectome from 70 young healthy adults [data set]. Zenodo. doi:10.5281/zenodo.2872624",
+    "Hagmann P., Cammoun L., Gigandet X., Meuli R., Honey C.J., Wedeen V.J., Sporns O. (2008) Mapping the structural core of human cerebral cortex. PLoS Biology 6:e159. doi:10.1371/journal.pbio.0060159"
+  ],
+  "sources": [
+    "shafiei2019-consensus"
+  ],
+  "neurons": {
+    "file": "shafiei2019/Consensus_Connectomes.mat",
+    "format": "mat",
+    "variable": ["LauConsensus", "Matrices", [0, 4]],
+    "columns": ["region", "short_name", "network", "hemisphere"],
+    "id": ["region", "hemisphere"],
+    "cell_type": "region",
+    "side": "hemisphere",
+    "side_values": {"lh": "left", "rh": "right"},
+    "super_class": "network",
+    "cell_class": "short_name"
+  },
+  "edges": {
+    "file": "shafiei2019/Consensus_Connectomes.mat",
+    "format": "mat",
+    "layout": "matrix",
+    "labels": "order",
+    "variable": ["LauConsensus", "Matrices", [0, 0]]
+  },
+  "weights": {
+    "unit": "relative",
+    "quantity": "fibre density between two regions (streamlines normalised by their mean length and the regions' mean surface area), group consensus of 70 adults",
+    "direction": "undirected"
+  },
+  "number_ids": true,
+  "unlisted_neurons": "error",
+  "duplicates": "error",
+  "self_loops": "keep",
+  "signs": {
+    "basis": "none",
+    "text": "Diffusion tractography measures white-matter pathways, not synapses, and gives no sign. Every connection is \"other\". other_transmitters=excitatory counts every connection as excitatory, an assumption: long-range cortical projections are mostly glutamatergic, but their net effect on a region depends on its local excitatory and inhibitory neurons, which a region-level graph does not contain."
+  },
+  "defaults": {
+    "body": "none",
+    "suggested_parameters": {
+      "synapse_threshold": 1,
+      "other_transmitters": "excitatory",
+      "global_gain": 0.8
+    }
+  },
+  "notes": [
+    "Each node is one cortical region of the Desikan-Killiany atlas. The cell type is the region's name, so the left and right copies of a region form one type with a node on each side. The super class is the resting-state network the record assigns to the region (visual, somatosensory, auditory, dorsal and ventral attention, cingulo-opercular, frontoparietal, default mode or other). The cell class is the record's short name.",
+    "Node IDs are numbered 1 to 68 in the record's order (right hemisphere first) and the original labels (name and hemisphere) are kept as the nodes' names. The matrix has no labels of its own; its rows follow the label table.",
+    "Weights are fibre densities, real numbers between 0 and 1 in no biological unit, symmetric and with a zero diagonal. The record says only 'weighted adj mat'; the definition of fibre density is in Griffa et al. 2019 and Hagmann et al. 2008, and the consensus method in Shafiei et al. 2020. Each undirected pair becomes two directed connections of the same weight. Tractography cannot tell the direction of a pathway.",
+    "The suggested parameters are engineered starting values. global_gain 0.8 sets the spectral radius of the coupling to 0.8, below the point where the rate model's linear part runs away (docs/CONNECTOMES.md, region-level connectomes)."
+  ]
+}

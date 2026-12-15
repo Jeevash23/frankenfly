@@ -47,5 +47,20 @@
     "bytes": 470480,
     "sha256": "4afe743123fa2982bef33819ae6dfee3338024b2445355af4ec0201b621674ca",
     "retrieved_utc": "2026-12-15"
+  },
+  {
+    "name": "shafiei2019-consensus",
+    "url": "https://zenodo.org/records/3067849/files/Consensus_Connectomes.mat?download=1",
+    "folder": "shafiei2019",
+    "save_as": "Consensus_Connectomes.mat",
+    "release": "Shafiei G., Markello R., Talpalaru T. et al., Consensus structural and functional connectome from 70 young healthy adults, Zenodo record 3067849 (DOI 10.5281/zenodo.3067849), published 2019-05-21, the record's only version",
+    "provider": "Zenodo",
+    "documentation": "https://zenodo.org/records/3067849",
+    "license": "CC BY 4.0 (the licence field of the Zenodo record, metadata.license.id cc-by-4.0)",
+    "content": "One MATLAB v5 file. Struct LauConsensus with Readme and Matrices, a 5 × 5 cell array: one row per Lausanne scale (68, 114, 219, 448 and 1000 cortical regions), columns 1 to 5 the weighted adjacency matrix (fibre density), fibre lengths, functional connectivity, coordinates and region labels (name, short name, resting-state network, hemisphere). The recipe reads scale 1 (68 regions), columns 1 and 5. The structural data of the 70 participants are Griffa et al. 2019 (Zenodo 10.5281/zenodo.2872624, CC BY 4.0)",
+    "bytes": 10738481,
+    "md5": "5b4c1b791693a8e917be5373629bef26",
+    "sha256": "258439dfb3a74787c18703896aa0aeba2ba41281cbd89800010e2bd596f5c122",
+    "retrieved_utc": "2026-12-15"
   }
 ]
