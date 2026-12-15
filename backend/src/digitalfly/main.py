@@ -482,7 +482,9 @@ def create_app(config: RunConfig | None = None, render: bool = True):
                                      "neurons": c.get("neurons"), "connections": c.get("connections"),
                                      "committed": c.get("committed"),
                                      **{k: c[k] for k in ("species", "dataset", "release", "license", "body", "sign_rule", "weights")
-                                        if "species" in c and k in c}} for c in list_circuits())],
+                                        if "species" in c and k in c},
+                                     # Copies that are not measured wiring say so (only they have these keys).
+                                     **{k: c[k] for k in ("edited", "null_draw") if k in c}} for c in list_circuits())],
                 "running": config["connectome_parameters"]["circuit"] if config["neural_model"] == "connectome" else None,
                 "neuroglancer": {"host": explore.NEUROGLANCER, "sources": explore.NG_SOURCES}}
 

@@ -213,3 +213,29 @@ test('a region-level brain gets a plate that counts regions and says what its we
   // The fly's plate is unchanged by the new field.
   assert.equal(shown.find((p) => p.key === 'fly').regions, false);
 });
+
+test('an edited brain or a shuffled draw is never an animal’s plate or another wiring diagram', async () => {
+  const {plates, platesHeading, measured} = await import('../src/overview/plates.ts');
+  const fly = (name, neurons, more = {}) => ({name, neurons, connections: neurons * 10, cell_types: 9, ...more});
+  const shown = plates([
+    fly('fafb783-dna02', 3000),
+    // Larger than the measured circuit, so it would win the plate if it were counted.
+    fly('edit-big', 9000, {edited: {parent: 'fafb783-dna02'}}),
+    fly('null-fafb783-dna02-degree-s0-12345678', 3000, {null_draw: {parent: 'fafb783-dna02'}}),
+    fly('edit-worm', 180, {
+      species: 'Caenorhabditis elegans (hermaphrodite)',
+      body: 'none',
+      edited: {parent: 'celegans-witvliet2021'},
+    }),
+  ]);
+  assert.equal(shown[0].circuit, 'fafb783-dna02');
+  assert.equal(shown[0].neurons, 3000);
+  assert.equal(shown[0].circuits, 1);
+  assert.equal(
+    shown.some((p) => p.key === 'worm'),
+    false,
+  );
+  assert.equal(platesHeading(shown), 'One animal, one wiring diagram.');
+  assert.equal(measured({name: 'x'}), true);
+  assert.equal(measured({name: 'x', edited: {parent: 'y'}}), false);
+});

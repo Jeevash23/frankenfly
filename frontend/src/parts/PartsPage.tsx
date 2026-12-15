@@ -107,6 +107,7 @@ function BrainPlate({
               <option key={c.name} value={c.name}>
                 {c.name} · {(c.neurons ?? 0).toLocaleString('en-GB')}{' '}
                 {c.species === 'Homo sapiens' ? 'regions' : 'neurons'}
+                {c.edited ? ' · edited, not measured' : c.null_draw ? ' · shuffled copy' : ''}
               </option>
             ))}
           </select>

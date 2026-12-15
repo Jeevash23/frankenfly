@@ -53,7 +53,7 @@ from scipy import sparse
 from scipy.sparse import csgraph
 from scipy.sparse import linalg as sparse_linalg
 from digitalfly.api.models import StrictModel
-from digitalfly.neural.connectome import CLASSIC_SIGNS, SIGN_BASES, load_circuit, perron_root, sign_table
+from digitalfly.neural.connectome import CLASSIC_SIGNS, SIGN_BASES, edit_summary, load_circuit, perron_root, sign_table
 
 ROOT = Path(__file__).resolve().parents[3]
 ARCHIVE = ROOT / ".cache/circuits/fafb783-connectome.npz"
@@ -144,7 +144,8 @@ class Graph:
     def describe(self):
         return {"key": self.key, "title": self.title, "kind": self.kind, "neurons": int(len(self.ids)),
                 "connections": int(len(self.synapses)), "cell_types": int(len(self.type_names)),
-                "license": self.provenance.get("license", LICENSE)}
+                "license": self.provenance.get("license", LICENSE),
+                **({"edited": self.provenance["edited"]} if "edited" in self.provenance else {})}
 
     def layer(self, threshold: int) -> Layer:
         with self.lock:
@@ -282,8 +283,14 @@ def _circuit(path: str, sha256: str) -> Graph:
                  {"dataset": prov.get("dataset"), "release": prov.get("release"), "license": prov.get("license"),
                   "attribution": prov.get("attribution", ATTRIBUTION), "coverage": prov.get("coverage"),
                   "sha256": sha256, **({"species": data.species} if data.version >= 3 else {}),
-                  **({"weights": data.weight_info} if data.weight_info else {})},
+                  **({"weights": data.weight_info} if data.weight_info else {}),
+                  **({"edited": edit_summary(data.edit)} if data.edit else {})},
                  sign_rule=data.sign_rule, weight_info=data.weight_info)
+
+
+def _edited(graph) -> dict:
+    """An edited copy's record (digitalfly.edits), for answers on it; nothing for any other graph."""
+    return {"edited": graph.provenance["edited"]} if "edited" in graph.provenance else {}
 
 
 def brain_available() -> bool:
@@ -408,7 +415,7 @@ def partners(graph: Graph, query: str, direction: str = "upstream", group: str =
         groups = int(len(unique))
     q_sides = graph.side[neurons]
     return {
-        "graph": graph.key, "query": labels, "side": side, "direction": direction, "group": group,
+        "graph": graph.key, **_edited(graph), "query": labels, "side": side, "direction": direction, "group": group,
         "threshold": threshold, "query_neurons": {"count": int(len(neurons)), "left": int((q_sides == "left").sum()),
                                                   "right": int((q_sides == "right").sum()),
                                                   "ids": [str(graph.ids[i]) for i in neurons[:500]]},
@@ -533,7 +540,7 @@ def paths(graph: Graph, source: str, target: str, mode: str = "strongest", level
                                    for a, b, x, sg in zip(nodes, nodes[1:], f, s)],
                          "in_running_circuit": [_in_running(running, n["cell_type"]) for n in neurons]})
     return {
-        "graph": graph.key, "source": src_labels, "target": dst_labels, "mode": mode, "level": level,
+        "graph": graph.key, **_edited(graph), "source": src_labels, "target": dst_labels, "mode": mode, "level": level,
         "threshold": threshold, "max_hops": max_hops, "paths": rows, "connected": bool(rows),
         **({"weights": graph.weight_info} if graph.relative else {}),
         "candidate_connections": int(reachable), "running_circuit": running and running["circuit"],
@@ -657,7 +664,7 @@ def influence(graph: Graph, query: str, direction: str = "from", group: str = "c
                          "sign": int(np.sign(shown[i])), "in_running_circuit": _in_running(running, info["cell_type"])})
         counted = int((shown != 0).sum())
     return {
-        "graph": graph.key, "query": labels, "side": side, "direction": direction, "group": group,
+        "graph": graph.key, **_edited(graph), "query": labels, "side": side, "direction": direction, "group": group,
         "threshold": threshold, "signed": signed, "query_neurons": int(len(neurons)),
         **({"weights": graph.weight_info} if graph.relative else {}),
         "query_self": float(x[neurons].sum()), "rows": rows, "nonzero": counted,

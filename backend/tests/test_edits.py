@@ -539,3 +539,92 @@ def test_the_command_line_takes_a_saved_set_by_name(local, tmp_path, monkeypatch
     partsets.create(partsets.PartSetRequest(circuit="toy-brain", name="Inputs", parts=["LCa", "Solo"]))
     out = run_edit(monkeypatch, capsys, "toy-brain", "--cut", "set:inputs>DNx", "--dry-run", "--out", str(tmp_path / "s"))
     assert "Cut LCa, Solo onto DNx. 3 connections and 27 synapses removed." in out
+
+
+# ------------------------------------------------------------------------------------------------- downstream
+
+def weights(name, **settings):
+    from digitalfly.neural.connectome import ConnectomeCircuit
+    model = ConnectomeCircuit(ConnectomeParameters(circuit=name, synapse_threshold=1, **settings), open_loop=True)
+    return model.W.toarray(), model.data
+
+
+def test_the_model_reads_an_edit_exactly_as_the_changed_wiring(local):
+    before, parent = weights("full-brain")
+    edits.save("full-brain", [cut("LCa", "DNx"), {"op": "sign", "parts": {"types": ["Inh"]}, "sign": "excitatory"}],
+               name="model")
+    after, copy = weights("edit-model")
+    expected = before.copy()
+    lca, dnx = parent.members("LCa"), parent.members("DNx")
+    expected[np.ix_(dnx, lca)] = 0  # rows postsynaptic
+    inh = parent.members("Inh")
+    expected[:, inh] = -expected[:, inh]
+    assert np.array_equal(after, expected)
+
+
+def test_open_loop_runs_on_an_edit_and_its_report_carries_the_label(local):
+    from digitalfly import toolkit
+    edits.save("loops", [cut("A", "B", pairs="same-side")], name="ol")
+    p = ConnectomeParameters(circuit="edit-ol", synapse_threshold=1)
+    result = toolkit.open_loop(p, [], [("A", "both", .5)], ["B", "C"], ms=50, average_ms=10)
+    assert result["labels"]["structure"] == "edited: a what-if copy of loops, changed by 1 edit; not measured wiring"
+    parent = toolkit.open_loop(ConnectomeParameters(circuit="loops", synapse_threshold=1), [], [("A", "both", .5)],
+                               ["B", "C"], ms=50, average_ms=10)
+    b = {r["cell_type"]: r["baseline"] for r in result["rows"]}
+    a = {r["cell_type"]: r["baseline"] for r in parent["rows"]}
+    assert b["B"] < a["B"]  # B lost two of its three inputs from A
+    named = toolkit.provenance(["edit-ol", "loops"])["circuits"]
+    assert named[0]["edited"]["parent"] == "loops" and "edited" not in named[1]
+
+
+def test_shuffled_wiring_draws_of_an_edit_stay_labelled_as_edited(local):
+    from digitalfly import nulls
+    edits.save("loops", [cut("A", "B", pairs="same-side")], name="nl")
+    data = connectome.load_circuit("edit-nl")
+    d = nulls.draw(data, "weights", seed=1, parameters=ConnectomeParameters(circuit="edit-nl", synapse_threshold=1))
+    path = nulls.save_draw(data, d)
+    drawn = connectome.load_circuit(path.stem)
+    assert drawn.edit["parent"]["name"] == "loops" and drawn.provenance["null_draw"]["parent"]["name"] == "edit-nl"
+    listed = next(c for c in connectome.list_circuits() if c["name"] == path.stem)
+    assert listed["null_draw"]["parent"] == "edit-nl" and listed["edited"]["root"] == "loops"
+
+
+def test_the_parts_page_and_the_explorer_say_a_brain_is_edited(local):
+    from digitalfly import explore, parts
+    edits.save("full-brain", [{"op": "sign", "parts": {"types": ["Inh"]}, "sign": "excitatory"}], name="pp")
+    brain = parts.brain("edit-pp")
+    assert brain["edited"]["parent"] == "full-brain" and brain["labels"]["structure"].startswith("edited:")
+    assert brain["labels"]["signs"].startswith("edited:")
+    assert "An edit set the sign of some neurons as a what-if (gaba as excitatory" in brain["sign_rule"]
+    assert brain["signs"]["inhibitory"] == 0
+    detail = parts.part("edit-pp", "Inh")
+    assert detail["sign"] == "excitatory"
+    assert "edited" not in parts.brain("full-brain") and "edited" not in parts.brain("toy-brain")
+    answer = explore.partners(explore.load_graph("edit-pp"), "DNx", direction="upstream", threshold=1)
+    assert answer["edited"]["parent"] == "full-brain"
+    assert all(r["sign"] == 1 for r in answer["rows"])
+    assert "edited" not in explore.partners(explore.load_graph("full-brain"), "DNx", direction="upstream", threshold=1)
+
+
+def test_an_edit_that_keeps_the_body_runs_closed_loop(local):
+    from digitalfly.neural.connectome import ConnectomeCircuit, circuit_summary
+    edits.save("toy-brain", [cut("Inh", "DNx")], name="walks")
+    model = ConnectomeCircuit(ConnectomeParameters(circuit="edit-walks"))
+    assert model.readouts[0][0] == "DNx"
+    ConnectomeParameters(circuit="edit-walks").check_against_circuit()
+    description = model.description()
+    assert description["edited"]["parent"] == "toy-brain" and description["labels"]["structure"].startswith("edited:")
+    assert circuit_summary(ConnectomeParameters(circuit="edit-walks"))["edited"]["operations"] == 1
+    assert "edited" not in ConnectomeCircuit(ConnectomeParameters(circuit="toy-brain")).description()
+    edits.save("full-brain", [{"op": "remove", "parts": {"types": ["DNx"], "side": "left"}}], name="lame")
+    with pytest.raises(ValueError, match="no steering readout and no body"):
+        ConnectomeCircuit(ConnectomeParameters(circuit="edit-lame"))
+
+
+def test_the_methods_paragraph_of_a_run_on_an_edit_never_calls_it_data_derived():
+    from digitalfly import provenance
+    node = {"digitalfly:edited": {"root": "fafb783-steering", "chain_operations": 2,
+                                  "text": ["Cut A onto B. 2 connections and 9 synapses removed."]}}
+    text = provenance._edited_sentence(node)
+    assert text.startswith("Connectivity was an edited copy of the fafb783-steering circuit, changed by 2 operations")
+    assert "not measured wiring" in text and "data-derived" not in text

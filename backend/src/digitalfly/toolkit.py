@@ -42,7 +42,8 @@ import sys
 import numpy as np
 from digitalfly.api.models import CellTypeIntervention, ConnectomeParameters, Interventions, RunConfig, SensorState, Stimulus
 from digitalfly.neural.connectome import (CLASSIC_SIGNS, ConnectomeCircuit, SIGN_BASES, describe_signs, kept,
-                                         load_circuit, relative_weights, require_body, signs_label, structure_label,
+                                         edit_summary, load_circuit, relative_weights, require_body, signs_label,
+                                         structure_label,
                                          weights_label)
 from digitalfly.simulation.engines import CONTROL_DT
 
@@ -174,7 +175,9 @@ def provenance(circuits=(), command: list[str] | None = None) -> dict:
     named = []
     for name in dict.fromkeys(circuits):
         try:
-            named.append({"name": name, "sha256": circuit_sha256(name)})
+            entry = {"name": name, "sha256": circuit_sha256(name)}
+            edit = load_circuit(name).edit  # an edited copy says so, with its parent and operations
+            named.append({**entry, "edited": edit_summary(edit)} if edit else entry)
         except (OSError, ValueError) as exc:
             named.append({"name": name, "sha256": None, "error": str(exc)})
     return {"git_commit": code["git_commit"], "git_dirty": code["git_dirty"],

@@ -292,7 +292,7 @@ export function scanBars(
 // "data-derived (FlyWire v783)" → its kind and the rest, for a label chip and its words.
 export function labelParts(value: string): {tag: string | null; rest: string} {
   const m = value.match(
-    /^(data-derived|assumed|engineered|published model)(?:\s*\((.*)\)|\s*:\s*(.*)|\s*)$/s,
+    /^(data-derived|assumed|engineered|published model|edited|invented)(?:\s*\((.*)\)|\s*:\s*(.*)|\s*)$/s,
   );
   if (!m) return {tag: null, rest: value};
   return {tag: m[1], rest: (m[2] ?? m[3] ?? '').trim()};

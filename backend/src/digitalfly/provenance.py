@@ -256,7 +256,8 @@ def build_manifest(meta: dict, files: dict[str, Path | None], key: str | None = 
         circuit = {"@id": "#circuit", "@type": "CreativeWork", "name": neural.get("circuit"),
                    "description": neural.get("circuit_name"), "sha256": neural.get("circuit_sha256"),
                    "digitalfly:file": neural.get("circuit_file"), "isBasedOn": {"@id": "#connectome"},
-                   "digitalfly:build": _jsonable(build) if build else "not recorded"}
+                   "digitalfly:build": _jsonable(build) if build else "not recorded",
+                   **({"digitalfly:edited": _jsonable(neural["edited"])} if neural.get("edited") else {})}
         graph += [dataset_entity, circuit, *source_entities]
         run_objects += [{"@id": "#connectome"}, {"@id": "#circuit"}]
     vision = meta.get("vision") or {}
@@ -422,6 +423,18 @@ CHANGE_NAMES = {"stimulus": "target change", "interventions": "intervention chan
                 "connectome_parameters": "connectome parameter edit"}
 
 
+def _edited_sentence(node: dict) -> str:
+    """An edited copy (digitalfly.edits): what it was made from and that it is a what-if, never measured wiring."""
+    edit = node.get("digitalfly:edited")
+    edit = json.loads(edit) if isinstance(edit, str) and edit.startswith("{") else edit
+    edit = edit if isinstance(edit, dict) else {}
+    done = " ".join(str(t) for t in edit.get("text") or [])
+    return (f"Connectivity was an edited copy of the {edit.get('root') or 'measured'} circuit, changed by "
+            f"{edit.get('chain_operations') or 'several'} operations ({done.rstrip('.')}); it is a what-if, not "
+            "measured wiring. Synaptic signs followed the circuit file's rule, and the sensory input and motor readout "
+            "were engineered.")
+
+
 def methods_paragraph(manifest: dict) -> str:
     """A methods paragraph for one run, drafted from its manifest. Review it before use: it describes the software
     configuration, not a scientific conclusion."""
@@ -455,7 +468,8 @@ def methods_paragraph(manifest: dict) -> str:
             f"The neural model was a connectome-constrained network of {_number(neurons)} neurons and "
             f"{_number(connections)} connections taken from {dataset} (circuit {f['circuit']}, SHA-256 "
             f"{_short(f['circuit_node'].get('sha256'))}…" + (f"; {coverage}" if coverage else "") + f"), simulated as {dyn}. "
-            + ("Connectivity was data-derived, synaptic signs were assumed from predicted neurotransmitters "
+            + (_edited_sentence(f["circuit_node"]) if f["circuit_node"].get("digitalfly:edited") else
+               "Connectivity was data-derived, synaptic signs were assumed from predicted neurotransmitters "
                "(acetylcholine excitatory; GABA and glutamate inhibitory), and the sensory input and motor readout were engineered."
                if rule is None else
                f"Connectivity was data-derived, synaptic signs followed the circuit file's rule ({_lower(_strip(rule))}), "

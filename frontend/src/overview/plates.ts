@@ -17,6 +17,9 @@ export type CircuitEntry = {
   weights?: {unit?: string | null} | null;
   committed?: boolean;
   error?: string;
+  // An edited brain (a what-if) and a shuffled-wiring draw are copies, never another measured animal.
+  edited?: {parent?: string | null} | null;
+  null_draw?: {parent?: string | null} | null;
 };
 
 // A committed recipe that is not imported yet, so its animal can be shown as still to come.
@@ -106,8 +109,12 @@ function note(
   return `No body yet. It runs in open-loop experiments and the explorer.${signs}`;
 }
 
+// Measured wiring only: an edited brain or a shuffled-wiring draw is never an animal's plate or
+// counted as another wiring diagram.
+export const measured = (c: CircuitEntry) => !c.edited && !c.null_draw;
+
 export function plates(circuits: CircuitEntry[], recipes: RecipeEntry[] = []): Plate[] {
-  const usable = circuits.filter((c) => !c.error && c.neurons);
+  const usable = circuits.filter((c) => !c.error && c.neurons && measured(c));
   const groups = new Map<string, CircuitEntry[]>();
   for (const c of usable) {
     const key = animalKey(c.species);

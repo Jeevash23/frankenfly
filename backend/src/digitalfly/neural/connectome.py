@@ -1256,7 +1256,9 @@ class ConnectomeCircuit:
             "motor_clipped_fraction": self.motor_clipped_fraction,
             # The interventions in force when described (for an export: at its end; events hold the schedule).
             "interventions": self._applied.items if self._applied is not None else [],
-            "labels": {"structure": "data-derived", "signs": signs_label(data), "dynamics": "engineered" if not spiking else "published model (Shiu et al. 2024 parameters)",
+            # An edited copy (digitalfly.edits) says so; every other circuit's description is as before.
+            **({"edited": edit_summary(data.edit)} if data.edit else {}),
+            "labels": {"structure": structure_label(data) if data.edit else "data-derived", "signs": signs_label(data), "dynamics": "engineered" if not spiking else "published model (Shiu et al. 2024 parameters)",
                        "input_mapping": "engineered, unsigned FlyVis bridge" if flyvis else "engineered",
                        "output_mapping": "engineered, direction from literature",
                        "motor_path": "engineered (readout weights and pooling, delay, low-pass)",
@@ -1341,6 +1343,7 @@ def circuit_summary(parameters: ConnectomeParameters | None = None, limit: int =
                       "inputs": {"left": into(left), "right": into(right)}} for name, left, right in model.readouts],
         "provenance": {k: data.provenance[k] for k in ["dataset", "release", "specimen", "license", "coverage"]},
         "citations": data.provenance.get("citations", []),
+        **({"edited": edit_summary(data.edit)} if data.edit else {}),
         "types": types,
         "edges": {"pre": (unique // 2 // n_types).tolist(), "post": (unique // 2 % n_types).tolist(),
                   "sign": np.where(unique % 2 == 1, 1, -1).tolist(), "synapses": amounts(synapses),

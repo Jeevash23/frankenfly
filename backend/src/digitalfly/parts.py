@@ -21,9 +21,9 @@ from functools import lru_cache
 import numpy as np
 from pydantic import Field
 from scipy import sparse
-from digitalfly.api.models import StrictModel
-from digitalfly.neural.connectome import (SIGN_BASES, load_circuit, relative_weights, structure_label,
-                                          transmitter_signs, weights_label)
+from digitalfly.api.models import EditedCircuit, StrictModel
+from digitalfly.neural.connectome import (SIGN_BASES, edit_summary, load_circuit, relative_weights, signs_label,
+                                          structure_label, transmitter_signs, weights_label)
 
 MATRIX_DEFAULT = 40
 MATRIX_LIMIT = 150
@@ -80,6 +80,8 @@ class PartsBrain(StrictModel):
     sign_rule: str = Field(description="The circuit's sign rule in a sentence")
     labels: dict[str, str]
     classes: list[PartsClass]
+    edited: EditedCircuit | None = Field(default=None, description="Only for an edited copy (a what-if, not measured "
+                                                                   "wiring): its parent and operations")
 
 
 class PartType(StrictModel):
@@ -322,6 +324,8 @@ def labels(ix: Index) -> dict:
         signs = "assumed: the data gives no signs, so every connection is shown unsigned"
     else:
         signs = "assumed (from each neuron's transmitter, by the circuit file's rule)"
+    if rule is not None and data.edit and rule.get("edited"):  # signs set by an edit (digitalfly.edits)
+        signs = signs_label(data)
     if ix.relative:
         hierarchy = "data-derived (the circuit file's groups and regions; each node is a region in one hemisphere)"
     return {"structure": structure_label(data), "weights": weights_label(data), "transmitters": sent, "signs": signs,
@@ -331,6 +335,14 @@ def labels(ix: Index) -> dict:
 def sign_rule_text(ix: Index) -> str:
     """The circuit's sign rule in plain sentences."""
     rule = ix.data.sign_rule
+    edited = _edited_signs(rule) if ix.data.edit else ""
+    if edited:
+        rule = {**rule, "signs": {k: v for k, v in rule["signs"].items() if k not in rule["edited"]}}
+        if rule["basis"] == "none":
+            return f"The data gives no transmitter or sign. {edited}"
+        words = {1: "+1", -1: "−1", 0: "0"}
+        named = ", ".join(f"{name} {'no sign' if s is None else words[s]}" for name, s in rule["signs"].items())
+        return f"Signs are {SIGN_BASES[rule['basis']]}. By transmitter, {named}. {edited}"
     if rule is None:
         return ("Signs are assumed from the predicted transmitter of the presynaptic neuron. Acetylcholine is +1, GABA "
                 "and glutamate are −1, and dopamine, serotonin, octopamine and unknown have no sign.")
@@ -339,6 +351,16 @@ def sign_rule_text(ix: Index) -> str:
     words = {1: "+1", -1: "−1", 0: "0"}
     named = ", ".join(f"{name} {'no sign' if s is None else words[s]}" for name, s in rule["signs"].items())
     return f"Signs are {SIGN_BASES[rule['basis']]}. By transmitter, {named}."
+
+
+def _edited_signs(rule) -> str:
+    """The signs an edit set, in a sentence, or "" when no edit set any."""
+    edited = (rule or {}).get("edited") or {}
+    if not edited:
+        return ""
+    words = {1: "excitatory", -1: "inhibitory", None: "no sign"}
+    named = ", ".join(f"{v.get('base', k)} as {words.get(v.get('sign'), 'no sign')}" for k, v in edited.items())
+    return f"An edit set the sign of some neurons as a what-if ({named})."
 
 
 def brain(circuit: str) -> dict:
@@ -361,7 +383,9 @@ def brain(circuit: str) -> dict:
             "neurons": len(data.ids), "connections": int(len(data.synapses)), "cell_types": len(ix.type_names),
             "total_weight": float(data.synapses.sum()), "build_threshold": data.build_threshold, "sides": sides,
             "signs": {w: float(m.sum()) for w, m in ix.by_sign.items()}, "sign_rule": sign_rule_text(ix),
-            "labels": labels(ix), "classes": classes}
+            "labels": labels(ix), "classes": classes,
+            # An edited copy (digitalfly.edits) says so, with its parent and operations; no other brain has this key.
+            **({"edited": edit_summary(data.edit)} if data.edit else {})}
 
 
 def types(circuit: str, super_class: str | None = None, query: str = "", offset: int = 0, limit: int = 100,
