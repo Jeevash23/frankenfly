@@ -142,6 +142,10 @@ def _circuit_sources(meta: dict) -> tuple[list, dict | None, str]:
 
 def _license(meta: dict) -> dict:
     neural, vision = meta.get("neural") or {}, meta.get("vision") or {}
+    if neural.get("kind") == "connectome" and neural.get("sign_rule") and not (vision.get("bridge") or vision.get("flyvis")):
+        # An imported circuit (format 3) keeps its own dataset's licence.
+        return {"@id": "#license-circuit", "@type": "CreativeWork", "name": neural.get("license") or "not stated",
+                "description": f"The licence of the imported circuit's data ({neural.get('dataset')})"}
     if neural.get("kind") == "connectome" or vision.get("bridge") or vision.get("flyvis"):
         return {"@id": CC_BY_NC, "@type": "CreativeWork", "name": "CC BY-NC 4.0",
                 "description": "FlyWire-derived data: non-commercial use only, with credit to the FlyWire Consortium"}
@@ -444,12 +448,18 @@ def methods_paragraph(manifest: dict) -> str:
         dyn = ("leaky integrate-and-fire neurons with the parameters of Shiu et al. (2024), stepped at 0.1 ms"
                if spiking else "leaky rate units (Euler step 1 ms)")
         coverage = (f["connectome"] or {}).get("description")
+        signs = model.get("digitalfly:signs")
+        signs = json.loads(signs) if isinstance(signs, str) and signs.startswith("{") else signs
+        rule = signs.get("rule") if isinstance(signs, dict) else None  # format-3 circuits state their own sign rule
         sentences.append(
             f"The neural model was a connectome-constrained network of {_number(neurons)} neurons and "
             f"{_number(connections)} connections taken from {dataset} (circuit {f['circuit']}, SHA-256 "
             f"{_short(f['circuit_node'].get('sha256'))}…" + (f"; {coverage}" if coverage else "") + f"), simulated as {dyn}. "
-            "Connectivity was data-derived, synaptic signs were assumed from predicted neurotransmitters "
-            "(acetylcholine excitatory; GABA and glutamate inhibitory), and the sensory input and motor readout were engineered.")
+            + ("Connectivity was data-derived, synaptic signs were assumed from predicted neurotransmitters "
+               "(acetylcholine excitatory; GABA and glutamate inhibitory), and the sensory input and motor readout were engineered."
+               if rule is None else
+               f"Connectivity was data-derived, synaptic signs followed the circuit file's rule ({_lower(_strip(rule))}), "
+               "and the sensory input and motor readout were engineered."))
         readout = _value({"value": model.get("digitalfly:readout")})
         if readout:
             sentences.append(f"Turning was read out from the right-minus-left activity of {', '.join(readout)}, "

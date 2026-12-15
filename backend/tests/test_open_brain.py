@@ -437,3 +437,31 @@ def test_the_app_lists_imported_circuits_honestly_and_refuses_them_in_the_workbe
         config = {"engine": "toy", "neural_model": "connectome", "connectome_parameters": {"circuit": "mini-brain"}}
         refused = client.post("/api/reset", json=config)
         assert refused.status_code == 422 and "no steering readout and no body" in refused.text
+
+
+def test_an_imported_circuit_for_the_fly_body_runs_closed_loop_and_exports_its_own_texts(tmp_path, local):
+    from digitalfly import provenance
+    from digitalfly.simulation.experiment import Experiment
+    importer.build(recipe(tmp_path, name="mini-fly-body", defaults={"body": "fly", "readout_types": ["OutD"],
+                                                                     "input": {"super_class": "sensory"}}), out_dir=local)
+    data = connectome.load_circuit("mini-fly-body")
+    assert data.body == "fly" and data.defaults["readout_types"] == ["OutD"]
+    config = RunConfig(engine="toy", seed=3, neural_model="connectome",
+                       connectome_parameters=ConnectomeParameters(circuit="mini-fly-body", global_gain=.05, synapse_threshold=1))
+    exp = Experiment(config, render=False)
+    try:
+        for _ in range(20):
+            exp.advance()
+        run = Path(exp.export(tmp_path / "runs")["path"])
+    finally:
+        exp.close()
+    meta = json.loads((run / "metadata.json").read_text())
+    neural = meta["neural"]
+    assert neural["dataset"].startswith("synthetic test") and neural["species"] == "Synthetic animal"
+    assert neural["signs"]["glutamate"] == "+1 (assumed)" and "cell types OutD" not in neural["input_mapping"]
+    assert "default input (super class sensory)" in neural["input_mapping"]
+    manifest = json.loads((run / provenance.MANIFEST_FILE).read_text())
+    text = provenance.methods_paragraph(manifest)
+    assert "predicted neurotransmitters" not in text and "the circuit file's rule" in text
+    licence = [n for n in manifest["@graph"] if n.get("@id") == "#license-circuit"]
+    assert licence and licence[0]["name"] == "CC0 1.0"
