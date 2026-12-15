@@ -2,6 +2,18 @@ import {useState} from 'react';
 import {Plus, X} from 'lucide-react';
 import type {Side} from './openloop';
 import {CellTypeField, type Circuit} from './parts';
+import {SetChooser} from '../parts/SetChooser';
+import {HighlightMark} from '../parts/Mark';
+import {useHighlight} from '../parts/useHighlight';
+
+// What the set chooser beside a list is called, from the list's own name.
+const SET_VERBS: [RegExp, string][] = [
+  [/^silenced/i, 'Silence a set'],
+  [/^(measured|scored)/i, 'Measure a set'],
+  [/^target/i, 'Target a set'],
+];
+// Requests name at most 64 cell types in a list.
+const LIST_LIMIT = 64;
 
 // Form pieces the experiment pages share: a list of cell types, and what a brain assumes.
 
@@ -22,6 +34,16 @@ export function TypeList({
   empty: string;
 }) {
   const [draft, setDraft] = useState('');
+  const highlight = useHighlight(circuit);
+  const verb = SET_VERBS.find(([pattern]) => pattern.test(label))?.[1] ?? 'Add a set';
+  const addSet = (parts: string[], name: string) => {
+    const fresh = parts.filter((p) => !values.includes(p));
+    const fit = fresh.slice(0, Math.max(0, LIST_LIMIT - values.length));
+    onChange([...values, ...fit]);
+    if (fit.length < fresh.length)
+      return `Added the first ${fit.length} of ${fresh.length} new parts of ${name}. A list holds ${LIST_LIMIT}.`;
+    return `Added ${fit.length} ${fit.length === 1 ? 'part' : 'parts'} of ${name}${fresh.length < parts.length ? `, ${parts.length - fresh.length} already listed` : ''}.`;
+  };
   const add = () => {
     const name = draft.trim();
     if (name && !values.includes(name)) onChange([...values, name]);
@@ -32,7 +54,8 @@ export function TypeList({
       {values.length ? (
         <ul className="type-chips" aria-label={label}>
           {values.map((v) => (
-            <li key={v}>
+            <li key={v} className={highlight.has(v) ? 'marked' : undefined}>
+              {highlight.has(v) && <HighlightMark />}
               <span>{v}</span>
               <button
                 type="button"
@@ -60,6 +83,7 @@ export function TypeList({
           <Plus size={13} aria-hidden /> Add
         </button>
       </div>
+      <SetChooser circuit={circuit} label={verb} onChoose={addSet} />
     </div>
   );
 }

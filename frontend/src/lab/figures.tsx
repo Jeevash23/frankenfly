@@ -23,6 +23,7 @@ import {
   type ScoreStats,
 } from './lab';
 import {useWidth} from './parts';
+import {MarkedName, PickButton} from '../parts/Mark';
 
 // The drawings of the three experiment reports, in ink and grey with one red thing: what changed
 // most. Numbers sit beside the marks, and a table of the numbers follows each drawing. Bars grow
@@ -80,6 +81,7 @@ export function OpenLoopFigure({result}: {result: OpenLoopResult}) {
               style={{'--i': Math.min(i, 24)} as React.CSSProperties}
             >
               <span className="open-name">
+                <PickButton circuit={result.circuit} part={b.cell_type} />
                 {b.cell_type}
                 {(b.manipulated_type || b.driven) && (
                   <small>{b.manipulated_type ? 'changed by hand' : 'driven'}</small>
@@ -140,7 +142,7 @@ export function OpenLoopFigure({result}: {result: OpenLoopResult}) {
               {result.rows.map((r) => (
                 <tr key={r.cell_type}>
                   <td>
-                    {r.cell_type}
+                    <MarkedName circuit={result.circuit} part={r.cell_type} />
                     {r.manipulated_type ? ' (changed by hand)' : r.driven ? ' (driven)' : ''}
                   </td>
                   <td style={{textAlign: 'right'}}>
@@ -202,6 +204,7 @@ export function ScanFigure({result}: {result: ScanResult}) {
           >
             <span className="scan-rank">{i + 1}</span>
             <span className="scan-name">
+              <PickButton circuit={result.circuit} part={b.cell_type} />
               {b.cell_type}
               {b.driven && <small>driven</small>}
             </span>
@@ -246,7 +249,7 @@ export function ScanFigure({result}: {result: ScanResult}) {
                 <tr key={r.cell_type}>
                   <td style={{textAlign: 'right'}}>{i + 1}</td>
                   <td>
-                    {r.cell_type}
+                    <MarkedName circuit={result.circuit} part={r.cell_type} />
                     {r.driven ? ' (driven)' : ''}
                   </td>
                   <td style={{textAlign: 'right'}}>{r.neurons}</td>
@@ -355,6 +358,10 @@ function NullStrip({
   );
 }
 
+// The cell type an open-loop score measures, if it names one.
+const scorePart = (score: string) =>
+  score.match(/^open_loop\.(?:activity|change)\.(.+)$/)?.[1] ?? null;
+
 function pText(p: number | null | undefined) {
   if (p === null || p === undefined) return '—';
   return p < 0.001 ? '<0.001' : p.toFixed(3);
@@ -363,9 +370,12 @@ function pText(p: number | null | undefined) {
 export function NullsFigure({
   result,
   csv,
+  circuit = null,
 }: {
   result: NullsResult;
   csv: Record<string, string>[] | null;
+  // The brain it was run on, so a scored cell type can be highlighted.
+  circuit?: string | null;
 }) {
   const names = useMemo(() => scoreNames(result), [result]);
   const [score, setScore] = useState(names[0] ?? '');
@@ -416,6 +426,12 @@ export function NullsFigure({
           <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} />
           <span>One axis for every kind</span>
         </label>
+        {circuit && scorePart(score) && (
+          <p className="nulls-pick">
+            <PickButton circuit={circuit} part={scorePart(score)!} />
+            <span>{scorePart(score)}</span>
+          </p>
+        )}
         <p className="nulls-real">
           <span className="lab-kicker">Measured wiring</span>
           <strong>{num(real ?? null)}</strong>

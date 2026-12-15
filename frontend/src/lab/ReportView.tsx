@@ -84,7 +84,7 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
         <ScanFigure result={summary as unknown as ScanResult} />
       )}
       {summary && kind === 'nulls' && isNulls(summary) && (
-        <NullsFigure result={summary} csv={csv} />
+        <NullsFigure result={summary} csv={csv} circuit={detail.circuit} />
       )}
       {kind !== 'nulls' && (labels || note) && <Labels labels={labels} note={note} />}
       {kind === 'nulls' && (
