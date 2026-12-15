@@ -8,7 +8,11 @@ import {
   FAMILY_KEEPS,
   MAX_WIRINGS,
   NULLS_EMPTY,
+  REGION_NAMES,
+  allowedFamilies,
   hasBody,
+  isUndirected,
+  regionFamilies,
   nullsProblem,
   nullsRequest,
   nullsStart,
@@ -63,7 +67,9 @@ export function NullsPage({
       ),
     [circuits],
   );
-  const problem = nullsProblem(form, body);
+  const problem = nullsProblem(form, body, circuit);
+  const kinds = [...BASE_FAMILIES, ...regionFamilies(circuit)];
+  const undirected = isUndirected(circuit);
   const count = wirings(form);
   const busy = run.sending || (run.job ? ['queued', 'running'].includes(run.job.status) : false);
   const submit = async (e: FormEvent) => {
@@ -90,7 +96,13 @@ export function NullsPage({
                 disabled={!circuits}
                 onChange={(e) => {
                   const next = circuits?.find((c) => c.name === e.target.value);
-                  setForm((f) => ({...f, circuit: e.target.value, ...nullsStart(next)}));
+                  setForm((f) => ({
+                    ...f,
+                    circuit: e.target.value,
+                    ...nullsStart(next),
+                    families: allowedFamilies(f, next),
+                    multiEdges: isUndirected(next) ? 'repair' : f.multiEdges,
+                  }));
                   setTouched(false);
                 }}
               >
@@ -128,7 +140,7 @@ export function NullsPage({
               <span className="step-no">II</span> Kinds of shuffle
             </legend>
             <ul className="family-list">
-              {BASE_FAMILIES.map((f) => (
+              {kinds.map((f) => (
                 <li key={f}>
                   <label className="check-row family">
                     <input
@@ -137,7 +149,7 @@ export function NullsPage({
                       onChange={(e) => toggleFamily(f, e.target.checked)}
                     />
                     <span>
-                      <strong>{familyName(f)}</strong>
+                      <strong>{REGION_NAMES[f] ?? familyName(f)}</strong>
                       <small className="family-effect">
                         {effectOf(f) === 'other'
                           ? ''
@@ -155,7 +167,10 @@ export function NullsPage({
                 checked={form.bySign}
                 onChange={(e) => set({bySign: e.target.checked})}
               />
-              <span>Also each kind by sign, keeping every neuron’s inputs of each sign</span>
+              <span>
+                Also each kind by sign, keeping every neuron’s inputs of each sign
+                {kinds.length > BASE_FAMILIES.length ? ' (not the region shuffles)' : ''}
+              </span>
             </label>
           </fieldset>
 
@@ -409,7 +424,11 @@ export function NullsPage({
                   onChange={(e) => set({multiEdges: e.target.value as NullsForm['multiEdges']})}
                 >
                   <option value="repair">Repaired by swaps that keep every count (default)</option>
-                  <option value="keep">Kept as drawn</option>
+                  <option value="keep" disabled={undirected}>
+                    {undirected
+                      ? 'Kept as drawn (none arise in an undirected brain)'
+                      : 'Kept as drawn'}
+                  </option>
                 </select>
               </label>
             </div>

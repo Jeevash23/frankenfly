@@ -1,8 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  FAMILY_KEEPS,
   NULLS_EMPTY,
+  REGION_NAMES,
+  allowedFamilies,
   hasBody,
+  isUndirected,
+  regionFamilies,
   nullsFamilies,
   nullsProblem,
   nullsRequest,
@@ -89,4 +94,48 @@ test('the comparison form says what stops it', () => {
   assert.match(nullsProblem({...base, builtin: false}, false), /without a body/);
   assert.match(nullsProblem({...base, builtin: false}, true), /at least one score/);
   assert.match(nullsProblem({...base, openScore: true}, true), /Measure at least one/);
+});
+
+test('the region shuffles appear only for brains they apply to, without a by-sign version', () => {
+  const fly = {name: 'fafb783-dna02'};
+  const human = {
+    name: 'human-shafiei2019-dk68',
+    body: 'none',
+    weights: {unit: 'relative', direction: 'undirected'},
+    positions: {unit: 'mm', space: 'the record'},
+  };
+  const directed = {
+    name: 'cortex',
+    body: 'none',
+    weights: {unit: 'relative', direction: 'directed'},
+  };
+  assert.deepEqual(regionFamilies(fly), []);
+  assert.deepEqual(regionFamilies(human), ['strength-sa', 'geometry']);
+  assert.deepEqual(regionFamilies(directed), ['strength-sa']);
+  assert.deepEqual(regionFamilies({name: 'x', positions: {unit: 'mm'}}), ['geometry']);
+  assert.equal(isUndirected(human), true);
+  assert.equal(isUndirected(directed), false);
+  const form = {
+    ...NULLS_EMPTY,
+    circuit: human.name,
+    families: ['degree', 'strength-sa', 'geometry'],
+    bySign: true,
+  };
+  assert.deepEqual(nullsFamilies(form), ['degree', 'degree-sign', 'strength-sa', 'geometry']);
+  assert.deepEqual(allowedFamilies(form, directed), ['degree', 'strength-sa']);
+  assert.deepEqual(allowedFamilies(form, fly), ['degree']);
+  assert.equal(nullsProblem({...form, openScore: true, measure: ['cuneus']}, false, human), null);
+  assert.match(
+    nullsProblem({...form, openScore: true, measure: ['x']}, false, directed),
+    /cannot use/,
+  );
+  assert.match(
+    nullsProblem(
+      {...form, families: ['degree'], multiEdges: 'keep', openScore: true, measure: ['x']},
+      false,
+      human,
+    ),
+    /undirected/,
+  );
+  for (const f of ['strength-sa', 'geometry']) assert.ok(FAMILY_KEEPS[f] && REGION_NAMES[f]);
 });
