@@ -602,6 +602,42 @@ def test_larva_recipe_imports_the_published_counts(tmp_path, monkeypatch):
     assert result["rows"][0]["baseline"] > 0
 
 
+def test_the_signed_larva_recipe_reads_a_cited_table_and_leaves_the_unsigned_recipe_alone():
+    unsigned = importer.check_recipe(importer.load_recipe("larva-winding2023"))
+    signed = importer.check_recipe(importer.load_recipe("larva-winding2023-signed"))
+    assert unsigned["signs"]["basis"] == "none" and "transmitter_table" not in unsigned["neurons"]
+    assert {k: v for k, v in signed.items() if k not in ("name", "title", "citations", "signs", "neurons", "notes",
+                                                         "defaults", "_folder")} == \
+        {k: v for k, v in unsigned.items() if k not in ("name", "title", "citations", "signs", "neurons", "notes",
+                                                        "defaults", "_folder")}
+    table = importer.read_table(importer.transmitter_table_path(signed))
+    rule = signed["signs"]["table"]
+    assert set(table["transmitter"]) <= set(rule) and rule["unknown"] is None and rule["acetylcholine"] == 1
+    assert set(table["column"]) <= set(signed["neurons"]["transmitter_table"]["columns"])
+    assert set(table["evidence"]) <= {"measured in this cell type", "measured for the class", "inferred"}
+    assert all("doi:10." in source for source in table["source"]) and all(table["where"])
+    cited = " ".join(signed["citations"])
+    assert all(source.split("doi:")[1] in cited for source in table["source"])  # every source is a recipe citation
+
+
+@pytest.mark.skipif(not (LARVA / "Supplementary_Data_S2.csv").is_file(),
+                    reason="the larval connectome is not downloaded (scripts/import_connectome.py fetch larva-winding2023)")
+def test_signed_larva_recipe_gives_published_transmitters_by_type(tmp_path, monkeypatch):
+    monkeypatch.setattr(connectome, "LOCAL_DIR", tmp_path)
+    summary = importer.build(importer.load_recipe("larva-winding2023-signed"), out_dir=tmp_path)
+    data = connectome.load_circuit("larva-winding2023-signed")
+    assert summary["neurons"] == 2956 and summary["synapses"] == 352611
+    t = summary["report"]["transmitter_table"]
+    assert t["rows_deciding_no_neuron"] == [] and t["neurons_unmatched"] == 2597
+    nt = {name: set(data.transmitter[data.members(name)]) for name in ("KC", "MBON / MBON-e2", "LN / APL", "LN",
+                                                                       "MBIN / DAN-d1", "sensory / olfactory")}
+    assert nt["KC"] == {"acetylcholine"} and nt["MBON / MBON-e2"] == {"glutamate"} and nt["LN / APL"] == {"gaba"}
+    assert nt["LN"] == {"gaba", "glutamate", "unknown"} and nt["MBIN / DAN-d1"] == {"dopamine"}
+    assert nt["sensory / olfactory"] == {"acetylcholine"}
+    coverage = toolkit.sign_coverage("larva-winding2023-signed")["rows"][-1]
+    assert coverage["neurons_signed"] == 339 and coverage["synapses_signed"] == 95044
+
+
 def test_the_app_lists_imported_circuits_honestly_and_refuses_them_in_the_workbench(mini, tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
     from digitalfly.main import create_app
