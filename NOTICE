@@ -72,7 +72,7 @@ Fabian D. Tschopp, Mason McGill, Jakob H. Macke, Srinivas C. Turaga) and the
 pretrained networks its authors publish, PyTorch, pyarrow and the
 recorded-fly data. See docs/ATTRIBUTION.md.
 
-The web interface uses the Instrument Serif and DM Sans typefaces (SIL Open
-Font License 1.1, docs/INSTRUMENT-SERIF-LICENSE.txt and
-docs/DM-SANS-LICENSE.txt), installed from npm and not stored in this
-repository.
+The web interface uses the Instrument Serif, Instrument Sans and IBM Plex
+Mono typefaces (SIL Open Font License 1.1, docs/INSTRUMENT-SERIF-LICENSE.txt,
+docs/INSTRUMENT-SANS-LICENSE.txt and docs/IBM-PLEX-MONO-LICENSE.txt), stored
+in frontend/src/fonts/ and served from this computer.
