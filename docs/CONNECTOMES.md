@@ -337,7 +337,7 @@ The rule is known to be wrong at some synapses. AWC inhibits AIY through glutama
 
 Before this default, glutamate was "other" and every glutamatergic connection was left out unless `other_transmitters=excitatory` was chosen. The worm circuit built from the recipe changed with it (its SHA-256 and sign rule, not its wiring), so earlier saved worm runs with `excluded` give other numbers. Runs with `excitatory` are unchanged.
 
-Sources for the rule, each with its DOI in the recipe's citations: Brockie et al. 2001 (doi:10.1523/JNEUROSCI.21-05-01510.2001), Hart et al. 1995 (doi:10.1038/378082a0), Maricq et al. 1995 (doi:10.1038/378078a0), Chalasani et al. 2007 (doi:10.1038/nature06292), Chalasani et al. 2010 (doi:10.1038/nn.2526) and Fenyves et al. 2020 (doi:10.1371/journal.pcbi.1007974).
+The rule's sources are Brockie et al. 2001 (doi:10.1523/JNEUROSCI.21-05-01510.2001), Hart et al. 1995 (doi:10.1038/378082a0), Maricq et al. 1995 (doi:10.1038/378078a0), Chalasani et al. 2007 (doi:10.1038/nature06292), Chalasani et al. 2010 (doi:10.1038/nn.2526) and Fenyves et al. 2020 (doi:10.1371/journal.pcbi.1007974). The recipe's citations give them in full.
 
 ### What the circuit contains
 
