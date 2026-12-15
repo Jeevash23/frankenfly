@@ -197,6 +197,78 @@ def fit_summary(block: dict) -> dict:
             "wiring": (wiring.get("verdict") or {}).get("text"), "warnings": list(block.get("warnings") or [])[:8]}
 
 
+FITTED_PARENT = ("Its parent was a fitted brain. The fitted gains and output multipliers were not carried over, because "
+                 "they were fitted to the parent's wiring, and the parent's errors and wiring test are not this copy's. "
+                 "The signs the fit set stay, labelled as set by a fit on the parent's wiring.")
+
+
+def unfit_header(header: dict, data) -> dict | None:
+    """Turn a copy of a fitted brain's header (an edit or a shuffled draw of it) into a header that is not a fitted
+    brain: drop the fit record, put back the suggested parameters the brain had before it was fitted (none when the
+    record does not keep them), and return what the copy records of its fitted parent. None for any other parent,
+    whose header is left exactly as it is."""
+    provenance = header.get("provenance") or {}
+    block = provenance.pop("fit", None)
+    if not isinstance(block, dict):
+        return None
+    defaults = header.get("defaults")
+    if isinstance(defaults, dict):
+        before = block.get("parent_suggested") or {}
+        if before.get("parameters"):
+            defaults["suggested_parameters"] = dict(before["parameters"])
+            defaults["suggested_label"] = before.get("label")
+            if defaults["suggested_label"] is None:
+                defaults.pop("suggested_label")
+        else:
+            defaults.pop("suggested_parameters", None)
+            defaults.pop("suggested_label", None)
+    return {"name": data.key, "sha256": data.sha256, "report": block.get("report"), "text": FITTED_PARENT}
+
+
+FIT_STATES = {
+    "as fitted": ("Run as fitted, with its fitted signs, gains and output multipliers.",
+                  "fitted: signs, gains and output multipliers chosen by a fit to targets, all applied; not measured"),
+    "fitted gains without the fitted multipliers": (
+        "Not run as fitted. It ran with its fitted signs and gains but without its fitted output multipliers.",
+        "fitted: signs and gains chosen by a fit to targets; the fitted output multipliers were not applied; not "
+        "measured"),
+    "fitted signs only": (
+        "Not run as fitted. It ran with its fitted signs only: the gains are the ones this run set, not the fitted "
+        "ones{multipliers}.",
+        "fitted: signs chosen by a fit to targets; the gains are not the fitted ones{multipliers}; not measured"),
+    "fitted signs and multipliers, other gains": (
+        "Not run as fitted. It ran with its fitted signs and output multipliers, with gains other than the fitted "
+        "ones.", "fitted: signs and output multipliers chosen by a fit to targets; the gains are not the fitted ones; "
+                     "not measured"),
+}
+
+
+def fit_state(data, parameters, standing=()) -> dict | None:
+    """Which of a fitted brain's states a run is in: "as fitted" (its fitted parameters and output multipliers),
+    its fitted gains without the multipliers, its fitted signs only, or its signs and multipliers with other gains.
+    The signs are in the file, so every run has them. None for any brain that is not a fitted brain."""
+    block = _fitted(data)
+    if block is None:
+        return None
+    fitted = dict(block.get("parameters") or {})
+    dumped = parameters.model_dump(mode="json")
+    gains = all(dumped.get(k) == v for k, v in fitted.items())
+    want = sorted((s["name"], s.get("side", "both"), float(s["value"])) for s in block.get("standing") or [])
+    got = sorted((s.name, s.side, float(s.value)) if hasattr(s, "name") else
+                 (s["name"], s.get("side", "both"), float(s["value"])) for s in standing or [])
+    if gains and got == want:
+        state = "as fitted"
+    elif gains and not got:
+        state = "fitted gains without the fitted multipliers"
+    elif not got:
+        state = "fitted signs only"
+    else:
+        state = "fitted signs and multipliers, other gains"
+    extra = ", and its fitted output multipliers were not applied" if want and not got else ""
+    text, label = (t.replace("{multipliers}", extra) for t in FIT_STATES[state])
+    return {"state": state, "text": text, "label": label, "has_multipliers": bool(want)}
+
+
 def _fitted(data) -> dict | None:
     fit = getattr(data, "provenance", {}).get("fit")
     return fit if isinstance(fit, dict) else None
@@ -644,6 +716,12 @@ def signs_label(data) -> str:
                f"transmitters {', '.join(names[:5])})"
     if _edited(data) and rule.get("edited"):  # an edited copy whose signs were set by an edit
         names = sorted({v.get("base", k) for k, v in rule["edited"].items()})
+        by_fit = [k for k in rule["edited"] if k.endswith("by a fit)")]
+        if by_fit:  # an edit or a draw of a fitted brain: those signs came from the fit, on the parent's wiring
+            how = ("set by a fit on the wiring of a fitted brain before it" if len(by_fit) == len(rule["edited"]) else
+                   "set by an edit, or set by a fit on the wiring of a fitted brain before it,")
+            return f"edited: {text.split(':')[0]}, and {how} for some neurons (what-if, not measured; transmitters " \
+                   f"{', '.join(names[:5])})"
         return f"edited: {text.split(':')[0]}, and set by an edit for some neurons (what-if; transmitters " \
                f"{', '.join(names[:5])})"
     return text

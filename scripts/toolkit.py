@@ -927,6 +927,10 @@ def nulls(args):
     if edited:  # the report's own scope and labels say what the circuit is
         comparison["scope"] = as_edited(comparison["scope"])
         text = f"{structure_label(load_circuit(base.circuit))[:1].upper()}{structure_label(load_circuit(base.circuit))[1:]}.\n\n" + text
+    from digitalfly.neural.connectome import fit_state
+    state = fit_state(load_circuit(base.circuit), base)  # a fitted brain: which of its states every wiring ran in
+    if state is not None:
+        text = f"{state['text']}\n\n" + text
     print("\n" + text)
     examples = {}
     data = nl.load_circuit(base.circuit)
@@ -944,6 +948,7 @@ def nulls(args):
           "multi_edges": args.multi_edges, "modes": modes, "scores": scores, "score_seed": args.score_seed, "errors": errors,
           "comparison": comparison, "first_draw_preservation": examples,
           **({"edited": edit_summary(edited), "labels": {"structure": structure_label(data)}} if edited else {}),
+          **({"fitted_state": state} if state is not None else {}),
           "rows": [{k: v for k, v in r.items() if k != "preservation"} for r in rows]}, [base.circuit])
     print(f"Also saved {shown(stem)}.md" + (f" and {shown(stem)}-statistics.csv" if stats else "")
           + f"; per-draw preservation reports are in {shown(log.jsonl)}.")
@@ -1154,7 +1159,13 @@ def open_parameters(args) -> ConnectomeParameters:
         return ConnectomeParameters.model_validate({**fitted, **chosen})
     if args.suggested:
         from digitalfly.neural.connectome import load_circuit
-        suggested = load_circuit(chosen.get("circuit", ConnectomeParameters().circuit)).defaults.get("suggested_parameters")
+        brain = load_circuit(chosen.get("circuit", ConnectomeParameters().circuit))
+        fit = brain.provenance.get("fit")
+        if isinstance(fit, dict) and fit.get("standing"):  # never a silent half-fitted brain
+            sys.exit(f"The {brain.key} brain is fitted and has fitted output multipliers, which the suggested parameters "
+                     "do not carry, so a run from them would be only half fitted. Run it as fitted (--fitted), or leave "
+                     "out --suggested and set the parameters yourself to run it with its fitted signs only.")
+        suggested = brain.defaults.get("suggested_parameters")
         if not suggested:
             sys.exit("This circuit suggests no starting parameters; set them with --set.")
         print(f"Suggested starting parameters (engineered, not fitted): {json.dumps(suggested)}")

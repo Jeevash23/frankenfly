@@ -66,6 +66,7 @@ from digitalfly.neural.connectome import CLASSIC_SIGNS, INPUT_SUPER_CLASS, MAX_T
 
 EDITOR_VERSION = 1
 PREFIX = "edit-"
+FIT_PREFIX = "edit-fit-"  # kept for fitted brains (digitalfly.fit): no plain edit is saved under it
 GENERATOR = "digitalfly.edits"
 OPERATION_LIMIT = 50  # operations in one edit
 PARTS_LIMIT = 500  # parts named in one operation
@@ -954,10 +955,13 @@ def _chain(data) -> list[dict]:
         else None
     parent = (null or {}).get("parent") or {}
     step = {"name": parent.get("name"), "title": parent.get("title"), "sha256": parent.get("sha256")}
+    # A fitted brain (digitalfly.fit) is a step of its own kind, so that its edits and draws say their parent was fitted.
     if edit and null:
-        return [*edit.get("chain", []), {**step, "kind": "edited", "operations": edit.get("operations", [])}, drawn()]
+        kind = "fitted" if null.get("fitted_parent") else "edited"
+        return [*edit.get("chain", []), {**step, "kind": kind, "operations": edit.get("operations", [])}, drawn()]
     if edit:
-        return [*edit.get("chain", []), {**entry, "kind": "edited", "operations": edit.get("operations", [])}]
+        kind = "fitted" if isinstance(prov.get("fit"), dict) else "edited"
+        return [*edit.get("chain", []), {**entry, "kind": kind, "operations": edit.get("operations", [])}]
     if null:
         return [{**step, "kind": "measured"}, drawn()]
     return [{**entry, "kind": "measured"}]
@@ -1030,7 +1034,10 @@ def _kind(data, steps: list[dict], header_kind: str | None, fitted: bool = False
 def default_name(parent: str, operations) -> str:
     text = json.dumps({"parent": parent, "operations": [o.model_dump(mode="json") for o in operations]},
                       sort_keys=True)
-    return f"{parent.removeprefix(PREFIX)[:48].rstrip('-._')}-{hashlib.sha256(text.encode()).hexdigest()[:8]}"
+    base = parent.removeprefix(PREFIX)[:48].rstrip('-._')
+    if base.startswith("fit-"):  # an edit of a fitted brain: edit-fit- names are kept for fits
+        base = f"of-{base[:45]}".rstrip('-._')
+    return f"{base}-{hashlib.sha256(text.encode()).hexdigest()[:8]}"
 
 
 def stem(name: str) -> str:
@@ -1164,6 +1171,9 @@ def plan(parent: str, operations, name: str | None = None, note: str | None = No
     a fitted brain's record (digitalfly.fit): its title then says it is fitted, its signs are set "by a fit", it may
     have no operation at all, and the record goes into its provenance with its fitted settings."""
     operations = _operations(operations, allow_empty=fit is not None)
+    if fit is None and name is not None and stem(name).startswith(FIT_PREFIX):
+        raise EditRefused(f"Names that start with {FIT_PREFIX} are kept for fitted brains, which only a fit saves "
+                          "(scripts/toolkit.py fit --save, POST /api/fits). Choose another name.")
     data = _load(parent)
     state, steps = _apply(data, operations, "a fit" if fit is not None else "an edit")
     edit = Edit(data, operations, state, steps, stem(name if name is not None else default_name(data.key, operations)),
@@ -1204,6 +1214,8 @@ def _header(edit: Edit, header: dict, report: dict, lookups_cell_type: list, tra
     header = json.loads(json.dumps(header))  # a deep copy; unknown fields kept as they are
     provenance = header["provenance"]
     parent_counts = provenance.get("counts")
+    # An edit of a fitted brain is not a fitted brain: its fit record, gains and multipliers stay with the parent.
+    fitted_parent = connectome.unfit_header(header, data) if edit.fit is None else None
     if edit.format["copy"] != data.version:  # format 1 or 2 to format 3 (_format says why)
         missing = [k for k in REQUIRED_PROVENANCE if k not in provenance]
         if missing:
@@ -1258,6 +1270,8 @@ def _header(edit: Edit, header: dict, report: dict, lookups_cell_type: list, tra
     provenance["counts"] = counts
     provenance.pop("null_draw", None)  # the parent's own record of being a draw: it is in the chain now, step by step
     provenance["edit"] = _block(edit, report, parent_counts)
+    if fitted_parent is not None:
+        provenance["edit"]["fitted_parent"] = fitted_parent
     if edit.fit is not None:
         provenance["fit"] = edit.fit
     header["name"] = report["title"]
@@ -1387,6 +1401,11 @@ def _header_of(path: Path) -> dict | None:
         return None
 
 
+def _is_fitted(path: Path) -> bool:
+    header = _header_of(path)
+    return isinstance(((header or {}).get("provenance") or {}).get("fit"), dict)
+
+
 def written_here(path: Path) -> bool:
     """Whether a file is an edited circuit this editor wrote: a plain file in data/circuits/local/ named edit-…,
     whose provenance has the editor's block."""
@@ -1467,6 +1486,9 @@ def save(parent: str, operations, name: str | None = None, note: str | None = No
                                "replaced. Choose another name.")
         if existing and not replace:
             raise EditConflict(f"An edit named {target} exists already. Choose another name, or replace it.")
+        if existing and fit is not None and not all(_is_fitted(p) for p in existing):
+            raise EditConflict(f"{target} is an edited brain, not a fitted brain, so a fit never replaces it. Choose "
+                               "another name.")
         if existing and target in in_use:
             raise EditConflict(f"{target} is in use by a run or an experiment, so it cannot be replaced now.")
         tmp = folder / f".{target}.{os.getpid()}.{uuid.uuid4().hex[:8]}.part{suffix}"

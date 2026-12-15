@@ -1320,6 +1320,10 @@ def write_draw(data: CircuitData, d: Draw, folder: Path, name: str | None = None
             **({"details": d.details} if d.details else {}),
             "label": "null model (engineered rewiring of data-derived neurons); not measured wiring"}
         header["provenance"] = provenance
+        # A draw of a fitted brain is not a fitted brain: its fit record, gains and multipliers stay with the parent.
+        if isinstance(provenance.get("fit"), dict):
+            header["defaults"] = dict(header.get("defaults") or {})
+            provenance["null_draw"]["fitted_parent"] = connectome.unfit_header(header, data)
         header["name"] = f"NULL DRAW, not measured wiring: {d.family} null of {data.name} (seed {d.seed})"
         if "kind" in header:
             header["kind"] = (f"Null draw ({d.family}): the neurons and their labels are the parent's; the connections "

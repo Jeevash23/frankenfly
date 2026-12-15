@@ -41,7 +41,7 @@ import subprocess
 import sys
 import numpy as np
 from digitalfly.api.models import CellTypeIntervention, ConnectomeParameters, Interventions, RunConfig, SensorState, Stimulus
-from digitalfly.neural.connectome import (CLASSIC_SIGNS, ConnectomeCircuit, SIGN_BASES, describe_signs, kept,
+from digitalfly.neural.connectome import (CLASSIC_SIGNS, ConnectomeCircuit, SIGN_BASES, describe_signs, fit_state, kept,
                                          edit_summary, load_circuit, relative_weights, require_body, signs_label,
                                          structure_label,
                                          weights_label)
@@ -719,6 +719,15 @@ def _check_open_loop(parameters, ms, average_ms):
         _log("Spiking activity is noisy: average over 50 ms or more (average_ms) for stable means.")
 
 
+def _fit_fields(data, parameters, standing, labels: dict) -> dict:
+    """A run on a fitted brain says which of its states it was in, as a field and in its labels; nothing for others."""
+    state = fit_state(data, parameters, standing.cell_types if standing is not None else ())
+    if state is None:
+        return {}
+    labels["fitted"] = state["label"]
+    return {"fitted_state": state}
+
+
 def _open_labels(data, dynamics: str) -> dict:
     labels = {"structure": structure_label(data), "signs": signs_label(data),
               "dynamics": "published model (Shiu et al. 2024 parameters)" if dynamics == "spiking" else "engineered",
@@ -813,6 +822,8 @@ def open_loop(parameters: ConnectomeParameters, manipulations=None, drive=None, 
     # By the size of the change; with no manipulation every change is 0, so by activity instead.
     rows.sort(key=(lambda r: -abs(r["change"])) if applied else (lambda r: -r["baseline"]))
     p = parameters
+    labels = _open_labels(data, p.dynamics)
+    fitted = _fit_fields(data, p, standing, labels)
     return {"circuit": data.key, "species": data.species, "body": data.body, "dynamics": p.dynamics, "ms": ms,
             "average_ms": max(1, min(average_ms, ms)), "seed": seed,
             "drive": [{"cell_type": n, "side": s, "value": v} for n, s, v in items], "interventions": applied,
@@ -821,7 +832,7 @@ def open_loop(parameters: ConnectomeParameters, manipulations=None, drive=None, 
             "units": "firing rate (spikes/s) ÷ rate scale" if p.dynamics == "spiking" else "dimensionless rate",
             **({"standing": [{**i, "label": "fitted: an output multiplier chosen by a fit, applied in both runs"}
                              for i in model.manipulation(standing).items]} if standing is not None else {}),
-            "labels": _open_labels(data, p.dynamics),
+            **fitted, "labels": labels,
             "note": "change = mean activity with the manipulations − without them (same drive, same seed); rows sorted "
                     "by |change| (by activity when nothing is manipulated). Driven and manipulated types are flagged: "
                     "their change is set by the manipulation "
@@ -916,6 +927,8 @@ def open_loop_scan(parameters: ConnectomeParameters, target: list[str], drive=No
     rows.sort(key=lambda r: (r["error"] is not None, -abs(r["change"] or 0)))
     done = {"silence": "silenced", "scale": f"output scaled ×{value:g}",
             "activate": f"activated at {value:g} Hz" if parameters.dynamics == "spiking" else f"clamped at rate {value:g}"}[mode]
+    labels = _open_labels(data, parameters.dynamics)
+    fitted = _fit_fields(data, parameters, standing, labels)
     return {"circuit": data.key, "species": data.species, "body": data.body, "dynamics": parameters.dynamics,
             "target": list(target), "baseline_target_activity": pooled(base),
             "baseline_by_target": dict(zip(target, base)), "drive": [{"cell_type": n, "side": s, "value": v} for n, s, v in items],
@@ -926,7 +939,7 @@ def open_loop_scan(parameters: ConnectomeParameters, target: list[str], drive=No
             **({"standing": [{**c.model_dump(), "label": "fitted: an output multiplier chosen by a fit, applied in "
                                                          "every run"} for c in standing.cell_types]}
                if standing is not None else {}),
-            "labels": _open_labels(data, parameters.dynamics),
+            **fitted, "labels": labels,
             "note": f"change = mean target activity with the type {done}{'' if side == 'both' else f' on the {side}'} − "
                     "without it (same drive, same seed), pooled over every target neuron. Results describe this "
                     "simulation, not the animal."}

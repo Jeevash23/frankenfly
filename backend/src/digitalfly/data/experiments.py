@@ -216,6 +216,12 @@ def resolve_parameters(request: CircuitChoice) -> tuple[ConnectomeParameters, ob
                           "fitted off.")
         suggested = dict(fit.get("parameters") or {})
     elif request.suggested:
+        fit = data.provenance.get("fit")
+        if isinstance(fit, dict) and fit.get("standing"):  # never a silent half-fitted brain
+            raise Refused(f"The {request.circuit} brain is fitted and has fitted output multipliers, which the "
+                          "suggested parameters do not carry, so a run from them would be only half fitted. Run it as "
+                          "fitted (fitted), or turn suggested off and set the parameters yourself to run it with its "
+                          "fitted signs only.")
         suggested = data.defaults.get("suggested_parameters") or {}
         if not suggested:
             raise Refused(f"The {request.circuit} circuit suggests no starting parameters. Turn suggested off and set "
