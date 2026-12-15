@@ -6,6 +6,7 @@ import {request} from '../api';
 import {routeHash} from '../route';
 import {PageActions} from '../shell/PageHeader';
 import {
+  SOURCES,
   SOURCE_WORDS,
   commandTitle,
   facets,
@@ -28,13 +29,24 @@ const REPORTING = new Set(['open-loop', 'open-loop-scan', 'nulls', 'scorecard'])
 // Every saved toolkit report, newest first, filtered by who made it, the command and the brain.
 // One opens beside the list (below it on a phone) with its drawing, labels and downloads. This is
 // where a person watches what an agent did through the MCP server.
-export function ReportsPage({jobs, focus}: {jobs: Job[]; focus: string | null}) {
+export function ReportsPage({
+  jobs,
+  focus,
+  source = null,
+}: {
+  jobs: Job[];
+  focus: string | null;
+  source?: string | null;
+}) {
   const [items, setItems] = useState<ReportItem[] | null>(null);
   const [total, setTotal] = useState(0);
   const [unreadable, setUnreadable] = useState(0);
   const [error, setError] = useState('');
   const [round, setRound] = useState(0);
-  const [filter, setFilter] = useState<ReportFilter>(noFilter);
+  const [filter, setFilter] = useState<ReportFilter>(() => ({
+    ...noFilter,
+    source: SOURCES.includes(source as ReportSource) ? (source as ReportSource) : '',
+  }));
   const [shown, setShown] = useState(PAGE);
   const [selected, setSelected] = useState<string | null>(focus);
   const [detail, setDetail] = useState<ReportDetail | null>(null);

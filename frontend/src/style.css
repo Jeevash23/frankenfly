@@ -389,7 +389,7 @@ input::-webkit-inner-spin-button {
 .segmented button.selected {
   background: var(--field);
   color: var(--ink-heading);
-  box-shadow: 0 1px 3px #37482b13;
+  box-shadow: none;
 }
 .world-canvas {
   position: relative;
@@ -448,10 +448,10 @@ input::-webkit-inner-spin-button {
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: #9a9f82;
+  background: var(--ink-faint);
 }
 .viewport-label i.running-dot {
-  background: #447044;
+  background: var(--signal);
 }
 .viewport-bottom {
   bottom: 17px;
@@ -542,8 +542,9 @@ input::-webkit-inner-spin-button {
 }
 .run-button kbd {
   font: 11px sans-serif;
-  color: #a6b3a0;
-  border: 1px solid #ffffff1a;
+  color: var(--on-accent);
+  opacity: 0.7;
+  border: 1px solid currentColor;
   border-radius: 2px;
   width: 17px;
   text-align: center;
@@ -809,7 +810,7 @@ input::-webkit-inner-spin-button {
 .tiny-dot {
   height: 4px;
   width: 4px;
-  background: #a5ae8d;
+  background: var(--ink-faint);
   border-radius: 50%;
   display: inline-block;
 }
@@ -1086,7 +1087,7 @@ input[type='range']::-moz-range-thumb {
   left: 2px;
   background: var(--field);
   border-radius: 50%;
-  box-shadow: 0 1px 3px #43582718;
+  box-shadow: none;
   transition: transform 0.15s ease;
 }
 .toggle-row input:checked + .toggle-track {
@@ -1217,7 +1218,7 @@ input[type='range']::-moz-range-thumb {
   height: 4px;
   width: 4px;
   border-radius: 50%;
-  background: #a6b28a;
+  background: var(--ink-faint);
   flex-shrink: 0;
 }
 .event-dot.error {
@@ -1347,10 +1348,10 @@ footer > span {
   background: var(--surface);
   color: var(--ink-green);
   padding: 36px;
-  box-shadow: 0 25px 100px #2633232f;
+  box-shadow: var(--shadow-lg);
 }
 .model-dialog::backdrop {
-  background: #22322066;
+  background: #0b0c0f59;
   backdrop-filter: blur(4px);
 }
 .dialog-close {

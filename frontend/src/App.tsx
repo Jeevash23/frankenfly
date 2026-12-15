@@ -46,6 +46,7 @@ import {Workbench} from './workbench/Workbench';
 import type {WorldView} from './workbench/WorldPanel';
 import './research.css';
 import './shell.css';
+import './paper.css';
 
 // Below this width the sidebar becomes a drawer (responsive.css uses the same breakpoint).
 const DRAWER_QUERY = '(max-width: 820px)';
@@ -546,7 +547,11 @@ export default function App() {
                   focusCircuit={route.params.get('circuit')}
                 />
               ) : page === 'reports' ? (
-                <ReportsPage jobs={jobs} focus={route.params.get('id')} />
+                <ReportsPage
+                  jobs={jobs}
+                  focus={route.params.get('id')}
+                  source={route.params.get('source')}
+                />
               ) : page === 'jobs' ? (
                 <>
                   <PageActions>

@@ -46,7 +46,7 @@
 .research-tabs button.selected:after {
   content: '';
   height: 2px;
-  background: #688253;
+  background: var(--ink-strong);
   position: absolute;
   bottom: -1px;
   left: 0;
@@ -136,7 +136,7 @@
 .sex-selector .selected {
   background: var(--paper);
   color: var(--ink-green);
-  box-shadow: 0 1px 5px #35482812;
+  box-shadow: none;
 }
 .atlas-layout {
   display: grid;
@@ -145,7 +145,7 @@
   align-items: start;
 }
 .brain-view {
-  background: #1c3027;
+  background: var(--surface-2);
   position: relative;
   overflow: hidden;
   margin: 0 10px;
@@ -169,7 +169,7 @@
   display: flex;
   justify-content: space-between;
   pointer-events: none;
-  color: #a9bba9;
+  color: var(--ink-label);
   font-size: var(--text-deco);
   letter-spacing: 0.9px;
   gap: 15px;
@@ -195,7 +195,7 @@
 }
 .brain-tools > span {
   font-size: var(--text-min);
-  color: #a9bba9;
+  color: var(--ink-label);
   margin-right: 9px;
 }
 .brain-tools > button {
@@ -203,17 +203,17 @@
   height: 29px;
   display: grid;
   place-items: center;
-  color: #b1c1ab;
-  border: 1px solid #5d766255;
-  background: #1d3229d9;
+  color: var(--ink-strong);
+  border: 1px solid var(--line-strong);
+  background: var(--overlay);
   border-radius: 4px;
 }
 .brain-placeholder {
   height: 500px;
   display: grid;
   place-items: center;
-  background: #21362c;
-  color: #a7b89c;
+  background: var(--surface-2);
+  color: var(--ink-muted);
   font-size: 13px;
   margin-inline: 10px;
 }
@@ -245,7 +245,7 @@
   color: var(--ink-green);
 }
 input[type='checkbox'] {
-  accent-color: #759458;
+  accent-color: var(--ink-strong);
 }
 .atlas-inspector {
   display: flex;
@@ -288,7 +288,7 @@ input[type='checkbox'] {
 }
 .neuron-list-row.selected {
   background: var(--surface-3);
-  box-shadow: inset 2px 0 #7f995e;
+  box-shadow: inset 2px 0 var(--ink-strong);
 }
 .anatomy-details {
   padding: 23px 21px;
@@ -469,7 +469,7 @@ input[type='checkbox'] {
   background: var(--accent-wash);
 }
 .contact-pip.on {
-  background: #87a267;
+  background: var(--ink-strong);
 }
 .eye-panel {
   margin-top: 20px;
@@ -486,7 +486,7 @@ input[type='checkbox'] {
   width: calc(100% - 20px);
   display: block;
   margin: 0 10px;
-  background: #203228;
+  background: var(--surface-2);
   border-radius: 3px;
 }
 .retina-signal {
@@ -867,7 +867,7 @@ input[type='checkbox'] {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #b2985d;
+  background: var(--signal);
   outline: 4px solid var(--line-soft);
 }
 .timeline-marker span {
@@ -999,11 +999,11 @@ input[type='checkbox'] {
   border-radius: 6px;
 }
 .batch-meter progress::-webkit-progress-value {
-  background: #96af72;
+  background: var(--ink-strong);
   border-radius: 6px;
 }
 .batch-meter progress::-moz-progress-bar {
-  background: #96af72;
+  background: var(--ink-strong);
   border-radius: 6px;
 }
 .batch-buttons {
@@ -1433,7 +1433,7 @@ fieldset.condition-list {
   color: var(--ink-green);
 }
 .tag-chip[aria-pressed='true'] {
-  border-color: #6f8f55;
+  border-color: var(--ink-strong);
   background: var(--accent-wash);
   font-weight: 500;
 }
@@ -1577,11 +1577,11 @@ fieldset.condition-list {
   stroke: var(--line);
 }
 .summary-zero {
-  stroke: #9aa58c;
+  stroke: var(--ink-faint);
   stroke-dasharray: 2 3;
 }
 .summary-whisker {
-  stroke: #527751;
+  stroke: var(--ink-strong);
   stroke-width: 2;
   fill: none;
 }
@@ -1743,7 +1743,7 @@ fieldset.condition-list {
   display: none;
 }
 .run-exports > summary:focus-visible {
-  outline: 2px solid var(--accent, #5b7047);
+  outline: 2px solid var(--focus);
 }
 .run-exports-menu {
   /* In the cell, not floating: the table scrolls sideways and would clip a dropdown. */
