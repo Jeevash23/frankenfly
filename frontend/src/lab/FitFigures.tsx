@@ -329,10 +329,11 @@ export function FitWiringFigure({result}: {result: FitResult}) {
   const [box, measured] = useWidth<HTMLDivElement>(420);
   const arrived = useArrived();
   const values = useMemo(() => (w ? wiringValues(w) : []), [w]);
-  const domain = useMemo(
-    () => stripDomain([...values, ...(w?.measured !== null && w ? [w.measured] : [])]),
-    [values, w],
-  );
+  // Errors are never below zero, so the axis starts there at the lowest.
+  const domain = useMemo((): [number, number] => {
+    const [lo, hi] = stripDomain([...values, ...(w?.measured !== null && w ? [w.measured] : [])]);
+    return [Math.max(0, lo), hi];
+  }, [values, w]);
   if (!w) return null;
   const width = Math.max(160, measured);
   const pad = 10;

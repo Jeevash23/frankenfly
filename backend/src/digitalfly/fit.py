@@ -1085,7 +1085,7 @@ def assemble(request: FitRequest, plan_: dict, specs: list[dict], rows: list[dic
             warnings.append(f"{wiring['failed']} shuffled wirings could not be fitted; they are left out of the test.")
         if wiring["verdict"]["shows_wiring"] is False:
             warnings.insert(0, wiring["verdict"]["text"])
-    labels = {"fitted": "engineered: chosen by a fit to the targets given, not measured, not learned biology and not "
+    labels = {"fitted": "fitted: chosen by a fit to the targets given, not measured, not learned biology and not "
                         "validated",
               "targets": "what the person gave, with their sources; not checked by the fit",
               "structure": connectome.structure_label(data), "signs": connectome.signs_label(data),

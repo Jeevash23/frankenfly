@@ -2,8 +2,8 @@
    Ink and grey, one red thing: the error that remains. */
 
 .fit-page {
-  --fit-cols: 64px minmax(200px, 1.25fr) minmax(170px, 1fr) minmax(190px, 1.15fr) minmax(170px, 1fr)
-    32px;
+  --fit-cols: 64px minmax(190px, 1.1fr) minmax(200px, 1.25fr) minmax(190px, 1.1fr)
+    minmax(170px, 0.9fr) 32px;
 }
 .fit-form {
   min-width: 0;
