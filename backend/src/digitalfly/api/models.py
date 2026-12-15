@@ -30,6 +30,7 @@ class EditedCircuit(StrictModel):
     operations: int = Field(description="Operations of this edit")
     chain_operations: int = Field(description="Operations of this edit and of every edit it was made from")
     invented_connections: int
+    rewired: bool = Field(default=False, description="A shuffled-wiring draw is one of the steps it was made from")
     text: list[str] = Field(description="This edit's operations in words")
     label: str | None
 CircuitName = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$")]

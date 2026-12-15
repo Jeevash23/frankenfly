@@ -44,6 +44,7 @@ replaced or deleted by it.
 Labels: an edited copy is a what-if on data-derived wiring (engineered); added connections are invented; results on
 it describe this simulation of a changed brain, not the animal.
 """
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 import hashlib
 import io
@@ -52,6 +53,7 @@ import os
 from pathlib import Path
 import re
 import threading
+import urllib.request
 import uuid
 import zipfile
 from typing import Annotated, Any, Literal, Union
@@ -68,6 +70,9 @@ GENERATOR = "digitalfly.edits"
 OPERATION_LIMIT = 50  # operations in one edit
 PARTS_LIMIT = 500  # parts named in one operation
 ADD_LIMIT = 100_000  # connections one add operation may create
+ADD_TOTAL_LIMIT = 200_000  # connections all the add operations of one edit may create together
+WORK_LIMIT = 150_000_000  # the parent's connections × operations: what one edit may work through (see docs/EDITS.md)
+TINY = float(np.finfo(np.float64).tiny)  # the smallest normal float: a relative weight must stay at least this
 FACTOR_LIMIT = 1000.
 CHAIN_LIMIT = 20  # edits of edits
 MATRIX_PARTS = 16  # rows and columns of the preview's matrix
@@ -83,6 +88,12 @@ Side = Literal["both", "left", "right"]
 Pairs = Literal["all", "same-side", "crossing"]
 SIGN_VALUES = {"excitatory": 1, "inhibitory": -1, "unknown": None}
 _lock = threading.Lock()
+try:
+    import fcntl
+except ImportError:  # no POSIX locks (Windows): an exclusive marker file instead
+    fcntl = None
+# Running copies of the app say here where they listen, so the command line can ask them what they are using.
+APPS_DIR = connectome.ROOT / ".cache" / "apps"
 
 
 class EditRefused(ValueError):
@@ -359,6 +370,15 @@ class _State:
     edited_names: dict = field(default_factory=dict)  # edited transmitter name -> {"base", "sign"}
     removed_by: dict = field(default_factory=dict)  # cell type -> number of the operation that removed it
     resigned: set = field(default_factory=set)  # cell types some of whose neurons had their sign set
+    undirected: bool = False  # relative weights declared undirected: every operation acts on unordered pairs
+    added_total: int = 0
+    keys: np.ndarray | None = None  # pre × n + post of the live connections, sorted; None when it must be rebuilt
+
+    def live_keys(self) -> np.ndarray:
+        if self.keys is None:
+            n = len(self.data.ids)
+            self.keys = np.sort(self.pre[self.live].astype(np.int64) * n + self.post[self.live])
+        return self.keys
 
     @classmethod
     def of(cls, data) -> "_State":
@@ -367,7 +387,7 @@ class _State:
         edited = dict(((data.sign_rule or {}).get("edited") or {}))
         return cls(data, np.ones(len(data.ids), dtype=bool), data.pre.copy(), data.post.copy(), data.synapses.copy(),
                    np.ones(m, dtype=bool), np.zeros(m, dtype=bool), np.zeros(m, dtype=bool),
-                   np.asarray(data.transmitter, dtype=object).copy(), rule, edited)
+                   np.asarray(data.transmitter, dtype=object).copy(), rule, edited, undirected=undirected(data))
 
     def signs(self) -> np.ndarray:
         """Sign per neuron with unsigned transmitters left out (other_transmitters "excluded")."""
@@ -378,6 +398,18 @@ class _State:
 
 def _relative(data) -> bool:
     return connectome.relative_weights(data)
+
+
+def undirected(data) -> bool:
+    """Whether a circuit's relative weights are declared undirected: each pair is two connections of one weight, and
+    an edit changes both together (as digitalfly.nulls.undirected)."""
+    return _relative(data) and (getattr(data, "weight_info", None) or {}).get("direction") == "undirected"
+
+
+def _pair_count(state: _State, mask: np.ndarray) -> int:
+    """Unordered pairs among selected connections of an undirected brain: a self-connection is one pair alone."""
+    loops = int((mask & (state.pre == state.post)).sum())
+    return loops + (int(mask.sum()) - loops) // 2
 
 
 def _resolve_set(set_id: str) -> dict:
@@ -440,7 +472,10 @@ PAIR_WORDS = {"all": "", "same-side": " on the same side", "crossing": " crossin
 def _between(state: _State, op, where: str):
     pre, pre_record = _parts(state, op.pre, f"{where}, from")
     post, post_record = _parts(state, op.post, f"{where}, onto")
-    mask = state.live & np.isin(state.pre, pre) & np.isin(state.post, post)
+    chosen = np.isin(state.pre, pre) & np.isin(state.post, post)
+    if state.undirected:  # unordered pairs: both directions of every chosen pair, so the copy stays symmetric
+        chosen |= np.isin(state.pre, post) & np.isin(state.post, pre)
+    mask = state.live & chosen
     mask &= _pairing(state.data, state.pre, state.post, op.pairs)
     return mask, pre_record, post_record
 
@@ -470,9 +505,11 @@ def _cut(state: _State, op: Cut, where: str) -> dict:
     removed = state.weight[mask]
     self_loops = int((state.pre[mask] == state.post[mask]).sum())
     state.live &= ~mask
+    state.keys = None
     return {"record": {"op": "cut", "pre": pre_record, "post": post_record, "pairs": op.pairs},
             "changes": {"connections_removed": int(mask.sum()), "amount_removed": _amount(removed),
-                        "self_connections_removed": self_loops, "added_removed": int((mask & state.added).sum())}}
+                        "self_connections_removed": self_loops, "added_removed": int((mask & state.added).sum()),
+                        **({"pairs_removed": _pair_count(state, mask)} if state.undirected else {})}}
 
 
 def _scale(state: _State, op: Scale, where: str) -> dict:
@@ -484,6 +521,9 @@ def _scale(state: _State, op: Scale, where: str) -> dict:
     if _relative(state.data):
         after = before * op.factor
         held = 0
+        if not (np.isfinite(after).all() and (after >= TINY).all()):
+            raise EditRefused(f"Scaling by {op.factor:g} leaves some weights too small (or too large) to be stored as "
+                              "relative weights, which must be finite and at least 2.2e-308. Choose a factor nearer 1.")
     else:
         exact = before * op.factor
         after = np.maximum(1., np.floor(exact + .5))
@@ -504,6 +544,7 @@ def _scale(state: _State, op: Scale, where: str) -> dict:
                        "factor": op.factor},
             "changes": {"connections_changed": int(mask.sum()), "amount_before": _amount(before),
                         "amount_after": _amount(after),
+                        **({"pairs_changed": _pair_count(state, mask)} if state.undirected else {}),
                         "achieved_factor": _amount(after) / _amount(before) if _amount(before) else None, **changes}}
 
 
@@ -519,6 +560,7 @@ def _remove(state: _State, op: Remove, where: str, number: int) -> dict:
     sides = data.side[neurons]
     state.alive[neurons] = False
     state.live &= ~touched
+    state.keys = None
     whole = []
     for name in record["types"]:
         if not state.alive[data.type_members[name]].any():
@@ -576,6 +618,9 @@ def _add(state: _State, op: Add, where: str) -> dict:
     if not relative and op.amount != int(op.amount):
         raise EditRefused(f"Synapse counts are whole numbers, so {op.amount:g} cannot be added. Give a whole number "
                           "of synapses per connection.")
+    if relative and op.amount < TINY:
+        raise EditRefused(f"A weight of {op.amount:g} is too small to be stored as a relative weight, which must be at "
+                          "least 2.2e-308.")
     pre, pre_record = _parts(state, op.pre, f"{where}, from")
     post, post_record = _parts(state, op.post, f"{where}, onto")
     if len(pre) * len(post) > ADD_LIMIT * 4:
@@ -586,8 +631,15 @@ def _add(state: _State, op: Add, where: str) -> dict:
     self_pairs = int((pairing & (a == b)).sum())
     keep = pairing & (a != b)
     n = len(data.ids)
-    existing = state.pre[state.live].astype(np.int64) * n + state.post[state.live]
-    taken = np.isin(a.astype(np.int64) * n + b, existing)
+    if state.undirected:  # unordered pairs: each once, smaller index first, written in both directions below
+        a, b = np.minimum(a, b), np.maximum(a, b)
+        unique = np.unique(a[keep].astype(np.int64) * n + b[keep])
+        a, b = unique // n, unique % n
+        keep = np.ones(len(a), dtype=bool)
+    existing = state.live_keys()  # sorted, so a search finds each candidate pair (np.isin is slow on 10⁶ keys)
+    wanted = a.astype(np.int64) * n + b
+    at = np.minimum(np.searchsorted(existing, wanted), max(len(existing) - 1, 0))
+    taken = existing[at] == wanted if len(existing) else np.zeros(len(wanted), dtype=bool)
     already = int((keep & taken).sum())
     keep &= ~taken
     count = int(keep.sum())
@@ -596,10 +648,21 @@ def _add(state: _State, op: Add, where: str) -> dict:
             "there is no such pair" + (" other than a self-connection, which is never added" if self_pairs else "")
         raise EditRefused(f"Nothing to add from {_shown(pre_record)} onto {_shown(post_record)}"
                           f"{PAIR_WORDS[op.pairs]}: {reason}.")
+    pairs = count
+    if state.undirected:
+        count *= 2
     if count > ADD_LIMIT:
         raise EditRefused(f"This would add {count:,} connections. At most {ADD_LIMIT:,} may be added in one operation.")
+    if state.added_total + count > ADD_TOTAL_LIMIT:
+        raise EditRefused(f"This would bring the connections the edit adds to {state.added_total + count:,}. One edit "
+                          f"may add at most {ADD_TOTAL_LIMIT:,} connections in all.")
+    state.added_total += count
     order = np.lexsort((b[keep], a[keep]))
     new_pre, new_post = a[keep][order], b[keep][order]
+    if state.undirected:
+        new_pre, new_post = np.concatenate([new_pre, new_post]), np.concatenate([new_post, new_pre])
+    fresh = np.sort(new_pre.astype(np.int64) * n + new_post)
+    state.keys = np.insert(existing, np.searchsorted(existing, fresh), fresh)
     state.pre = np.concatenate([state.pre, new_pre])
     state.post = np.concatenate([state.post, new_post])
     state.weight = np.concatenate([state.weight, np.full(count, float(op.amount))])
@@ -607,7 +670,7 @@ def _add(state: _State, op: Add, where: str) -> dict:
     state.added = np.concatenate([state.added, np.ones(count, dtype=bool)])
     state.scaled = np.concatenate([state.scaled, np.zeros(count, dtype=bool)])
     changes = {"connections_added": count, "amount_added": float(op.amount) * count, "already_connected": already,
-               "self_pairs_skipped": self_pairs}
+               "self_pairs_skipped": self_pairs, **({"pairs_added": pairs} if state.undirected else {})}
     if not relative:
         threshold = connectome.ConnectomeParameters().synapse_threshold
         changes.update(below_default_threshold=count if op.amount < threshold else 0, default_threshold=threshold)
@@ -617,6 +680,11 @@ def _add(state: _State, op: Add, where: str) -> dict:
 
 
 def _apply(data, operations) -> tuple[_State, list[dict]]:
+    if len(data.pre) * len(operations) > WORK_LIMIT:
+        most = max(1, WORK_LIMIT // max(1, len(data.pre)))
+        raise EditRefused(f"An edit of {len(operations)} operations on the {data.key} circuit, with {len(data.pre):,} "
+                          f"connections, is too large to work out at once. On this brain one edit takes at most {most} "
+                          "operations: save part of it, then edit the copy.")
     state = _State.of(data)
     steps = []
     for number, op in enumerate(operations, start=1):
@@ -650,14 +718,19 @@ def _op_words(record: dict, changes: dict, relative: bool) -> str:
     w = _words(relative)
     amount = (lambda v: f"{v:,.4g}") if relative else (lambda v: f"{int(round(v)):,}")
     kind = record["op"]
+    both = any(k in changes for k in ("pairs_removed", "pairs_changed", "pairs_added"))
     if kind in ("cut", "scale", "add"):
-        between = f"{_shown(record['pre'])} onto {_shown(record['post'])}{PAIR_WORDS[record['pairs']]}"
+        between = f"{_shown(record['pre'])} onto {_shown(record['post'])}{PAIR_WORDS[record['pairs']]}" + (
+            " (both directions, as the brain is undirected)" if both else "")
     if kind == "cut":
         n = changes["connections_removed"]
-        return (f"Cut {between}. {n:,} {'connection' if n == 1 else 'connections'} and "
-                f"{amount(changes['amount_removed'])} {w['amount']} removed.")
+        counted = (f"{_n(changes['pairs_removed'], 'pair')} ({_n(n, 'connection')})" if both
+                   else _n(n, "connection"))
+        return f"Cut {between}. {counted} and {amount(changes['amount_removed'])} {w['amount']} removed."
     if kind == "scale":
-        text = (f"Scale {between} by {record['factor']:g}. {_n(changes['connections_changed'], 'connection')} go from "
+        counted = (f"{_n(changes['pairs_changed'], 'pair')} ({_n(changes['connections_changed'], 'connection')})"
+                   if both else _n(changes['connections_changed'], 'connection'))
+        text = (f"Scale {between} by {record['factor']:g}. {counted} go from "
                 f"{amount(changes['amount_before'])} to {amount(changes['amount_after'])} {w['amount']}.")
         if changes.get("held_at_one"):
             text += f" {changes['held_at_one']:,} were held at 1 synapse."
@@ -674,8 +747,10 @@ def _op_words(record: dict, changes: dict, relative: bool) -> str:
         return (f"Set {_shown(record['parts'])} to {said}. {n:,} {w['member'] if n == 1 else w['members']} and the "
                 f"{_n(changes['connections_resigned'], 'connection')} {sends} change sign.")
     n = changes["connections_added"]
-    return (f"Add {amount(record['amount'])} {w['amount']} {'each ' if n > 1 else ''}from {between}. {n:,} invented "
-            f"{'connection' if n == 1 else 'connections'}.")
+    counted = (f"{_n(changes['pairs_added'], 'invented pair')} ({_n(n, 'connection')})" if both
+               else f"{n:,} invented {'connection' if n == 1 else 'connections'}")
+    return f"Add {amount(record['amount'])} {w['amount']} {'each ' if n > 1 else ''}from {between}. {counted}."
+
 
 
 def _sign_classes(signs: np.ndarray, alive: np.ndarray, pre, weight, live) -> dict:
@@ -863,13 +938,26 @@ def _focus(steps: list[dict], asked: str | None, data) -> str | None:
 
 
 def _chain(data) -> list[dict]:
-    """The circuits this copy descends from, measured wiring first, the parent last."""
-    edit = data.provenance.get("edit") if isinstance(data.provenance.get("edit"), dict) else None
-    kind = "edited" if edit else ("null draw" if isinstance(data.provenance.get("null_draw"), dict) else "measured")
-    entry = {"name": data.key, "title": data.name, "sha256": data.sha256, "kind": kind}
+    """Every step to this circuit, measured wiring first and this circuit last, each with its kind: "measured",
+    "edited" (with its operations) or "null draw" (a shuffled-wiring draw, with its family and seed). A draw keeps its
+    parent's header whole, so a draw of an edited brain carries both that edit's record and its own null_draw block:
+    the edit made the draw's parent. An edit never keeps its parent's null_draw block (_header), so the two never
+    stand the other way round."""
+    prov = data.provenance
+    edit = prov.get("edit") if isinstance(prov.get("edit"), dict) else None
+    null = prov.get("null_draw") if isinstance(prov.get("null_draw"), dict) else None
+    entry = {"name": data.key, "title": data.name, "sha256": data.sha256}
+    drawn = (lambda: {**entry, "kind": "null draw", "family": null.get("family"), "seed": null.get("seed")}) if null \
+        else None
+    parent = (null or {}).get("parent") or {}
+    step = {"name": parent.get("name"), "title": parent.get("title"), "sha256": parent.get("sha256")}
+    if edit and null:
+        return [*edit.get("chain", []), {**step, "kind": "edited", "operations": edit.get("operations", [])}, drawn()]
     if edit:
-        entry["operations"] = edit.get("operations", [])
-    return [*(edit.get("chain", []) if edit else []), entry]
+        return [*edit.get("chain", []), {**entry, "kind": "edited", "operations": edit.get("operations", [])}]
+    if null:
+        return [{**step, "kind": "measured"}, drawn()]
+    return [{**entry, "kind": "measured"}]
 
 
 def _title(data, steps: list[dict], invented: bool) -> str:
@@ -1028,7 +1116,7 @@ class Edit:
                            for k, s in enumerate(steps, start=1)],
             "totals": totals, "lost_inputs": _listed(lost_in), "lost_outputs": _listed(lost_out), "signs": signs,
             "body": self.body, "format": self.format, "invented": invented, "warnings": warnings,
-            "chain": [{k: c[k] for k in ("name", "title", "sha256", "kind")} | {"operations": len(c.get("operations", []))}
+            "chain": [{k: c.get(k) for k in ("name", "title", "sha256", "kind")} | {"operations": len(c.get("operations", []))}
                       for c in _chain(data)],
             "labels": {"structure": f"edited: a what-if copy of {data.key}, not measured wiring",
                        **({"invented": f"invented: {invented:,} connections no data gives"} if invented else {}),
@@ -1094,13 +1182,19 @@ def _header(edit: Edit, header: dict, report: dict, lookups_cell_type: list, tra
         header["defaults"] = {**(header.get("defaults") or {}), "body": "fly", "readout_types":
                               list(data.defaults.get("readout_types", [])), "input": {"super_class": INPUT_SUPER_CLASS}}
         provenance.setdefault("seeds", data.seeds)
+        # Format 2's own input population, names and sign texts are kept (connectome.classic_fly), so a run on the
+        # copy reads out, records and describes itself as a run on the parent does.
+        header["classic_fly"] = {"version": data.version, "text": "A FlyWire circuit of format "
+                                 f"{data.version}, written as format 3 by an edit. It keeps format {data.version}'s "
+                                 "input population, unit names and sign texts."}
     if header["version"] >= 3:
         rule = header["sign_rule"]
-        used = [t for t in transmitters if t in state.edited_names]
+        alive = set(state.transmitter[state.alive].tolist())  # names a kept neuron still has
+        used = [t for t in transmitters if t in state.edited_names and t in alive]
         for name in used:
             rule["signs"][name] = state.edited_names[name]["sign"]
         edited = {k: v for k, v in {**(rule.get("edited") or {}), **{t: state.edited_names[t] for t in used}}.items()
-                  if k in transmitters}
+                  if k in alive}
         if edited:
             rule["edited"] = edited
         elif "edited" in rule:
@@ -1124,6 +1218,7 @@ def _header(edit: Edit, header: dict, report: dict, lookups_cell_type: list, tra
                 suggested["readout_weights"] = {k: v for k, v in suggested["readout_weights"].items() if k in kept_types}
     header["lookups"] = {**header["lookups"], "cell_type": lookups_cell_type, "transmitter": transmitters}
     provenance["counts"] = counts
+    provenance.pop("null_draw", None)  # the parent's own record of being a draw: it is in the chain now, step by step
     provenance["edit"] = _block(edit, report, parent_counts)
     header["name"] = report["title"]
     header["kind"] = _kind(data, edit.steps, header.get("kind"))
@@ -1269,6 +1364,44 @@ def _existing(name: str) -> list[Path]:
             if p.exists() or p.is_symlink()]
 
 
+@contextmanager
+def name_lock(folder: Path, name: str):
+    """Hold a name while it is saved or deleted, across threads and processes and for both file formats: a lock on
+    the hidden file .NAME.lock in the circuit folder. A name another holder has is refused at once (EditConflict)."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f".{name}.lock"
+    busy = EditConflict(f"{name} is being saved or deleted by another process at this moment. Try again shortly.")
+    if fcntl is None:
+        try:
+            descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+        except FileExistsError as exc:
+            raise busy from exc
+    else:
+        while True:
+            descriptor = os.open(path, os.O_CREAT | os.O_RDWR, 0o644)
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as exc:
+                os.close(descriptor)
+                raise busy from exc
+            try:
+                same = os.fstat(descriptor).st_ino == os.stat(path).st_ino
+            except FileNotFoundError:
+                same = False
+            if same:
+                break
+            os.close(descriptor)  # its holder removed that file meanwhile: lock the one that is there now
+    try:
+        yield
+    finally:
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
+        os.close(descriptor)
+
+
 def save(parent: str, operations, name: str | None = None, note: str | None = None, replace: bool = False,
          in_use=frozenset()) -> dict:
     """Write the edit as a circuit in data/circuits/local/ under edit-NAME and return its summary. Refuses a name of a
@@ -1286,7 +1419,7 @@ def save(parent: str, operations, name: str | None = None, note: str | None = No
     folder = connectome.LOCAL_DIR
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{target}{suffix}"
-    with _lock:
+    with name_lock(folder, target):
         existing = _existing(target)
         foreign = [p.name for p in existing if not written_here(p)]
         if foreign:
@@ -1296,9 +1429,14 @@ def save(parent: str, operations, name: str | None = None, note: str | None = No
             raise EditConflict(f"An edit named {target} exists already. Choose another name, or replace it.")
         if existing and target in in_use:
             raise EditConflict(f"{target} is in use by a run or an experiment, so it cannot be replaced now.")
-        tmp = folder / f".{target}{suffix}.{os.getpid()}.{uuid.uuid4().hex[:8]}.part"
+        tmp = folder / f".{target}.{os.getpid()}.{uuid.uuid4().hex[:8]}.part{suffix}"
         try:
             tmp.write_bytes(body)
+            try:  # a copy is declared saved only once it loads
+                connectome.CircuitData(tmp)
+            except Exception as exc:
+                raise EditRefused(f"The edited copy could not be loaded ({type(exc).__name__}: {exc}), so nothing "
+                                  "was saved. This is a fault in the editor; please report the edit.") from exc
             if existing:
                 os.replace(tmp, path)
                 for other in existing:
@@ -1360,7 +1498,7 @@ def delete(name: str, in_use=frozenset()) -> dict:
         raise EditRefused(f"{name!r} is not an edited circuit's name: those start with {PREFIX}.")
     if any((connectome.CIRCUIT_DIR / f"{name}{s}").exists() for s in (".json", ".npz")):
         raise EditRefused(f"{name} is a committed circuit, which the editor never deletes.")
-    with _lock:
+    with name_lock(connectome.LOCAL_DIR, name):
         existing = _existing(name)
         if not existing:
             raise FileNotFoundError(f"There is no edited circuit named {name}.")
@@ -1373,6 +1511,46 @@ def delete(name: str, in_use=frozenset()) -> dict:
         for path in existing:
             path.unlink()
     return {"deleted": name}
+
+
+def register_app(folder: Path, instance_id: str, url: str):
+    """Say where a running app listens (main.py, at start), so that the command line can ask it what it uses."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{instance_id}.json"
+    path.write_text(json.dumps({"pid": os.getpid(), "url": url}))
+    return path
+
+
+def _ask_app(url: str) -> set[str]:
+    """The circuits a running app is using (GET /api/edits/busy), or an error."""
+    request = urllib.request.Request(f"{url}/api/edits/busy", headers={"Accept": "application/json"})
+    with urllib.request.urlopen(request, timeout=3) as response:
+        return set(json.loads(response.read())["busy"])
+
+
+def apps_busy(folder: Path | None = None) -> tuple[set[str], list[str]]:
+    """(circuits the running apps on this computer use, the apps that could not be asked). An app whose process
+    has ended is forgotten."""
+    folder = Path(folder or APPS_DIR)
+    busy, silent = set(), []
+    if not folder.is_dir():
+        return busy, silent
+    import psutil
+    for path in sorted(folder.glob("*.json")):
+        try:
+            entry = json.loads(path.read_text())
+            pid, url = int(entry["pid"]), str(entry["url"])
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if not psutil.pid_exists(pid):
+            path.unlink(missing_ok=True)
+            continue
+        try:
+            busy |= _ask_app(url)
+        except Exception:
+            silent.append(f"the app at {url} (process {pid})")
+    return busy, silent
 
 
 __all__ = ["Cut", "Scale", "Remove", "SetSign", "Add", "Parts", "EditRequest", "SaveRequest", "EditRefused",

@@ -88,9 +88,15 @@ def create_app(config: RunConfig | None = None, render: bool = True):
         # Folders and files that interrupted exports, deletions and builds left behind more than an hour ago.
         app.state.removed_leftovers = await asyncio.to_thread(background.remove_leftovers, ROOT)
         worker.start()
+        try:  # where this app listens, so the command line can ask it which circuits it uses (digitalfly.edits)
+            registered = brain_edits.register_app(ROOT / ".cache" / "apps", worker.instance_id, f"http://127.0.0.1:{port}")
+        except OSError:
+            registered = None
         try:
             yield
         finally:
+            if registered is not None:
+                registered.unlink(missing_ok=True)
             await asyncio.to_thread(jobs.close)
             await asyncio.to_thread(worker.close)
 
@@ -411,10 +417,13 @@ def create_app(config: RunConfig | None = None, render: bool = True):
     # whole-brain edit takes a few seconds, so it runs in the request (in FastAPI's thread pool), not as a job.
     def circuits_busy() -> set[str]:
         busy = set(worker.circuits_in_use())
-        busy |= {getattr(job, "circuit", None) for kind in ("open-loop", "open-loop-scan", "nulls")
-                 for job in jobs.active(kind)}
+        for kind in background.KINDS:  # every kind of job: experiments, scorecards, replays, builds and imports
+            for job in jobs.active(kind):
+                busy.add(getattr(job, "circuit", None))
+                if kind in ("import", "build"):
+                    busy.add(job.target)
         building = builds.building()
-        return busy | ({building} if building else set())
+        return {name for name in busy | ({building} if building else set()) if isinstance(name, str)}
 
     def edits_call(function, *arguments, **options):
         try:
@@ -439,6 +448,12 @@ def create_app(config: RunConfig | None = None, render: bool = True):
         an earlier edit only while no run or experiment uses it."""
         return edits_call(brain_edits.save, body.parent, body.operations, body.name, body.note,
                           replace=body.replace, in_use=circuits_busy())
+
+    @app.get("/api/edits/busy")
+    def edits_busy():
+        """The circuits this app is using now (its run, comparisons and every kind of job), which no edit may replace
+        or delete. The command line asks this before it replaces or deletes an edit."""
+        return {"busy": sorted(circuits_busy())}
 
     @app.get("/api/edits", responses={200: {"model": brain_edits.EditList}})
     def edits_list():

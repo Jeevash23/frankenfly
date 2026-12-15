@@ -385,6 +385,7 @@ The app starts the open-loop experiments, the shuffled-wiring comparison and rec
 | `POST /api/edits/preview` | What an edit would change: `{"parent", "operations", "name"?, "note"?, "focus"?}` ([EDITS](EDITS.md#through-the-api-and-agents)). Writes nothing |
 | `POST /api/edits`, `GET /api/edits` | Save an edit as the circuit `edit-NAME` (`replace` for an earlier edit of that name), and list the edited brains |
 | `DELETE /api/edits/{name}` | Delete an edited brain the editor wrote; measured circuits are refused |
+| `GET /api/edits/busy` | The circuits the app is using now, which no edit may replace or delete (the command line asks this) |
 | `GET /api/reports` | Saved toolkit reports, newest first, from the app, agents and the command line |
 | `GET /api/reports/{id}` | One report's Markdown and a bounded summary of its JSON |
 | `GET /api/reports/{id}/files/{kind}` | Download its `json`, `csv`, `md`, `statistics` or `jsonl` file |

@@ -627,6 +627,7 @@ export interface EditedCircuit {
   operations: number;
   chain_operations: number;
   invented_connections: number;
+  rewired?: boolean;
   text: string[];
   label: string | null;
 }

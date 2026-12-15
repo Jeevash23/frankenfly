@@ -305,7 +305,7 @@ def index(circuit: str) -> Index:
 def labels(ix: Index) -> dict:
     data = ix.data
     transmitters = set(np.asarray(data.transmitter, dtype=str).tolist())
-    if data.version < 3:
+    if data.version < 3 or data.classic_fly:
         sent = "data-derived (predicted per neuron, Eckstein et al. 2024)"
         hierarchy = "data-derived (FlyWire super classes and cell types)"
     elif transmitters <= {"unknown", ""}:
@@ -315,7 +315,7 @@ def labels(ix: Index) -> dict:
         sent = f"data-derived ({data.provenance.get('dataset', 'the circuit file')})"
         hierarchy = "data-derived (the circuit file's classes and types)"
     rule = data.sign_rule
-    if rule is None:
+    if rule is None or data.classic_fly:
         signs = ("assumed (from the predicted transmitter: acetylcholine excites, GABA and glutamate inhibit, the "
                  "rest unsigned)")
     elif rule["basis"] == "source":
@@ -336,6 +336,10 @@ def sign_rule_text(ix: Index) -> str:
     """The circuit's sign rule in plain sentences."""
     rule = ix.data.sign_rule
     edited = _edited_signs(rule) if ix.data.edit else ""
+    if ix.data.classic_fly:  # an edited fly copy keeps the fly rule's wording
+        return ("Signs are assumed from the predicted transmitter of the presynaptic neuron. Acetylcholine is +1, GABA "
+                "and glutamate are −1, and dopamine, serotonin, octopamine and unknown have no sign." + (
+                    f" {edited}" if edited else ""))
     if edited:
         rule = {**rule, "signs": {k: v for k, v in rule["signs"].items() if k not in rule["edited"]}}
         if rule["basis"] == "none":

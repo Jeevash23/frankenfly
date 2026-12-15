@@ -25,6 +25,7 @@ import re
 import uuid
 import numpy as np
 from digitalfly import toolkit
+from digitalfly.neural.connectome import edit_summary
 from typing import Literal
 from digitalfly.api.models import (CellTypeIntervention, CircuitName, ConnectomeParameters, Interventions, RunConfig,
                                   Stimulus, StrictModel)
@@ -533,7 +534,10 @@ def run(target: Target, engine: str = "toy", seeds=None, duration_s: float | Non
             "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "model": {"neural_model": target.model, "circuit": p.circuit if p else None,
                       "dynamics": p.dynamics if p else None, "readout_types": readout,
-                      "settings": dict(target.settings), "label": label_for(target)},
+                      "settings": dict(target.settings), "label": label_for(target),
+                      # An edited copy (digitalfly.edits) is named with its hash and its edit; no other circuit is.
+                      **({"circuit_sha256": data.sha256, "edited": edit_summary(data.edit)}
+                         if data is not None and data.edit else {})},
             "engine": engine, "seeds": seeds, "duration_s": duration_s,
             "summary": {**counts, "scored": scored,
                         "text": f"{counts['pass']} pass, {counts['partial']} partial, {counts['fail']} fail of {scored} "

@@ -271,11 +271,13 @@ def test_format_4_keeps_every_weight_exact_and_scales_exactly(local):
     copy = saved("edit-cortex")
     assert copy.version == 4 and copy.weight_unit == "relative"
     v, m = parent.type_names.index("V"), parent.type_names.index("M")
-    scaled = (parent.type_index[parent.pre] == v) & (parent.type_index[parent.post] == m)
+    # The cortex is undirected, so both directions of every V-M pair are scaled, and each added pair is two connections.
+    pre_t, post_t = parent.type_index[parent.pre], parent.type_index[parent.post]
+    scaled = ((pre_t == v) & (post_t == m)) | ((pre_t == m) & (post_t == v))
     n = len(parent.pre)
     assert copy.synapses[:n][~scaled].tobytes() == parent.synapses[~scaled].tobytes()
     assert copy.synapses[:n][scaled].tolist() == (parent.synapses[scaled] * .3).tolist()
-    assert copy.synapses[n:].tolist() == [1e-4, 1e-4]
+    assert copy.synapses[n:].tolist() == [1e-4] * 4
     assert edits.preview("toy-cortex", [{"op": "add", "pre": {"types": ["V"]}, "post": {"types": ["F"]},
                                          "amount": .25}])["operations"][0]["text"].startswith("Add 0.25 weight")
 
