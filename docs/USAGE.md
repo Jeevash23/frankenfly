@@ -321,6 +321,32 @@ Every call returns the server's JSON; commands return the new state, the same ob
 
 The app runs a single experiment, so the browser shows what the script does, and a command from either changes it for both. For many trials, use the [research toolkit](RESEARCH.md#the-research-toolkit) instead: it runs without the app, in parallel. [`examples/`](../examples/README.md) has a script for each: a short protocol driven through the client, and a batch over seeds with the toolkit.
 
+## Experiments and reports through the API
+
+The app starts the open-loop experiments, the shuffled-wiring comparison and recipe imports as background jobs, like the scorecard. Each request is checked before it is queued. A circuit that does not exist, a cell type the circuit lacks or a value out of range gets 422 with a sentence that says what to change. A request that has to wait for something else, such as an import of the circuit it names, gets 409. One job of each kind runs at a time and later ones wait. They are listed by `GET /api/jobs` and cancelled with `POST /api/jobs/{id}/cancel`.
+
+| Endpoint | What it does |
+| --- | --- |
+| `POST /api/experiments/open-loop` | An [open-loop experiment](CONNECTOMES.md#open-loop-experiments) on any circuit (drive, manipulations, measured types) |
+| `POST /api/experiments/open-loop-scan` | Manipulate each cell type in turn and rank them by their effect on target types |
+| `POST /api/experiments/nulls` | A [shuffled-wiring comparison](NULLS.md#from-the-app-and-the-api) with the built-in turn scores and the open-loop score |
+| `POST /api/connectome/import` | Import a committed recipe by name, optionally downloading its sources first |
+| `GET /api/connectome/recipes` | The committed recipes and the state of their sources and circuits |
+| `GET /api/connectome/cell-types?circuit=NAME` | A circuit's cell types with their neurons on each side, for pickers |
+| `GET /api/reports` | Saved toolkit reports, newest first, from the app, agents and the command line |
+| `GET /api/reports/{id}` | One report's Markdown and a bounded summary of its JSON |
+| `GET /api/reports/{id}/files/{kind}` | Download its `json`, `csv`, `md`, `statistics` or `jsonl` file |
+
+An experiment's answer holds the job and the id its report will have. The job's `target` is that id too, and once the job is done its `result` is `{"report": id, "complete": true}`. `complete` is false when the command finished with some failed rows, which the report lists. Reports of the app's jobs are saved under `runs/toolkit/app/`, and those an agent ran through the MCP server under `runs/toolkit/mcp/`. Requests take circuit and cell type names and numbers only. The server chooses every output path, and there are no score files, no saved draws and no uploads. The request and answer types are in `frontend/src/api.gen.ts`.
+
+```python
+job = fly.open_loop("larva-winding2023", suggested=True, drive=[{"cell_type": "sensory / olfactory", "value": .5}],
+                    manipulations=[{"name": "KC", "mode": "silence"}], measure=["MBON / MBON-e1"])
+done = fly.wait_for_job(job["job"]["id"])
+report = fly.report(done["result"]["report"])     # Markdown, summary and download paths
+fly.download_report(report["id"], "csv")
+```
+
 ## Agents and the MCP server
 
 DigitalFly includes an [MCP](https://modelcontextprotocol.io) server. With it, an AI agent such as Claude Code can drive the running app:
@@ -388,12 +414,14 @@ Tools marked read-only carry the MCP `readOnlyHint` and start their description 
 | `explore_partners`, `explore_route`, `explore_influence`, `neuroglancer_link` | The connectivity explorer, on the whole brain or a circuit | read-only |
 | `list_runs`, `get_run`, `comparison_summary` | The run library; a run with its trajectory, RO-Crate manifest and methods draft; a comparison's statistics and methods draft | read-only |
 | `list_plugins`, `run_metrics` | Installed plugins; plugin metrics of a saved run | read-only |
+| `list_reports`, `get_report` | Saved toolkit reports from the app, agents and the command line, and one report's Markdown and summary | read-only |
+| `list_recipes`, `list_cell_types` | Committed connectome recipes and whether their sources and circuits are here, and a circuit's cell types | read-only |
 | `reset_run`, `start_comparison` | Start a new live run or a matched-seed comparison; they replace a recorded live run only with `discard_current: true` | changes the live run (guarded) |
 | `start_run`, `pause_run`, `step_run`, `run_for` | Run control; `run_for` runs a number of simulated seconds and stops on the 10 ms control interval | changes the live run |
 | `set_stimulus`, `set_interventions`, `set_connectome_parameters` | Live changes, recorded and replayed like the browser's | changes the live run |
 | `export_run`, `export_nwb`, `replay_check` | Save the live run; write a saved run as NWB (a copy goes to `runs/downloads/`); check a run replays | writes files |
 | `build_circuit`, `run_scorecard`, `cancel_job`, `cancel_comparison` | Background jobs in the app | starts or stops jobs |
-| `run_trials`, `run_toolkit` | Trials and sweeps, or one toolkit command (bias, ablation, robustness, readouts, scorecard, compare, metrics, explorer, open-loop, open-loop-scan, nulls with the built-in scores, plugin commands), in a separate process; results go to `runs/toolkit/mcp/` | writes files |
+| `run_trials`, `run_toolkit` | Trials and sweeps, or one toolkit command (bias, ablation, robustness, readouts, scorecard, compare, metrics, explorer, open-loop, open-loop-scan, nulls with the built-in or open-loop scores, plugin commands), in a separate process; results go to `runs/toolkit/mcp/` | writes files |
 | `import_recipe` | Import a committed connectome recipe by name (such as `larva-winding2023`) as a local circuit, optionally downloading its checked sources | writes a local circuit |
 
 **Limits on the toolkit tools.**

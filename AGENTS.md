@@ -30,7 +30,7 @@ Every command prints a Markdown report and saves JSON (plus CSV for tables) unde
 
 Prefix each with `backend/.venv/bin/python`. Guides are `docs/CONNECTOMES.md` (other animals, open-loop experiments), `docs/NULLS.md` (shuffled wiring), `docs/RESEARCH.md` (the fly analyses) and `docs/USAGE.md`.
 
-A circuit imported without a body runs in `open-loop`, `open-loop-scan`, `nulls` with a score function of your own, and the explorer. It is refused, by name, wherever a turn command or the fly body is needed.
+A circuit imported without a body runs in `open-loop`, `open-loop-scan`, `nulls` with the open-loop score (`--open-measure`, no code needed) or a score function of your own, and the explorer. It is refused, by name, wherever a turn command or the fly body is needed.
 
 ## Driving the running app: the MCP server
 
@@ -39,7 +39,9 @@ A circuit imported without a body runs in `open-loop`, `open-loop-scan`, `nulls`
 - Read-only tools carry the read-only hint. No tool deletes or overwrites saved runs, presets or circuits.
 - `run_toolkit` runs the toolkit commands above in a separate process. The server chooses where results go (`runs/toolkit/mcp/`), caps workers at 4, and runs one command at a time.
 - `import_recipe` imports a committed connectome recipe by name. It takes no file paths.
-- A `nulls` score file is code, so `--score` and `--save` are refused through the server. Run those from the command line.
+- A `nulls` score file is code, so `--score` and `--save` are refused through the server. Run those from the command line. The open-loop score (`--open-measure` and the other `--open-` options) is not code and is allowed.
+- `list_reports` and `get_report` read saved toolkit reports, including those of experiments started in the app. `list_recipes` and `list_cell_types` list the committed recipes and a circuit's cell types.
+- The running app also starts these experiments itself, as background jobs (`POST /api/experiments/...`, [docs/USAGE.md](docs/USAGE.md#experiments-and-reports-through-the-api)).
 - Every call is appended to `audit/mcp.jsonl` before and after it runs.
 
 The setup lines for Claude Code and other clients are on the app's **Agents & MCP** page and in `docs/USAGE.md`.
