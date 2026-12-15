@@ -47,7 +47,9 @@ def build(args):
     recipe = importer.load_recipe(args.recipe)
     if args.fetch:
         fetch_sources(recipe)
-    summary = importer.build(recipe, out_dir=args.out_dir, fmt=args.format, name=args.name, command=sys.argv)
+    # The command as recorded in the circuit: names only, so a shared circuit carries no local paths.
+    summary = importer.build(recipe, out_dir=args.out_dir, fmt=args.format, name=args.name,
+                             command=["build", Path(args.recipe).name])
     print(importer.describe(summary))
     print("Run it open loop: backend/.venv/bin/python scripts/toolkit.py open-loop --set circuit="
           f"{summary['name']} --measure <cell type> ...")
@@ -58,7 +60,7 @@ def table(args):
     if args.write_recipe:
         Path(args.write_recipe).write_text(json.dumps(recipe, indent=2) + "\n")
         print(f"Wrote the recipe {args.write_recipe}.")
-    summary = importer.build(recipe, out_dir=args.out_dir, fmt=args.format, command=sys.argv)
+    summary = importer.build(recipe, out_dir=args.out_dir, fmt=args.format, command=["table", "--name", args.name])
     print(importer.describe(summary))
 
 

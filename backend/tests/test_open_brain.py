@@ -2,6 +2,7 @@
 body that run open loop only. A small synthetic "brain" is imported from CSV tables; nothing here needs the network
 or the larval download (the larva test skips without it)."""
 import io
+import sys
 import json
 import zipfile
 from pathlib import Path
@@ -465,3 +466,49 @@ def test_an_imported_circuit_for_the_fly_body_runs_closed_loop_and_exports_its_o
     assert "predicted neurotransmitters" not in text and "the circuit file's rule" in text
     licence = [n for n in manifest["@graph"] if n.get("@id") == "#license-circuit"]
     assert licence and licence[0]["name"] == "CC0 1.0"
+
+
+def _script(name):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), ROOT / f"scripts/{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_command_lines_import_a_table_and_run_it_open_loop(tmp_path, local, monkeypatch, capsys):
+    (tmp_path / "neurons.csv").write_text(NEURONS.replace(",L,", ",left,").replace(",R,", ",right,"))
+    (tmp_path / "edges.csv").write_text(EDGES)
+    (tmp_path / "signs.json").write_text(json.dumps(MAMMAL))
+    flags = ["table", "--name", "mini-brain", "--neurons", str(tmp_path / "neurons.csv"), "--edges", str(tmp_path / "edges.csv"),
+             "--id-column", "id", "--cell-type-column", "type", "--side-column", "side", "--super-class-column", "class",
+             "--transmitter-column", "nt", "--signs", str(tmp_path / "signs.json"), "--pre-column", "pre",
+             "--post-column", "post", "--weight-column", "syn", "--species", "Synthetic animal", "--dataset", "synthetic",
+             "--release", "test", "--coverage", "eight neurons", "--license", "CC0 1.0", "--citation", "A test fixture.",
+             "--input-super-class", "sensory", "--out-dir", str(local), "--write-recipe", str(tmp_path / "made.json")]
+    _script("import_connectome").main(flags)
+    assert "8 neurons, 9 connections, 57 synapses" in capsys.readouterr().out
+    data = connectome.load_circuit("mini-brain")
+    assert data.provenance["build"]["command"] == ["table", "--name", "mini-brain"]  # no local paths
+    assert json.loads((tmp_path / "made.json").read_text())["signs"]["table"]["glutamate"] == 1
+    with pytest.raises(SystemExit):
+        _script("import_connectome").main([f for f in flags if f not in ("--citation", "A test fixture.")])
+    assert "--citation" in capsys.readouterr().err  # argparse refuses an import without a citation
+    toolkit_cli = _script("toolkit")
+    out = tmp_path / "report"
+    monkeypatch.setattr(sys, "argv", ["toolkit.py", "open-loop", "--set", "circuit=mini-brain", "--set", "global_gain=.05",
+                                      "--set", "synapse_threshold=1", "--drive", "SensA=0.5", "--silence", "InhC",
+                                      "--measure", "OutD", "--out", str(out)])
+    toolkit_cli.main()
+    printed = capsys.readouterr().out
+    assert "| OutD |" in printed and "Synthetic animal" in printed
+    saved = json.loads(out.with_suffix(".json").read_text())
+    assert saved["rows"][0]["change"] > 0 and saved["provenance"]["circuits"][0]["name"] == "mini-brain"
+    monkeypatch.setattr(sys, "argv", ["toolkit.py", "open-loop-scan", "--set", "circuit=mini-brain", "--set", "global_gain=.05",
+                                      "--set", "synapse_threshold=1", "--drive", "SensA@left=0.5", "--target", "OutD",
+                                      "--out", str(tmp_path / "scan")])
+    toolkit_cli.main()
+    assert json.loads((tmp_path / "scan.json").read_text())["rows"][0]["cell_type"] in ("SensA", "InterB")
+    monkeypatch.setattr(sys, "argv", ["toolkit.py", "bias", "--set", "circuit=mini-brain"])
+    with pytest.raises(SystemExit, match="no steering readout and no body"):
+        toolkit_cli.main()
