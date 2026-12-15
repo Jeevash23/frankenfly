@@ -232,14 +232,16 @@ export function Frontispiece({
     <div className="front">
       <section className="front-hero" aria-labelledby="front-title" ref={hero}>
         <div className="front-sky">
-          <p className="front-label">A local workbench for brains built from wiring</p>
+          <p className="front-label">
+            Connectarium · a local workbench for brains built from wiring
+          </p>
           <h2 id="front-title" className="front-title">
-            A virtual fruit fly
+            Brains you
             <br />
-            you can poke.
+            can poke.
           </h2>
           <p className="front-lede">
-            DigitalFly turns measured wiring diagrams into running brains. Silence a cell type,
+            Connectarium turns measured wiring diagrams into running brains. Silence a cell type,
             shuffle the wiring, and see what changes. Everything runs on this computer.
           </p>
           <p className="front-actions">

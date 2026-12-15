@@ -90,7 +90,7 @@ function note(
   signRule: string | null | undefined,
   regions = false,
 ): string {
-  if (body) return 'It has a body. It walks, turns and sees in the Workbench.';
+  if (body) return 'It has a body. As DigitalFly it walks, turns and sees in the Workbench.';
   if (regions)
     return 'No body. Its nodes are brain regions and its weights are fibre densities, not synapse counts. They carry no signs, so every connection is assumed to excite. It runs in open-loop experiments and the explorer.';
   const signs =

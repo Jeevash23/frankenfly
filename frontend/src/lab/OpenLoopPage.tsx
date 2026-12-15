@@ -25,6 +25,8 @@ import {
 } from './parts';
 import {BrainNotes, SIDE_WORDS, TypeList} from './formparts';
 import {useExperiment} from './useExperiment';
+import {SetChooser} from '../parts/SetChooser';
+import {fromParts, type FocusParts} from './openloop';
 import './lab.css';
 
 const SIDES: Side[] = ['both', 'left', 'right'];
@@ -35,16 +37,21 @@ export function OpenLoopPage({
   refreshJobs,
   cancelJob,
   focusCircuit,
+  focusParts = {},
 }: {
   jobs: Job[];
   jobsLoaded: boolean;
   refreshJobs: () => void;
   cancelJob: (id: string) => void;
   focusCircuit: string | null;
+  // Parts to drive, silence or measure, from a link on the Parts page.
+  focusParts?: FocusParts;
 }) {
   const {circuits, error: circuitsError} = useCircuits();
   const [form, setForm] = useState<OpenLoopForm>(EMPTY);
   const [touched, setTouched] = useState(false);
+  // The form was filled in from a link (the Parts page), and says so until it is changed.
+  const [filled, setFilled] = useState(false);
   const one = useExperiment('open-loop', jobs, jobsLoaded, refreshJobs);
   const scan = useExperiment('open-loop-scan', jobs, jobsLoaded, refreshJobs);
   const run = form.kind === 'one' ? one : scan;
@@ -58,13 +65,44 @@ export function OpenLoopPage({
       circuits.find((c) => c.name === focusCircuit) ??
       circuits.find((c) => c.name === 'fafb783-dna02') ??
       circuits[0];
-    setForm((f) => ({...f, circuit: pick.name, ...startFor(pick)}));
+    const start = {...startFor(pick)};
+    const asked = pick.name === focusCircuit ? fromParts(start, focusParts) : null;
+    setForm((f) => ({...f, circuit: pick.name, ...start, ...(asked ?? {})}));
+    if (asked) setFilled(true);
   }, [circuits, focusCircuit, form.circuit]);
 
   const chooseCircuit = (name: string) => {
     const next = circuits?.find((c) => c.name === name);
     setForm((f) => ({...f, circuit: name, ...startFor(next)}));
     setTouched(false);
+    setFilled(false);
+  };
+  // A set (or the highlight) adds a row for each of its parts, as far as the form has room.
+  const room = (taken: number) => Math.max(0, 32 - taken);
+  const addRows = (parts: string[], name: string, kind: 'drive' | 'changes') => {
+    const have = new Set(
+      kind === 'drive' ? form.drive.map((d) => d.cell_type) : form.changes.map((c) => c.name),
+    );
+    const fresh = parts.filter((p) => !have.has(p));
+    const fit = fresh.slice(0, room(kind === 'drive' ? form.drive.length : form.changes.length));
+    if (kind === 'drive')
+      set({
+        drive: [
+          ...form.drive.filter((d) => d.cell_type.trim()),
+          ...fit.map((cell_type) => ({cell_type, side: 'both' as Side, value: 0.5})),
+        ],
+      });
+    else
+      set({
+        changes: [
+          ...form.changes.filter((c) => c.name.trim()),
+          ...fit.map((name) => ({name, side: 'both' as Side, mode: 'silence' as Mode, value: 0})),
+        ],
+      });
+    const verb = kind === 'drive' ? 'Driving' : 'Silencing';
+    if (fit.length < fresh.length)
+      return `${verb} the first ${fit.length} of ${fresh.length} new parts of ${name}. A form holds 32 rows.`;
+    return `${verb} ${fit.length} ${fit.length === 1 ? 'part' : 'parts'} of ${name}${fresh.length < parts.length ? `, ${parts.length - fresh.length} already listed` : ''}.`;
   };
   const problem = formProblem(form);
   const submit = async (e: FormEvent) => {
@@ -214,6 +252,11 @@ export function OpenLoopPage({
             >
               <Plus size={13} aria-hidden /> Drive a cell type
             </button>
+            <SetChooser
+              circuit={form.circuit}
+              label="Drive a set"
+              onChoose={(parts, name) => addRows(parts, name, 'drive')}
+            />
           </fieldset>
 
           {form.kind === 'one' ? (
@@ -319,6 +362,11 @@ export function OpenLoopPage({
               >
                 <Plus size={13} aria-hidden /> Change a cell type
               </button>
+              <SetChooser
+                circuit={form.circuit}
+                label="Silence a set"
+                onChoose={(parts, name) => addRows(parts, name, 'changes')}
+              />
             </fieldset>
           ) : (
             <fieldset className="form-step">
@@ -488,6 +536,11 @@ export function OpenLoopPage({
             </p>
           </details>
 
+          {filled && (
+            <p className="lab-note">
+              Filled in from the Parts page. Check the drive before you run it.
+            </p>
+          )}
           {touched && problem && <p className="lab-note error">{problem}</p>}
           {run.error && (
             <p className="lab-note error" role="alert">

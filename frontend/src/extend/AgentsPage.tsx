@@ -47,7 +47,7 @@ export function AgentsPage() {
       <section className="panel doc-section">
         <h2>What an agent can do</h2>
         <p>
-          DigitalFly includes an <a href="https://modelcontextprotocol.io">MCP</a> server. An AI
+          Connectarium includes an <a href="https://modelcontextprotocol.io">MCP</a> server. An AI
           agent such as Claude Code can then drive this running app through the same local API and
           Python client as your scripts, so the app’s own validation and refusals apply:
         </p>

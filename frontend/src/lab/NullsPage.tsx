@@ -19,11 +19,13 @@ import {
   wirings,
   type NullsForm,
 } from './nulls';
+import {drivenParts} from './openloop';
 import type {Side} from './openloop';
 import {CellTypeField, JobProgress, circuitTitle, useCircuits} from './parts';
 import {BrainNotes, SIDE_WORDS, TypeList} from './formparts';
 import {ReportView} from './ReportView';
 import {useExperiment} from './useExperiment';
+import {SetChooser} from '../parts/SetChooser';
 import './lab.css';
 
 const SIDES: Side[] = ['both', 'left', 'right'];
@@ -345,6 +347,11 @@ export function NullsPage({
                 >
                   <Plus size={13} aria-hidden /> Drive a cell type
                 </button>
+                <SetChooser
+                  circuit={form.circuit}
+                  label="Drive a set"
+                  onChoose={(parts) => set({drive: drivenParts(form.drive, parts)})}
+                />
                 <p className="lab-field-label">Silence, optional</p>
                 <TypeList
                   circuit={form.circuit}

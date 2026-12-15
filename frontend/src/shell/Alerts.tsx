@@ -38,7 +38,7 @@ export function Alerts({
         <div className="alert export-alert" role="status">
           <Check size={18} />
           <span>
-            <strong>DigitalFly is closed.</strong> The Python server and simulation have stopped.
+            <strong>Connectarium is closed.</strong> The Python server and simulation have stopped.
             You can close this tab. Start it again with <code>./scripts/start.sh --open</code>.
           </span>
         </div>

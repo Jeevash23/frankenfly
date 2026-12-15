@@ -26,7 +26,7 @@ export function useNwbAvailable(): boolean {
 
 const runPath = (key: string) => `/api/runs/${encodeURIComponent(key)}`;
 export const NWB_MISSING =
-  'NWB export needs pynwb: install backend/requirements-nwb.lock, then restart DigitalFly';
+  'NWB export needs pynwb: install backend/requirements-nwb.lock, then restart Connectarium';
 
 // A saved run's files: the ZIP, NWB, the provenance manifest and the drafted methods paragraph.
 export function RunExports({

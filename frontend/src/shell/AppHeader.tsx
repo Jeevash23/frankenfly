@@ -51,12 +51,12 @@ export function AppHeader({
           <Menu size={18} />
         </button>
       )}
-      <a href={routeHash('overview')} className="brand" aria-label="DigitalFly overview">
+      <a href={routeHash('overview')} className="brand" aria-label="Connectarium overview">
         <span className="brand-mark">
           <FlyMark />
         </span>
         <span className="brand-name">
-          DigitalFly<span className="brand-period">.</span>
+          Connectarium<span className="brand-period">.</span>
         </span>
       </a>
       <button

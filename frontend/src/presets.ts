@@ -14,7 +14,7 @@ export function presetProblem(
   if (!PRESET_NAME.test(name))
     return 'Name it with lowercase letters, digits, - and _ (up to 48 characters), starting with a letter or digit.';
   if (presets.some((p) => p.name === name && p.source === 'shipped'))
-    return `${name} is a preset shipped with DigitalFly. Choose another name.`;
+    return `${name} is a preset shipped with Connectarium. Choose another name.`;
   if (description.length > DESCRIPTION_LIMIT)
     return `Keep the description to ${DESCRIPTION_LIMIT} characters.`;
   return null;
