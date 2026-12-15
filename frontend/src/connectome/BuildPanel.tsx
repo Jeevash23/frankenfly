@@ -7,6 +7,7 @@ import {
   BALANCE_NOTE,
   buildProblem,
   defaultBuild,
+  bodiless,
   sideBalanced,
   suggestTypes,
   type BuildRequest,
@@ -363,6 +364,8 @@ export function BuildPanel({
                   <small>
                     {c.error ? `Unreadable: ${c.error}` : c.committed ? 'committed' : 'local'}
                     {sideBalanced(c) && ' · left/right balanced'}
+                    {c.species && ` · ${c.species}`}
+                    {bodiless(c) && ' · no body: open loop and explorer only'}
                   </small>
                 </td>
                 <td>
@@ -385,6 +388,7 @@ export function BuildPanel({
                     disabled={
                       disabled ||
                       !!c.error ||
+                      bodiless(c) ||
                       (state?.config.connectome_parameters.circuit === c.name &&
                         state?.config.neural_model === 'connectome')
                     }

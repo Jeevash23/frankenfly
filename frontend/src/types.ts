@@ -81,6 +81,11 @@ export type CircuitInfo = {
   bytes?: number;
   sha256?: string;
   error?: string;
+  // Imported circuits (format 3) only: the animal, the body ("none": open loop only, no Workbench) and the sign rule.
+  species?: string;
+  body?: 'fly' | 'none';
+  dataset?: string;
+  sign_rule?: 'transmitter' | 'source' | 'none';
 };
 export type BuildStatus = {
   status: 'idle' | 'running' | 'done' | 'failed';

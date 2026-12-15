@@ -418,3 +418,22 @@ def test_larva_recipe_imports_the_published_counts(tmp_path, monkeypatch):
     result = toolkit.open_loop(ConnectomeParameters(circuit="larva-winding2023", other_transmitters="excitatory"),
                                drive=[("sensory / olfactory", "both", .5)], measure=["KC"], ms=200)
     assert result["rows"][0]["baseline"] > 0
+
+
+def test_the_app_lists_imported_circuits_honestly_and_refuses_them_in_the_workbench(mini, tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from digitalfly.main import create_app
+    monkeypatch.setattr("digitalfly.simulation.experiment.ROOT", tmp_path)
+    monkeypatch.setattr("digitalfly.main.ROOT", tmp_path)
+    app = create_app(RunConfig(engine="toy"), render=False)
+    with TestClient(app, base_url="http://127.0.0.1:8000") as client:
+        assert app.state.worker.ready.wait(10)
+        graphs = {g["key"]: g for g in client.get("/api/explore/graphs").json()["graphs"]}
+        assert graphs["mini-brain"]["species"] == "Synthetic animal" and graphs["mini-brain"]["body"] == "none"
+        assert "species" not in graphs["fafb783-dna02"]
+        partners = client.get("/api/explore/partners", params={"graph": "mini-brain", "query": "OutD",
+                                                               "threshold": 1}).json()
+        assert "the circuit file's rule" in partners["rule"]
+        config = {"engine": "toy", "neural_model": "connectome", "connectome_parameters": {"circuit": "mini-brain"}}
+        refused = client.post("/api/reset", json=config)
+        assert refused.status_code == 422 and "no steering readout and no body" in refused.text
