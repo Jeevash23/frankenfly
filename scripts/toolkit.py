@@ -11,6 +11,8 @@ validation scorecard and the connectivity explorer (partners, route, influence, 
     backend/.venv/bin/python scripts/toolkit.py circuits
     backend/.venv/bin/python scripts/toolkit.py sign-coverage larva-winding2023-signed
     backend/.venv/bin/python scripts/toolkit.py edit fafb783-dna02 --cut "PS049>DNa02" --sign DNa02=inhibitory --dry-run
+    backend/.venv/bin/python scripts/toolkit.py fit --set circuit=larva-winding2023-signed --free global_gain \
+        --free "sign:MBON / MBON-d3" --targets targets.json --wiring degree --draws 19 --workers 2
     backend/.venv/bin/python scripts/toolkit.py scorecard --all
     backend/.venv/bin/python scripts/toolkit.py partners --query DNa02 --direction upstream
     backend/.venv/bin/python scripts/toolkit.py route --source LC10a --target DNa02 --mode strongest --level neuron
@@ -1142,8 +1144,14 @@ def _valued(text: str, flag: str) -> tuple[str, str, float]:
 
 
 def open_parameters(args) -> ConnectomeParameters:
-    """--set settings, starting from the circuit's suggested parameters with --suggested (labelled engineered)."""
+    """--set settings, starting from the circuit's suggested parameters with --suggested (labelled engineered), or
+    from a fitted brain's fitted parameters with --fitted (labelled fitted)."""
     chosen = {k.removeprefix(PREFIX): v for k, v in settings(args.set).items()}
+    if getattr(args, "fitted", False):
+        from digitalfly import fit
+        fitted, _ = fit.as_fitted(chosen.get("circuit", ConnectomeParameters().circuit))
+        print(f"The brain as fitted (fitted to targets, not measured): {json.dumps(fitted)}")
+        return ConnectomeParameters.model_validate({**fitted, **chosen})
     if args.suggested:
         from digitalfly.neural.connectome import load_circuit
         suggested = load_circuit(chosen.get("circuit", ConnectomeParameters().circuit)).defaults.get("suggested_parameters")
@@ -1165,11 +1173,22 @@ def _side_text(item):
     return "" if item.get("side", "both") == "both" else f" ({item['side']})"
 
 
+def open_standing(args, p: ConnectomeParameters) -> list[dict] | None:
+    """A fitted brain's output multipliers with --fitted (applied in every run), or none."""
+    if not getattr(args, "fitted", False):
+        return None
+    from digitalfly import fit
+    standing = fit.as_fitted(p.circuit)[1]
+    if standing:
+        print("Fitted output multipliers, in every run: " + ", ".join(f"{s['name']} ×{s['value']:.4g}" for s in standing))
+    return standing or None
+
+
 def open_loop(args):
     p = open_parameters(args)
     drive = [_valued(t, "--drive") for t in args.drive]
     result = toolkit.open_loop(p, open_manipulations(args), drive, args.measure or None, args.ms, args.average_ms,
-                               args.seed)
+                               args.seed, standing=open_standing(args, p))
     done = "; ".join(f"{i['cell_type']}{_side_text(i)} {i['effect']}" for i in result["interventions"]) or "none"
     driven = ", ".join(f"{n}{_side_text({'side': s})} at {v:g}" for n, s, v in drive) or "none"
     lines = [f"Circuit {result['circuit']} ({result['species']}), {result['dynamics']} dynamics, open loop, "
@@ -1199,7 +1218,8 @@ def open_loop_scan(args):
         if args.progress:
             print(f"@progress {done / max(1, total):.3f}", flush=True)
     scan = toolkit.open_loop_scan(p, args.target, drive, args.mode, args.value or 0., args.side, args.type or None,
-                                  args.workers, args.ms, args.average_ms, args.seed, on_progress=progress)
+                                  args.workers, args.ms, args.average_ms, args.seed, on_progress=progress,
+                                  standing=open_standing(args, p))
     lines = [f"Circuit {scan['circuit']} ({scan['species']}), {scan['dynamics']} dynamics, open loop: each of "
              f"{scan['types_scanned']} cell types {args.mode}d in turn; target {', '.join(scan['target'])} at "
              f"{scan['baseline_target_activity']:.4f} without manipulation.\n",
@@ -1277,6 +1297,8 @@ def add_open_loop_commands(commands):
         sub.add_argument("--set", action="append", default=[], help="KEY=VALUE ConnectomeParameters setting (repeatable)")
         sub.add_argument("--suggested", action="store_true",
                          help="Start from the circuit's suggested parameters (engineered starting values, if it has any)")
+        sub.add_argument("--fitted", action="store_true",
+                         help="Run a fitted brain as fitted: its fitted gains and output multipliers (digitalfly.fit)")
         sub.add_argument("--drive", action="append", default=[],
                          help="TYPE=VALUE or TYPE@left=VALUE: sensor-style input 0-1 to a cell type (repeatable)")
         sub.add_argument("--ms", type=int, default=500, help="Milliseconds of the run (default 500)")
@@ -1495,6 +1517,184 @@ def add_edit_command(commands):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# Fitting a brain (digitalfly.fit): free settings chosen to meet targets, with the honesty report.
+
+def _fit_part(value, where: str):
+    """A part as the targets file may write it: {"type": ...} or {"set": id}, or the text TYPE, TYPE@left|right or
+    set:NAME (a set saved on the Parts page, by name or id)."""
+    if not isinstance(value, str):
+        return value
+    target, side = _target(value)
+    if target.startswith("set:"):
+        from digitalfly.data import partsets
+        wanted = target[4:].strip()
+        found = [s for s in partsets.list_sets() if s["id"] == wanted or s["name"].casefold() == wanted.casefold()]
+        if not found:
+            sys.exit(f"{where}: there is no saved set named {wanted!r}.")
+        return {"set": found[0]["id"], "side": side}
+    return {"type": target, "side": side}
+
+
+def fit_targets(path: str) -> list[dict]:
+    """The targets of a JSON file: a list, or an object with "targets". Parts may be written as text (TYPE@left,
+    set:NAME) and drive items as TYPE=VALUE."""
+    try:
+        raw = json.loads(Path(path).read_text())
+    except (OSError, ValueError) as exc:
+        sys.exit(f"--targets {path}: {exc}")
+    items = raw.get("targets") if isinstance(raw, dict) else raw
+    if not isinstance(items, list):
+        sys.exit(f"--targets {path}: give a JSON list of targets, or an object with a \"targets\" list.")
+    out = []
+    for k, item in enumerate(items, start=1):
+        if not isinstance(item, dict):
+            sys.exit(f"--targets {path}: target {k} is not an object.")
+        item = dict(item)
+        for key in ("measure", "compare"):
+            if key in item and item[key] != "unmanipulated":
+                item[key] = _fit_part(item[key], f"target {k}")
+        item["drive"] = [dict(zip(("cell_type", "side", "value"), _valued(d, "drive"))) if isinstance(d, str) else d
+                         for d in item.get("drive", [])]
+        out.append(item)
+    return out
+
+
+def fit_free(items: list[str]) -> list[dict]:
+    """--free global_gain, input_gain=LOW:HIGH, sign:TYPE, multiplier:TYPE=LOW:HIGH."""
+    out = []
+    for text in items:
+        body, eq, bounds = text.rpartition("=") if "=" in text else (text, "", "")
+        kind, colon, part = body.partition(":")
+        item = {"kind": kind.strip()}
+        if colon:
+            item["part"] = part.strip()
+        if eq:
+            low, sep, high = bounds.partition(":")
+            try:
+                item.update(low=float(low), high=float(high))
+            except ValueError:
+                sys.exit(f"--free {text!r}: bounds are LOW:HIGH, two numbers.")
+        out.append(item)
+    return out
+
+
+def fit_request(args):
+    from digitalfly import fit
+    if args.request:
+        try:
+            return fit.FitRequest.model_validate_json(args.request)
+        except ValidationError as exc:
+            sys.exit("; ".join(f"{'.'.join(map(str, e['loc']))}: " * bool(e["loc"]) + e["msg"] for e in exc.errors()))
+    chosen = {k.removeprefix(PREFIX): v for k, v in settings(args.set).items()}
+    if "circuit" not in chosen:
+        sys.exit("Name the brain with --set circuit=NAME (scripts/toolkit.py circuits lists them).")
+    if not args.targets or not args.free:
+        sys.exit("Give the targets (--targets FILE.json) and at least one free setting (--free).")
+    body = {"circuit": chosen.pop("circuit"), "suggested": args.suggested, "parameters": chosen or None,
+            "free": fit_free(args.free), "targets": fit_targets(args.targets), "holdout": args.holdout,
+            "starts": args.starts, "fit_seed": args.fit_seed, "ms": args.ms, "average_ms": args.average_ms,
+            "seed": args.seed, "workers": args.workers, "note": args.note}
+    if args.evaluations:
+        body["evaluations"] = args.evaluations
+    if args.wiring:
+        body["wiring"] = {"families": [f.strip() for f in args.wiring.split(",") if f.strip()], "draws": args.draws,
+                          "seed": args.wiring_seed, "multi_edges": args.multi_edges}
+    if body["parameters"] is None:
+        body.pop("parameters")
+    return fit.FitRequest.model_validate(body)
+
+
+def _fit_save(report: dict, name: str, args, report_id: str | None):
+    from digitalfly import edits, fit
+    in_use = set()
+    if args.replace:  # ask every running app what it uses, so nothing in use is replaced
+        in_use, silent = edits.apps_busy()
+        if silent and not args.force:
+            sys.exit(f"The command line cannot tell whether the fitted brain is in use: {', '.join(silent)} did not "
+                     "answer. Wait for it, stop it, or add --force if you are sure nothing uses it.")
+    try:
+        saved = fit.save(report, name, replace=args.replace, in_use=in_use, report_id=report_id)
+    except (edits.EditRefused, edits.EditConflict) as exc:
+        sys.exit(str(exc))
+    print(f"\nSaved the fitted brain {saved['name']}: {saved['title']}")
+    print(f"Run it as fitted: scripts/toolkit.py open-loop --set circuit={saved['name']} --fitted ...")
+    return saved
+
+
+def fit_command(args):
+    from digitalfly import fit
+    from digitalfly.data import reports
+    if args.from_report:
+        if not args.save:
+            sys.exit("--from-report saves an earlier fit: give --save NAME.")
+        try:
+            report = json.loads(reports.report_file(ROOT, args.from_report).read_text())
+        except (KeyError, OSError, ValueError) as exc:
+            sys.exit(f"There is no readable report {args.from_report!r} ({type(exc).__name__}).")
+        _fit_save(report, args.save, args, args.from_report)
+        return
+    request = fit_request(args)
+    try:
+        plan = fit.plan(request)
+    except fit.FitRefused as exc:
+        sys.exit(str(exc))
+    print(f"Fitting {len(request.free)} settings of {request.circuit} to {len(request.targets)} targets: "
+          f"{plan['fits']} fits, up to {plan['runs_planned']:,} model runs ({fit._minutes(plan['runs_planned'], request.ms, 1)}"
+          f" or more) on {request.workers} worker(s) …", flush=True)
+
+    def progress(done, total):
+        if args.progress:
+            print(f"@progress {done / max(1, total):.3f}", flush=True)
+    report = fit.run(request, on_progress=progress, plan_=plan)
+    text = fit.markdown(report)
+    print("\n" + text)
+    stem = output_stem("fit", args.out)
+    write_text(toolkit.with_ending(stem, ".md"), text + "\n")
+    rows = [{"number": t["number"], "role": t["role"], "target": t["text"], "source": t.get("source"),
+             "default_a": t["default"]["a"], "default_b": t["default"]["b"], "default_residual": t["default"]["residual"],
+             "fitted_a": t["fitted"]["a"], "fitted_b": t["fitted"]["b"], "fitted_residual": t["fitted"]["residual"],
+             "left_out_residual": (t.get("left_out") or {}).get("residual")} for t in report["targets"]]
+    save(stem, rows, report, [request.circuit])
+    if args.save:
+        where = stem.parent.relative_to(ROOT / "runs/toolkit") if stem.parent.is_relative_to(ROOT / "runs/toolkit") \
+            else None
+        report_id = None if where is None else (stem.name if str(where) == "." else f"{where}:{stem.name}")
+        _fit_save(report, args.save, args, report_id)
+
+
+def add_fit_command(commands):
+    f = commands.add_parser("fit", help="Fit free settings of a brain (gains, unknown signs, output multipliers) to "
+                                        "targets, with held-out and shuffled-wiring checks")
+    f.add_argument("--set", action="append", default=[], help="KEY=VALUE ConnectomeParameters setting; circuit=NAME")
+    f.add_argument("--suggested", action="store_true", help="Start from the circuit's suggested parameters")
+    f.add_argument("--free", action="append", default=[],
+                   help="A free setting: global_gain, input_gain, sign:TYPE or multiplier:TYPE, each with "
+                        "=LOW:HIGH bounds if wanted (repeatable)")
+    f.add_argument("--targets", help="A JSON file of targets (docs/FITTING.md)")
+    f.add_argument("--request", help="The whole request as JSON, as POST /api/experiments/fit takes it")
+    f.add_argument("--holdout", choices=["auto", "chosen", "leave-one-out", "none"], default="auto")
+    f.add_argument("--starts", type=int, default=4, help="Starts of the optimiser (default 4)")
+    f.add_argument("--fit-seed", type=int, default=0, help="Seed of the random starts")
+    f.add_argument("--evaluations", type=int, help="Loss evaluations per start (default 25 × (settings + 1))")
+    f.add_argument("--wiring", help="Run the wiring test with these shuffled-wiring families (comma-separated)")
+    f.add_argument("--draws", type=int, default=10, help="Draws of each family in the wiring test (default 10)")
+    f.add_argument("--wiring-seed", type=int, default=0)
+    f.add_argument("--multi-edges", choices=["repair", "keep"], default="repair")
+    f.add_argument("--ms", type=int, default=500, help="Milliseconds of each run (default 500)")
+    f.add_argument("--average-ms", type=int, default=100, help="Average over this final window (default 100)")
+    f.add_argument("--seed", type=int, default=0, help="The model's seed")
+    f.add_argument("--workers", type=int, default=1, help="Parallel processes, at most 4 (default 1)")
+    f.add_argument("--note", help="What the fit is for, in a sentence (kept with the fit)")
+    f.add_argument("--progress", action="store_true", help="Print @progress lines (for the app)")
+    f.add_argument("--save", metavar="NAME", help="Save the fit as the fitted brain edit-fit-NAME")
+    f.add_argument("--replace", action="store_true", help="Replace an earlier fitted brain of this name")
+    f.add_argument("--force", action="store_true", help="Replace even when a running app cannot be asked")
+    f.add_argument("--from-report", metavar="ID", help="Save the fit of an earlier report (with --save)")
+    f.add_argument("--out", help="Output file stem (.md, .json and .csv are written)")
+    f.set_defaults(handler=fit_command)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 
 
 def main():
@@ -1586,6 +1786,7 @@ def main():
     add_plugin_commands(commands)
     add_open_loop_commands(commands)
     add_edit_command(commands)
+    add_fit_command(commands)
     args = parser.parse_args()
     try:
         args.handler(args)
