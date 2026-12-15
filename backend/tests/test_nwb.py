@@ -127,7 +127,7 @@ def test_old_exports_convert(tmp_path):
     rows, meta = telemetry(run), json.loads((run / "metadata.json").read_text())
     io, f = read(path)
     try:
-        assert "DigitalFly 0.5.0" in f.experiment_description and f.units is None
+        assert "Connectarium 0.5.0" in f.experiment_description and f.units is None
         assert len(f.processing["behavior"]["Position"]["body_position"].data) == len(rows)
         assert f.stimulus["target_position"].data[0].tolist() == [meta["initial_config"]["stimulus"]["x"],
                                                                  meta["initial_config"]["stimulus"]["y"]]
@@ -145,7 +145,7 @@ def test_toolkit_command_writes_and_validates(tmp_path):
     assert "validator found no problems" in done.stdout and (tmp_path / "a.nwb").is_file()
     methods = subprocess.run([sys.executable, str(ROOT / "scripts/toolkit.py"), "methods", str(run)],
                              capture_output=True, text=True, timeout=120)
-    assert methods.returncode == 0 and "DigitalFly 0.5.0" in methods.stdout
+    assert methods.returncode == 0 and "Connectarium 0.5.0" in methods.stdout
 
 
 def test_api_downloads_nwb(tmp_path, monkeypatch):

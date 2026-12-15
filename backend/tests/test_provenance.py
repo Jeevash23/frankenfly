@@ -117,7 +117,7 @@ def test_methods_paragraph_states_what_the_manifest_holds(tmp_path, toy_brain):
     manifest = json.loads((run / provenance.MANIFEST_FILE).read_text())
     text = provenance.methods_paragraph(manifest)
     nodes = graph(manifest)
-    assert f"DigitalFly {nodes['#digitalfly']['version']}" in text
+    assert f"Connectarium {nodes['#digitalfly']['version']}" in text
     assert "seed 5" in text
     assert "leaky integrate-and-fire" in text and "toy-brain" in text and nodes["#circuit"]["sha256"][:12] in text
     assert "connectome_parameters.output_gain = 2" in text and "(default 1" in text
@@ -178,7 +178,7 @@ def test_old_runs_get_a_manifest_and_methods(tmp_path):
     assert nodes["#setting-connectome_parameters.dynamics"]["value"] == "spiking"
     assert nodes["#circuit"]["sha256"] == json.loads((run / "metadata.json").read_text())["neural"]["circuit_sha256"]
     text = provenance.run_methods(run)
-    assert "DigitalFly 0.5.0" in text and "seed 3" in text and "fafb783-dna02" in text
+    assert "Connectarium 0.5.0" in text and "seed 3" in text and "fafb783-dna02" in text
     assert not (run / provenance.MANIFEST_FILE).exists()  # built on demand; the saved run is left as it was
 
 
@@ -210,7 +210,7 @@ def test_api_serves_manifest_and_methods(tmp_path, monkeypatch):
         manifest = client.get(f"/api/runs/{run.name}/manifest").json()
         assert manifest == json.loads((run / provenance.MANIFEST_FILE).read_text())
         assert client.get(f"/api/runs/{run.name}/methods").json()["markdown"] == (run / provenance.METHODS_FILE).read_text()
-        assert "DigitalFly 0.5.0" in client.get(f"/api/runs/{old.name}/methods").json()["markdown"]
+        assert "Connectarium 0.5.0" in client.get(f"/api/runs/{old.name}/methods").json()["markdown"]
         assert client.get(f"/api/runs/{old.name}/manifest").status_code == 200
         assert client.get("/api/runs/20990101T000000-00000000-000000/manifest").status_code == 404
         assert client.get("/api/runs/not-a-run/methods").status_code == 404

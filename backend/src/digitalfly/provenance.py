@@ -6,7 +6,7 @@ the connectome's source files) is marked as not recorded, or looked up from the 
 SHA-256 still matches the run's.
 
 The manifest is an RO-Crate (https://w3id.org/ro/crate/1.1): JSON-LD whose `@graph` holds the run folder (`./`), each
-file with its SHA-256, the run as a `CreateAction`, DigitalFly and its dependencies as `SoftwareApplication`s, the
+file with its SHA-256, the run as a `CreateAction`, Connectarium and its dependencies as `SoftwareApplication`s, the
 dependency locks with their hashes, the connectome release, its source files (URLs and hashes) and the circuit file,
 and every setting as a `PropertyValue`: the seed, the model and sensor choice, and each parameter that differs from
 the defaults. Terms schema.org lacks use the `digitalfly:` prefix declared in its `@context`.
@@ -54,7 +54,7 @@ def _git(*args):
 
 @lru_cache(maxsize=1)
 def code_version() -> dict:
-    """DigitalFly's version, git commit and whether tracked files had changes, read once per process: the code that
+    """Connectarium's version, git commit and whether tracked files had changes, read once per process: the code that
     runs is what was imported when the process started. None outside a git checkout (for example in Docker)."""
     from digitalfly import __version__
     commit, status = _git("rev-parse", "HEAD"), _git("status", "--porcelain", "--untracked-files=no")
@@ -177,7 +177,7 @@ def build_manifest(meta: dict, files: dict[str, Path | None], key: str | None = 
     file_entities = [_file_entity(name, path) for name, path in files.items()]
     schema = meta.get("schema_version")
 
-    software = {"@id": "#digitalfly", "@type": "SoftwareApplication", "name": "DigitalFly", "url": REPOSITORY,
+    software = {"@id": "#digitalfly", "@type": "SoftwareApplication", "name": "Connectarium", "url": REPOSITORY,
                 "version": code.get("digitalfly") or meta.get("application_version"),
                 "digitalfly:gitCommit": code.get("git_commit") or "not recorded",
                 "digitalfly:gitDirty": code.get("git_dirty") if code.get("git_dirty") is not None else "not recorded",
@@ -277,7 +277,7 @@ def build_manifest(meta: dict, files: dict[str, Path | None], key: str | None = 
     for use in meta.get("plugins") or []:
         entity = {"@id": f"#plugin-{use.get('plugin')}-{use.get('kind')}-{use.get('contribution')}",
                   "@type": "SoftwareApplication", "name": f"{use.get('plugin')}:{use.get('contribution')}",
-                  "description": f"DigitalFly plugin contribution ({use.get('kind')})",
+                  "description": f"Connectarium plugin contribution ({use.get('kind')})",
                   "version": use.get("version") or "not recorded",
                   "digitalfly:distribution": use.get("distribution") or "not recorded",
                   "digitalfly:pluginApi": use.get("api_version"), "digitalfly:kind": use.get("kind")}
@@ -285,7 +285,7 @@ def build_manifest(meta: dict, files: dict[str, Path | None], key: str | None = 
         run_objects.append({"@id": entity["@id"]})
 
     status = meta.get("status")
-    action = {"@id": "#run", "@type": "CreateAction", "name": f"DigitalFly closed-loop run {meta.get('run_id')}",
+    action = {"@id": "#run", "@type": "CreateAction", "name": f"Connectarium closed-loop run {meta.get('run_id')}",
               "identifier": meta.get("run_id"), "startTime": meta.get("created_utc"), "endTime": meta.get("exported_utc"),
               "actionStatus": {"@id": "http://schema.org/FailedActionStatus" if status == "error"
                                else "http://schema.org/CompletedActionStatus"},
@@ -293,8 +293,8 @@ def build_manifest(meta: dict, files: dict[str, Path | None], key: str | None = 
               "result": [{"@id": e["@id"]} for e in file_entities]}
     if meta.get("error"):
         action["error"] = meta["error"]
-    root = {"@id": "./", "@type": "Dataset", "name": f"DigitalFly run {meta.get('run_id')}",
-            "description": "A closed-loop simulation of an embodied fly saved by DigitalFly. Structure is data-derived "
+    root = {"@id": "./", "@type": "Dataset", "name": f"Connectarium run {meta.get('run_id')}",
+            "description": "A closed-loop simulation of an embodied fly saved by Connectarium. Structure is data-derived "
                            "where a connectome is used; signs are assumed and the sensor and motor mappings are "
                            "engineered. Results describe this simulation, not flies.",
             "identifier": key or meta.get("run_id"), "dateCreated": meta.get("created_utc"),
@@ -385,7 +385,8 @@ def methods_facts(manifest: dict) -> dict:
     schedule = [{"kind": n["propertyID"], "step": n.get("digitalfly:step"), "source": n.get("digitalfly:source"),
                  "name": n["name"], "value": _value(n)} for k, n in nodes.items() if k.startswith("#change-")]
     models = {k.removeprefix("#model-"): n for k, n in nodes.items() if k.startswith("#model-")}
-    return {"run_id": nodes.get("#run", {}).get("identifier"), "version": software.get("version"),
+    return {"run_id": nodes.get("#run", {}).get("identifier"), "software": software.get("name") or "Connectarium",
+            "version": software.get("version"),
             "commit": software.get("digitalfly:gitCommit"), "dirty": software.get("digitalfly:gitDirty"),
             "dependencies": deps, "locks": locks, "seed": _setting(nodes, "seed"), "engine": _setting(nodes, "engine"),
             "sensor": _setting(nodes, "sensor_model"), "neural": _setting(nodes, "neural_model"),
@@ -440,7 +441,7 @@ def methods_paragraph(manifest: dict) -> str:
     configuration, not a scientific conclusion."""
     f = methods_facts(manifest)
     sentences = []
-    code = f"DigitalFly {f['version']}" + (f" (git commit {_short(f['commit'])}" + (", with uncommitted changes" if f["dirty"] is True else "") + ")"
+    code = f"{f['software']} {f['version']}" + (f" (git commit {_short(f['commit'])}" + (", with uncommitted changes" if f["dirty"] is True else "") + ")"
                                            if _short(f["commit"]) != "not recorded" else "")
     flygym = f["engine"] == "flygym"
     motor = _lower(_strip(_model_text(f["models"], "motor_controller") or "an engineered controller"))
@@ -490,7 +491,7 @@ def methods_paragraph(manifest: dict) -> str:
     if f["plugins"]:
         used = "; ".join(f"{n['name']} ({n.get('digitalfly:kind')}, {n.get('digitalfly:distribution')} {n.get('version')})"
                          for n in f["plugins"])
-        sentences.append(f"The run used DigitalFly plugin contributions: {used}.")
+        sentences.append(f"The run used Connectarium plugin contributions: {used}.")
     steps = f["steps"]
     timing = ", ".join(f"{name} {value * 1000:g} ms" for name, value in steps.items() if isinstance(value, (int, float)))
     stimulus = f["stimulus"]
@@ -533,7 +534,7 @@ def methods_markdown(manifest: dict) -> str:
     lines = [f"# Methods draft: run {facts['run_id']}", "", methods_paragraph(manifest), ""]
     if facts["license"].get("name"):
         lines += [f"Data license: {facts['license']['name']}. {facts['license'].get('description', '')}".rstrip(), ""]
-    lines += ["Drafted automatically by DigitalFly from `ro-crate-metadata.json`. Check it against your question and "
+    lines += ["Drafted automatically by Connectarium from `ro-crate-metadata.json`. Check it against your question and "
               "edit before publishing: it states what the software did, not what the results mean.", ""]
     return "\n".join(lines)
 
