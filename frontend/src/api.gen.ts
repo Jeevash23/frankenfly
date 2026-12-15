@@ -514,6 +514,38 @@ export interface JobInfo {
   error: string | null;
 }
 
+export interface MatrixAxis {
+  key: string;
+  group: string;
+  neurons: number;
+  total: number;
+}
+
+export interface MatrixLeftOut {
+  rows: number;
+  columns: number;
+  amount: number;
+}
+
+export interface Member {
+  id: string;
+  side: string;
+  transmitter: string;
+  sign: string;
+  cell_class: string;
+  amount_in: number;
+  amount_out: number;
+}
+
+export interface MemberPage {
+  circuit: string;
+  cell_type: string;
+  side: string;
+  total: number;
+  offset: number;
+  members: Member[];
+}
+
 export interface MethodsText {
   markdown: string;
 }
@@ -639,6 +671,142 @@ export interface PairedDifference {
   mean_diff: number | null;
   ci95: [number, number] | null;
   n_pairs: number;
+}
+
+export interface PartDetail {
+  cell_type: string;
+  super_class: string;
+  neurons: number;
+  left: number;
+  right: number;
+  other: number;
+  transmitter: string;
+  sign: string;
+  weight_in: number;
+  weight_out: number;
+  circuit: string;
+  cell_classes: string[];
+  transmitters: Transmitter[];
+  self_amount: number;
+  inputs: Partner[];
+  outputs: Partner[];
+  input_types: number;
+  output_types: number;
+  labels: Record<string, string>;
+}
+
+export interface PartSet {
+  id: string;
+  name: string;
+  circuit: string;
+  circuit_sha256: string;
+  parts: string[];
+  created: string;
+  updated: string;
+  status: PartSetStatus;
+}
+
+/** A new name, new parts, or both; what is left out stays. */
+export interface PartSetChange {
+  name?: string | null;
+  parts?: string[] | null;
+}
+
+export interface PartSetList {
+  sets: PartSet[];
+  writable: boolean;
+}
+
+export interface PartSetRequest {
+  circuit: string;
+  name: string;
+  parts: string[];
+}
+
+export interface PartSetStatus {
+  circuit_exists: boolean;
+  changed: boolean;
+  missing: string[];
+}
+
+export interface PartType {
+  cell_type: string;
+  super_class: string;
+  neurons: number;
+  left: number;
+  right: number;
+  other: number;
+  transmitter: string;
+  sign: string;
+  weight_in: number;
+  weight_out: number;
+}
+
+export interface PartTypePage {
+  circuit: string;
+  super_class: string | null;
+  total: number;
+  offset: number;
+  cell_types: PartType[];
+}
+
+export interface Partner {
+  cell_type: string;
+  super_class: string;
+  amount: number;
+  excitatory: number;
+  inhibitory: number;
+  unsigned: number;
+  share: number;
+}
+
+export interface PartsBrain {
+  circuit: string;
+  title: string;
+  species: string;
+  dataset?: string | null;
+  release?: string | null;
+  license?: string | null;
+  sha256: string;
+  version: number;
+  body: string;
+  relative: boolean;
+  weight_quantity?: string | null;
+  words: Words;
+  neurons: number;
+  connections: number;
+  cell_types: number;
+  total_weight: number;
+  build_threshold: number | null;
+  sides: Record<string, number>;
+  signs: Record<string, number>;
+  sign_rule: string;
+  labels: Record<string, string>;
+  classes: PartsClass[];
+}
+
+export interface PartsClass {
+  name: string;
+  cell_types: number;
+  neurons: number;
+  left: number;
+  right: number;
+  other: number;
+  weight_in: number;
+  weight_out: number;
+}
+
+export interface PartsMatrix {
+  circuit: string;
+  level: string;
+  rows: MatrixAxis[];
+  columns: MatrixAxis[];
+  cells: number[][];
+  block_amount: number;
+  shown_amount: number;
+  left_out: MatrixLeftOut;
+  largest: number;
+  smallest: number;
 }
 
 /**
@@ -835,6 +1003,12 @@ export interface StimulusInput {
 
 export type StrictModel = Record<string, never>;
 
+export interface Transmitter {
+  name: string;
+  neurons: number;
+  sign: string;
+}
+
 /** A comparison trial, as saved in its run's metadata.trial. */
 export interface TrialRecord {
   batch_id: string;
@@ -845,6 +1019,13 @@ export interface TrialRecord {
   neural_model?: 'engineered' | 'connectome';
   cell_type?: string | null;
   partial?: boolean;
+}
+
+export interface Words {
+  group: string;
+  part: string;
+  member: string;
+  amount: string;
 }
 
 /** The JSON body each command takes. */
@@ -870,6 +1051,8 @@ export interface RequestBodies {
   'PATCH /api/runs/{key}': RunAnnotations;
   'POST /api/runs/{key}/replay': StrictModel;
   'POST /api/scorecards/run': ScorecardRequest;
+  'POST /api/sets': PartSetRequest;
+  'PUT /api/sets/{set_id}': PartSetChange;
   'POST /api/shutdown': Shutdown;
   'POST /api/speed': Speed;
   'POST /api/step': StrictModel;
@@ -882,9 +1065,16 @@ export interface Responses {
   'GET /api/batches/{batch_id}/summary': BatchSummary;
   'GET /api/connectome/cell-types': CellTypePage;
   'GET /api/connectome/recipes': RecipeList;
+  'GET /api/parts': PartsBrain;
+  'GET /api/parts/matrix': PartsMatrix;
+  'GET /api/parts/members': MemberPage;
+  'GET /api/parts/type': PartDetail;
+  'GET /api/parts/types': PartTypePage;
   'GET /api/reports': ReportPage;
   'GET /api/reports/{report_id}': ReportDetail;
   'GET /api/runs': RunPage;
   'PATCH /api/runs/{key}': RunItem;
   'GET /api/runs/{key}/methods': MethodsText;
+  'GET /api/sets': PartSetList;
+  'PUT /api/sets/{set_id}': PartSet;
 }

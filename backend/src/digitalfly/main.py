@@ -18,7 +18,8 @@ from digitalfly.api.models import (CONFIG_SIZE_LIMIT, SERVING_REQUEST, Intervent
 from digitalfly.neural.connectome import circuit_summary, list_circuits, load_circuit, trace_paths
 from digitalfly.neural.model import NAMES as ENGINEERED_UNITS, RateCircuit
 from digitalfly.data.builds import BuildManager, BuildRequest, catalog, catalog_ready
-from digitalfly.data import experiments, jobs as background, presets, reports
+from digitalfly.data import experiments, jobs as background, partsets, presets, reports
+from digitalfly import parts as brain_parts
 from digitalfly import scorecard as scorecards
 from digitalfly import explore
 from digitalfly import nwb as nwb_export, provenance
@@ -38,7 +39,11 @@ BODY_LIMITS = {"/api/connectivity/import": 2_000_000, "/api/explore/neuroglancer
                "/api/batch/start": CONFIG_SIZE_LIMIT, "/api/configs": CONFIG_SIZE_LIMIT,
                # Experiments name up to 64 cell types of up to 120 characters each; a scan up to 2,000.
                "/api/experiments/open-loop": 65536, "/api/experiments/nulls": 65536,
-               "/api/experiments/open-loop-scan": 400_000}
+               "/api/experiments/open-loop-scan": 400_000,
+               # A named set holds up to 500 parts of up to 120 characters each.
+               "/api/sets": 65536}
+# The same limit for every address under these (a set's id follows /api/sets/).
+BODY_PREFIX_LIMITS = {"/api/sets/": 65536}
 
 
 @lru_cache(maxsize=8)
@@ -113,7 +118,8 @@ def create_app(config: RunConfig | None = None, render: bool = True):
                 length = int(request.headers.get("content-length", "0") or 0)
             except ValueError:
                 return JSONResponse({"detail": "Invalid content length."}, status_code=400)
-            limit = BODY_LIMITS.get(request.url.path, 16384)
+            path = request.url.path
+            limit = BODY_LIMITS.get(path) or next((v for k, v in BODY_PREFIX_LIMITS.items() if path.startswith(k)), 16384)
             if length > limit or len(await request.body()) > limit:
                 return JSONResponse({"detail": "Command body is too large."}, status_code=413)
         # Request bodies are validated on this event loop without reading circuit files (models.reads_files_later).
@@ -313,6 +319,90 @@ def create_app(config: RunConfig | None = None, render: bool = True):
             raise HTTPException(404, f"There is no circuit named {circuit}.") from exc
         except (OSError, ValueError) as exc:
             raise HTTPException(422, f"The {circuit} circuit cannot be read: {exc}") from exc
+
+    # The Parts page (digitalfly/parts.py): a brain by its parts, aggregated here so no large graph reaches the browser.
+    CircuitQuery = Query(..., pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$")
+    PartQuery = Query(..., min_length=1, max_length=120)
+
+    def parts_call(function, circuit: str, **arguments):
+        try:
+            return function(circuit, **arguments)
+        except FileNotFoundError as exc:
+            raise HTTPException(404, f"There is no circuit named {circuit}.") from exc
+        except brain_parts.PartsRefused as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except (OSError, ValueError) as exc:
+            raise HTTPException(422, f"The {circuit} circuit cannot be read: {exc}") from exc
+
+    @app.get("/api/parts", responses={200: {"model": brain_parts.PartsBrain}})
+    def parts_brain(circuit: str = CircuitQuery):
+        """A brain by its parts: what it is, where its wiring and signs come from, and its super classes (or groups)
+        with their cell types, neurons on each side and the amount in and out."""
+        return parts_call(brain_parts.brain, circuit)
+
+    @app.get("/api/parts/types", responses={200: {"model": brain_parts.PartTypePage}})
+    def parts_types(circuit: str = CircuitQuery, super_class: str | None = Query(None, max_length=200),
+                    q: str = Query("", max_length=200), order: Literal["amount", "name"] = "amount",
+                    offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=brain_parts.PAGE_LIMIT)):
+        """A page of cell types (or regions), of one super class or of all, strongest first or by name."""
+        return parts_call(brain_parts.types, circuit, super_class=super_class, query=q, order=order, offset=offset,
+                          limit=limit)
+
+    @app.get("/api/parts/type", responses={200: {"model": brain_parts.PartDetail}})
+    def parts_type(circuit: str = CircuitQuery, cell_type: str = PartQuery,
+                   limit: int = Query(8, ge=1, le=brain_parts.PARTNERS_LIMIT)):
+        """One part close up: its neurons by side, transmitters and sign, and its strongest inputs and outputs."""
+        return parts_call(brain_parts.part, circuit, cell_type=cell_type, limit=limit)
+
+    @app.get("/api/parts/members", responses={200: {"model": brain_parts.MemberPage}})
+    def parts_members(circuit: str = CircuitQuery, cell_type: str = PartQuery,
+                      side: Literal["both", "left", "right"] = "both",
+                      offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=brain_parts.PAGE_LIMIT)):
+        """The neurons (or nodes) of one part, page by page, strongest first."""
+        return parts_call(brain_parts.members, circuit, cell_type=cell_type, side=side, offset=offset, limit=limit)
+
+    @app.get("/api/parts/matrix", responses={200: {"model": brain_parts.PartsMatrix}})
+    def parts_matrix(circuit: str = CircuitQuery, level: Literal["super_class", "cell_type"] = "super_class",
+                     rows: list[str] | None = Query(None, max_length=brain_parts.GROUPS_LIMIT + 1),
+                     columns: list[str] | None = Query(None, max_length=brain_parts.GROUPS_LIMIT + 1),
+                     limit: int = Query(brain_parts.MATRIX_DEFAULT, ge=2, le=brain_parts.MATRIX_LIMIT),
+                     focus: str | None = Query(None, min_length=1, max_length=120)):
+        """Who connects to whom between parts: super classes, or the cell types of the row groups onto those of the
+        column groups, split by sign, the strongest `limit` rows and columns kept."""
+        return parts_call(brain_parts.matrix, circuit, level=level, rows=rows, columns=columns, limit=limit,
+                          focus=focus)
+
+    # Named sets of parts (digitalfly/data/partsets.py), saved in configs/local/part-sets.json.
+    def sets_call(function, *arguments):
+        try:
+            return function(*arguments)
+        except KeyError as exc:
+            raise HTTPException(404, "There is no saved set with that id.") from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except partsets.SetsConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except partsets.SetsRefused as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except partsets.SetsStorageError as exc:
+            raise HTTPException(503, str(exc)) from exc
+
+    @app.get("/api/sets", responses={200: {"model": partsets.PartSetList}})
+    def sets_list(circuit: str | None = Query(None, pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$")):
+        """Saved sets, of one circuit or all, each with the parts its circuit no longer has."""
+        return {"sets": sets_call(partsets.list_sets, circuit), "writable": partsets.writable()}
+
+    @app.post("/api/sets", status_code=201, responses={201: {"model": partsets.PartSet}})
+    def sets_create(body: partsets.PartSetRequest):
+        return sets_call(partsets.create, body)
+
+    @app.put("/api/sets/{set_id}", responses={200: {"model": partsets.PartSet}})
+    def sets_change(set_id: str, body: partsets.PartSetChange):
+        return sets_call(partsets.change, set_id, body)
+
+    @app.delete("/api/sets/{set_id}")
+    def sets_delete(set_id: str):
+        return sets_call(partsets.delete, set_id)
 
     @app.get("/api/connectome/recipes", responses={200: {"model": reports.RecipeList}})
     def connectome_recipes():
