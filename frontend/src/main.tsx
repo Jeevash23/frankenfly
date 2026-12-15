@@ -9,7 +9,7 @@ import {ErrorBoundary} from './shell/ErrorBoundary';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <ErrorBoundary name="DigitalFly">
+    <ErrorBoundary name="Connectarium">
       <App />
     </ErrorBoundary>
   </React.StrictMode>,

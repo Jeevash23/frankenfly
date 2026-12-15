@@ -160,7 +160,7 @@ export function QuitDialog({
       {error && (
         <div className="alert error-alert" role="alert">
           <span>
-            <strong>DigitalFly is still running.</strong> {error}
+            <strong>Connectarium is still running.</strong> {error}
           </span>
         </div>
       )}

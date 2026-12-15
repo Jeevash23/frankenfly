@@ -336,7 +336,7 @@ export function ExplorePanel({
       const data = await getJson('/api/explore/neuroglancer', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({graph: form.graph, title: `DigitalFly · ${label}`, ...body}),
+        body: JSON.stringify({graph: form.graph, title: `Connectarium · ${label}`, ...body}),
       });
       setLink({url: data.url, neurons: data.neurons, truncated: data.truncated, label});
       window.open(data.url, '_blank', 'noopener,noreferrer');

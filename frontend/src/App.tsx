@@ -173,7 +173,7 @@ export default function App() {
   // A new page starts at the top, has its own title, and closes the drawer.
   const first = useRef(true);
   useEffect(() => {
-    document.title = `${info.title} · DigitalFly`;
+    document.title = `${info.title} · Connectarium`;
     if (first.current) {
       first.current = false;
       return;
@@ -385,7 +385,7 @@ export default function App() {
       !disabled && {
         id: 'action:quit',
         kind: 'action',
-        label: 'Quit DigitalFly',
+        label: 'Quit Connectarium',
         hint: 'Stops the local server',
         keywords: 'exit shutdown close',
         run: openQuit,
