@@ -1,6 +1,6 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/banner-dark.jpg">
-  <img src=".github/banner-light.jpg" alt="The banner, a painted meadow under the name DigitalFly" width="100%">
+  <img src=".github/banner-light.jpg" alt="Connectarium, a local workbench for brain models built from measured wiring" width="100%">
 </picture>
 
 <h1 align="center">Connectarium</h1>
