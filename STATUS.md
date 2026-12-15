@@ -27,7 +27,12 @@ DigitalFly is a local research workspace for embodied sensorimotor experiments. 
   - `scripts/import_connectome.py` imports any neuron and edge table from a recipe, with every check counted in the circuit's provenance.
   - The *Drosophila* larva of Winding et al. 2023 (2,956 neurons, 110,677 connections, CC BY 4.0) is the first recipe. Its data has no transmitters or signs, so running it needs the explicit assumption that every synapse excites.
   - Open-loop experiments (`open-loop`, `open-loop-scan`) drive and manipulate cell types and measure others with no body. Circuits without a body are refused, by name, wherever a turn or the fly body is needed.
-  - Checked with the non-physics backend suite, the frontend unit tests and typecheck. On the larva, silencing the Kenyon cells removes 77% of mushroom-body output activity under olfactory drive. That restates the wiring through an all-excitatory model and is not a finding about the larva ([what the runs mean](docs/CONNECTOMES.md#what-these-results-can-and-cannot-mean)).
+  - Checked on the reference laptop with the whole backend suite, FlyGym physics included (560 passed, 8 skipped), the frontend unit tests (120), the typecheck and the 16 browser tests, and by an independent review whose ten findings were fixed, each with a test. On the larva, silencing the Kenyon cells removes 77% of mushroom-body output activity under olfactory drive. That restates the wiring through an all-excitatory model and is not a finding about the larva ([what the runs mean](docs/CONNECTOMES.md#what-these-results-can-and-cannot-mean)).
+- **After v0.7, does the wiring matter** ([shuffled-wiring comparisons](docs/NULLS.md)):
+  - `scripts/toolkit.py nulls` scores a circuit against rewired versions of itself from sixteen seeded null families. Every draw comes with a report that checks what its family claims to keep and gives how far each neuron's input and output synapses moved.
+  - Scores run with fixed parameters or with each draw's global gain re-tuned to the measured operating point (engineered). The wiring effect and the weight-placement effect are reported apart.
+  - Draws are labelled circuit files that every analysis can load. Circuits without a body are scored with a function built on the open-loop experiment. A circuit's own self-connections stay in place.
+  - Draws of the committed circuits are identical for one and two workers and for both modes of a comparison.
 - CI on every pull request: backend tests on Python 3.12–3.14, FlyGym physics tests under Xvfb, frontend checks on Node 22 and 24, browser end-to-end tests, a generated-type check and dependency audits; a Docker build and smoke test; a weekly download-link check.
 
 ## Validation summary

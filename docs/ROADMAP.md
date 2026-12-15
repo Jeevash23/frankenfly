@@ -84,9 +84,16 @@ The hub now reaches past the adult fly. Circuit format 3 and the generic importe
 - Weights other than synapse counts (region-level connectomes), which need their own dynamics.
 - A body for another animal, which is a project of its own.
 
+Two things sit next to this work.
+
+- **Shuffled-wiring comparisons** ([NULLS.md](NULLS.md)) ask whether a result depends on the wiring, for any circuit. Next for them is re-tuning by more than one global gain, since the verdict can depend on it (Liu 2026).
+- **Interpretability on circuits** (silencing, patching, path cuts and attribution checked against exact interventions) is a separate package, connpatch, which reads circuit files and adds a toolkit command through the plugin API. It is not released yet.
+
+For scoring against real animals, the plan is to read existing sets such as fly-real-conditions (Ryan 2026, Zenodo 10.5281/zenodo.24410244, CC BY 4.0) through the scorecard, not to grow a private format.
+
 ## Steps only the owner can take
 
 - **GitHub account review.** The account has been hidden from logged-out visitors since about 22 Oct 2026 (support ticket #4890042), and GitHub Actions hasn't run since 13 Oct: the v0.6 pull request (#5) merged without CI. Until that clears, run `scripts/check.sh` locally before merging.
 - **neuPrint sign-in** for a token (track F).
 - **Approval of downloads over 300 MB** (CUDA PyTorch for D, full connectome tables).
-- **Decisions:** whether DigitalFly stays fly-only or grows beyond the fly, and when to submit the software paper.
+- **Decisions:** when to submit the software paper. Growing beyond the adult fly was decided in December 2026 (see above).
