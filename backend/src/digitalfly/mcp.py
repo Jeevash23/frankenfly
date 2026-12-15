@@ -1,8 +1,11 @@
-"""An MCP server for DigitalFly: agents such as Claude Code drive a running app through its local API.
+"""An MCP server for Connectarium: agents such as Claude Code drive a running app through its local API.
 
     ./scripts/setup.sh --with mcp                        # the official MCP Python SDK, from a hashed lock
     ./scripts/start.sh                                   # the app, at http://127.0.0.1:8000
-    claude mcp add digitalfly -- /path/to/frankenfly/backend/.venv/bin/python /path/to/frankenfly/scripts/mcp.py
+    claude mcp add connectarium -- /path/to/frankenfly/backend/.venv/bin/python /path/to/frankenfly/scripts/mcp.py
+
+A registration made earlier under the name digitalfly keeps working. The server still calls itself digitalfly
+(SERVER_NAME), so clients and scripts that know it by that name are unaffected.
 
 Every tool goes through `digitalfly.client.Client`, so an agent can do nothing the browser could not: the app's own
 validation, origin checks and refusals apply. The server speaks MCP over stdio and holds no state of its own beyond an
@@ -40,7 +43,7 @@ AUDIT_DIR = ROOT / "audit"
 AUDIT_FILE = "mcp.jsonl"
 TOOLKIT = ROOT / "scripts/toolkit.py"
 DOWNLOADS = ROOT / "runs/downloads"
-SERVER_NAME = "digitalfly"
+SERVER_NAME = "digitalfly"  # kept from before the rename, so existing registrations and scripts keep working
 MAX_ARGUMENT_BYTES = 65536
 MAX_OUTPUT_CHARS = 20000
 # Toolkit commands an agent may run (plugin commands, "plugin:name", are allowed too). The server chooses where they
@@ -65,9 +68,16 @@ RUN_MARGIN_S = .3  # run_for pauses this much simulated time before its end and 
 SUMMARY_KEYS = ("run_id", "status", "t", "key", "path", "bytes", "job", "id", "batch_id", "total", "returncode", "url",
                 "error")
 
-INSTRUCTIONS = """DigitalFly is a local closed-loop simulation of an embodied fruit fly: a FlyGym body (or a fast toy \
-body) driven by an engineered six-unit brain or a FlyWire v783 connectome circuit. These tools drive the user's \
-running app. There is one live experiment, shared with the browser: commands change what the user sees.
+INSTRUCTIONS = """Connectarium is a local hub for brain models built from measured wiring in several animals: the \
+adult fruit fly, the fruit-fly larva, the worm C. elegans and a region-level human cortex. The adult fly is one of \
+them and the only one with a body. As DigitalFly it walks in closed loop on a FlyGym body (or a fast toy body), \
+driven by an engineered six-unit brain or a FlyWire v783 connectome circuit. These tools drive the user's running \
+app. There is one live experiment, shared with the browser: commands change what the user sees.
+
+Brains without a body (list_circuits, list_recipes, import_recipe for a committed recipe such as the larva) run in \
+open-loop experiments and shuffled-wiring comparisons through run_toolkit (open-loop, open-loop-scan, nulls). \
+preview_edit and save_edit make an edited brain, a what-if that is never measured wiring. start_fit and save_fit \
+fit a brain's free settings, which are fitted and never measured.
 
 Start with `status`. A typical run: reset_run (with discard_current=true only if the user agreed to drop the current \
 recording), set_stimulus / set_interventions, run_for a few simulated seconds, then export_run to save it; saved runs \
@@ -91,7 +101,7 @@ class ToolFailure(RuntimeError):
 
 class AuditLog:
     """Append-only JSONL: a "call" line before each tool runs and a "result" line after. Lines are only ever added
-    (the file is opened with O_APPEND, mode 0600); nothing in DigitalFly rewrites or trims it."""
+    (the file is opened with O_APPEND, mode 0600); nothing in Connectarium rewrites or trims it."""
 
     def __init__(self, path: Path | None = None):
         self.path = Path(path) if path else AUDIT_DIR / AUDIT_FILE
@@ -230,9 +240,9 @@ class Toolbox:
 
     def explain(self, exc: Exception) -> str:
         if isinstance(exc, ClientError):
-            return f"DigitalFly refused the request: {exc}"
+            return f"Connectarium refused the request: {exc}"
         if isinstance(exc, urllib.error.URLError) or isinstance(exc, ConnectionError):
-            return (f"DigitalFly is not reachable at {self.client.url} ({getattr(exc, 'reason', exc)}). Ask the user to "
+            return (f"Connectarium is not reachable at {self.client.url} ({getattr(exc, 'reason', exc)}). Ask the user to "
                     "start it with ./scripts/start.sh, or pass --url to the MCP server.")
         if isinstance(exc, (ToolFailure, ValueError, TimeoutError)):
             return str(exc)
@@ -435,7 +445,7 @@ class Toolbox:
 
     @tool("Installed plugins", read_only=True)
     def list_plugins(self) -> dict:
-        """Installed DigitalFly plugins (digitalfly.plugins entry points), their status and their sensors, stimulus
+        """Installed Connectarium plugins (digitalfly.plugins entry points), their status and their sensors, stimulus
         programs, scorecard tests, metrics and toolkit commands."""
         return self.client.plugins()
 
@@ -859,9 +869,11 @@ def build_server(toolbox: Toolbox):
                          "python -m pip install --require-hashes -r backend/requirements-mcp.lock).") from exc
     import anyio.to_thread
 
-    server = MCPServer(SERVER_NAME, title="DigitalFly", version=APPLICATION_VERSION, instructions=INSTRUCTIONS,
-                       description="Drive a local DigitalFly embodied-fly simulation: runs, interventions, comparisons, "
-                                   "the scorecard, the connectivity explorer and saved runs with provenance.")
+    server = MCPServer(SERVER_NAME, title="Connectarium", version=APPLICATION_VERSION, instructions=INSTRUCTIONS,
+                       description="Drive a local Connectarium hub of brain models from measured wiring (fly, larva, "
+                                   "worm, human cortex) and DigitalFly, its embodied fly: runs, interventions, "
+                                   "comparisons, the scorecard, open-loop experiments, shuffled wiring, edits, fits, "
+                                   "the connectivity explorer and saved runs with provenance.")
     for spec in toolbox.specs():
         def make(spec=spec):
             @functools.wraps(spec.function)
@@ -879,7 +891,7 @@ def build_server(toolbox: Toolbox):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="DigitalFly's MCP server (stdio): agents drive the running app.")
+    parser = argparse.ArgumentParser(description="Connectarium's MCP server (stdio): agents drive the running app.")
     parser.add_argument("--url", default=os.environ.get("DIGITALFLY_URL", DEFAULT_URL),
                         help=f"The app's address (default {DEFAULT_URL}, or DIGITALFLY_URL)")
     parser.add_argument("--audit-log", default=os.environ.get("DIGITALFLY_MCP_AUDIT"),
@@ -896,7 +908,7 @@ def main(argv=None):
     server = build_server(toolbox)
     toolbox.audit.write({"event": "start", "url": args.url, "version": APPLICATION_VERSION, "pid": os.getpid(),
                          "tools": [s.name for s in toolbox.specs()]})
-    print(f"DigitalFly MCP server for {args.url}; audit log {toolbox.audit.path}", file=sys.stderr, flush=True)
+    print(f"Connectarium MCP server for {args.url}; audit log {toolbox.audit.path}", file=sys.stderr, flush=True)
     server.run("stdio")
 
 
