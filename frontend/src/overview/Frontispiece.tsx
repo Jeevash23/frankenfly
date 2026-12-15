@@ -6,79 +6,11 @@ import meadowDay from '../art/paint-meadow.webp';
 import meadowNight from '../art/night-meadow.webp';
 import flyDay from '../art/fly-gouache.webp';
 import flyNight from '../art/fly-gouache-night.webp';
-import flyInkDay from '../art/fly-ink-day.webp';
-import flyInkNight from '../art/fly-ink-night.webp';
-import larvaInkDay from '../art/larva-ink-day.webp';
-import larvaInkNight from '../art/larva-ink-night.webp';
+import type {Job} from '../types';
+import {PlateFigure} from './PlateFigure';
+import {Poke} from './Poke';
+import {plates, platesHeading, type CircuitEntry, type Plate, type RecipeEntry} from './plates';
 import './frontispiece.css';
-
-type CircuitEntry = {
-  name: string;
-  neurons?: number | null;
-  connections?: number | null;
-  cell_types?: number | null;
-  license?: string | null;
-  species?: string | null;
-  body?: string | null;
-  error?: string;
-};
-
-export type Plate = {
-  key: 'fly' | 'larva';
-  numeral: string;
-  species: string;
-  name: string;
-  present: boolean;
-  circuits: number;
-  neurons: number;
-  connections: number;
-  cellTypes: number;
-  note: string;
-  source: string;
-};
-
-const LARVA = 'larva-winding2023';
-
-// The animals whose wiring is on this computer, from the circuit list: the adult fly's FlyWire
-// circuits together (its numbers are those of the largest one), and the larva when it is imported.
-export function plates(circuits: CircuitEntry[]): Plate[] {
-  const usable = circuits.filter((c) => !c.error && c.neurons);
-  const fly = usable.filter((c) => !c.species);
-  const largest = fly.reduce<CircuitEntry | null>(
-    (best, c) => (!best || (c.neurons ?? 0) > (best.neurons ?? 0) ? c : best),
-    null,
-  );
-  const larva =
-    usable.find((c) => c.name === LARVA) ?? usable.find((c) => /larva/i.test(c.species ?? ''));
-  return [
-    {
-      key: 'fly',
-      numeral: 'I',
-      species: 'Drosophila melanogaster, adult female',
-      name: 'The adult fly',
-      present: fly.length > 0,
-      circuits: fly.length,
-      neurons: largest?.neurons ?? 0,
-      connections: largest?.connections ?? 0,
-      cellTypes: largest?.cell_types ?? 0,
-      note: 'It has a body. It walks, turns and sees in the Workbench.',
-      source: 'FlyWire FAFB v783 · CC BY-NC 4.0',
-    },
-    {
-      key: 'larva',
-      numeral: 'II',
-      species: 'Drosophila melanogaster, first-instar larva',
-      name: 'The larva',
-      present: Boolean(larva),
-      circuits: larva ? 1 : 0,
-      neurons: larva?.neurons ?? 0,
-      connections: larva?.connections ?? 0,
-      cellTypes: larva?.cell_types ?? 0,
-      note: 'No body yet. It runs in open-loop experiments and the explorer. Its wiring carries no signs, so every synapse is assumed to excite.',
-      source: 'Winding et al. 2023 · CC BY 4.0',
-    },
-  ];
-}
 
 const reducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -140,21 +72,17 @@ function useSeen<T extends Element>(): [React.RefObject<T | null>, boolean] {
 
 function PlateCard({plate}: {plate: Plate}) {
   const [ref, seen] = useSeen<HTMLElement>();
-  const ink = plate.key === 'fly' ? [flyInkDay, flyInkNight] : [larvaInkDay, larvaInkNight];
   return (
     <article
       ref={ref}
       className={`plate${seen ? ' seen' : ''}${plate.present ? '' : ' absent'}`}
       aria-labelledby={`plate-${plate.key}`}
     >
-      <div className="plate-figure" aria-hidden>
-        <img className="art-day" src={ink[0]} alt="" width={1024} height={1024} loading="lazy" />
-        <img className="art-night" src={ink[1]} alt="" width={1024} height={1024} loading="lazy" />
-      </div>
+      <PlateFigure animal={plate.key} latin={plate.latin} />
       <div className="plate-text">
         <p className="plate-label">
-          Plate {plate.numeral} · <i>{plate.species.split(',')[0]}</i>,
-          {plate.species.split(',').slice(1).join(',')}
+          Plate {plate.numeral} · <i>{plate.latin}</i>
+          {plate.detail ? `, ${plate.detail}` : ''}
         </p>
         <h3 id={`plate-${plate.key}`}>{plate.name}</h3>
         {plate.present ? (
@@ -180,8 +108,9 @@ function PlateCard({plate}: {plate: Plate}) {
           </dl>
         ) : (
           <p className="plate-missing">
-            Not on this computer yet. Import it with
-            <code>scripts/import_connectome.py build {LARVA} --fetch</code>
+            Not on this computer yet.{' '}
+            <a href={routeHash('animals')}>Import it from Other animals</a>, or run
+            <code>scripts/import_connectome.py build {plate.recipe ?? plate.key} --fetch</code>
           </p>
         )}
         <p className="plate-note">{plate.note}</p>
@@ -191,12 +120,18 @@ function PlateCard({plate}: {plate: Plate}) {
         </p>
         {plate.present && (
           <p className="plate-links">
-            {plate.key === 'fly' && (
+            {plate.body ? (
               <a href={routeHash('workbench')}>
                 Open the Workbench <ArrowRight size={13} aria-hidden />
               </a>
+            ) : (
+              <a href={routeHash('openloop', {circuit: plate.circuit ?? ''})}>
+                Run an experiment <ArrowRight size={13} aria-hidden />
+              </a>
             )}
-            <a href={routeHash('explorer')}>
+            <a
+              href={routeHash('explorer', plate.key === 'fly' ? {} : {graph: plate.circuit ?? ''})}
+            >
               Explore its wiring <ArrowRight size={13} aria-hidden />
             </a>
           </p>
@@ -205,24 +140,6 @@ function PlateCard({plate}: {plate: Plate}) {
     </article>
   );
 }
-
-const WORDS = [
-  'no',
-  'one',
-  'two',
-  'three',
-  'four',
-  'five',
-  'six',
-  'seven',
-  'eight',
-  'nine',
-  'ten',
-  'eleven',
-  'twelve',
-];
-// Small counts are written out, as in a book.
-export const inWords = (n: number) => WORDS[n] ?? n.toLocaleString('en-US');
 
 // Where each mote lives in the meadow (percent across, pixels up from the bottom), how far it
 // wanders each way, and how long each sweep takes. The two sweeps have different lengths, so a
@@ -239,14 +156,23 @@ const LIFE = [
 
 const POKES = [
   'Poked. It noticed.',
-  'Poked again. To poke its brain, open the Workbench.',
+  'Poked again. Its brain can be poked below.',
   'It is a patient fly.',
 ];
 
 // The front of the app: the meadow with the title in its sky, the fly, and the animals whose
 // wiring is on this computer as plates. It only reads the circuit list.
-export function Frontispiece() {
+export function Frontispiece({
+  jobs,
+  jobsLoaded,
+  refreshJobs,
+}: {
+  jobs: Job[];
+  jobsLoaded: boolean;
+  refreshJobs: () => void;
+}) {
   const [circuits, setCircuits] = useState<CircuitEntry[] | null>(null);
+  const [recipes, setRecipes] = useState<RecipeEntry[]>([]);
   const [pokes, setPokes] = useState(0);
   const hero = useRef<HTMLElement | null>(null);
   // The scene answers the pointer: the painting drifts a little against it, and the fly turns
@@ -292,13 +218,14 @@ export function Frontispiece() {
     void request<{circuits: CircuitEntry[]}>('GET', '/api/connectome/circuits').then((r) => {
       if (!cancelled) setCircuits(r.ok ? r.data.circuits : []);
     });
+    void request<{recipes: RecipeEntry[]}>('GET', '/api/connectome/recipes').then((r) => {
+      if (!cancelled && r.ok) setRecipes(r.data.recipes);
+    });
     return () => {
       cancelled = true;
     };
   }, []);
-  const shown = circuits ? plates(circuits) : [];
-  const animals = shown.filter((p) => p.present).length;
-  const diagrams = shown.reduce((sum, p) => sum + p.circuits, 0);
+  const shown = circuits ? plates(circuits, recipes) : [];
   return (
     <div className="front">
       <section className="front-hero" aria-labelledby="front-title" ref={hero}>
@@ -367,9 +294,7 @@ export function Frontispiece() {
       <section className="front-plates" id="front-plates" aria-labelledby="front-plates-title">
         <p className="front-label">The brains on this computer</p>
         <h2 id="front-plates-title" className="front-heading">
-          {circuits === null
-            ? 'Reading the wiring diagrams'
-            : `${animals === 2 ? 'Two animals' : animals === 1 ? 'One animal' : 'No animals yet'}, ${inWords(diagrams)} wiring ${diagrams === 1 ? 'diagram' : 'diagrams'}.`}
+          {circuits === null ? 'Reading the wiring diagrams' : platesHeading(shown)}
         </h2>
         <div className="plates">
           {shown.map((plate) => (
@@ -377,6 +302,12 @@ export function Frontispiece() {
           ))}
         </div>
       </section>
+      <Poke
+        circuits={circuits ? circuits.filter((c) => !c.error).map((c) => c.name) : null}
+        jobs={jobs}
+        jobsLoaded={jobsLoaded}
+        refreshJobs={refreshJobs}
+      />
     </div>
   );
 }

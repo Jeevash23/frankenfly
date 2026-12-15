@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {Check, Copy, ShieldCheck} from 'lucide-react';
+import {routeHash} from '../route';
 
 // A short how-to for the MCP server, from docs/USAGE.md ("Agents and the MCP server").
 
@@ -64,7 +65,9 @@ export function AgentsPage() {
           <li>read saved runs with their provenance manifest and methods draft, and export NWB.</li>
         </ul>
         <p className="microcopy">
-          The app runs one experiment for every client, so this page shows what the agent does.
+          The app runs one experiment for every client, so the Workbench shows what the agent does.
+          Every report an agent saves is listed in{' '}
+          <a href={routeHash('reports', {source: 'agent'})}>Reports</a>, marked as made by an agent.
         </p>
       </section>
       <section className="panel doc-section">

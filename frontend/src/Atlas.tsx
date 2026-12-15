@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import type {Command, State} from './types';
 import {fmt} from './format';
-import {glowColor} from './connectome/layout';
+import {rateColor, useThemeColors, withAlpha, type ThemeColors} from './useThemeColors';
 import {useCircuit} from './connectome/useCircuit';
 import {clearDraft, DRAFT_KEYS, loadDraft, readConnectivityDraft} from './localDrafts';
 import {useLocalDraft} from './useLocalDraft';
@@ -42,7 +42,9 @@ type Anatomy = {
   neurons: Neuron[];
   surfaces: {name: string; points: number[][]; faces: number[][]}[];
 };
-const colors: Record<string, string> = {DNa02: '#a9c789', DNp01: '#e3b56d', DNp09: '#aaabde'};
+// DNa02, the steering neuron the app studies, is the one red thing; the others are cobalt and ink.
+const typeColor = (type: string, c: ThemeColors) =>
+  type === 'DNa02' ? c.signal : type === 'DNp01' ? c.cobalt : type === 'DNp09' ? c.muted : c.faint;
 
 function BrainCanvas({
   data,
@@ -61,6 +63,7 @@ function BrainCanvas({
   tint: Record<string, number> | null;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const theme = useThemeColors();
   const drag = useRef<{x: number; y: number} | null>(null);
   const [angle, setAngle] = useState({yaw: -0.12, pitch: 0.13, zoom: 1});
   const [width, setWidth] = useState(700);
@@ -124,7 +127,7 @@ function BrainCanvas({
         y * Math.sin(angle.pitch) + b * Math.cos(angle.pitch),
       ];
     };
-    ctx.strokeStyle = '#a6c9b310';
+    ctx.strokeStyle = withAlpha(theme.line, 0.7);
     ctx.lineWidth = 0.5;
     for (let x = 30; x < width; x += 40) {
       ctx.beginPath();
@@ -141,7 +144,7 @@ function BrainCanvas({
     if (surface) {
       visibleSurfaces.forEach((s) => {
         const stride = Math.max(1, Math.ceil(s.points.length / 7500));
-        ctx.fillStyle = '#c0d4b9';
+        ctx.fillStyle = theme.muted;
         for (let i = 0; i < s.points.length; i += stride) {
           const p = project(s.points[i]);
           ctx.globalAlpha = 0.1 + Math.max(0, Math.min(0.3, (p[2] / bounds.span + 0.5) * 0.3));
@@ -154,7 +157,8 @@ function BrainCanvas({
       .forEach((n) => {
         const live = tint?.[n.id];
         ctx.globalAlpha = selected && selected !== n.id ? 0.16 : 0.92;
-        ctx.strokeStyle = live !== undefined ? glowColor(live) : (colors[n.cell_type] ?? '#cadabe');
+        ctx.strokeStyle =
+          live !== undefined ? rateColor(live, theme) : typeColor(n.cell_type, theme);
         ctx.lineWidth = selected === n.id ? 1.2 : live !== undefined ? 1.3 : 0.75;
         ctx.beginPath();
         n.edges.forEach(([a, b]) => {
@@ -172,19 +176,32 @@ function BrainCanvas({
         ctx.stroke();
       });
     ctx.globalAlpha = 1;
-    ctx.strokeStyle = '#c5d6bf';
-    ctx.fillStyle = '#9bae9f';
+    ctx.strokeStyle = theme.ink;
+    ctx.fillStyle = theme.label;
     ctx.lineWidth = 1;
     const bar = 100 * scale;
     ctx.beginPath();
     ctx.moveTo(26, 464);
     ctx.lineTo(26 + bar, 464);
     ctx.stroke();
-    ctx.font = '10px "Instrument Sans",sans-serif';
+    ctx.font = '12px "IBM Plex Mono",monospace';
     ctx.fillText('100 µm', 26, 483);
-    ctx.fillStyle = '#7e9588';
-    ctx.fillText('Native coordinates · anatomical reconstruction', width - 270, 483);
-  }, [data, selected, type, surface, angle, width, bounds, includeCord, visibleSurfaces, tint]);
+    ctx.textAlign = 'right';
+    ctx.fillText('Native coordinates · anatomical reconstruction', width - 20, 483);
+    ctx.textAlign = 'left';
+  }, [
+    data,
+    selected,
+    type,
+    surface,
+    angle,
+    width,
+    bounds,
+    includeCord,
+    visibleSurfaces,
+    tint,
+    theme,
+  ]);
   return (
     <div className="brain-view">
       <div className="brain-view-label">
@@ -253,6 +270,7 @@ function BrainCanvas({
 }
 
 export function AnatomyPanel({state}: {state: State | null}) {
+  const theme = useThemeColors();
   const [sex, setSex] = useState<'female' | 'male'>('female');
   const [cache, setCache] = useState<Partial<Record<'female' | 'male', Anatomy>>>({});
   const [error, setError] = useState('');
@@ -383,7 +401,7 @@ export function AnatomyPanel({state}: {state: State | null}) {
                 }}
               >
                 <option value="all">All three cell types</option>
-                {Object.keys(colors).map((t) => (
+                {['DNa02', 'DNp01', 'DNp09'].map((t) => (
                   <option key={t}>{t}</option>
                 ))}
               </select>
@@ -424,8 +442,11 @@ export function AnatomyPanel({state}: {state: State | null}) {
                   <i
                     style={
                       tint?.[neuron.id] !== undefined
-                        ? {background: glowColor(tint[neuron.id]), boxShadow: '0 0 0 1px #2b4939'}
-                        : {background: colors[neuron.cell_type]}
+                        ? {
+                            background: rateColor(tint[neuron.id], theme),
+                            boxShadow: '0 0 0 1px var(--line-strong)',
+                          }
+                        : {background: typeColor(neuron.cell_type, theme)}
                     }
                   />
                   <span>
@@ -738,7 +759,7 @@ export function ConnectivityPanel({command, disabled}: {command: Command; disabl
                     refY="3"
                     orient="auto"
                   >
-                    <path d="M0 0L6 3L0 6Z" fill="#748c68" />
+                    <path d="M0 0L6 3L0 6Z" style={{fill: 'var(--ink-muted)'}} />
                   </marker>
                 </defs>
                 {edges.map((e) => {
@@ -752,7 +773,7 @@ export function ConnectivityPanel({command, disabled}: {command: Command; disabl
                         cy={a[1] - 8}
                         r="12"
                         fill="none"
-                        stroke="#9ba88c"
+                        style={{stroke: 'var(--ink-faint)'}}
                       />
                     );
                   return (
@@ -762,7 +783,7 @@ export function ConnectivityPanel({command, disabled}: {command: Command; disabl
                       y1={a[1]}
                       x2={b[0] + (a[0] - b[0]) * 0.035}
                       y2={b[1] + (a[1] - b[1]) * 0.035}
-                      stroke="#718d69"
+                      style={{stroke: 'var(--ink-muted)'}}
                       opacity={selected ? 0.7 : 0.18}
                       strokeWidth={Math.min(3, 1 + Math.log10(e.synapse_count))}
                       markerEnd="url(#graph-arrow)"
@@ -788,7 +809,7 @@ export function ConnectivityPanel({command, disabled}: {command: Command; disabl
                       cx={positions[n.id][0]}
                       cy={positions[n.id][1]}
                       r={selected === n.id ? 8 : 4}
-                      fill={selected === n.id ? '#b58c4e' : '#53764e'}
+                      style={{fill: selected === n.id ? 'var(--signal)' : 'var(--ink-strong)'}}
                     />
                     {(nodes.length < 25 || selected === n.id) && (
                       <text x={positions[n.id][0]} y={positions[n.id][1] - 12} textAnchor="middle">

@@ -27,10 +27,16 @@ The brain layer opens to other animals ([docs/CONNECTOMES.md](docs/CONNECTOMES.m
 - **Reports in the app.** `GET /api/reports` lists the saved toolkit reports of the app, agents and the command line, newest first, reading only the start of each file. `GET /api/reports/{id}` gives a report's Markdown and a bounded summary (a nulls report without its per-draw rows), and `/files/{kind}` downloads its files. Ids cannot name anything outside `runs/toolkit/` or follow a link.
 - `GET /api/connectome/recipes` lists the committed recipes with whether their sources are downloaded and verified and whether their circuit is imported. `GET /api/connectome/cell-types` lists a circuit's cell types for pickers.
 - Format 3 entries of the circuit list also give `default_input`, `suggested_parameters` and `suggested_label`. Older entries are unchanged.
+- **The experiment pages.** The app has four new pages in its Painted Paper manner ([USAGE](docs/USAGE.md#experiments-in-the-app)). **Open loop** drives, changes and measures cell types in any brain, or scans every type, and draws what changed. **Shuffled wiring** scores a brain against its shuffles and draws where the measured wiring sits, keeping the wiring and weight-placement effects apart. **Other animals** lists the committed recipes with their licences, citations and files, and imports one with a button. **Reports** lists every saved toolkit report, including those agents made, and draws the ones whose kind it knows.
+- **A poke on the front page.** Under the plates, the reader silences one cell type of a short pathway in the fly or the larva and the open-loop model answers, with the change in red and what was assumed beside it.
+- The front page's plates follow the circuit list by species, so a new animal gets a plate by itself, with its art looked up by name or an empty specimen frame.
+- The explorer opens on another brain with `?graph=NAME`, and a brain that is not the fly's starts on its own cell types at 1 synapse.
 - The Python client has `open_loop`, `open_loop_scan`, `nulls`, `import_recipe`, `recipes`, `cell_types`, `reports`, `report`, `download_report` and `wait_for_job`. The MCP server has four more read-only tools, `list_reports`, `get_report`, `list_recipes` and `list_cell_types`.
 
 ### Changed
 
+- The older pages follow the Painted Paper style: ruled sections with serif headings instead of boxed cards, underlined tabs, mono labels, ruled number strips and action rows. The leftover greens of the earlier design are gone. The atlas canvas and the imported-connectivity graph draw in the theme's own colours and follow a theme change, with DNa02 in red.
+- **Jobs** names every kind of job and links a finished experiment to its report. The end-to-end tests take another port with `E2E_PORT`.
 - `/api/capabilities` lists the new job kinds (`open-loop`, `open-loop-scan`, `nulls`, `import`).
 - `nulls` worker processes load the circuit file the planner resolved instead of looking the name up again, so a comparison never scores two files of one name. The numbers are the same.
 - The toolkit writes each report's JSON and Markdown whole before it replaces a file. `open-loop` and `open-loop-scan` also save their Markdown, and `nulls` and `open-loop-scan` print progress lines with `--progress`. `scripts/import_connectome.py build --json` ends with a one-line summary.

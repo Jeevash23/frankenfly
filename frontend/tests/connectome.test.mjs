@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {
   activityColor,
   band,
-  glowColor,
   edgesToDraw,
   laterality,
   layoutTypes,
@@ -166,10 +165,14 @@ test('activity colours run from pale at rest to deep green and clamp', () => {
   assert.equal(activityColor(-1), activityColor(0));
 });
 
-test('the anatomy tint brightens with activity on the dark canvas', () => {
-  assert.equal(glowColor(0), 'rgb(70,92,76)');
-  assert.equal(glowColor(1), 'rgb(236,255,181)');
-  assert.equal(glowColor(2), glowColor(1));
+test('the anatomy tint runs from grey to the signal red, in the theme’s own colours', async () => {
+  const {rateColor, withAlpha} = await import('../src/useThemeColors.ts');
+  const theme = {faint: '#b9bac0', signal: '#e0321c'};
+  assert.equal(rateColor(0, theme), 'rgb(185,186,192)');
+  assert.equal(rateColor(1, theme), 'rgb(224,50,28)');
+  assert.equal(rateColor(2, theme), rateColor(1, theme));
+  assert.equal(withAlpha('#e6e6e1', 0.5), '#e6e6e180');
+  assert.equal(withAlpha('rgb(1,2,3)', 0.5), 'rgb(1,2,3)');
 });
 
 test('arrow keys move between diagram nodes by column and row', () => {

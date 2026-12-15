@@ -33,7 +33,7 @@ Everything runs on your own computer, in your browser.</p>
 - **Explore real anatomy.** Rotate male and female fly brains with twelve published neuron reconstructions, or import your own small wiring diagram to inspect.
 - **Find everything in one place.** An Overview of the live run, recent runs, the latest scorecards and background jobs; a sidebar that groups every page; a Ctrl+K command palette for pages, actions and cell types; light and dark themes ([navigation](docs/USAGE.md#pages-navigation-and-themes)).
 
-<img src="docs/images/workbench.jpg" alt="The workbench: a live MuJoCo render of the fly, stimulus controls, interventions and neural activity traces">
+<img src="docs/images/workbench.jpg" alt="The Workbench, with the arena and the fly's path to its target, the stimulus controls, interventions and activity traces">
 
 **The default brain:** six engineered units, live, with every weight visible and editable. The connectome brain has its own live view, by cell type, on the same **Connectome → Live circuit** page.
 
@@ -41,7 +41,7 @@ Everything runs on your own computer, in your browser.</p>
 
 **Real anatomy** from published connectomes. With the connectome brain running, the female DNa02 skeletons glow with its computed activity, labeled as model output.
 
-<img src="docs/images/atlas.jpg" alt="The neural atlas: a female fly brain surface with six descending neurons from FlyWire">
+<img src="docs/images/atlas.jpg" alt="The anatomy atlas, a female fly brain surface with six descending neurons from FlyWire, DNa02 in red">
 
 ## Quick start
 

@@ -184,11 +184,3 @@ export function neighbour(spots: Spot[], current: string, key: string): string |
     Math.abs(s.y - here.y) < Math.abs(best.y - here.y) ? s : best,
   ).key;
 }
-
-// For the dark anatomy canvas: dim green at rest, bright lime-white at full activity.
-export function glowColor(rate: number): string {
-  const t = Math.max(0, Math.min(1, rate));
-  const from = [70, 92, 76],
-    to = [236, 255, 181];
-  return `rgb(${from.map((v, i) => Math.round(v + (to[i] - v) * t)).join(',')})`;
-}

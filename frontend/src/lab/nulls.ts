@@ -1,0 +1,184 @@
+// The Shuffled wiring page's form as plain data: the families, where each brain starts, what a
+// request holds and what stops it. The server checks everything again (docs/NULLS.md).
+import type {NullsRequest} from '../api.gen.ts';
+import {driveProblems} from './lab.ts';
+import type {DriveRow} from './openloop.ts';
+
+export const BASE_FAMILIES = [
+  'weights',
+  'degree',
+  'strength',
+  'side',
+  'super-class',
+  'cell-type',
+  'boundary',
+  'erdos-renyi',
+] as const;
+
+// What each shuffle keeps, in a line (the full table is in docs/NULLS.md).
+export const FAMILY_KEEPS: Record<string, string> = {
+  weights: 'Keeps who connects to whom. Moves the synapse counts.',
+  degree: 'Keeps every neuron’s number of partners. Moves the partners.',
+  strength: 'As degree, and keeps every neuron’s input synapses.',
+  side: 'As degree, and keeps the connections between sides.',
+  'super-class': 'As degree, and keeps the connections between super classes.',
+  'cell-type': 'As degree, and keeps the connections between cell types.',
+  boundary: 'Keeps the connections out of the input and onto the readout.',
+  'erdos-renyi': 'Keeps only the number of connections and their synapse counts.',
+};
+
+export const MAX_WIRINGS = 20_000;
+
+export type NullsForm = {
+  circuit: string;
+  suggested: boolean;
+  families: string[];
+  bySign: boolean;
+  draws: number;
+  seed: number;
+  workers: number;
+  fixed: boolean;
+  retuned: boolean;
+  builtin: boolean;
+  openScore: boolean;
+  drive: DriveRow[];
+  silence: string[];
+  measure: string[];
+  multiEdges: 'repair' | 'keep';
+  threshold: string;
+  gain: string;
+  others: '' | 'excluded' | 'excitatory';
+  dynamics: '' | 'rate' | 'spiking';
+};
+
+export const NULLS_EMPTY: NullsForm = {
+  circuit: '',
+  suggested: false,
+  families: ['weights', 'degree', 'strength'],
+  bySign: false,
+  draws: 20,
+  seed: 0,
+  workers: 2,
+  fixed: true,
+  retuned: false,
+  builtin: true,
+  openScore: false,
+  drive: [],
+  silence: [],
+  measure: [],
+  multiEdges: 'repair',
+  threshold: '',
+  gain: '',
+  others: '',
+  dynamics: '',
+};
+
+type CircuitInfo = {
+  name: string;
+  species?: string | null;
+  body?: string | null;
+  suggested_parameters?: Record<string, unknown> | null;
+};
+
+// A brain with a body has the built-in turn scores; one without is scored by the open-loop score.
+export const hasBody = (c: CircuitInfo | undefined) => !!c && c.body !== 'none';
+
+export function nullsStart(circuit: CircuitInfo | undefined): Partial<NullsForm> {
+  const blank: Partial<NullsForm> = {
+    drive: [],
+    silence: [],
+    measure: [],
+    threshold: '',
+    gain: '',
+    others: '',
+    dynamics: '',
+    retuned: false,
+  };
+  if (!circuit) return blank;
+  const body = hasBody(circuit);
+  const base = {
+    ...blank,
+    suggested: !!circuit.suggested_parameters,
+    builtin: body,
+    openScore: !body,
+  };
+  if (circuit.name.startsWith('larva-winding2023'))
+    return {
+      ...base,
+      threshold: '1',
+      gain: '0.002',
+      drive: [{cell_type: 'sensory / olfactory', side: 'both', value: 0.5}],
+      silence: ['KC'],
+      measure: ['MBON / MBON-e1'],
+    };
+  return base;
+}
+
+export function nullsFamilies(form: NullsForm): string[] {
+  return form.families.flatMap((f) => (form.bySign ? [f, `${f}-sign`] : [f]));
+}
+
+export function nullsModes(form: NullsForm): ('fixed' | 'retuned')[] {
+  return [
+    ...(form.fixed ? (['fixed'] as const) : []),
+    ...(form.retuned ? (['retuned'] as const) : []),
+  ];
+}
+
+// How many wirings the comparison scores: every draw of every family in every mode.
+export const wirings = (form: NullsForm) =>
+  form.draws * nullsFamilies(form).length * nullsModes(form).length;
+
+export function nullsRequest(form: NullsForm, body: boolean): NullsRequest {
+  const parameters: NonNullable<NullsRequest['parameters']> = {};
+  if (form.threshold.trim()) parameters.synapse_threshold = Number(form.threshold);
+  if (form.gain.trim()) parameters.global_gain = Number(form.gain);
+  if (form.others) parameters.other_transmitters = form.others;
+  if (form.dynamics) parameters.dynamics = form.dynamics;
+  return {
+    circuit: form.circuit,
+    suggested: form.suggested,
+    parameters: Object.keys(parameters).length ? parameters : undefined,
+    families: nullsFamilies(form) as NullsRequest['families'],
+    draws: form.draws,
+    seed: form.seed,
+    modes: nullsModes(form),
+    multi_edges: form.multiEdges,
+    builtin: body ? form.builtin : false,
+    open_loop: form.openScore
+      ? {
+          drive: form.drive.map((d) => ({
+            cell_type: d.cell_type.trim(),
+            side: d.side,
+            value: d.value,
+          })),
+          manipulations: form.silence.map((name) => ({name, mode: 'silence' as const})),
+          measure: form.measure,
+        }
+      : null,
+    workers: form.workers,
+  };
+}
+
+export function nullsProblem(form: NullsForm, body: boolean): string | null {
+  if (!form.circuit) return 'Choose a brain.';
+  if (!form.families.length) return 'Choose at least one kind of shuffle.';
+  if (!(form.draws >= 1 && form.draws <= 1000 && Number.isInteger(form.draws)))
+    return 'Draw from 1 to 1,000 wirings of each kind.';
+  if (!nullsModes(form).length) return 'Choose fixed scoring, re-tuned scoring, or both.';
+  if (wirings(form) > MAX_WIRINGS)
+    return `At most ${MAX_WIRINGS.toLocaleString('en-GB')} wirings in one comparison. Fewer draws or kinds.`;
+  if (!body && form.retuned)
+    return 'Re-tuning matches a readout, and this brain has no body or readout. Use fixed scoring.';
+  if (form.retuned && form.dynamics === 'spiking')
+    return 'Re-tuning sets the gain of rate dynamics. Use fixed scoring with spiking dynamics.';
+  if (!body && !form.openScore)
+    return 'A brain without a body is scored by the open-loop score. Measure at least one cell type.';
+  if (!(body && form.builtin) && !form.openScore) return 'Choose at least one score.';
+  if (form.openScore) {
+    if (!form.measure.length) return 'Measure at least one cell type for the open-loop score.';
+    const drive = driveProblems(form.drive);
+    if (drive) return drive;
+  }
+  return null;
+}

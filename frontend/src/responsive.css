@@ -647,9 +647,11 @@
   .plates {
     grid-template-columns: minmax(0, 1fr);
   }
-  .plate + .plate {
+  .plates > .plate:nth-child(2n) {
     padding-left: 0;
     border-left: 0;
+  }
+  .plates > .plate + .plate {
     border-top: 1px solid var(--line);
   }
 }
@@ -679,5 +681,115 @@
   }
   .plate-figure {
     max-width: 180px;
+  }
+}
+
+/* ---- The experiment pages (lab/lab.css) -------------------------------------------------------- */
+@container page (max-width: 900px) {
+  .reports-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .reports-list {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+}
+@container page (max-width: 640px) {
+  .lab-page {
+    --lab-name: minmax(0, 1fr);
+    --lab-numbers: auto;
+  }
+  .open-rows li,
+  .nulls-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+  }
+  .open-rows .open-track,
+  .nulls-row .nulls-plot {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .scan-rows li,
+  .scan-axis {
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    gap: 6px 10px;
+  }
+  .scan-rows .scan-track {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+  .scan-axis span {
+    grid-column: 2 / -1;
+  }
+  .null-axis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .null-axis-scale {
+    grid-column: 1;
+  }
+  .nulls-numbers {
+    grid-template-columns: repeat(3, auto);
+  }
+  .lab-labels dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .report-view-head h3 {
+    font-size: 28px;
+  }
+  .nulls-real {
+    margin-left: 0;
+    text-align: left;
+  }
+}
+@container page (max-width: 1080px) {
+  .lab-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+  .lab-answer {
+    position: static;
+  }
+}
+@container page (max-width: 480px) {
+  .drive-row {
+    grid-template-columns: minmax(0, 1fr) 70px 32px;
+  }
+  .drive-row > .lab-field {
+    grid-column: 1 / -1;
+  }
+  .alert.toy-alert {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+  .change-row {
+    grid-template-columns: minmax(0, 1fr) 86px 32px;
+  }
+  .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .form-grid .wide {
+    grid-column: span 2;
+  }
+}
+@container page (max-width: 640px) {
+  .plates .recipe-plate {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .recipe-plate .plate-figure {
+    max-width: 180px;
+  }
+  .recipe-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+@container page (max-width: 900px) {
+  .poke-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
   }
 }

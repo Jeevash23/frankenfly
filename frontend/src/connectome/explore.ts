@@ -57,6 +57,34 @@ export const defaultForm: ExploreForm = {
   limit: 25,
 };
 
+// Where a graph starts: FlyWire's brain and circuits on DNa02 at 5 synapses (FlyWire's automatic
+// synapse detection), another animal's circuit on its own cell types at 1 synapse (most such data
+// is annotated by hand, with few synapses per pair). `types` are the graph's first cell types,
+// for an animal the page does not know.
+const STARTS: [RegExp, Pick<ExploreForm, 'query' | 'source' | 'target'>][] = [
+  [/^larva-/, {query: 'MBON / MBON-e1', source: 'sensory / olfactory', target: 'MBON / MBON-e1'}],
+  [/^celegans-/, {query: 'AVA', source: 'ASH', target: 'AVA'}],
+];
+export function graphStart(
+  graph: {key: string; dataset?: string | null},
+  types: string[] = [],
+): Pick<ExploreForm, 'query' | 'source' | 'target' | 'threshold'> {
+  if (graph.key === 'brain' || !graph.dataset)
+    return {
+      query: defaultForm.query,
+      source: defaultForm.source,
+      target: defaultForm.target,
+      threshold: defaultForm.threshold,
+    };
+  const known = STARTS.find(([pattern]) => pattern.test(graph.key))?.[1];
+  return {
+    query: known?.query ?? types[0] ?? '',
+    source: known?.source ?? types[0] ?? '',
+    target: known?.target ?? types[1] ?? types[0] ?? '',
+    threshold: 1,
+  };
+}
+
 // The URL of one query, from the form.
 export function queryUrl(kind: Query, form: ExploreForm): string {
   const common = {graph: form.graph, threshold: String(form.threshold), limit: String(form.limit)};

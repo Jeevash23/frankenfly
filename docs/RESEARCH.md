@@ -585,6 +585,62 @@ With rate dynamics the steering circuit and its balanced version agree on every 
 
 With rate dynamics the transmitter rule changes these turn commands by at most 0.008; with spiking dynamics it changes the spike trains too, and the turns by up to 0.21 (DNa02 circuit) and 0.47 (steering circuit). The threshold and the dynamics matter most. Two cautions follow from the tables. A category near zero depends on the tolerance as much as on the model, as mean pooling shows. And "survives" means only that the conclusion held under the assumptions varied, on the same wiring and the same engineered input and output: it is a statement about this model's stability, not evidence about flies. A result that changes under one of these assumptions should be reported with the assumption it needs.
 
+### Does the steering depend on the wiring?
+
+The shuffled-wiring comparison ([NULLS.md](NULLS.md)) was run on the four committed circuits in December 2026. Each circuit was scored against 100 draws of each null family, with rate dynamics and the default parameters. It was scored once with fixed parameters and once with each draw's global gain re-tuned to the measured operating point. The saved outputs are in `runs/toolkit/nulls-2026-12-15/` (code at commit `f403bf5`). No wiring failed to score, and no draw of any family broke a claim of its preservation report.
+
+Two scores are reported here. The **steering contrast** is the turn command with the stronger input on the right (0.3 and 0.7) minus the turn command with it on the left. A positive value steers toward the stronger input. The **side bias** is the turn command with equal input (0.5 and 0.5). Each cell below gives the mean of the 100 draws, then how far the measured value lies from that mean in standard deviations of the draws (z), then the empirical two-sided p. With 100 draws the smallest possible p is 0.020. The p-values are not corrected for the number of comparisons, so read them as descriptions.
+
+**Steering contrast with fixed parameters.**
+
+| Null family | DNa02 (measured +0.215) | DNa02 balanced (+0.299) | Steering (+0.808) | Steering balanced (+0.777) |
+| --- | --- | --- | --- | --- |
+| `degree` | −0.018, z +2.0, p 0.040 | −0.018, z +2.8, p 0.020 | +0.007, z +4.7, p 0.020 | +0.015, z +5.4, p 0.020 |
+| `strength` | −0.010, z +2.3, p 0.020 | −0.047, z +3.1, p 0.020 | −0.011, z +5.1, p 0.020 | −0.051, z +4.4, p 0.020 |
+| `super-class` | +0.006, z +2.5, p 0.059 | −0.004, z +4.5, p 0.020 | +0.021, z +4.8, p 0.020 | +0.004, z +4.9, p 0.020 |
+| `cell-type` | +0.005, z +2.5, p 0.020 | +0.017, z +2.9, p 0.020 | +0.075, z +5.1, p 0.020 | +0.093, z +5.4, p 0.020 |
+| `erdos-renyi` | +0.000, z +5.4, p 0.020 | +0.001, z +6.2, p 0.020 | +0.009, z +10.2, p 0.020 | −0.004, z +8.8, p 0.020 |
+| `side` | +0.188, z +0.2, p 0.673 | +0.234, z +0.5, p 0.634 | +0.572, z +1.3, p 0.238 | +0.570, z +1.1, p 0.317 |
+| `boundary` | +0.161, z +3.3, p 0.020 | +0.186, z +5.7, p 0.020 | +0.878, z −1.6, p 0.099 | +0.858, z −2.3, p 0.079 |
+| `weights` | +0.076, z +1.5, p 0.119 | +0.090, z +2.1, p 0.059 | +0.860, z −0.4, p 0.673 | +0.855, z −0.5, p 0.594 |
+
+**Steering contrast with each draw re-tuned.**
+
+| Null family | DNa02 | DNa02 balanced | Steering | Steering balanced |
+| --- | --- | --- | --- | --- |
+| `degree` | −0.033, z +0.9, p 0.198 | −0.029, z +1.3, p 0.099 | +0.044, z +1.6, p 0.119 | +0.071, z +2.3, p 0.059 |
+| `strength` | −0.032, z +0.6, p 0.238 | −0.028, z +1.4, p 0.099 | −0.006, z +1.7, p 0.139 | −0.065, z +1.7, p 0.099 |
+| `super-class` | +0.062, z +0.5, p 0.475 | +0.008, z +0.9, p 0.158 | +0.010, z +2.2, p 0.020 | −0.005, z +2.5, p 0.020 |
+| `cell-type` | +0.006, z +2.1, p 0.040 | +0.019, z +2.8, p 0.020 | +0.084, z +3.0, p 0.040 | +0.072, z +3.4, p 0.020 |
+| `erdos-renyi` | −0.012, z +1.9, p 0.099 | −0.007, z +2.4, p 0.040 | +0.057, z +3.3, p 0.020 | −0.002, z +2.9, p 0.020 |
+| `side` | +0.217, z −0.0, p 0.950 | +0.210, z +0.4, p 0.495 | +1.081, z −0.8, p 0.475 | +1.066, z −0.8, p 0.475 |
+| `boundary` | +0.163, z +2.9, p 0.020 | +0.188, z +4.9, p 0.020 | +0.740, z +2.2, p 0.040 | +0.705, z +3.1, p 0.020 |
+| `weights` | +0.170, z +0.1, p 0.733 | +0.169, z +0.4, p 0.317 | +0.416, z +0.6, p 0.119 | +0.458, z +0.6, p 0.238 |
+
+What these runs show.
+
+- **Rewiring removes the steering.** With fixed parameters, every null that moves partners freely (`degree`, `strength`, `super-class`, `cell-type` and `erdos-renyi`) has a mean contrast near zero in all four circuits, and the measured circuit lies above nearly every draw.
+- **Keeping the sides keeps most of it.** The `side` null keeps only how many connections run between each pair of sides, on top of the degrees. Its draws reach 71% to 87% of the measured contrast on average, and the measured circuit cannot be told apart from them (p 0.24 to 0.67). So most of the steering contrast follows from how the wiring is divided between the two sides, not from which particular neurons connect.
+- **In the steering circuits the direct connections carry it.** The `boundary` null keeps the connections out of the input population and onto the readout types and rewires everything between. In the two steering circuits its draws steer as strongly as the measured circuit. In the two DNa02 circuits they reach 75% and 62% of the measured contrast, and the measured circuit lies above every draw.
+- **Where the strong connections sit matters less than who connects.** The `weights` null moves synapse counts between the same connected pairs. In the steering circuits its draws steer like the measured circuit. In the DNa02 circuits they steer less on average, but the measured value is not clearly beyond them (p 0.119 and 0.059).
+- **Re-tuning weakens the verdict against the degree nulls.** Once each draw's gain is set to the measured operating point, the measured contrast is no longer clearly beyond the `degree` and `strength` nulls (p 0.059 to 0.238). It stays beyond the `cell-type` null in all four circuits and beyond `erdos-renyi` in three. This is the dependence that Liu (2026, cited in [NULLS.md](NULLS.md#citations)) warns about, here in a small circuit.
+- **Some comparisons flip sign between the two modes and so give no verdict.** For the steering contrast they are `boundary` and `weights` in both steering circuits and `side` in three circuits. Each report lists its own.
+- **The side bias of the DNa02 circuit is not unusual among rewired circuits.** Its turn command with equal input is −0.179. Draws of the `degree`, `strength`, `side` and `weights` nulls give biases of that size often (p 0.22 to 0.40). It is beyond the `boundary` null in both modes (z −2.4, p 0.020) and beyond `erdos-renyi` with fixed parameters. In the other three circuits no bias is beyond its nulls at p 0.05.
+- **Degrees can stay while inputs move.** In the `degree` draws each neuron kept its number of partners, yet its input synapses changed by a median of 40% to 43%. The `strength` draws kept them exactly, and the `cell-type` draws moved them by 7% to 8%.
+
+What they do not show.
+
+- Re-tuning often missed its target. Of 100 draws, 23 to 33 `weights` draws and 32 and 50 `strength` draws of the two DNa02 circuits did not reach the measured operating point and were scored at the closest gain found. So did 15 to 18 of the `degree` and `super-class` draws of those two circuits. The re-tuned rows for those families are weaker evidence than the others.
+- The circuits are samples of 3,000 and 4,000 neurons around a few descending types. Rewiring them says nothing about the wiring outside them.
+- The scores are open-loop turn commands of a model with assumed signs and engineered input and readout. One hundred draws and uncorrected p-values make this a first look.
+- The sign-preserving variants of each family were run with fixed parameters too. Their numbers are in the saved `-fixed` files and are not summarized here.
+
+These results describe this simulation, not fly behavior. To repeat them for one circuit:
+
+```sh
+backend/.venv/bin/python scripts/toolkit.py nulls --set circuit=fafb783-steering --families base --modes both --draws 100 --workers 2
+```
+
 ### Validation scorecard
 
 `scripts/toolkit.py scorecard` (and `digitalfly.scorecard`, and the **Validate → Scorecard** page) scores a model against published perturbation → behavior results. It is a standing test suite, not a fit: nothing is tuned to pass it. Each test cites its source, manipulates cell types with the ordinary [interventions](#interventions) on matched-seed closed-loop trials, measures the body's behavior and gives **pass**, **partial** or **fail** by a rule that was written down before any model was scored (`scorecard.TESTS`; the rules are listed with `scorecard --list`). Two further results keep a test on the list without a score: **not testable**, when the circuit has none of the needed cell types (or the model has no cell types at all, like the engineered six-unit model), and **blocked**, when the fly lacks the sense or the motor program the result needs. A result that follows from how the readout is wired rather than from the connectome is flagged **by construction**, with the reason.

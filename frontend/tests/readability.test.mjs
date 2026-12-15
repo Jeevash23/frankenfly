@@ -10,6 +10,9 @@ const sheets = [
   'connectome/connectome.css',
   'shell.css',
   'responsive.css',
+  'lab/lab.css',
+  'paper.css',
+  'overview/frontispiece.css',
 ];
 const style = read('style.css');
 const themes = themeTokens(style);
@@ -139,7 +142,14 @@ test('text has a 12 px floor; only decorations go down to 11 px', () => {
 });
 
 test('every width-dependent rule lives in responsive.css', () => {
-  for (const sheet of ['style.css', 'research.css', 'connectome/connectome.css', 'shell.css']) {
+  for (const sheet of [
+    'style.css',
+    'research.css',
+    'connectome/connectome.css',
+    'shell.css',
+    'lab/lab.css',
+    'paper.css',
+  ]) {
     assert.doesNotMatch(read(sheet), /@media[^{]*width/, `${sheet} has a width media query`);
     assert.doesNotMatch(read(sheet), /@container/, `${sheet} has a container query`);
   }
