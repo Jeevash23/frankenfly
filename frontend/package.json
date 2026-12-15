@@ -16,8 +16,6 @@
     "format:check": "prettier --check index.html src tests e2e"
   },
   "dependencies": {
-    "@fontsource-variable/dm-sans": "^5.2.8",
-    "@fontsource/instrument-serif": "^5.2.8",
     "lucide-react": "^0.577.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"

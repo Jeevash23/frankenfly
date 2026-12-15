@@ -35,6 +35,7 @@ The brain layer opens to other animals ([docs/CONNECTOMES.md](docs/CONNECTOMES.m
 
 ### Changed
 
+- **A new look.** The interface is white paper and ink with one red for what changed or matters, cobalt as the second series, and a designed dark mode. It is set in Instrument Serif, Instrument Sans and IBM Plex Mono, served from this computer. The front page opens with a painted meadow, the fruit fly and the animals as plates with ink drawings. Small text is one pixel larger. Motion is quiet and switches off under reduced motion. The two typeface packages from npm are no longer used and were removed.
 - The older pages follow the Painted Paper style: ruled sections with serif headings instead of boxed cards, underlined tabs, mono labels, ruled number strips and action rows. The leftover greens of the earlier design are gone. The atlas canvas and the imported-connectivity graph draw in the theme's own colours and follow a theme change, with DNa02 in red.
 - **Jobs** names every kind of job and links a finished experiment to its report. The end-to-end tests take another port with `E2E_PORT`.
 - `/api/capabilities` lists the new job kinds (`open-loop`, `open-loop-scan`, `nulls`, `import`).
