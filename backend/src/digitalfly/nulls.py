@@ -1183,10 +1183,12 @@ def preservation(data: CircuitData, d: Draw, parameters: ConnectomeParameters | 
             "settings": d.settings,
             "parent": {"name": d.parent_key, "sha256": d.parent_sha256}, "wiring_sha256": d.wiring_sha256,
             "claims": claimed, "violations": violations, "ok": not violations, "checks": checks,
-            "pairs_retained": float(np.isin(mine["_distinct_pairs"], real["_distinct_pairs"]).mean()),
+            "pairs_retained": float(np.isin(mine["_distinct_pairs"], real["_distinct_pairs"]).mean())
+                              if mine["_distinct_pairs"].size else 1.,  # a graph without connections keeps them all
             "active_connections": {"real": real["_active_connections"], "draw": mine["_active_connections"]},
-            "weight_quantiles": {"quantiles": weights_q, "real": np.quantile(real["weights"], weights_q).tolist(),
-                                 "draw": np.quantile(mine["weights"], weights_q).tolist()},
+            "weight_quantiles": {"quantiles": weights_q,
+                                 "real": np.quantile(real["weights"], weights_q).tolist() if real["weights"].size else None,
+                                 "draw": np.quantile(mine["weights"], weights_q).tolist() if mine["weights"].size else None},
             "strength_change": {"in": strength_change(real["in_strength"], mine["in_strength"]),
                                 "out": strength_change(real["out_strength"], mine["out_strength"])},
             "repair": d.repair, **fits, **({"details": d.details} if d.details else {}),

@@ -379,6 +379,29 @@ def test_geometry_on_a_complete_graph_cannot_move(tmp_path, local):
     assert report["pairs_retained"] == 1 and d.details["geometry"]["swaps"] == 0
 
 
+@pytest.mark.parametrize("shape", ["none", "one pair", "near complete", "one position", "directed chain"])
+def test_every_family_takes_degenerate_graphs(tmp_path, local, shape):
+    """Break-it cases: no connection at all, one pair, a complete graph but one pair, every node at one position, and a
+    directed chain. Every family draws, and every draw keeps what it claims."""
+    n = 3 if shape == "directed chain" else 6
+    matrix = np.zeros((n, n))
+    if shape == "one pair":
+        matrix[0, 1] = matrix[1, 0] = 1.
+    elif shape == "near complete":
+        matrix = (np.ones((n, n)) - np.eye(n)) * .3
+        matrix[0, 1] = matrix[1, 0] = 0
+    elif shape == "one position":
+        matrix = random_matrix(n, .6, 3)
+    elif shape == "directed chain":
+        matrix[0, 1], matrix[1, 2] = 1., 2.
+    table = ("name,hemi,lobe,x,y,z\n" + "".join(f"R{k // 2},{'lh' if k % 2 == 0 else 'rh'},a,0,0,0\n" for k in range(n))
+             if shape == "one position" else regions(n))
+    data = build(tmp_path, local, matrix, table=table, direction="directed" if shape == "directed chain" else "undirected")
+    for family in [*nulls.FAMILIES, *nulls.REGION]:
+        if not family.startswith("boundary"):
+            kept_everything_claimed(data, family)
+
+
 # -------------------------------------------------------------------------------- the harness, the app and files
 
 def test_the_comparison_reports_how_closely_strengths_and_lengths_were_kept(tmp_path, local, capsys):
