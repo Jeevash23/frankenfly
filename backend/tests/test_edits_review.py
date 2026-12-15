@@ -232,11 +232,24 @@ def test_the_command_line_asks_the_running_app_before_it_replaces_or_deletes(loc
     apps = tmp_path / "apps"
     monkeypatch.setattr(edits, "APPS_DIR", apps)
     apps.mkdir()
-    # An app that is running (this very process) but does not answer: the command line cannot tell, so it refuses.
-    (apps / "x.json").write_text(json.dumps({"pid": os.getpid(), "url": "http://127.0.0.1:9"}))
+    # An app whose process is alive (this one) but where nothing listens any more: it stopped without saying, so its
+    # note is dropped.
+    import socket
+    closed = socket.socket()
+    closed.bind(("127.0.0.1", 0))
+    port = closed.getsockname()[1]
+    closed.close()
+    (apps / "gone.json").write_text(json.dumps({"pid": os.getpid(), "url": f"http://127.0.0.1:{port}"}))
+    assert edits.apps_busy(apps) == (set(), []) and not (apps / "gone.json").exists()
+    # An app that is running and listening but does not answer: the command line cannot tell, so it refuses.
+    mute = socket.socket()
+    mute.bind(("127.0.0.1", 0))
+    mute.listen(1)
+    (apps / "x.json").write_text(json.dumps({"pid": os.getpid(), "url": f"http://127.0.0.1:{mute.getsockname()[1]}"}))
     monkeypatch.setattr("sys.argv", ["toolkit.py", "edit", "--delete", "edit-cli"])
     with pytest.raises(SystemExit, match="cannot tell whether"):
         module.main()
+    mute.close()
     # An app that answers and uses the edit.
     monkeypatch.setattr(edits, "_ask_app", lambda url: {"edit-cli"})
     with pytest.raises(SystemExit, match="in use"):

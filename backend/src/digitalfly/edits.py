@@ -1548,7 +1548,11 @@ def apps_busy(folder: Path | None = None) -> tuple[set[str], list[str]]:
             continue
         try:
             busy |= _ask_app(url)
-        except Exception:
+        except Exception as exc:
+            reason = getattr(exc, "reason", exc)
+            if isinstance(reason, ConnectionRefusedError):  # nothing listens there: the app stopped without saying
+                path.unlink(missing_ok=True)
+                continue
             silent.append(f"the app at {url} (process {pid})")
     return busy, silent
 
