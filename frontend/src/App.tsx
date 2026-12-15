@@ -11,6 +11,7 @@ import {PluginsPanel} from './experiments/PluginsPanel';
 import {RunLibrary} from './experiments/RunLibrary';
 import {ScorecardPanel} from './experiments/Scorecard';
 import {AgentsPage} from './extend/AgentsPage';
+import {ReportsPage} from './lab/ReportsPage';
 import {Overview, type QuickAction} from './overview/Overview';
 import {ConnectomeCircuitView} from './connectome/CircuitView';
 import {BuildPanel} from './connectome/BuildPanel';
@@ -531,6 +532,8 @@ export default function App() {
                   showBatch={showBatch}
                   onLoaded={() => go('workbench')}
                 />
+              ) : page === 'reports' ? (
+                <ReportsPage jobs={jobs} focus={route.params.get('id')} />
               ) : page === 'jobs' ? (
                 <>
                   <PageActions>

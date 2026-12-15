@@ -7,14 +7,14 @@ test('every page has a unique address in one of the sidebar groups', () => {
   assert.equal(new Set(ROUTE_IDS).size, ROUTES.length);
   for (const r of ROUTES) {
     assert.ok(GROUPS.includes(r.group), `${r.id} is in a known group`);
-    assert.match(r.path, /^\/[a-z]+(\/[a-z]+)?$/);
+    assert.match(r.path, /^\/[a-z]+(\/[a-z]+(-[a-z]+)*)?$/);
     assert.ok(r.description.length > 20 && r.description.length < 110, `${r.id} has one line`);
   }
   // The groups the sidebar shows, in order, with the pages the redesign asked for.
   const grouped = Object.fromEntries(GROUPS.map((g) => [g, ROUTES.filter((r) => r.group === g)]));
   assert.deepEqual(
     grouped.Experiments.map((r) => r.id),
-    ['protocols', 'library', 'jobs'],
+    ['protocols', 'library', 'reports', 'jobs'],
   );
   assert.deepEqual(
     grouped.Connectome.map((r) => r.id),

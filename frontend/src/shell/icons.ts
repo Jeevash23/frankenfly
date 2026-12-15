@@ -11,6 +11,7 @@ import {
   MonitorPlay,
   Network,
   Puzzle,
+  ScrollText,
   Waypoints,
   type LucideIcon,
 } from 'lucide-react';
@@ -22,6 +23,7 @@ export const ROUTE_ICONS: Record<RouteId, LucideIcon> = {
   workbench: MonitorPlay,
   protocols: FlaskConical,
   library: Library,
+  reports: ScrollText,
   jobs: ListChecks,
   scorecard: ClipboardCheck,
   explorer: Network,

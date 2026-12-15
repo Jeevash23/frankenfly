@@ -1,0 +1,331 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  commandTitle,
+  drawValues,
+  drawnKind,
+  driveProblems,
+  effectOf,
+  facets,
+  familyName,
+  familyRows,
+  filterReports,
+  isNulls,
+  keptWords,
+  labelParts,
+  lastWords,
+  num,
+  openLoopBars,
+  parseCsv,
+  percent,
+  relative,
+  reportResult,
+  scanBars,
+  scoreNames,
+  scoreTitle,
+  signed,
+  stackDots,
+  standing,
+  stripDomain,
+} from '../src/lab/lab.ts';
+import {inline, parseMarkdown} from '../src/lab/markdown.ts';
+
+test('numbers read as a person wants them, with a real minus sign', () => {
+  assert.equal(num(0.17793), '0.178');
+  assert.equal(num(-0.1363), '−0.136');
+  assert.equal(num(0.0008023), '0.00080');
+  assert.equal(num(4.7e-5), '4.7e-5');
+  assert.equal(num(0), '0');
+  assert.equal(num(12.345), '12.35');
+  assert.equal(num(null), '—');
+  assert.equal(num(Number.NaN), '—');
+  assert.equal(signed(0.068), '+0.068');
+  assert.equal(signed(-0.5), '−0.500');
+});
+
+test('relative change is a share of what was there, and says when there was nothing', () => {
+  assert.equal(percent(relative(0.178, 0.042)), '−76%');
+  assert.equal(percent(relative(0.2, 0.3)), '+50%');
+  assert.equal(percent(relative(0, 0)), '0%');
+  assert.equal(relative(0, 0.1), null);
+  assert.equal(percent(null), 'from zero');
+  assert.equal(percent(0.001), '+<1%');
+});
+
+const report = (id, source, command, circuit) => ({
+  id,
+  source,
+  command,
+  circuit,
+  created: '2026-12-15T12:00:00+00:00',
+  bytes: 10,
+  files: ['json'],
+});
+
+test('reports filter by who made them, the command and the brain, with counts for each', () => {
+  const items = [
+    report('a', 'app', 'open-loop', 'fafb783-dna02'),
+    report('b', 'agent', 'nulls', 'larva-winding2023'),
+    report('c', 'agent', 'open-loop', 'larva-winding2023'),
+    report('d', 'command line', 'bias', null),
+  ];
+  assert.deepEqual(
+    filterReports(items, {source: 'agent', command: '', circuit: ''}).map((r) => r.id),
+    ['b', 'c'],
+  );
+  assert.deepEqual(
+    filterReports(items, {source: '', command: 'open-loop', circuit: 'larva-winding2023'}).map(
+      (r) => r.id,
+    ),
+    ['c'],
+  );
+  const f = facets(items);
+  assert.deepEqual(
+    f.sources.map((s) => [s.value, s.count]),
+    [
+      ['app', 1],
+      ['agent', 2],
+      ['command line', 1],
+    ],
+  );
+  assert.deepEqual(f.commands[0], {value: 'open-loop', count: 2});
+  assert.deepEqual(
+    f.circuits.map((c) => c.value),
+    ['larva-winding2023', 'fafb783-dna02'],
+  );
+  assert.equal(commandTitle('open-loop-scan'), 'Open-loop scan');
+  assert.equal(commandTitle('nulls'), 'Shuffled wiring');
+  assert.equal(commandTitle('my-thing'), 'My thing');
+  assert.equal(commandTitle(null), 'Report');
+  assert.equal(drawnKind('nulls'), 'nulls');
+  assert.equal(drawnKind('bias'), null);
+});
+
+test('a finished job names its report; its log gives the last line that says something', () => {
+  assert.deepEqual(reportResult({report: 'app:x', complete: true}), {
+    report: 'app:x',
+    complete: true,
+  });
+  assert.equal(reportResult(null), null);
+  assert.equal(reportResult({ok: true}), null);
+  assert.equal(lastWords(['Scoring 3 of 9', '', '  ']), 'Scoring 3 of 9');
+  assert.equal(lastWords([]), '');
+});
+
+test('labels split into their kind and the words after it', () => {
+  assert.deepEqual(labelParts('data-derived (FlyWire v783)'), {
+    tag: 'data-derived',
+    rest: 'FlyWire v783',
+  });
+  assert.deepEqual(labelParts('assumed: the source gives no signs'), {
+    tag: 'assumed',
+    rest: 'the source gives no signs',
+  });
+  assert.deepEqual(labelParts('engineered'), {tag: 'engineered', rest: ''});
+  assert.deepEqual(labelParts('describes this simulation'), {
+    tag: null,
+    rest: 'describes this simulation',
+  });
+});
+
+const row = (cell_type, baseline, manipulated, flags = {}) => ({
+  cell_type,
+  neurons: 2,
+  left: 1,
+  right: 1,
+  baseline,
+  manipulated,
+  change: manipulated - baseline,
+  change_left: null,
+  change_right: null,
+  driven: false,
+  manipulated_type: false,
+  ...flags,
+});
+
+test('the open-loop drawing marks the largest change of a type that was neither driven nor changed', () => {
+  const rows = [
+    row('AOTU025', 0.8, 0, {manipulated_type: true}),
+    row('LC10a', 0.5, 0.9, {driven: true}),
+    row('DNa02', 0.178, 0.042),
+    row('AOTU019', 0.307, 0.289),
+  ];
+  const {scale, marked, bars} = openLoopBars(rows);
+  assert.equal(scale, 0.9);
+  assert.equal(marked, 'DNa02');
+  assert.equal(bars[0].with, 0);
+  assert.ok(Math.abs(bars[2].without - 0.178 / 0.9) < 1e-12);
+  // Nothing changed: nothing is marked.
+  assert.equal(openLoopBars([row('A', 0.1, 0.1)]).marked, null);
+});
+
+test('a scan ranks the largest changes and leaves failed rows out', () => {
+  const rows = [
+    {cell_type: 'A', change: -0.1, target_activity: 0.08, error: null},
+    {cell_type: 'B', change: 0.2, target_activity: 0.38, error: null},
+    {cell_type: 'C', change: Number.NaN, target_activity: 0, error: 'boom'},
+    {cell_type: 'D', change: 0.01, target_activity: 0.19, error: null},
+  ];
+  const {bars, failed, largest} = scanBars(rows, 0.18, 2);
+  assert.deepEqual(
+    bars.map((b) => b.cell_type),
+    ['B', 'A'],
+  );
+  assert.equal(failed, 1);
+  assert.equal(largest, 0.2);
+  assert.equal(bars[1].extent, -0.5);
+});
+
+test('drive rows are checked as the server will: a type, a value from 0 to 1, each side once', () => {
+  assert.equal(driveProblems([{cell_type: 'LC10a', value: 0.5}]), null);
+  assert.equal(
+    driveProblems([
+      {cell_type: 'LC10a', side: 'left', value: 0.5},
+      {cell_type: 'LC10a', side: 'right', value: 0.2},
+    ]),
+    null,
+  );
+  assert.match(driveProblems([{cell_type: ' ', value: 0.5}]), /Choose a cell type/);
+  assert.match(driveProblems([{cell_type: 'A', value: 2}]), /from 0 to 1/);
+  assert.match(
+    driveProblems([
+      {cell_type: 'A', side: 'both', value: 0.5},
+      {cell_type: 'A', side: 'left', value: 0.5},
+    ]),
+    /driven twice/,
+  );
+});
+
+const stats = (real, percentile) => ({
+  real,
+  n: 20,
+  mean: 0,
+  sd: 1,
+  quantiles: {0.025: -1, 0.25: -0.5, 0.5: 0, 0.75: 0.5, 0.975: 1},
+  percentile,
+  effect_size: real,
+  p_two_sided: 0.5,
+  min: -1.2,
+  max: 1.3,
+});
+const family = (name, mode, score) => ({
+  family: name,
+  mode,
+  description: '',
+  draws: 20,
+  errors: 0,
+  draws_with_violations: 0,
+  violated: {},
+  claims: ['connections', 'out_degree', 'in_degree', 'weights'],
+  scores: score,
+});
+
+test('shuffled wiring keeps the wiring and the weight-placement effects apart', () => {
+  assert.equal(effectOf('weights'), 'placement');
+  assert.equal(effectOf('weights-sign'), 'placement');
+  assert.equal(effectOf('degree'), 'wiring');
+  assert.equal(effectOf('strength-sign'), 'wiring');
+  assert.equal(effectOf('erdos-renyi'), 'other');
+  const result = {
+    command: 'nulls',
+    families: ['weights', 'degree', 'side'],
+    draws: 20,
+    modes: ['fixed', 'retuned'],
+    errors: 0,
+    comparison: {
+      real: {scores: {turn_target_right: 0.3, 'open_loop.activity.MBON': 0.002}},
+      families: [
+        family('weights', 'fixed', {turn_target_right: stats(0.3, 90)}),
+        family('degree', 'fixed', {turn_target_right: stats(0.3, 99)}),
+        family('side', 'fixed', {turn_target_right: stats(0.3, 50)}),
+        family('degree', 'retuned', {turn_target_right: stats(0.3, 40)}),
+      ],
+    },
+  };
+  assert.ok(isNulls(result));
+  assert.deepEqual(scoreNames(result), ['open_loop.activity.MBON', 'turn_target_right']);
+  const groups = familyRows(result, 'turn_target_right', 'fixed');
+  assert.deepEqual(
+    groups.map((g) => [g.effect, g.rows.map((r) => r.family)]),
+    [
+      ['wiring', ['degree']],
+      ['placement', ['weights']],
+      ['other', ['side']],
+    ],
+  );
+  assert.equal(familyRows(result, 'turn_target_right', 'retuned').length, 1);
+  assert.equal(groups[0].rows[0].stats.percentile, 99);
+  assert.equal(familyName('cell-type-sign'), 'Cell type, by sign');
+  assert.equal(scoreTitle('open_loop.change.MBON / MBON-e1'), 'Change in MBON / MBON-e1');
+  assert.equal(scoreTitle('turn_target_left'), 'Turn toward a target on the left');
+  assert.deepEqual(keptWords(['connections', 'out_degree', 'in_degree', 'weights']), [
+    'degrees',
+    'synapse counts',
+  ]);
+  assert.equal(standing(stats(1, 100)), 'Above every or nearly every draw.');
+  assert.equal(standing(stats(0, 50)), 'Among the draws.');
+  assert.equal(standing(null), 'No score.');
+});
+
+test('per-draw scores come from the CSV, quoted fields and all', () => {
+  const csv =
+    'family,mode,draw,error,"score.open_loop.activity.MBON / MBON-e1",draw_name\r\n' +
+    'real,,,,0.0028,\r\n' +
+    'weights,fixed,0,,0.0004,"null, a"\r\n' +
+    'weights,fixed,1,,0.0005,b\n' +
+    'weights,fixed,2,boom,,c\n' +
+    'degree,fixed,0,,0.0006,"say ""hi"""\n';
+  const rows = parseCsv(csv);
+  assert.equal(rows.length, 5);
+  assert.equal(rows[1].draw_name, 'null, a');
+  assert.equal(rows[4].draw_name, 'say "hi"');
+  const values = drawValues(rows, 'open_loop.activity.MBON / MBON-e1');
+  assert.deepEqual(values.get('weights fixed'), [0.0004, 0.0005]);
+  assert.deepEqual(values.get('degree fixed'), [0.0006]);
+  assert.equal(values.has('real '), false);
+  assert.deepEqual(parseCsv(''), []);
+});
+
+test('a strip has a padded, never empty, axis, and equal values stack instead of hiding', () => {
+  const [lo, hi] = stripDomain([0, 1]);
+  assert.ok(lo < 0 && hi > 1);
+  const [a, b] = stripDomain([2, 2]);
+  assert.ok(a < 2 && b > 2);
+  assert.deepEqual(stripDomain([]), [0, 1]);
+  assert.deepEqual(stackDots([10, 10, 10, 50], 5), [0, 1, -1, 0]);
+});
+
+test('Markdown reads as blocks of text, never HTML', () => {
+  const blocks = parseMarkdown(
+    [
+      '# Open loop',
+      '',
+      'Circuit `x`, **rate** dynamics.',
+      'Second line.',
+      '',
+      '| Cell type | Change |',
+      '| --- | --- |',
+      '| DNa02 | -0.136 |',
+      '| <b>A</b> | +0.003 |',
+      '',
+      '- one',
+      '- two',
+      '',
+      '```',
+      'code here',
+      '```',
+    ].join('\n'),
+  );
+  assert.deepEqual(
+    blocks.map((b) => b.kind),
+    ['heading', 'paragraph', 'table', 'list', 'code'],
+  );
+  assert.equal(
+    blocks[1].text.map((p) => p.text).join(''),
+    'Circuit x, rate dynamics. Second line.',
+  );
+  assert.equal(blocks[2].rows[1][0][0].text, '<b>A</b>');
+  assert.deepEqual(blocks[2].align, ['left', 'right']);
+  assert.deepEqual(blocks[3].items.length, 2);
+  assert.deepEqual(inline('a *b* c'), [{text: 'a '}, {text: 'b', em: true}, {text: ' c'}]);
+});

@@ -7,6 +7,7 @@ export type RouteId =
   | 'workbench'
   | 'protocols'
   | 'library'
+  | 'reports'
   | 'jobs'
   | 'scorecard'
   | 'explorer'
@@ -73,12 +74,21 @@ export const ROUTES: readonly RouteInfo[] = [
     keywords: 'runs saved export nwb zip manifest methods replay tags',
   },
   {
+    id: 'reports',
+    path: '/experiments/reports',
+    group: 'Experiments',
+    label: 'Reports',
+    title: 'Reports',
+    description: 'Every saved toolkit report, from this app, an agent or the command line.',
+    keywords: 'reports results toolkit agent mcp markdown csv download',
+  },
+  {
     id: 'jobs',
     path: '/experiments/jobs',
     group: 'Experiments',
     label: 'Jobs',
     title: 'Background jobs',
-    description: 'Circuit builds, replay checks and scorecards running in their own processes.',
+    description: 'Builds, imports, experiments and checks, each running in its own process.',
     keywords: 'jobs queue background progress cancel',
   },
   {
