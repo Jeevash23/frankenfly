@@ -32,6 +32,11 @@ The spiking dynamics in `backend/src/digitalfly/neural/connectome.py` re-impleme
 - **Column mapping.** The anchored affine fit that matches FlyGym ommatidia to FlyVis columns follows FlyGym 1.x's `RetinaMapper` (Apache-2.0). The eye-orientation check follows Maisak et al. (2013, *Nature* 500:212–216).
 - **FlyVis bridges** (`data/circuits/*.flyvis.json`) are FlyWire v783 synapse counts, CC BY-NC 4.0, non-commercial; see [data/circuits/LICENSE.md](../data/circuits/LICENSE.md).
 
+## Larval connectome added after v0.7
+
+- **Data.** The brain connectome of the first-instar *Drosophila* larva, Winding et al. 2023 (*Science* 379:eadd9330, [doi:10.1126/science.add9330](https://doi.org/10.1126/science.add9330)), supplementary Data S1 (adjacency matrices) and S2 (neuron pairs and cell types) of the author manuscript on Europe PMC ([PMC7614541](https://europepmc.org/article/PMC/PMC7614541)), CC BY 4.0. `scripts/import_connectome.py fetch larva-winding2023` downloads them into the ignored `.cache/connectomes/` and checks their hashes. They are not redistributed. Sources, sizes and hashes are in `data/connectomes/downloads.json`, licensing in [data/connectomes/LICENSE.md](../data/connectomes/LICENSE.md).
+- **Cross-check.** Netzschleuder's `fly_larva` network (T. P. Peixoto, [networks.skewed.de](https://networks.skewed.de/net/fly_larva)) carries the same counts and was used only to check the import. It is not downloaded by DigitalFly.
+
 ## Recorded-fly comparison added in v0.5
 
 - **Data.** One paired DNa02 recording from Rayshubskiy et al. 2025 (*eLife* 13:RP102230, [doi:10.7554/eLife.102230](https://doi.org/10.7554/eLife.102230)), Harvard Dataverse [doi:10.7910/DVN/0NCLP1](https://doi.org/10.7910/DVN/0NCLP1), CC0 1.0. `scripts/fetch_recording.py` downloads it into the ignored `.cache/recordings/`; it is not redistributed. See [data/recordings/LICENSE.md](../data/recordings/LICENSE.md).

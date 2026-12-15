@@ -152,6 +152,8 @@ The result, `data/circuits/fafb783-dna02.json` (1.1 MB), has **3,000 neurons, 78
 
 ### Building your own circuits
 
+Circuits of other animals, from any wiring table, are imported with `scripts/import_connectome.py` instead and run open loop ([CONNECTOMES.md](CONNECTOMES.md)). The rest of this section builds FlyWire circuits.
+
 Any cell types or neurons can seed a circuit. First convert the cached downloads once into a prepared archive (pyarrow is needed for this step only):
 
 ```sh
@@ -488,7 +490,7 @@ With DNa02 as its only readout, the DNa02 circuit cannot turn without it. The st
 
 ### The research toolkit
 
-`digitalfly.toolkit` (Python) and `scripts/toolkit.py` (command line) run the analyses above without the web app. Every trial is built from a validated configuration and seed, so it can be repeated; results go to the ignored `runs/toolkit/` as CSV and JSON.
+`digitalfly.toolkit` (Python) and `scripts/toolkit.py` (command line) run the analyses above without the web app. Every trial is built from a validated configuration and seed, so it can be repeated; results go to the ignored `runs/toolkit/` as CSV and JSON. The `open-loop` and `open-loop-scan` commands perturb cell types and measure others with no body, on any circuit, including imported animals ([CONNECTOMES.md](CONNECTOMES.md#open-loop-experiments)).
 
 ```sh
 backend/.venv/bin/python scripts/toolkit.py trials --set neural_model=connectome \

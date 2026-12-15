@@ -221,6 +221,8 @@ Commands appear as `scripts/toolkit.py myplugin:straightness`. The prefix means 
 
 **Brain models.** The neural interface is not stable enough to publish yet. A circuit takes sensor values and interventions, steps on the 1 ms neural clock, gives readouts and a motor command, describes itself for exports, and is replayed bit for bit. GPU backends are being added to it now, and every part of that contract is tested against the built-in models. Plugin brains are planned for a later API version, once that interface settles.
 
+Wiring tables of other animals do not need a plugin. They become circuits through a recipe file and `scripts/import_connectome.py` ([CONNECTOMES.md](CONNECTOMES.md)), and run on the built-in models.
+
 **Senses other than the two-channel visual input.** Olfaction, taste and mechanosensation (roadmap track G) will extend `SensorReading`. That will be API version 2.
 
 ## Versioning

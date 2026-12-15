@@ -22,6 +22,12 @@ DigitalFly is a local research workspace for embodied sensorimotor experiments. 
   - An optional GPU brain backend (`connectome_parameters.backend = "torch"`, in its own environment, `./scripts/setup.sh --with gpu`), checked against the CPU backend by an agreement harness. Batched MuJoCo Warp worlds are benchmarked but not yet used by the toolkit.
   - An MCP server (`scripts/mcp.py`) with 32 tools and an append-only audit log, so AI agents can drive the app; and a plugin API (version 1, [PLUGINS.md](docs/PLUGINS.md)) for sensors, stimulus programs, scorecard tests, metrics and toolkit commands.
   - The app is reorganised as a hub: a sidebar, an Overview page, compact page headers, a Ctrl+K command palette, light and dark themes and a phone layout.
+- **After v0.7, other animals** ([connectomes guide](docs/CONNECTOMES.md)):
+  - Circuit format 3 carries its species, its own sign rule and whether it has a body. Formats 1 and 2 compute as before.
+  - `scripts/import_connectome.py` imports any neuron and edge table from a recipe, with every check counted in the circuit's provenance.
+  - The *Drosophila* larva of Winding et al. 2023 (2,956 neurons, 110,677 connections, CC BY 4.0) is the first recipe. Its data has no transmitters or signs, so running it needs the explicit assumption that every synapse excites.
+  - Open-loop experiments (`open-loop`, `open-loop-scan`) drive and manipulate cell types and measure others with no body. Circuits without a body are refused, by name, wherever a turn or the fly body is needed.
+  - Checked with the non-physics backend suite, the frontend unit tests and typecheck. On the larva, silencing the Kenyon cells removes 77% of mushroom-body output activity under olfactory drive. That restates the wiring through an all-excitatory model and is not a finding about the larva ([what the runs mean](docs/CONNECTOMES.md#what-these-results-can-and-cannot-mean)).
 - CI on every pull request: backend tests on Python 3.12–3.14, FlyGym physics tests under Xvfb, frontend checks on Node 22 and 24, browser end-to-end tests, a generated-type check and dependency audits; a Docker build and smoke test; a weekly download-link check.
 
 ## Validation summary
