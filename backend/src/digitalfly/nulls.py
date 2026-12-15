@@ -99,6 +99,9 @@ REPAIR_STALL = 50  # rounds without fewer bad connections before giving up (a fu
 QUANTILES = (.025, .25, .5, .75, .975)
 SCOPE = ("Null wirings keep the circuit's neurons and change its connections; scores are properties of this model on "
          "measured and rewired wiring, with assumed signs and engineered input and output, not evidence about flies.")
+SCOPE_RELATIVE = ("Null wirings keep the circuit's nodes and change its connections; scores are properties of this model "
+                  "on measured and rewired relative weights, with assumed signs and engineered input, not evidence about "
+                  "the brain the weights were measured in.")
 DESCRIPTIONS = {
     "weights": "Topology fixed; synapse counts permuted across all connections.",
     "degree": "Directed degree-preserving: postsynaptic ends permuted across all connections; each connection keeps its "
@@ -1243,7 +1246,7 @@ def compare(rows: list[dict]) -> dict:
                                       "fixed_p": a["p_two_sided"], "retuned_p": b["p_two_sided"]})
     return {"real": real and {"scores": real.get("scores"), "wiring_sha256": real.get("wiring_sha256")},
             "families": result, "wiring_vs_weight_placement": decomposition, "mode_disagreements": disagreements,
-            "retune_rule": RETUNE, "scope": SCOPE, "score_notes": SCORE_NOTES,
+            "retune_rule": RETUNE, "scope": SCOPE_RELATIVE if relative else SCOPE, "score_notes": SCORE_NOTES,
             "method": "Each family's draws come from seeds seed … seed + draws − 1. Percentile: mid-rank. Effect size: "
                       "(real − null mean) / null SD. p: empirical two-sided with the +1 correction. Fixed mode scores "
                       "every wiring with the same parameters; re-tuned mode (engineered) first sets each draw's global "

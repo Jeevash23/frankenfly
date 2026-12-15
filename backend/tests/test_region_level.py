@@ -10,12 +10,12 @@ import json
 from pathlib import Path
 import numpy as np
 import pytest
-from scipy import sparse
-from digitalfly import explore, nulls, scorecard, toolkit
-from digitalfly.api.models import ConnectomeParameters, Interventions
+from digitalfly import explore, nulls, toolkit
+from digitalfly.api.models import ConnectomeParameters
 from digitalfly.data import experiments, importer
 from digitalfly.neural import connectome
 from digitalfly.neural.connectome import CircuitData, ConnectomeCircuit
+from test_app_experiments import client, folders, follow, refused, start  # noqa: F401 (fixtures)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -443,6 +443,36 @@ def test_the_app_api_checks_a_relative_circuit_before_queueing(cortex):
     experiments._check_spreads(p, data)
     with pytest.raises(experiments.Refused, match="excluded by its sign rule"):
         experiments._check_spreads(p.model_copy(update={"other_transmitters": "excluded"}), data)
+
+
+def test_the_app_runs_experiments_on_a_relative_circuit_and_refuses_what_counts_synapses(client, folders, tmp_path):
+    """Through the running app: the circuit list, an open-loop job and a shuffled-wiring job on a format-4 circuit,
+    and refusals before anything is queued."""
+    work = tmp_path / "cortex-tables"
+    work.mkdir()
+    importer.build(region_recipe(work), out_dir=folders["local"])
+    listed = {c["name"]: c for c in client.get("/api/connectome/circuits").json()["circuits"]}["toy-cortex"]
+    assert listed["version"] == 4 and listed["weights"]["unit"] == "relative"
+    body = {"circuit": "toy-cortex", "suggested": True, "drive": [{"cell_type": "V", "side": "left", "value": .5}],
+            "manipulations": [{"name": "M", "mode": "silence"}], "measure": ["F", "M"], "ms": 400}
+    job = follow(client, start(client, "/api/experiments/open-loop", body)["job"])
+    assert job["status"] == "done", job
+    detail = client.get(f"/api/reports/{job['result']['report']}").json()
+    assert detail["summary"]["weights"]["coupling_spectral_radius"] == .8
+    direct = toolkit.open_loop(rate(), [{"name": "M", "mode": "silence"}], [("V", "left", .5)], ["F", "M"], ms=400)
+    assert {r["cell_type"]: r["change"] for r in detail["summary"]["rows"]}["F"] == \
+        pytest.approx({r["cell_type"]: r["change"] for r in direct["rows"]}["F"], abs=1e-12)
+    nulls_body = {"circuit": "toy-cortex", "suggested": True, "families": ["weights", "strength"], "draws": 2,
+                  "open_loop": {"drive": [{"cell_type": "V", "value": .5}], "measure": ["F"]}}
+    job = follow(client, start(client, "/api/experiments/nulls", nulls_body)["job"])
+    assert job["status"] == "done", job
+    for path, request, message in (
+            ("/api/experiments/open-loop", {**body, "suggested": False}, "synapse threshold of 5"),
+            ("/api/experiments/open-loop", {**body, "parameters": {"dynamics": "spiking"}}, "spiking dynamics cannot run"),
+            ("/api/experiments/open-loop-scan", {"circuit": "toy-cortex", "suggested": True, "target": ["F"],
+                                                 "parameters": {"synapse_threshold": 3}}, "synapse threshold of 3"),
+            ("/api/experiments/nulls", {**nulls_body, "parameters": {"dynamics": "spiking"}}, "spiking")):
+        assert message in refused(client, path, request)
 
 
 # ------------------------------------------------------------------------- the downloaded human connectome
