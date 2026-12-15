@@ -1,0 +1,69 @@
+# For agents
+
+How an AI agent works with DigitalFly, either driving it to run experiments or changing its code. Everything here works with no person at the screen.
+
+## Ground rules
+
+- Read `STATUS.md` first for what works and how it was checked. The plan is in `docs/ROADMAP.md`. The rules for changes are in `CONTRIBUTING.md` and they are binding.
+- Numbers you report must come from saved outputs under `runs/`, or from the JSON a command prints or saves. Never from memory.
+- Results describe these simulations, not the animal. Keep the labels (data-derived, assumed, engineered, published model) with every result you pass on.
+- **Replay safety.** Committed circuits, default parameters and saved runs must keep giving the same numbers. Put new behavior behind a new option or a new file format whose default changes nothing. Never edit a file in `data/circuits/` by hand.
+- **Data.** Never commit raw downloads or locally built circuits. `.cache/` and `data/circuits/local/` are ignored for that reason. New data needs its source, size, SHA-256 and license recorded as `CONTRIBUTING.md` says.
+- **Dependencies.** No new runtime dependency without the owner's word. The app runs on NumPy and SciPy.
+- Do not start the app on a port a person is using. The default is 8000. Pick a spare one with `--port`.
+
+## Driving it from the command line
+
+Every command prints a Markdown report and saves JSON (plus CSV for tables) under `runs/toolkit/`, with its provenance. `COMMAND --help` lists the options.
+
+| Task | Command |
+| --- | --- |
+| List the circuits (brains) on this computer | `backend/.venv/bin/python scripts/toolkit.py circuits` |
+| Drive or silence cell types and measure others, any animal, no body | `scripts/toolkit.py open-loop --set circuit=NAME --drive "TYPE=0.5" --silence TYPE --measure TYPE` |
+| Rank every cell type by its effect on a target | `scripts/toolkit.py open-loop-scan --set circuit=NAME --drive "TYPE=0.5" --target TYPE --workers 2` |
+| Ask whether a result depends on the wiring | `scripts/toolkit.py nulls --set circuit=NAME --draws 100 --workers 2` |
+| Partners, routes and influence in a wiring diagram | `scripts/toolkit.py partners`, `route`, `influence` |
+| Closed-loop trials of the fly on its body | `scripts/toolkit.py trials --set neural_model=connectome` |
+| Score a fly model against published experiments | `scripts/toolkit.py scorecard --all` |
+| Import another animal's wiring table | `scripts/import_connectome.py build RECIPE` or `table --name ... --neurons ... --edges ...` |
+| Installed plugins and their commands | `scripts/toolkit.py plugins --json` |
+
+Prefix each with `backend/.venv/bin/python`. Guides are `docs/CONNECTOMES.md` (other animals, open-loop experiments), `docs/NULLS.md` (shuffled wiring), `docs/RESEARCH.md` (the fly analyses) and `docs/USAGE.md`.
+
+A circuit imported without a body runs in `open-loop`, `open-loop-scan`, `nulls` with a score function of your own, and the explorer. It is refused, by name, wherever a turn command or the fly body is needed.
+
+## Driving the running app: the MCP server
+
+`scripts/mcp.py` is an MCP server over the app's local API. It needs the app running (`./scripts/start.sh`) and the MCP extra (`./scripts/setup.sh --with mcp`). `backend/.venv/bin/python scripts/mcp.py --list-tools` lists its tools with what each may change.
+
+- Read-only tools carry the read-only hint. No tool deletes or overwrites saved runs, presets or circuits.
+- `run_toolkit` runs the toolkit commands above in a separate process. The server chooses where results go (`runs/toolkit/mcp/`), caps workers at 4, and runs one command at a time.
+- `import_recipe` imports a committed connectome recipe by name. It takes no file paths.
+- A `nulls` score file is code, so `--score` and `--save` are refused through the server. Run those from the command line.
+- Every call is appended to `audit/mcp.jsonl` before and after it runs.
+
+The setup lines for Claude Code and other clients are on the app's **Agents & MCP** page and in `docs/USAGE.md`.
+
+## Changing the code
+
+- Work on a branch. Keep commits small, with messages in the style of `git log`.
+- Tests. `./scripts/check.sh --fast` runs the backend suite without the FlyGym physics. `./scripts/check.sh` runs everything, including the frontend format check, unit tests and build. Run the browser tests (`npm --prefix frontend run e2e`) when you change the interface or an endpoint it uses.
+- The physics tests need an OpenGL context. On a machine with a person at it, use `MUJOCO_GL=egl` so that no window opens.
+- When you change `backend/src/digitalfly/api/models.py` or an endpoint's model, run `backend/.venv/bin/python scripts/gen_types.py` and commit the result.
+- A new analysis is a function in a module under `backend/src/digitalfly/`, a command in `scripts/toolkit.py`, tests in `backend/tests/`, a section in the docs, and entries in `CHANGELOG.md` (under `Unreleased`) and `STATUS.md`.
+- A test that needs optional data (FlyVis networks, the prepared FlyWire archive, a recording, a downloaded connectome) skips with a reason when the data is absent. Tests never need the network.
+- A test that has to assert an exact list of installed plugins is wrong. Other plugins may be installed.
+- Before calling something done, try to break it. Check the old circuits still give the same numbers as on `main`, feed the new code malformed input, and run it on a circuit that differs from the ones it was written on (one with self-connections, one without a body, one with no signs).
+
+## Where things are
+
+| Path | What |
+| --- | --- |
+| `backend/src/digitalfly/neural/connectome.py` | Circuit files (formats 1 to 3) and the rate and spiking models |
+| `backend/src/digitalfly/toolkit.py` | Trials, sweeps and the open-loop analyses |
+| `backend/src/digitalfly/nulls.py` | Shuffled-wiring families, preservation reports and the harness |
+| `backend/src/digitalfly/data/importer.py` | The generic connectome importer |
+| `backend/src/digitalfly/explore.py`, `scorecard.py` | The connectivity explorer and the validation scorecard |
+| `backend/src/digitalfly/mcp.py`, `plugins.py` | The MCP server and the plugin API |
+| `frontend/src/` | The app's interface (React and TypeScript) |
+| `data/circuits/`, `data/connectomes/` | Committed circuits, and recipes and download records for other animals |

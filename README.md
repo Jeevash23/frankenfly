@@ -96,6 +96,7 @@ All simulation runs in Python; the browser only displays it. Physics advances ev
 - [Architecture](docs/ARCHITECTURE.md): the closed loop, equations, timing and safety boundaries
 - [Dependencies](docs/DEPENDENCIES.md): pinned versions, CI and how to reproduce validation
 - [Status](STATUS.md): what's implemented and how it was validated
+- [For agents](AGENTS.md): how an AI agent drives DigitalFly or changes its code
 - [Changelog](CHANGELOG.md): what changed in each version
 - [Examples](examples/README.md): scripts that drive the app and run batches from Python
 - [Contributing](CONTRIBUTING.md), [security](SECURITY.md) and [how to cite](CITATION.cff)
