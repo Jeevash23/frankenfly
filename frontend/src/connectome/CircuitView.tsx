@@ -29,7 +29,7 @@ import {
   type Node,
   type Spot,
 } from './layout';
-import {PickButton, SvgMark} from '../parts/Mark';
+import {HighlightMark, PickButton, SvgMark} from '../parts/Mark';
 import {useHighlight} from '../parts/useHighlight';
 import './connectome.css';
 
@@ -926,6 +926,12 @@ function CircuitDiagram({
             </svg>
             Gold ring: neurons that receive the sensor input
           </span>
+          {highlight.parts.length > 0 && (
+            <span>
+              <HighlightMark title="Highlighted on the Parts page" />
+              Red diamond: highlighted ({highlight.parts.length})
+            </span>
+          )}
           <span>
             Node size: neurons in the type · fill: live mean{' '}
             {dynamics === 'spiking' ? 'firing rate ÷ rate scale' : 'rate'}
