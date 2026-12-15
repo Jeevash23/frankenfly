@@ -25,6 +25,7 @@ Everything runs on your own computer, in your browser.</p>
 - **Run experiments.** Start from a one-click first experiment or a saved preset, script timed stimulus changes, compare conditions (including the two brains and labeled conditions of your own) across matched random seeds, and read each comparison's means, intervals and paired differences. Keep every trial in a run library you can filter, tag and annotate; export runs as CSV, JSON and ZIP (share-safe if you publish them), and replay them exactly, or have the app verify the replay in the background.
 - **Test your assumptions.** Rerun an analysis over sign rules, synapse thresholds, readout pooling and weights, dynamics, seeds and side-balanced circuits, and see which conclusions survive every variant.
 - **Ask whether the wiring matters.** Score a circuit against hundreds of rewired versions of itself from sixteen null families, each with a report of exactly what it kept ([shuffled-wiring comparisons](docs/NULLS.md)).
+- **Edit a brain.** Make a changed copy of any brain (cut or scale the connections between cell types, remove a cell type or one side of it, change a sign, or add connections the data does not have), see what it changes before saving, then run the same experiment on the brain and on its edit side by side. The copy is always marked as edited, a what-if and never measured wiring ([edited brains](docs/EDITS.md)).
 - **See through FlyVis eyes (optional).** Run the rendered eye images through FlyVis, a connectome-constrained model of the fly's optic lobe, and let its cell types drive the circuit's visual neurons through FlyWire wiring.
 - **Compare with a real fly.** Import a published recording of both DNa02 neurons in a walking fly and fit how its turning follows them, side by side with the model, leaving out the epochs when the fly was stimulated.
 - **Score a model against published experiments.** A validation scorecard activates or silences the cell types that published experiments did (DNa02, DNp09, MDN and others), measures the fly's behavior and gives pass, partial or fail by rules fixed in advance, with each source cited; tests the model or the body cannot express yet are listed as not testable or blocked.
@@ -93,6 +94,7 @@ All simulation runs in Python; the browser only displays it. Physics advances ev
 - [Research guide](docs/RESEARCH.md): a first experiment, signal definitions, data sources, analyses and limits
 - [Connectomes](docs/CONNECTOMES.md): importing other animals' wiring tables, circuit formats 3 and 4, region-level connectomes, open-loop experiments, the larva, the worm and the human cortex
 - [Shuffled-wiring comparisons](docs/NULLS.md): null families, preservation reports, re-tuning and score functions
+- [Edited brains](docs/EDITS.md): the operations, the edited circuit file, its labels and what an edited brain can tell you
 - [Architecture](docs/ARCHITECTURE.md): the closed loop, equations, timing and safety boundaries
 - [Dependencies](docs/DEPENDENCIES.md): pinned versions, CI and how to reproduce validation
 - [Status](STATUS.md): what's implemented and how it was validated

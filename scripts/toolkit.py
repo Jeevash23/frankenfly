@@ -10,7 +10,7 @@ validation scorecard and the connectivity explorer (partners, route, influence, 
     backend/.venv/bin/python scripts/toolkit.py compare --recording fly1.mat --recording fly2.mat --run runs/<a> --run runs/<b>
     backend/.venv/bin/python scripts/toolkit.py circuits
     backend/.venv/bin/python scripts/toolkit.py sign-coverage larva-winding2023-signed
-    backend/.venv/bin/python scripts/toolkit.py edit fafb783-steering --cut "LC10a>DNa02" --sign DNa02=inhibitory --dry-run
+    backend/.venv/bin/python scripts/toolkit.py edit fafb783-dna02 --cut "PS049>DNa02" --sign DNa02=inhibitory --dry-run
     backend/.venv/bin/python scripts/toolkit.py scorecard --all
     backend/.venv/bin/python scripts/toolkit.py partners --query DNa02 --direction upstream
     backend/.venv/bin/python scripts/toolkit.py route --source LC10a --target DNa02 --mode strongest --level neuron
