@@ -54,8 +54,9 @@ def build(args):
     print("Run it open loop: backend/.venv/bin/python scripts/toolkit.py open-loop --set circuit="
           f"{summary['name']} --measure <cell type> ...")
     if args.json:  # background jobs read the last line as the result: names and counts, no local path
-        print(json.dumps({k: summary[k] for k in ("name", "neurons", "connections", "synapses", "cell_types",
-                                                  "sign_rule", "body", "sha256", "replaced")}), flush=True)
+        keys = ("name", "neurons", "connections", "total_weight" if "weights" in summary else "synapses", "cell_types",
+                "sign_rule", "body", "sha256", "replaced")  # relative weights (format 4) have a total weight instead
+        print(json.dumps({k: summary[k] for k in keys}), flush=True)
 
 
 def table(args):
