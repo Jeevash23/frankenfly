@@ -138,7 +138,7 @@ backend/.venv/bin/python scripts/toolkit.py fit --set circuit=larva-winding2023-
   --holdout leave-one-out --wiring degree --draws 19 --workers 2 --out runs/toolkit/fit-larva-worked-example
 ```
 
-It made 46,384 model runs in 229 s on two workers (`runs/toolkit/fit-larva-worked-example.json`). The numbers below are from that file.
+It made 46,384 model runs in 212 s on two workers, at commit fddac645 (`runs/toolkit/fit-larva-worked-example.json`). The numbers below are from that file.
 
 - **The fit.** The error on the four targets went from 0.0105 with the brain's own settings to 0.0088. No target was met exactly. The global gain is pinned at 0.00242 (0.00232 to 0.00242 fit about as well). The first projection-neuron type's sign is pinned at +1 and the second's at −1. MBON-d3's sign is not pinned, since every value from −1 to +1 fits as well, and the report warns that saving it as +1 would be a guess. The editor's copy gave the fitted activities exactly.
 - **The held-out check.** Leave-one-out gave an error of 0.496, against 0.0105 with the defaults, so the fit does not carry over. Almost all of it is the first target. Fitted without it, nothing holds the gain down, the Kenyon cells run to near 1 and that target misses by 0.99. The other three miss by 0.016, 0.014 and 0.047 when left out.
