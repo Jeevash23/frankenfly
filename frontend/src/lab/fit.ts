@@ -122,6 +122,13 @@ type CircuitInfo = {
 export const NEURON_LIMIT = 50_000;
 export const fittable = (c: CircuitInfo) => !c.null_draw && (c.neurons ?? 0) <= NEURON_LIMIT;
 
+// The worked example's free signs (docs/FITTING.md): cell types with no known transmitter.
+export const LARVA_SIGNS = [
+  'PN / mPN / olfactory 2nd_order PN / gustatory-external 2nd_order PN',
+  'PN / mPN / mPN iACT bilateral LOWER / Multiglomerular PN 2 / olfactory 2nd_order PN',
+  'MBON / MBON-d3',
+];
+
 // Where each brain starts: a small example that runs, so the first fit says something. The larva
 // example is the worked example of docs/FITTING.md, with its targets labelled as they are there.
 export function fitStart(circuit: CircuitInfo | undefined): Partial<FitForm> {
@@ -139,22 +146,21 @@ export function fitStart(circuit: CircuitInfo | undefined): Partial<FitForm> {
   const suggested = !!circuit.suggested_parameters;
   if (circuit.name.startsWith('larva-winding2023')) {
     const odour = 'sensory / olfactory';
+    const illustrative = 'Illustrative: not checked against a paper.';
     return {
       ...blank,
       suggested,
       threshold: '1',
       gain: '0.002',
-      signs: circuit.name.endsWith('-signed') ? ['MBON / MBON-d3'] : [],
+      globalGain: {on: true, low: '0.0005', high: '0.05'},
+      signs: circuit.name.endsWith('-signed') ? LARVA_SIGNS : [],
       targets: [
         {
           ...blankTarget(odour),
-          label: 'Odour reaches the mushroom body',
+          label: 'Odour drives the Kenyon cells',
           measure: part('KC'),
-          relation: 'above',
-          compare: 'part',
-          other: part('MBON / MBON-e1'),
-          margin: 0,
-          source: 'Illustrative: an example of the form, not checked against a paper.',
+          value: 0.01,
+          source: 'Illustrative: a level chosen for the example, not a measured value.',
         },
         {
           ...blankTarget(odour),
@@ -163,8 +169,25 @@ export function fitStart(circuit: CircuitInfo | undefined): Partial<FitForm> {
           measure: part('MBON / MBON-e1'),
           relation: 'below',
           compare: 'unmanipulated',
+          margin: 0.02,
+          source: illustrative,
+        },
+        {
+          ...blankTarget(odour),
+          label: 'Odour reaches MBON-m1',
+          measure: part('MBON / MBON-m1 / CN-62'),
+          relation: 'above',
+          other: part('MBON / MBON-a1'),
           margin: 0.01,
-          source: 'Illustrative: an example of the form, not checked against a paper.',
+          source: illustrative,
+        },
+        {
+          ...blankTarget(odour),
+          label: 'MBON-c1 stays below the Kenyon cells',
+          measure: part('MBON / MBON-c1 / CN-59'),
+          relation: 'below',
+          other: part('KC'),
+          source: illustrative,
         },
       ],
     };

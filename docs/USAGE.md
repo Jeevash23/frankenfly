@@ -353,6 +353,19 @@ Wherever the experiment forms take cell types, a set or the highlight can be cho
 
 The address keeps the brain, the operations and the part in focus (`?parent=NAME&ops=[...]&focus=TYPE`, and `edit=edit-NAME` for the question), so an edit can be linked to before it is saved. A part's close-up on the Parts page links here with that part as the receiver.
 
+## Fit a brain
+
+**Experiments → Fit a brain** (`#/experiments/fit`) chooses the settings a brain's data leaves free so that the model meets targets you give, and says how well that holds. [FITTING](FITTING.md) describes what is fitted, the loss and every part of the report.
+
+- **The brain.** Any brain on this computer up to 50,000 neurons, with its assumptions said before anything runs, the synapse threshold, the global gain to start from and how unsigned synapses count.
+- **What the fit may choose.** The global gain and the input gain, each with bounds, the signs of cell types whose every neuron has no sign, and output multipliers. The page says first that nothing measured is ever fitted.
+- **Targets.** A table, one row per target. The condition (what is driven, and one change), the part measured (a cell type, one side of it, or a set or the highlight pooled), what it should be (equal to a value, or above or below another part or itself without the change, by a margin), a short name and a source. A target can be marked held out.
+- **How it is checked.** The held-out check (automatic, the marked targets, leave-one-out or none), the starts and their seed, the workers and, if wanted, the wiring test with its shuffles. Under a fold, the run's length and the evaluations per start. The page says how many fits the request makes, and the server refuses one that could run for more than about half an hour.
+- **The answer.** Warnings first, in words. Then every target on a line of activity, with a ring for a wanted value or a shaded band for the side a relation asks for, the brain before the fit in grey, after it in ink, and the error that remains in red. Then the error before and after on the fitted and the held-out targets, each setting on its bounds (log scale for gains) with the spread of the starts, the values that fit about as well and its verdict, and the wiring test as a strip of shuffles in grey with the brain's red mark and its verdict above it. A setting the targets do not see has no fitted value.
+- **Save it.** As `edit-fit-NAME`, then one link to run Open loop on it as fitted.
+
+Open loop shows **Run it as fitted** for a fitted brain. It applies the fitted gains and the output multipliers in every run, and it is ticked when you arrive from a fit.
+
 ## Experiments in the app
 
 These pages run the experiments of [the API below](#experiments-and-reports-through-the-api) as background jobs, follow them in **Jobs**, and draw the answer when the report is saved. Every result keeps its labels (data-derived, assumed, engineered) and the line that results describe the simulation, not the animal. A page remembers its last result for the browser tab.
@@ -361,6 +374,7 @@ These pages run the experiments of [the API below](#experiments-and-reports-thro
 - **Open loop** (`#/experiments/open-loop`). Pick any brain. The page says before anything runs whether it has a body, how its signs are assumed and which parameters its recipe suggests (engineered, not fitted). Drive cell types with a value from 0 to 1, silence, scale or activate others, choose what to measure (or leave it empty for the forty types that change most), and run. The answer is drawn per measured type as a grey bar without the change, an ink line with it, and the largest change among the types that were neither driven nor changed in red, with the numbers beside them and a table under a fold. **Scan every cell type** changes each type in turn and ranks them by their effect on target types, with the job's progress while it runs. Each brain starts on a small example that works, the fly circuits on the LC10 to DNa02 pathway, the larva on its smell pathway with the settings of [the walk-through](CONNECTOMES.md#walk-through-the-drosophila-larva).
 - **Shuffled wiring** (`#/validate/shuffled-wiring`). Choose a brain, the kinds of shuffle (each says what it keeps and which effect it measures), the number of draws, fixed or re-tuned scoring and the score. A brain with a body is scored by the built-in turn scores, and one without by an open-loop score from a small form (drive, silence, measure). The answer puts every draw of each kind as a grey dot on one axis (or each kind on its own axis), the measured wiring as a red mark, the percentile, p and effect beside it, and how many draws broke a claim. The wiring effect (degree, strength) and the weight-placement effect (weights) are shown in separate sections and never added. A brain with relative weights also offers the annealed strength shuffle, and one with region positions the geometry shuffle, each with a line saying what it keeps.
 - **Other animals** (`#/connectome/animals`). The committed recipes as plates, each with its source, specimen, coverage, licence, citation, the model's defaults, and each file with whether it is on this computer and matches its record. One button imports the recipe, downloads and imports it, or, once imported, opens it in Open loop. The job's progress shows on the plate, and the import report (counts, hash and the importer's checks) when it finishes.
+- **Fit a brain** (`#/experiments/fit`). See [Fit a brain](#fit-a-brain).
 - **Reports** (`#/experiments/reports`). Every saved toolkit report, newest first, from this app, from agents through the MCP server and from the command line, filtered by who made it, the command and the brain. A report opens beside the list with its drawing when the page knows its kind (open loop, scan, shuffled wiring), its labels, its downloads and its full Markdown. This is where to watch what an agent did.
 
 ## Experiments and reports through the API
@@ -372,6 +386,8 @@ The app starts the open-loop experiments, the shuffled-wiring comparison and rec
 | `POST /api/experiments/open-loop` | An [open-loop experiment](CONNECTOMES.md#open-loop-experiments) on any circuit (drive, manipulations, measured types) |
 | `POST /api/experiments/open-loop-scan` | Manipulate each cell type in turn and rank them by their effect on target types |
 | `POST /api/experiments/nulls` | A [shuffled-wiring comparison](NULLS.md#from-the-app-and-the-api) with the built-in turn scores and the open-loop score |
+| `POST /api/experiments/fit` | A [fit](FITTING.md#through-the-api-and-agents) of free settings to targets, with its held-out check and the wiring test. `fitted: true` in an open-loop request runs a fitted brain as fitted |
+| `POST /api/fits`, `GET /api/fits` | Save a fit report as the fitted brain `edit-fit-NAME`, and list the fitted brains |
 | `POST /api/connectome/import` | Import a committed recipe by name, optionally downloading its sources first |
 | `GET /api/connectome/recipes` | The committed recipes and the state of their sources and circuits |
 | `GET /api/connectome/cell-types?circuit=NAME` | A circuit's cell types with their neurons on each side, for pickers |

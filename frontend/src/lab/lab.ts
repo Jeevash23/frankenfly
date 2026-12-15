@@ -82,9 +82,14 @@ export function commandTitle(command: string | null | undefined): string {
 }
 
 // The kinds of report the page can draw; the rest show their Markdown and downloads.
-export type DrawnKind = 'open-loop' | 'open-loop-scan' | 'nulls';
+export type DrawnKind = 'open-loop' | 'open-loop-scan' | 'nulls' | 'fit';
 export const drawnKind = (command: string | null | undefined): DrawnKind | null =>
-  command === 'open-loop' || command === 'open-loop-scan' || command === 'nulls' ? command : null;
+  command === 'open-loop' ||
+  command === 'open-loop-scan' ||
+  command === 'nulls' ||
+  command === 'fit'
+    ? command
+    : null;
 
 export type ReportFilter = {source: ReportSource | ''; command: string; circuit: string};
 export const noFilter: ReportFilter = {source: '', command: '', circuit: ''};

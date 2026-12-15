@@ -98,6 +98,7 @@ test('reports filter by who made them, the command and the brain, with counts fo
   assert.equal(commandTitle('my-thing'), 'My thing');
   assert.equal(commandTitle(null), 'Report');
   assert.equal(drawnKind('nulls'), 'nulls');
+  assert.equal(drawnKind('fit'), 'fit');
   assert.equal(drawnKind('bias'), null);
 });
 

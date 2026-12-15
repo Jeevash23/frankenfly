@@ -1205,7 +1205,7 @@ def markdown(report: dict) -> str:
         lines.append(row)
     sources = [t for t in report["targets"] if t.get("source")]
     if sources:
-        lines += ["", "Sources: " + "; ".join(f"target {t['number']}: {t['source']}" for t in sources) + "."]
+        lines += ["", "Sources. " + " ".join(f"Target {t['number']}: {t['source'].rstrip('.')}." for t in sources)]
     w = report.get("wiring_test")
     if w:
         lines += ["", "## Wiring test", "", w["verdict"]["text"], "",

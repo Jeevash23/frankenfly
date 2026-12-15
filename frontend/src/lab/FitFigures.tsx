@@ -401,3 +401,47 @@ export function FitWiringFigure({result}: {result: FitResult}) {
     </figure>
   );
 }
+
+// ---- The whole drawing --------------------------------------------------------------------------
+
+// A fit's report drawn: its warnings first, in words, then the targets, the error, the settings and
+// the wiring test. The Fit a brain page and Reports both show it.
+export function FitDrawing({result}: {result: FitResult}) {
+  return (
+    <>
+      {result.warnings.length > 0 && (
+        <ul className="fit-warnings" aria-label="Warnings">
+          {result.warnings.map((w, i) => (
+            <li key={i} className={i === 0 ? 'first' : undefined}>
+              {w}
+            </li>
+          ))}
+        </ul>
+      )}
+      <section className="fit-section" aria-labelledby="fit-targets">
+        <h3 id="fit-targets">The targets</h3>
+        <FitTargetsFigure result={result} />
+      </section>
+      <section className="fit-section" aria-labelledby="fit-errors">
+        <h3 id="fit-errors">The error, before and after</h3>
+        <FitErrorsFigure result={result} />
+      </section>
+      <section className="fit-section" aria-labelledby="fit-settings">
+        <h3 id="fit-settings">The settings</h3>
+        <FitSettingsFigure result={result} />
+      </section>
+      <section className="fit-section" aria-labelledby="fit-wiring">
+        <h3 id="fit-wiring">The wiring test</h3>
+        {result.wiring_test ? (
+          <FitWiringFigure result={result} />
+        ) : (
+          <p className="lab-hint">
+            No wiring test was asked for, so nothing here says whether this brain’s wiring fits
+            these targets better than shuffled wiring would.
+          </p>
+        )}
+      </section>
+      <p className="fit-not-fitted">{result.not_fitted}</p>
+    </>
+  );
+}

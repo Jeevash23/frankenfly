@@ -27,10 +27,12 @@ const form = (change = {}) => ({
 
 test('the larva starts with the worked example, its targets labelled illustrative', () => {
   const start = fitStart({name: 'larva-winding2023-signed', body: 'none'});
-  assert.deepEqual(start.signs, ['MBON / MBON-d3']);
-  assert.equal(start.targets.length, 2);
+  assert.equal(start.signs.length, 3);
+  assert.ok(start.signs.includes('MBON / MBON-d3'));
+  assert.equal(start.targets.length, 4);
   assert.ok(start.targets.every((t) => t.source.startsWith('Illustrative')));
   assert.equal(start.targets[1].compare, 'unmanipulated');
+  assert.deepEqual(start.globalGain, {on: true, low: '0.0005', high: '0.05'});
   assert.equal(fitStart({name: 'larva-winding2023', body: 'none'}).signs.length, 0);
   assert.equal(fitStart({name: 'celegans-witvliet2021'}).targets.length, 0);
   assert.equal(fittable({name: 'null-x', null_draw: {}}), false);

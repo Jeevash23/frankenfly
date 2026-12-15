@@ -14,6 +14,9 @@ import {
 } from './lab';
 import {NullsFigure, OpenLoopFigure, ScanFigure} from './figures';
 import {Downloads, Labels, MarkdownView} from './parts';
+import {FitDrawing} from './FitFigures';
+import {isFit} from './fit';
+import './fit.css';
 
 // The per-draw scores of a shuffled-wiring report, read from its CSV when it is small enough to
 // read in the page; larger ones show the spread from the statistics instead.
@@ -53,7 +56,8 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
   const summary = detail.summary as Record<string, unknown> | null;
   const csv = useDrawCsv(detail);
   const labels = (summary?.labels as Record<string, string> | undefined) ?? null;
-  const note = typeof summary?.note === 'string' ? summary.note : undefined;
+  // A fit's note is the question it was made for, not a caveat: its caveat is the usual one.
+  const note = kind !== 'fit' && typeof summary?.note === 'string' ? summary.note : undefined;
   const truncated = Object.entries(detail.truncated ?? {});
   return (
     <article className="report-view" aria-labelledby={`report-${detail.id}`}>
@@ -86,6 +90,7 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
       {summary && kind === 'nulls' && isNulls(summary) && (
         <NullsFigure result={summary} csv={csv} circuit={detail.circuit} />
       )}
+      {summary && kind === 'fit' && isFit(summary) && <FitDrawing result={summary} />}
       {kind !== 'nulls' && (labels || note) && <Labels labels={labels} note={note} />}
       {kind === 'nulls' && (
         <Labels

@@ -1,0 +1,54 @@
+{
+ "note": "The worked example of docs/FITTING.md. Every target is illustrative: shaped like a result a paper could report, but not checked against one.",
+ "targets": [
+  {
+   "label": "Odour drives the Kenyon cells",
+   "drive": [
+    "sensory / olfactory=0.5"
+   ],
+   "measure": "KC",
+   "relation": "equals",
+   "value": 0.01,
+   "source": "Illustrative: a level chosen for the example, not a measured value."
+  },
+  {
+   "label": "Kenyon cells drive MBON-e1",
+   "drive": [
+    "sensory / olfactory=0.5"
+   ],
+   "manipulations": [
+    {
+     "name": "KC",
+     "mode": "silence"
+    }
+   ],
+   "measure": "MBON / MBON-e1",
+   "relation": "below",
+   "compare": "unmanipulated",
+   "margin": 0.02,
+   "source": "Illustrative: the direction follows from cholinergic Kenyon cells, not from a cited experiment."
+  },
+  {
+   "label": "Odour reaches MBON-m1",
+   "drive": [
+    "sensory / olfactory=0.5"
+   ],
+   "measure": "MBON / MBON-m1 / CN-62",
+   "relation": "above",
+   "compare": "MBON / MBON-a1",
+   "margin": 0.01,
+   "source": "Illustrative: not checked against a paper."
+  },
+  {
+   "label": "MBON-c1 stays below the Kenyon cells",
+   "drive": [
+    "sensory / olfactory=0.5"
+   ],
+   "measure": "MBON / MBON-c1 / CN-59",
+   "relation": "below",
+   "compare": "KC",
+   "margin": 0.0,
+   "source": "Illustrative: not checked against a paper."
+  }
+ ]
+}

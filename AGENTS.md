@@ -24,13 +24,15 @@ Every command prints a Markdown report and saves JSON (plus CSV for tables) unde
 | How much of a circuit has a sign, by super class | `scripts/toolkit.py sign-coverage NAME` |
 | Ask whether a result depends on the wiring | `scripts/toolkit.py nulls --set circuit=NAME --draws 100 --workers 2` |
 | Make an edited copy of a brain (a what-if), or see what an edit would change | `scripts/toolkit.py edit NAME --cut "PRE>POST" --sign TYPE=inhibitory --name NEW [--dry-run]`, `edit --list`, `edit --delete edit-NEW` |
+| Fit free settings (gains, unknown signs, output multipliers) to targets, with held-out and shuffled-wiring checks | `scripts/toolkit.py fit --set circuit=NAME --free global_gain --free "sign:TYPE" --targets FILE.json --wiring degree --draws 19 [--save NAME]` |
+| Run a fitted brain as fitted | `scripts/toolkit.py open-loop --set circuit=edit-fit-NAME --fitted --drive "TYPE=0.5"` |
 | Partners, routes and influence in a wiring diagram | `scripts/toolkit.py partners`, `route`, `influence` |
 | Closed-loop trials of the fly on its body | `scripts/toolkit.py trials --set neural_model=connectome` |
 | Score a fly model against published experiments | `scripts/toolkit.py scorecard --all` |
 | Import another animal's wiring table | `scripts/import_connectome.py build RECIPE` or `table --name ... --neurons ... --edges ...` |
 | Installed plugins and their commands | `scripts/toolkit.py plugins --json` |
 
-Prefix each with `backend/.venv/bin/python`. Guides are `docs/CONNECTOMES.md` (other animals, open-loop experiments), `docs/NULLS.md` (shuffled wiring), `docs/EDITS.md` (edited brains), `docs/RESEARCH.md` (the fly analyses) and `docs/USAGE.md`.
+Prefix each with `backend/.venv/bin/python`. Guides are `docs/CONNECTOMES.md` (other animals, open-loop experiments), `docs/NULLS.md` (shuffled wiring), `docs/EDITS.md` (edited brains), `docs/FITTING.md` (fitting a brain), `docs/RESEARCH.md` (the fly analyses) and `docs/USAGE.md`.
 
 A circuit imported without a body runs in `open-loop`, `open-loop-scan`, `nulls` with the open-loop score (`--open-measure`, no code needed) or a score function of your own, and the explorer. It is refused, by name, wherever a turn command or the fly body is needed.
 
@@ -39,6 +41,7 @@ A circuit imported without a body runs in `open-loop`, `open-loop-scan`, `nulls`
 `scripts/mcp.py` is an MCP server over the app's local API. It needs the app running (`./scripts/start.sh`) and the MCP extra (`./scripts/setup.sh --with mcp`). `backend/.venv/bin/python scripts/mcp.py --list-tools` lists its tools with what each may change.
 
 - Read-only tools carry the read-only hint. No tool deletes or overwrites saved runs, presets or measured circuits. `save_edit` writes an edited brain and `delete_edit` deletes one, by name only, and neither ever touches anything else.
+- `start_fit` fits a brain with its targets given inline, `save_fit` saves a fit report as a fitted brain (`edit-fit-NAME`) and `list_fits` lists them. A fitted setting is fitted, never measured. Report it with its verdict (pinned, not pinned, not seen), the held-out error and the wiring test's verdict.
 - An edited brain is a what-if. Report results on it with its `edited` label and its parent, never as measured wiring.
 - `run_toolkit` runs the toolkit commands above in a separate process. The server chooses where results go (`runs/toolkit/mcp/`), caps workers at 4, and runs one command at a time.
 - `import_recipe` imports a committed connectome recipe by name. It takes no file paths.
@@ -68,6 +71,7 @@ The setup lines for Claude Code and other clients are on the app's **Agents & MC
 | `backend/src/digitalfly/toolkit.py` | Trials, sweeps and the open-loop analyses |
 | `backend/src/digitalfly/nulls.py` | Shuffled-wiring families, preservation reports and the harness |
 | `backend/src/digitalfly/edits.py` | Edited brains: operations, the edited circuit file and its report |
+| `backend/src/digitalfly/fit.py` | Fitting a brain's free settings to targets, the honesty report and fitted brains |
 | `backend/src/digitalfly/data/importer.py` | The generic connectome importer |
 | `backend/src/digitalfly/explore.py`, `scorecard.py` | The connectivity explorer and the validation scorecard |
 | `backend/src/digitalfly/mcp.py`, `plugins.py` | The MCP server and the plugin API |
