@@ -731,6 +731,84 @@ SCORE_NOTES = {
 }
 
 
+# The declarative open-loop score: no code, so the app and agents may use it. A score spec is "builtin", a
+# "file.py:function" text, or {"open_loop": {...}} as open_loop_score makes it.
+OPEN_LOOP_LIMITS = {"drive": 32, "manipulations": 32, "measure": 32}
+
+
+def open_loop_score(measure, drive=(), manipulations=(), ms: int = 500, average_ms: int = 100) -> dict:
+    """A score spec that needs no code: drive cell types with sensor-style input (0 to 1, as toolkit.open_loop),
+    apply the manipulations, and take each measured type's mean activity over the last `average_ms` of `ms` as a score
+    (`open_loop.activity.<type>`); with manipulations, also its change against the same run without them
+    (`open_loop.change.<type>`). It works on every circuit, with or without a body. `drive` items are (cell type,
+    side, value) or {"cell_type", "side", "value"}; manipulations are CellTypeIntervention fields. Returns the spec in
+    one canonical form, which is what the task hash records."""
+    from digitalfly.api.models import CellTypeIntervention, Interventions
+    names = [str(n) for n in (measure or [])]
+    if not names:
+        raise ValueError("An open-loop score needs at least one cell type to measure.")
+    if len(set(names)) != len(names):
+        raise ValueError("List each measured cell type once.")
+    items = toolkit._drive_items(drive)
+    changes = [m if isinstance(m, CellTypeIntervention) else CellTypeIntervention.model_validate(m)
+               for m in manipulations or []]
+    Interventions(cell_types=changes)  # one manipulation per side of a type
+    for key, values in (("drive", items), ("manipulations", changes), ("measure", names)):
+        if len(values) > OPEN_LOOP_LIMITS[key]:
+            raise ValueError(f"An open-loop score takes at most {OPEN_LOOP_LIMITS[key]} {key} items.")
+    if not isinstance(ms, int) or not isinstance(average_ms, int) or not 1 <= ms <= 10_000 or not 0 <= average_ms <= ms:
+        raise ValueError("Choose 1-10,000 ms and an averaging window no longer than the run.")
+    return {"open_loop": {"drive": [{"cell_type": n, "side": s, "value": v} for n, s, v in items],
+                          "manipulations": [c.model_dump(mode="json") for c in changes],
+                          "measure": names, "ms": ms, "average_ms": average_ms}}
+
+
+def describe_open_loop_score(spec: dict) -> str:
+    from digitalfly.api.models import CellTypeIntervention
+    s = spec["open_loop"]
+    def side(item):
+        return "" if item["side"] == "both" else f" ({item['side']})"
+    driven = ", ".join(f"{d['cell_type']}{side(d)} at {d['value']:g}" for d in s["drive"]) or "nothing"
+    changed = "; ".join(CellTypeIntervention.model_validate(m).label() for m in s["manipulations"]) or "none"
+    return (f"open-loop mean activity of {', '.join(s['measure'])} over the last {s['average_ms']} of {s['ms']} ms; "
+            f"drive {driven}; manipulations {changed}")
+
+
+def _open_loop_spec(spec) -> dict | None:
+    return spec["open_loop"] if isinstance(spec, dict) and "open_loop" in spec else None
+
+
+def open_loop_scores(parameters: ConnectomeParameters, path: Path | None, spec: dict, seed: int = 0) -> dict:
+    """The declarative score of one wiring (`path`, or the circuit `parameters` names): the numbers toolkit.open_loop
+    reports for the same drive, manipulations, length and seed, without the second run when nothing is manipulated."""
+    from digitalfly.api.models import Interventions
+    s = spec["open_loop"]
+    toolkit._check_open_loop(parameters, s["ms"], s["average_ms"])
+    changes = toolkit.check_open_interventions(parameters, toolkit._interventions(s["manipulations"]), path)
+    model = toolkit._open_model(parameters, path)
+    data = model.data
+    vector = toolkit._drive_vector(data, toolkit._drive_items(s["drive"]))
+    index = []
+    for name in s["measure"]:
+        data.members(name)  # a ValueError naming a type the circuit lacks
+        index.append(data.type_names.index(name))
+    def means(interventions):
+        activity = toolkit._window_activity(model, interventions, vector, s["ms"], s["average_ms"], seed)
+        return toolkit._type_means(data, activity)
+    base = means(Interventions())
+    scores = {}
+    if s["manipulations"]:
+        manipulated = means(changes)
+        for name, t in zip(s["measure"], index):
+            scores[f"open_loop.activity.{name}"] = float(manipulated[t])
+        for name, t in zip(s["measure"], index):
+            scores[f"open_loop.change.{name}"] = float(manipulated[t] - base[t])
+    else:
+        for name, t in zip(s["measure"], index):
+            scores[f"open_loop.activity.{name}"] = float(base[t])
+    return scores
+
+
 def load_score(spec: str):
     """`path/to/file.py:function` → the function, which takes (ConnectomeParameters, circuit file path) and returns a
     dict of floats."""
@@ -750,11 +828,14 @@ def load_score(spec: str):
 
 
 def score_identity(specs) -> list:
-    """What the scores are, for hashes: "builtin", or a user score's spec and its file's SHA-256."""
+    """What the scores are, for hashes: "builtin", a user score's spec and its file's SHA-256, or a declarative
+    open-loop score as it is (open_loop_score's canonical form)."""
     result = []
     for spec in specs:
         if spec == "builtin":
             result.append(spec)
+        elif _open_loop_spec(spec) is not None:
+            result.append(open_loop_score(**_open_loop_spec(spec)))
         else:
             file = spec.rpartition(":")[0]
             result.append({"score": spec, "sha256": hashlib.sha256(Path(file).read_bytes()).hexdigest()})
@@ -768,6 +849,8 @@ def _score(parameters, path, specs, seed, file=None) -> dict:
     for spec in specs:
         if spec == "builtin":
             values = builtin_scores(parameters, path, seed)
+        elif _open_loop_spec(spec) is not None:
+            values = open_loop_scores(parameters, path or file, spec, seed)
         else:
             values = load_score(spec)(parameters, path or file)
             if not isinstance(values, dict):
@@ -855,12 +938,13 @@ def _task(task):
            "config_hash": spec["hash"]}
     path = None
     try:
-        data = load_circuit(p.circuit)
+        # The file the planning process resolved, so a worker process never loads another circuit of the same name.
+        data = load_circuit(Path(spec["circuit_path"]) if spec.get("circuit_path") else p.circuit)
         if data.sha256 != spec["circuit_sha256"]:
             raise ValueError(f"The {p.circuit} circuit changed while the comparison ran.")
         if spec["family"] == "real":
             row.update(wiring_sha256=wiring_hash(data.pre, data.post, data.synapses), circuit_sha256=data.sha256)
-            row["scores"] = _score(p, None, spec["scores"], spec["score_seed"], data.path) if spec["scores"] else {}
+            row["scores"] = _score(p, data.path, spec["scores"], spec["score_seed"]) if spec["scores"] else {}
             return index, _flat({**row, "error": None})
         d = draw(data, spec["family"], spec["seed"], p, spec["multi_edges"])
         report = preservation(data, d, p)
@@ -916,16 +1000,27 @@ def plan(parameters: ConnectomeParameters, family_names, draws: int, seed: int =
     if unknown or not modes:
         raise ValueError(f"Choose modes from {', '.join(MODES)}.")
     for spec in scores:
-        if spec != "builtin":
+        if _open_loop_spec(spec) is not None:
+            s = open_loop_score(**_open_loop_spec(spec))["open_loop"]
+            for item in [*s["drive"], *s["manipulations"]]:  # unknown types and empty sides fail before anything runs
+                name, side = item.get("cell_type", item.get("name")), item["side"]
+                if not len(data.members(name, None if side == "both" else side)):
+                    raise ValueError(f"{name} has no {side} neurons in the {data.key} circuit.")
+            for name in s["measure"]:
+                data.members(name)
+            toolkit.check_open_interventions(parameters, toolkit._interventions(s["manipulations"]), data.path)
+        elif spec != "builtin":
             load_score(spec)  # a missing file or function fails before anything runs
     if getattr(data, "body", "fly") != "fly" and ("builtin" in scores or "retuned" in modes):
         # A circuit imported without a body (format 3) has no turn command, which the built-in scores and re-tuning read.
         raise ValueError(connectome.no_body_text(data, "the built-in turn scores or re-tuning")
-                         + " Score its null draws with a function of your own built on toolkit.open_loop "
-                           "(--no-builtin --score file.py:function, fixed mode).")
+                         + " Score its null draws with the open-loop score (--open-measure, with --open-drive), or a "
+                           "function of your own built on toolkit.open_loop (--no-builtin --score file.py:function), "
+                           "in fixed mode.")
     target = operating_point(parameters) if "retuned" in modes else None
     base = {"parameters": parameters.model_dump(mode="json"), "circuit_sha256": data.sha256, "scores": list(scores),
-            "multi_edges": multi_edges, "score_seed": score_seed, "save": save, "retune_target": target}
+            "multi_edges": multi_edges, "score_seed": score_seed, "save": save, "retune_target": target,
+            "circuit_path": str(data.path)}
     specs = [{**base, "family": "real", "mode": None, "draw": None, "seed": None}]
     specs += [{**base, "family": f, "mode": m, "draw": k, "seed": seed + k}
               for m in modes for f in family_names for k in range(draws)]
