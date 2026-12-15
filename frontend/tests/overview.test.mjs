@@ -216,7 +216,13 @@ test('a region-level brain gets a plate that counts regions and says what its we
 
 test('an edited brain or a shuffled draw is never an animal’s plate or another wiring diagram', async () => {
   const {plates, platesHeading, measured} = await import('../src/overview/plates.ts');
-  const fly = (name, neurons, more = {}) => ({name, neurons, connections: neurons * 10, cell_types: 9, ...more});
+  const fly = (name, neurons, more = {}) => ({
+    name,
+    neurons,
+    connections: neurons * 10,
+    cell_types: 9,
+    ...more,
+  });
   const shown = plates([
     fly('fafb783-dna02', 3000),
     // Larger than the measured circuit, so it would win the plate if it were counted.

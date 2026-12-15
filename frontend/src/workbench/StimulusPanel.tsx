@@ -96,7 +96,9 @@ function CircuitSelect({
                 {c.name}
                 {bodiless(c) ? ` · ${c.species ?? 'another animal'}, no body: open loop only` : ''}
                 {c.neurons ? ` · ${c.neurons.toLocaleString()} neurons` : ''}
-                {'edited' in c && c.edited ? ` · edited copy of ${c.edited.parent}, not measured` : ''}
+                {'edited' in c && c.edited
+                  ? ` · edited copy of ${c.edited.parent}, not measured`
+                  : ''}
                 {c.committed === false ? ' · local' : ''}
                 {sideBalanced(c) ? ' · left/right balanced' : ''}
               </option>

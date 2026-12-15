@@ -255,7 +255,12 @@ export type Circuit = {
   suggested_parameters?: Record<string, unknown> | null;
   suggested_label?: string | null;
   readout_types?: string[];
-  edited?: {parent?: string | null; root?: string | null; operations?: number; text?: string[]} | null;
+  edited?: {
+    parent?: string | null;
+    root?: string | null;
+    operations?: number;
+    text?: string[];
+  } | null;
   null_draw?: {parent?: string | null; family?: string | null; seed?: number | null} | null;
   error?: string;
 };
