@@ -106,7 +106,7 @@ def writable() -> bool:
 def _read() -> list[dict]:
     path = _path()
     if path.is_symlink():
-        raise SetsStorageError(f"{path.name} is a link, which DigitalFly does not follow. Replace it with a file.")
+        raise SetsStorageError(f"{path.name} is a link, which Connectarium does not follow. Replace it with a file.")
     if not path.exists():
         return []
     if path.stat().st_size > SIZE_LIMIT:
@@ -134,7 +134,7 @@ def _write(items: list[dict]):
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.is_symlink():
-            raise SetsStorageError(f"{path.name} is a link, which DigitalFly does not follow.")
+            raise SetsStorageError(f"{path.name} is a link, which Connectarium does not follow.")
         descriptor, part = tempfile.mkstemp(prefix=f".{FILE_NAME}.", suffix=".part", dir=path.parent)
         with os.fdopen(descriptor, "w") as file:
             file.write(text)
@@ -144,7 +144,7 @@ def _write(items: list[dict]):
             Path(part).unlink(missing_ok=True)
         if isinstance(exc, OSError) and not isinstance(exc, SetsStorageError):
             raise SetsStorageError(f"Sets cannot be saved in {path.parent}: {exc.strerror or exc}. It must be a "
-                                   "folder DigitalFly may write.") from exc
+                                   "folder Connectarium may write.") from exc
         raise
 
 

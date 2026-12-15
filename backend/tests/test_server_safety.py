@@ -338,7 +338,7 @@ def test_the_doctor_reaches_the_local_server_past_a_configured_proxy(monkeypatch
     finally:
         server.shutdown()
         server.server_close()
-    assert "in use by a running DigitalFly server" in capsys.readouterr().out
+    assert "in use by a running Connectarium server" in capsys.readouterr().out
 
 
 def test_the_doctor_names_data_folders_it_cannot_write(tmp_path, monkeypatch, capsys):

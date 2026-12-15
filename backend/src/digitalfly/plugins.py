@@ -8,7 +8,7 @@ A plugin is an installed Python distribution that declares one entry point in th
 The entry point names a `Plugin` (or a function without arguments that returns one). Its name is the entry point's
 name; its version is the distribution's. `docs/PLUGINS.md` is the API reference; `examples/plugins/` has a package.
 
-Plugins never change what DigitalFly does by default. Nothing a plugin contributes runs until it is asked for by name
+Plugins never change what Connectarium does by default. Nothing a plugin contributes runs until it is asked for by name
 ("plugin:contribution"): a sensor in `RunConfig.plugins.sensor`, a stimulus program through `stimulus_protocol`, scorecard
 tests with `scorecard --plugin-tests`, metrics with `toolkit.py metrics` or `GET /api/runs/KEY/metrics`, commands as
 `toolkit.py plugin:command`. A run that used a plugin records it (name, distribution, version and API version) in its
@@ -234,7 +234,7 @@ def _load(entry) -> Installed:
         return item
     item.plugin = plugin
     if plugin.api_version != API_VERSION:
-        item.status, item.error = "incompatible", (f"Written for plugin API {plugin.api_version}; this DigitalFly "
+        item.status, item.error = "incompatible", (f"Written for plugin API {plugin.api_version}; this Connectarium "
                                                    f"supports API {API_VERSION}.")
         return item
     problem = _check(plugin)

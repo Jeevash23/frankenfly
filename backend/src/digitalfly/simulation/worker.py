@@ -46,7 +46,7 @@ def parse(model, payload):
 
 
 class WorkerStopped(RuntimeError):
-    """The simulation thread has exited; only restarting DigitalFly brings it back."""
+    """The simulation thread has exited; only restarting Connectarium brings it back."""
 
 
 class Writing(NamedTuple):

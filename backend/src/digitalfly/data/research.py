@@ -362,7 +362,7 @@ def batch_methods(batch_id: str, root: Path | None = None) -> str:
     manifests = [provenance.run_manifest(folder, hash_files=False) for folder in folders]
     paragraph = provenance.comparison_paragraph(manifests, conditions, summary["methods"])
     return "\n".join([f"# Methods draft: comparison {batch_id}", "", paragraph, "",
-                      "Drafted automatically by DigitalFly from each trial's provenance manifest. Check it and edit "
+                      "Drafted automatically by Connectarium from each trial's provenance manifest. Check it and edit "
                       "before publishing: it states what the software did, not what the results mean.", ""])
 
 

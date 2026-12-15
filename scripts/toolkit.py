@@ -1,4 +1,4 @@
-"""DigitalFly research toolkit from the command line: trials, sweeps, bias curves, ablation scans, paths, the
+"""Connectarium research toolkit from the command line: trials, sweeps, bias curves, ablation scans, paths, the
 validation scorecard and the connectivity explorer (partners, route, influence, neuroglancer).
 
     backend/.venv/bin/python scripts/toolkit.py trials --set neural_model=connectome --vary connectome_parameters.dynamics=rate,spiking
@@ -585,7 +585,7 @@ def add_explore_commands(commands):
     n.add_argument("--cell-type", action="append", default=[], help="A cell type to show (repeatable; one colour each)")
     n.add_argument("--ids", help="FlyWire root IDs, comma-separated")
     n.add_argument("--circuit", help="Show every neuron of this circuit (its seeds in their own colour)")
-    n.add_argument("--title", default="DigitalFly selection")
+    n.add_argument("--title", default="Connectarium selection")
     n.add_argument("--limit", type=int, default=5000, help="At most this many neurons in the link (default 5000)")
     n.add_argument("--out", help="Also save the Neuroglancer state as JSON")
     n.set_defaults(handler=neuroglancer)
@@ -1776,7 +1776,7 @@ def main():
     m.add_argument("--include-stimulus", action="store_true",
                    help="Keep the .mat file's optogenetic stimulus epochs in the fits (default: leave them out)")
     m.add_argument("--save-recording", help="Also write the converted .mat recording as a CSV here")
-    m.add_argument("--run", action="append", default=[], help="Exported DigitalFly run folder (runs/<id>); repeatable")
+    m.add_argument("--run", action="append", default=[], help="Exported Connectarium run folder (runs/<id>); repeatable")
     m.add_argument("--readout", help="Readout cell type (default: the run's first readout, or DNa02)")
     m.add_argument("--max-lag", type=float, default=.5, help="Largest lag of turning behind the neurons, s")
     m.add_argument("--out", help="Output file stem (.json is written)")

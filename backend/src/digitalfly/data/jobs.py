@@ -129,7 +129,7 @@ class JobManager:
             raise ValueError(f"Unknown job kind {kind}.")
         with self.lock:
             if self.closed:
-                raise RuntimeError("DigitalFly is shutting down.")
+                raise RuntimeError("Connectarium is shutting down.")
             active = [job for job in self.jobs if job.kind == kind and job.active]
             if busy is not None and active:
                 raise ValueError(busy)

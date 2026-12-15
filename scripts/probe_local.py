@@ -18,7 +18,7 @@ with httpx.Client(base_url=args.url, timeout=10) as client:
             break
         time.sleep(.1)
     assert state["status"] == "paused", state["error"]
-    assert "DigitalFly" in client.get("/").raise_for_status().text
+    assert "Connectarium" in client.get("/").raise_for_status().text
     assert client.get("/api/not-real").status_code == 404
     with connect(args.url.replace("http://", "ws://") + "/api/ws", origin=args.url, max_queue=1) as ws:
         message = json.loads(ws.recv(timeout=10))

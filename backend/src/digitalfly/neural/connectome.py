@@ -168,7 +168,7 @@ def _info(path: str, mtime_ns: int) -> dict:
     else:
         header = json.loads(raw)
     if header.get("format") != "digitalfly-circuit" or header.get("version") not in VERSIONS:
-        raise ValueError(f"{path.name} is not a DigitalFly circuit file.")
+        raise ValueError(f"{path.name} is not a Connectarium circuit file.")
     return _describe(path, raw, header)
 
 
@@ -330,7 +330,7 @@ class CircuitData:
     def _load(self, path: Path):
         raw, header, neurons, edges = _read(path)
         if header.get("format") != "digitalfly-circuit" or header.get("version") not in VERSIONS:
-            raise ValueError(f"{path.name} is not a DigitalFly circuit file.")
+            raise ValueError(f"{path.name} is not a Connectarium circuit file.")
         self.path = path
         self.info = _describe(path, raw, header)
         self.sha256 = self.info["sha256"]
@@ -444,7 +444,7 @@ class CircuitData:
     def _load_positions(self, header, neurons, n: int):
         """Optional node positions (formats 3 and 4): a `positions` block in the header naming the unit (millimetres)
         and the coordinate space, and a position per node (neurons.position, n × 3). Only the shuffled-wiring families
-        that keep geometry read them; every other part of DigitalFly ignores them."""
+        that keep geometry read them; every other part of Connectarium ignores them."""
         block, values = header.get("positions"), neurons.get("position")
         if block is None and values is None:
             return

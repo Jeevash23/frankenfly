@@ -1,5 +1,5 @@
-"""Drive a running DigitalFly app from Python: a target on the left, DNa02 silenced on one side and restored,
-then a share-safe export.
+"""Drive a running Connectarium app from Python. The fly gets a target on the left and has DNa02 silenced on one side
+and restored, and the run is saved as a share-safe export.
 
 Start the app first (./scripts/start.sh, or backend/.venv/bin/python scripts/launch.py --toy for the toy
 body), then, from the repository root:

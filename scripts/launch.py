@@ -20,14 +20,14 @@ def address_problem(host: str, port: int) -> str | None:
             probe.bind((host, port))
     except OSError as exc:
         if exc.errno == errno.EADDRINUSE:
-            return (f"Port {port} is occupied. Stop your previous DigitalFly server or choose --port {port + 1}. "
+            return (f"Port {port} is occupied. Stop your previous Connectarium server or choose --port {port + 1}. "
                     "No process was stopped.")
         return f"Cannot listen on {host} port {port}: {exc.strerror or exc}. Check --host (or DIGITALFLY_HOST)."
     return None
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Launch the local DigitalFly workbench.")
+    parser = argparse.ArgumentParser(description="Launch the local Connectarium workbench.")
     parser.add_argument("--port", type=int, default=8000)
     model_flags = parser.add_mutually_exclusive_group()
     model_flags.add_argument("--toy", action="store_true", help="Explicitly select the kinematic toy demo")
@@ -74,7 +74,7 @@ def main():
     url = f"http://127.0.0.1:{5173 if args.dev else args.port}"
     where = url if args.host in LOOPBACK else (f"Listening on {args.host}:{args.port}; open the address this port is "
                                                f"published at, for example http://localhost:{args.port}")
-    print(f"\nDigitalFly · local sensorimotor workbench\n{where}\nOne simulation worker · Ctrl+C to stop\n", flush=True)
+    print(f"\nConnectarium · local research hub\n{where}\nOne simulation worker · Ctrl+C to stop\n", flush=True)
     if args.open:
         timer = threading.Timer(1, lambda: webbrowser.open(url))
         timer.daemon = True
@@ -102,5 +102,5 @@ if __name__ == "__main__":
         main()
     except KeyboardInterrupt:
         # Uvicorn has already shut down gracefully and re-raises Ctrl+C; exit like an interrupted command.
-        print("\nDigitalFly stopped.", flush=True)
+        print("\nConnectarium stopped.", flush=True)
         sys.exit(130)

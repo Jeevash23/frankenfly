@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in DigitalFly does not work as documented.
+description: Something in Connectarium does not work as documented.
 labels: [bug]
 body:
   - type: markdown
@@ -34,7 +34,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: DigitalFly version
+      label: Connectarium version
       description: From `backend/pyproject.toml`, or `application_version` in an export's metadata. Add the commit if you run from a checkout (`git rev-parse --short HEAD`).
       placeholder: 0.7.0 (abc1234)
     validations:

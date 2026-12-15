@@ -1,4 +1,4 @@
-"""Turn a neuron table and an edge table of any animal into a DigitalFly circuit (format 3).
+"""Turn a neuron table and an edge table of any animal into a Connectarium circuit (format 3).
 
 A *recipe* (JSON, see data/connectomes/recipes/ and docs/CONNECTOMES.md) says which files to read, which columns
 hold what, how to treat missing values, where the signs come from and what the circuit's defaults are. New

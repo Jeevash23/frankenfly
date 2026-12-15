@@ -205,7 +205,7 @@ class FlyGymBody:
             if not _gl["explicit"]:
                 raise
             raise RuntimeError(f"MuJoCo could not load MUJOCO_GL={_gl['explicit']}: {type(exc).__name__}: {exc}. Unset MUJOCO_GL "
-                               f"to let DigitalFly choose a working backend, or: {GL_FIXES}.") from exc
+                               f"to let Connectarium choose a working backend, or: {GL_FIXES}.") from exc
         from flygym import Simulation
         from flygym.anatomy import ContactBodiesPreset
         from flygym.compose import FlatGroundWorld

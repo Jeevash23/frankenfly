@@ -191,7 +191,7 @@ def test_commands_to_a_stopped_worker_fail_at_once():
         try:
             started = time.monotonic()
             response = client.post("/api/step", json={})
-            assert response.status_code == 503 and "Restart DigitalFly" in response.json()["detail"]
+            assert response.status_code == 503 and "Restart Connectarium" in response.json()["detail"]
             assert time.monotonic() - started < 2 and not alive(client)
         finally:
             worker.thread = real

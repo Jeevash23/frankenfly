@@ -192,7 +192,7 @@ jobs:
       - name: Audit the Python locks
         run: |
           # Pillow 12.3.0 advisories, all fixed only in Pillow 13, which FlyGym 2.1.0 (pillow<13)
-          # does not allow yet. None is reachable: DigitalFly only encodes JPEG frames (and the
+          # does not allow yet. None is reachable: Connectarium only encodes JPEG frames (and the
           # demo GIF) from arrays and decodes only its own JPEG frames. It never opens PDF, GIF,
           # PPM/PGM, TIFF or EPS input. Remove these when FlyGym allows Pillow 13.
           ignore=(

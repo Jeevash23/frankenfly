@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# DigitalFly in a container: the hashed Python locks, the built interface, and Mesa for headless
+# Connectarium in a container: the hashed Python locks, the built interface, and Mesa for headless
 # rendering (EGL, with OSMesa as the fallback). See docs/INSTALL.md.
 #
 #   docker build -t digitalfly .
@@ -106,8 +106,8 @@ RUN set -eu; \
     mkdir -p runs configs/local data/circuits/local data/connectivity data/flygym-assets; \
     chown -R digitalfly:digitalfly runs .cache configs/local data/circuits/local data/connectivity data/flygym-assets
 ARG REVISION=""
-LABEL org.opencontainers.image.title="DigitalFly" \
-      org.opencontainers.image.description="Closed-loop fruit-fly sensorimotor workbench (FlyGym/MuJoCo, FlyWire circuits)" \
+LABEL org.opencontainers.image.title="Connectarium" \
+      org.opencontainers.image.description="Brain models built from measured wiring, with DigitalFly, a closed-loop fruit fly (FlyGym/MuJoCo, FlyWire circuits)" \
       org.opencontainers.image.source="https://github.com/Jeevash23/frankenfly" \
       org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.version=""

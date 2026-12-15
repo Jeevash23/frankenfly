@@ -54,7 +54,7 @@ def main():
         archive.unlink()
         sys.exit("The archive does not match the recorded size and SHA-256; it was deleted.")
     unpack(archive)
-    print("Verified and unpacked into .cache/flyvis/results/ (50 networks; DigitalFly uses flow/0000/000).")
+    print("Verified and unpacked into .cache/flyvis/results/ (50 networks; Connectarium uses flow/0000/000).")
 
 
 if __name__ == "__main__":

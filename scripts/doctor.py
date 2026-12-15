@@ -1,4 +1,4 @@
-"""Check this computer and checkout for what DigitalFly needs: one line per check, with a fix.
+"""Check this computer and checkout for what Connectarium needs: one line per check, with a fix.
 
     python3 scripts/doctor.py              # any Python 3.8+; the project environment is inspected separately
     python3 scripts/doctor.py --port 8001 --python /path/to/other/venv/bin/python
@@ -119,7 +119,7 @@ def check_python():
     found, minor = ".".join(map(str, info["python"])), tuple(info["python"][:2])
     recreate = f"rm -rf backend/.venv && PYTHON_BIN=/path/to/python3.12 {SETUP}"
     if not (3, 12) <= minor < (3, 15):
-        report("fail", "Python", f"the project environment has Python {found}; DigitalFly needs 3.12, 3.13 or 3.14 "
+        report("fail", "Python", f"the project environment has Python {found}; Connectarium needs 3.12, 3.13 or 3.14 "
                "(3.12 recommended)", recreate)
     elif minor != (3, 12):  # supported (pyproject, CI), as setup.sh says when it builds one
         report("info", "Python", f"{found} in the project environment; 3.12 is the recorded stack: on {found} FlyVis is "
@@ -199,10 +199,10 @@ def check_gl():
     failed = "; ".join(f"{b}: {results[b][:90]}" for b in candidates if results.get(b) is not None)
     if explicit and results.get(explicit) is not None:
         report("fail", "OpenGL", f"MUJOCO_GL={explicit} does not work ({results[explicit][:120]})",
-               f"unset MUJOCO_GL to let DigitalFly choose{', or use MUJOCO_GL=' + working[0] if working else '; or ' + fixes}")
+               f"unset MUJOCO_GL to let Connectarium choose{', or use MUJOCO_GL=' + working[0] if working else '; or ' + fixes}")
     elif working:
         chosen = explicit or working[0]
-        report("ok", "OpenGL", f"{', '.join(working)} render{'s' if len(working) == 1 else ''}; DigitalFly uses {chosen}"
+        report("ok", "OpenGL", f"{', '.join(working)} render{'s' if len(working) == 1 else ''}; Connectarium uses {chosen}"
                + (" (MUJOCO_GL)" if explicit else "") + (f" (not: {failed})" if failed else ""))
     else:
         report("warn", "OpenGL", f"no backend renders ({failed or 'none tried'}); physics runs without the 3D view "
@@ -316,21 +316,21 @@ def check_port(port: int):
     except Exception:
         ours = False
     if IMAGE and ours:
-        report("info", "Port", f"{port} is in use by this container's DigitalFly server (expected with docker exec)")
+        report("info", "Port", f"{port} is in use by this container's Connectarium server (expected with docker exec)")
         return
-    report("warn", "Port", f"{port} is in use" + (" by a running DigitalFly server" if ours else ""),
+    report("warn", "Port", f"{port} is in use" + (" by a running Connectarium server" if ours else ""),
            f"stop that server (Ctrl+C or Quit), or start on another port: ./scripts/start.sh --port {port + 1}"
            + (f"; from the host, publish another port instead: docker run -p 127.0.0.1:{port + 1}:8000 ..." if CONTAINER else ""))
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Check what DigitalFly needs on this computer.")
+    parser = argparse.ArgumentParser(description="Check what Connectarium needs on this computer.")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--python", type=Path, default=VENV_PYTHON, help="The project environment's Python")
     parser.add_argument("--backend-only", action="store_true", help="Do not expect Node.js or the built interface")
     args = parser.parse_args()
     globals().update(VENV_PYTHON=args.python, BACKEND_ONLY=args.backend_only)
-    print(f"DigitalFly doctor · {ROOT}" + (" · DigitalFly container image" if IMAGE else " · in a container" if CONTAINER else "")
+    print(f"Connectarium doctor · {ROOT}" + (" · Connectarium container image" if IMAGE else " · in a container" if CONTAINER else "")
           + "\n", flush=True)
     environment = check_python()
     if environment is not None:

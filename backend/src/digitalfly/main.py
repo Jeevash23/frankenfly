@@ -104,7 +104,7 @@ def create_app(config: RunConfig | None = None, render: bool = True):
             await asyncio.to_thread(worker.close)
 
     # No Swagger/ReDoc pages: they need a CDN and inline scripts that the CSP below blocks. The schema stays.
-    app = FastAPI(title="DigitalFly", version=APPLICATION_VERSION, lifespan=lifespan, docs_url=None, redoc_url=None,
+    app = FastAPI(title="Connectarium", version=APPLICATION_VERSION, lifespan=lifespan, docs_url=None, redoc_url=None,
                   openapi_url="/api/openapi.json")
     app.state.worker = worker
     app.state.jobs = jobs
@@ -148,7 +148,7 @@ def create_app(config: RunConfig | None = None, render: bool = True):
     def stopped():
         error = worker.get_snapshot()["error"]
         return HTTPException(503, "The simulation has stopped" + (f" ({error})" if error else "")
-                             + " and cannot take commands. Restart DigitalFly to continue.")
+                             + " and cannot take commands. Restart Connectarium to continue.")
 
     async def command(name, payload=None):
         if not worker.ready.is_set():
@@ -185,6 +185,7 @@ def create_app(config: RunConfig | None = None, render: bool = True):
 
     @app.get("/api/health")
     def health():
+        # The launcher and the doctor recognise a running app by this value, across versions, so it keeps the old name.
         return {"service": "DigitalFly", "version": APPLICATION_VERSION, "worker_alive": worker.thread.is_alive(),
                 "instance_id": worker.instance_id}
 
@@ -683,7 +684,7 @@ def create_app(config: RunConfig | None = None, render: bool = True):
         directory = run_folder(key)
         if not nwb_export.available():
             raise HTTPException(503, "NWB export needs pynwb: backend/.venv/bin/python -m pip install --require-hashes "
-                                     "-r backend/requirements-nwb.lock, then restart DigitalFly.")
+                                     "-r backend/requirements-nwb.lock, then restart Connectarium.")
         try:
             path = nwb_export.export_run(directory)
         except (OSError, ValueError, KeyError) as exc:
@@ -956,7 +957,7 @@ def create_app(config: RunConfig | None = None, render: bool = True):
         if body.instance_id != worker.instance_id:
             raise HTTPException(409, "This is a different server session. Refresh before quitting.")
         if app.state.shutdown_callback is None:
-            raise HTTPException(409, "This server was not started with the DigitalFly launcher. Stop it in its terminal.")
+            raise HTTPException(409, "This server was not started with the Connectarium launcher. Stop it in its terminal.")
         background.add_task(app.state.shutdown_callback)
         return {"status": "shutting_down"}
 

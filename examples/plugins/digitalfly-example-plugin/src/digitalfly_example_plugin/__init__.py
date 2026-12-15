@@ -1,4 +1,4 @@
-"""An example DigitalFly plugin (plugin API 1): one of each contribution, small enough to read in one sitting.
+"""An example Connectarium plugin (plugin API 1): one of each contribution, small enough to read in one sitting.
 
     backend/.venv/bin/python -m pip install --no-deps -e examples/plugins/digitalfly-example-plugin
     backend/.venv/bin/python scripts/toolkit.py plugins
@@ -80,7 +80,7 @@ def straightness_arguments(parser: argparse.ArgumentParser):
 
 plugin = Plugin(
     api_version=1,
-    title="DigitalFly example plugin",
+    title="Connectarium example plugin",
     description="One of each plugin contribution, for reading and testing.",
     url="https://github.com/Jeevash23/frankenfly/tree/main/examples/plugins",
     license="MIT",

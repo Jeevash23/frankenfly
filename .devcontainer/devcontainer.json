@@ -1,7 +1,7 @@
 // VS Code dev container and GitHub Codespaces: the repository's Dockerfile, "dev" target
 // (Ubuntu 24.04, Python 3.12, Node 24, Mesa EGL and OSMesa, Xvfb). See docs/INSTALL.md.
 {
-  "name": "DigitalFly",
+  "name": "Connectarium",
   "build": {
     "dockerfile": "../Dockerfile",
     "context": "..",
@@ -17,7 +17,7 @@
   "postCreateCommand": "sudo chown ubuntu:ubuntu backend/.venv frontend/node_modules && ./scripts/setup.sh --check",
   "forwardPorts": [8000, 5173],
   "portsAttributes": {
-    "8000": { "label": "DigitalFly (./scripts/start.sh)", "onAutoForward": "notify" },
+    "8000": { "label": "Connectarium (./scripts/start.sh)", "onAutoForward": "notify" },
     "5173": { "label": "Development UI (./scripts/dev.sh)", "onAutoForward": "notify" }
   },
   "customizations": {

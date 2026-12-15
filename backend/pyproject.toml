@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "digitalfly"
 version = "0.7.0"
-description = "A local, inspectable sensorimotor workbench"
+description = "Connectarium, a local workbench for brain models built from measured wiring"
 requires-python = ">=3.12,<3.15"
 dependencies = [
   "flygym==2.1.0",

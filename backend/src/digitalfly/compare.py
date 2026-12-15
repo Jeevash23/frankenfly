@@ -15,7 +15,7 @@ Recordings use one documented CSV format (or a NumPy archive with the same colum
     forward_velocity_mm_s     optional
     valid                     optional, 1 or 0; samples marked 0 (such as stimulation epochs) are left out of fits
 
-DigitalFly runs exported from the app are read directly from their telemetry.csv. Model rates are
+Runs exported from Connectarium are read directly from their telemetry.csv. Model rates are
 dimensionless for rate dynamics; spiking runs are converted back to spikes/s with the run's rate
 scale. `rayshubskiy_recording` converts the paired DNa02 recordings of Rayshubskiy et al. 2025
 (Harvard Dataverse doi:10.7910/DVN/0NCLP1, CC0) to this format and, by default, marks the samples
@@ -78,7 +78,7 @@ def load_recording(path: str | Path, readout: str = "DNa02", bin_s: float = 0.01
 
 
 def model_recording(run: str | Path, readout: str | None = None, bin_s: float = 0.01) -> Recording:
-    """An exported DigitalFly run (its folder) as a recording of one readout type and turning."""
+    """An exported Connectarium run (its folder) as a recording of one readout type and turning."""
     run = Path(run)
     metadata = json.loads((run / "metadata.json").read_text())
     neural = metadata["neural"]
@@ -100,7 +100,7 @@ def model_recording(run: str | Path, readout: str | None = None, bin_s: float = 
     # Yaw is counterclockwise; rightward rotation is its negative rate.
     rotation = -np.degrees(np.gradient(yaw, t))
     return Recording(t, left * scale, right * scale, rotation,
-                     [float(r["speed_mm_s"]) for r in rows], source=f"DigitalFly run {metadata['run_id']}",
+                     [float(r["speed_mm_s"]) for r in rows], source=f"Connectarium run {metadata['run_id']}",
                      units="spikes/s" if spiking else "dimensionless rate", readout=readout, bin_s=bin_s)
 
 

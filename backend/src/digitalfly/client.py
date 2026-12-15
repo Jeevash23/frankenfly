@@ -1,4 +1,4 @@
-"""Drive a running DigitalFly app from Python: the same commands as the browser, over its local HTTP API.
+"""Drive a running Connectarium app from Python: the same commands as the browser, over its local HTTP API.
 
     from digitalfly.client import Client
     fly = Client()                                   # the app at http://127.0.0.1:8000 (scripts/start.sh)

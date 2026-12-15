@@ -36,7 +36,7 @@ class PresetRequest(StrictModel):
 
 
 class PresetConflict(ValueError):
-    """The preset is shipped with DigitalFly (HTTP 409): it cannot be replaced or deleted from the app."""
+    """The preset is shipped with Connectarium (HTTP 409): it cannot be replaced or deleted from the app."""
 
 
 class PresetUnavailable(ValueError):
@@ -167,7 +167,7 @@ def list_presets() -> list[dict]:
 def save(request: PresetRequest) -> dict:
     """Save a local preset, replacing one of the same name. The configuration is validated in full first."""
     if (CONFIG_DIR / f"{request.name}.json").exists():
-        raise PresetConflict(f"{request.name} is a preset shipped with DigitalFly. Choose another name.")
+        raise PresetConflict(f"{request.name} is a preset shipped with Connectarium. Choose another name.")
     config = validate(request.config.model_dump())
     folder = CONFIG_DIR / "local"
     path = folder / f"{request.name}.json"
@@ -192,7 +192,7 @@ def save(request: PresetRequest) -> dict:
             Path(part).unlink(missing_ok=True)
         if isinstance(exc, OSError):
             raise PresetStorageError(f"Presets cannot be saved in {folder}: {exc.strerror or exc}. It must be a folder "
-                                     "DigitalFly may write; in a container, a volume at /app/configs/local "
+                                     "Connectarium may write; in a container, a volume at /app/configs/local "
                                      "(see docs/INSTALL.md).") from exc
         raise
     return {"name": request.name, "source": "local", "description": request.description or summary(config),
@@ -202,7 +202,7 @@ def save(request: PresetRequest) -> dict:
 def delete(name: str) -> dict:
     path, source = _path(name)
     if source == "shipped":
-        raise PresetConflict(f"{name} is a preset shipped with DigitalFly and cannot be deleted.")
+        raise PresetConflict(f"{name} is a preset shipped with Connectarium and cannot be deleted.")
     path.unlink()
     return {"deleted": name}
 

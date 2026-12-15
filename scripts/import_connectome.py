@@ -1,4 +1,4 @@
-"""Import any wiring table as a DigitalFly circuit (format 3), from a recipe or from flags.
+"""Import any wiring table as a Connectarium circuit (format 3), from a recipe or from flags.
 
     backend/.venv/bin/python scripts/import_connectome.py fetch larva-winding2023     # download its sources
     backend/.venv/bin/python scripts/import_connectome.py build larva-winding2023     # write data/circuits/local/

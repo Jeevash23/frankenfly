@@ -686,7 +686,7 @@ def influence(graph: Graph, query: str, direction: str = "from", group: str = "c
 
 # -------------------------------------------------------------------------------------------------- neuroglancer
 
-def neuroglancer(graph: Graph | None, groups: list[dict], title: str = "DigitalFly selection",
+def neuroglancer(graph: Graph | None, groups: list[dict], title: str = "Connectarium selection",
                  limit: int = 5000) -> dict:
     """A Neuroglancer link showing groups of FlyWire v783 neurons, one coloured layer per group.
 
@@ -701,7 +701,7 @@ def neuroglancer(graph: Graph | None, groups: list[dict], title: str = "DigitalF
                               or graph.provenance.get("dataset") not in ("FlyWire FAFB", None)):
         raise ExploreError(f"{graph.title} is not FlyWire v783 data ({graph.provenance.get('dataset')} "
                            f"{graph.provenance.get('release')}), so its IDs are not in FlyWire's public segmentation "
-                           "and DigitalFly has no Neuroglancer link for it.")
+                           "and Connectarium has no Neuroglancer link for it.")
     layers = [{"type": "image", "source": NG_SOURCES["em"], "name": "FAFB EM", "visible": False},
               {"type": "segmentation", "source": NG_SOURCES["brain_mesh"], "name": "brain outline", "segments": ["1"],
                "objectAlpha": 0.08, "segmentColors": {"1": "#9e9e9e"}, "pick": False}]
@@ -774,7 +774,7 @@ class NeuroglancerRequest(StrictModel):
     graph: GraphKey = BRAIN
     groups: list[NeuroglancerGroup] = Field(default_factory=list, max_length=20)
     circuit: GraphKey | None = None  # every neuron of this circuit (its seeds as their own group); groups are added
-    title: str = Field(default="DigitalFly selection", max_length=120)
+    title: str = Field(default="Connectarium selection", max_length=120)
     limit: int = Field(default=5000, ge=1, le=NG_SEGMENT_LIMIT)
 
 

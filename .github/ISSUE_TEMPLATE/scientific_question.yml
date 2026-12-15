@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        DigitalFly's results describe what these models compute, not established fly biology. The research guide (docs/RESEARCH.md) documents the methods, assumptions, evaluations and known limits; it may already answer your question.
+        Connectarium's results describe what these models compute, not established fly biology. The research guide (docs/RESEARCH.md) documents the methods, assumptions, evaluations and known limits; it may already answer your question.
   - type: dropdown
     id: area
     attributes:
@@ -44,5 +44,5 @@ body:
   - type: input
     id: version
     attributes:
-      label: DigitalFly version
+      label: Connectarium version
       placeholder: 0.7.0
