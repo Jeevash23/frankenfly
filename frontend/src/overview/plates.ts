@@ -62,7 +62,12 @@ const KNOWN: Record<string, {latin: string; detail: string; name: string; source
   },
   larva: {latin: 'Drosophila melanogaster', detail: 'first-instar larva', name: 'The larva'},
   worm: {latin: 'Caenorhabditis elegans', detail: 'hermaphrodite', name: 'The worm'},
-  human: {latin: 'Homo sapiens', detail: 'adult cortex, by region', name: 'The human cortex'},
+  human: {
+    latin: 'Homo sapiens',
+    detail: 'adult cortex, by region',
+    name: 'The human cortex',
+    source: 'Shafiei et al. 2020 · CC BY 4.0',
+  },
 };
 const ORDER = ['fly', 'larva', 'worm', 'human'];
 
