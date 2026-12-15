@@ -234,6 +234,94 @@ def test_fetch_checks_each_bundle_member_and_keeps_nothing_on_a_mismatch(tmp_pat
     assert not (tmp_path / "demo/S2.csv").exists()
 
 
+TABLE = """column,value,transmitter,evidence,citation
+type,InhC,gaba,measured,A test fixture
+type,InterB,glutamate,measured,A test fixture
+class,sensory,acetylcholine,class,A test fixture
+class,inter,acetylcholine,class,A test fixture
+type,Ghost,gaba,measured,names no neuron
+"""
+TABLE_SIGNS = {**MAMMAL, "table": {**MAMMAL["table"], "unknown": None}}
+
+
+def table_recipe(tmp_path, table=TABLE, **spec):
+    (tmp_path / "recipes").mkdir(exist_ok=True)
+    (tmp_path / "recipes/signs.csv").write_text(table)
+    neuron_spec = {"transmitter": None, "transmitter_table": {"file": "signs.csv", "columns": ["type", "class"], **spec}}
+    return {**recipe(tmp_path, neuron_spec=neuron_spec, signs=TABLE_SIGNS), "_folder": str(tmp_path / "recipes")}
+
+
+def test_a_transmitter_table_names_transmitters_by_column_value_most_specific_first(tmp_path, local):
+    summary = importer.build(table_recipe(tmp_path), out_dir=local)
+    data = connectome.load_circuit("mini-brain")
+    nt = {i: data.transmitter[data.ids.index(i)] for i in ("11", "21", "31", "41")}
+    # InterB and InhC match by type before their class; OutD's class "output" has no row, so it is unknown (other).
+    assert nt == {"11": "acetylcholine", "21": "glutamate", "31": "gaba", "41": "unknown"}
+    assert data.sign_rule["basis"] == "transmitter" and data.sign_rule["signs"]["unknown"] is None
+    t = summary["report"]["transmitter_table"]
+    assert t["neurons_matched"] == {"type": 4, "class": 2} and t["neurons_unmatched"] == 2
+    assert t["rows_deciding_no_neuron"] == ["class = inter", "type = Ghost"]
+    table = [s for s in data.provenance["sources"] if s.get("role") == "transmitter table"]
+    assert table[0]["file"] == "signs.csv" and len(table[0]["sha256"]) == 64 and table[0]["license"] == "CC0 1.0"
+    assert "Transmitter table signs.csv" in importer.describe(summary)
+
+
+def test_sign_coverage_counts_what_has_a_sign_by_presynaptic_super_class(tmp_path, local):
+    importer.build(table_recipe(tmp_path), out_dir=local)
+    result = toolkit.sign_coverage("mini-brain")
+    rows = {r["super_class"]: r for r in result["rows"]}
+    # OutD (output) is unknown, so its two connections (41→41 and none else) are unsigned; the rest are signed.
+    assert rows["output"]["neurons_signed"] == 0 and rows["output"]["synapses_signed"] == 0
+    assert rows["inter"]["neurons_signed"] == 4 and rows["inter"]["synapses_inhibitory"] == 12  # InhC → OutD, gaba
+    assert rows["all"]["neurons"] == 8 and rows["all"]["synapses"] == 57 and rows["all"]["synapses_signed"] == 56
+    assert result["transmitters"]["unknown"] == {"neurons": 2, "sign": None}
+    assert toolkit.sign_coverage("mini-brain", synapse_threshold=10)["rows"][-1]["connections"] == 2  # 12-synapse pairs
+    fly = {r["super_class"]: r for r in toolkit.sign_coverage("fafb783-dna02")["rows"]}["all"]
+    assert 0 < fly["synapses_signed"] <= fly["synapses"]
+
+
+def test_a_transmitter_table_matches_parts_of_a_split_cell_and_is_found_in_the_cache(tmp_path, local, monkeypatch):
+    spec = table_recipe(tmp_path, table="column,value,transmitter\nclass,deep,gaba\n", columns=["class"], split=";")
+    (tmp_path / "neurons.csv").write_text(NEURONS.replace("21,InterB,L,inter", "21,InterB,L,inter; deep"))
+    cache = tmp_path / "cache"
+    (cache / "nt").mkdir(parents=True)
+    (tmp_path / "recipes/signs.csv").rename(cache / "nt/signs.csv")
+    spec["neurons"]["transmitter_table"]["file"] = "nt/signs.csv"
+    monkeypatch.setattr(importer, "CACHE", cache)
+    summary = importer.build(spec, out_dir=local)
+    data = connectome.load_circuit("mini-brain")
+    assert data.transmitter[data.ids.index("21")] == "gaba" and data.transmitter[data.ids.index("22")] == "unknown"
+    assert summary["report"]["transmitter_table"]["neurons_matched"] == {"class": 1}
+
+
+@pytest.mark.parametrize("table, spec, message", [
+    (TABLE + "type,InhC,glutamate,x,y\n", {}, "repeats type = 'InhC'"),
+    (TABLE + "side,L,gaba,x,y\n", {}, "not one of"),
+    (TABLE.replace("column,", "col,"), {}, "needs the columns"),
+    (TABLE + "type,OutD,,x,y\n", {}, "empty value or transmitter"),
+    (TABLE.replace("class,sensory,acetylcholine", "class,sensory,serotonin"), {}, "no sign for serotonin"),
+    (TABLE, {"columns": ["type", "class", "nonexistent"]}, "no column 'nonexistent'"),
+    (TABLE, {"columns": []}, "needs columns"),
+    (TABLE, {"file": ""}, "needs a file"),
+])
+def test_a_transmitter_table_is_refused_when_it_is_ambiguous_or_malformed(tmp_path, local, table, spec, message):
+    with pytest.raises(importer.RecipeError, match=message):
+        importer.build(table_recipe(tmp_path, table=table, **spec), out_dir=local)
+    both = table_recipe(tmp_path)
+    both["neurons"]["transmitter"] = "nt"
+    with pytest.raises(importer.RecipeError, match="not more than one"):
+        importer.build(both, out_dir=local)
+
+
+def test_a_transmitter_table_refuses_parts_that_disagree(tmp_path, local):
+    spec = table_recipe(tmp_path, columns=["class"], split=";")
+    spec["neurons"]["transmitter_table"]["file"] = "signs.csv"
+    (tmp_path / "recipes/signs.csv").write_text("column,value,transmitter\nclass,inter,gaba\nclass,deep,glutamate\n")
+    (tmp_path / "neurons.csv").write_text(NEURONS.replace("21,InterB,L,inter", "21,InterB,L,inter; deep"))
+    with pytest.raises(importer.RecipeError, match="different transmitters"):
+        importer.build(spec, out_dir=local)
+
+
 def test_committed_larva_recipe_and_download_record_agree():
     recipe = importer.check_recipe(importer.load_recipe("larva-winding2023"))
     records = importer.downloads()

@@ -41,8 +41,8 @@ import subprocess
 import sys
 import numpy as np
 from digitalfly.api.models import CellTypeIntervention, ConnectomeParameters, Interventions, RunConfig, SensorState, Stimulus
-from digitalfly.neural.connectome import (ConnectomeCircuit, SIGN_BASES, describe_signs, load_circuit, require_body,
-                                         signs_label, structure_label)
+from digitalfly.neural.connectome import (CLASSIC_SIGNS, ConnectomeCircuit, SIGN_BASES, describe_signs, load_circuit,
+                                         require_body, signs_label, structure_label)
 from digitalfly.simulation.engines import CONTROL_DT
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -869,6 +869,36 @@ def open_loop_scan(parameters: ConnectomeParameters, target: list[str], drive=No
             "note": f"change = mean target activity with the type {done}{'' if side == 'both' else f' on the {side}'} − "
                     "without it (same drive, same seed), pooled over every target neuron. Results describe this "
                     "simulation, not the animal."}
+
+
+def sign_coverage(circuit: str, synapse_threshold: int = 1) -> dict:
+    """How much of a circuit has a sign under its own rule: neurons, and the connections and synapses they send (at
+    least `synapse_threshold` synapses), by the presynaptic neuron's super class. A sign of null ("other") counts as
+    unsigned; 0 counts as signed but excluded. Formats 1 and 2 use the fly rule. Reads the file only; runs nothing."""
+    data = load_circuit(circuit)
+    rule = data.sign_rule["signs"] if data.sign_rule else {nt: CLASSIC_SIGNS.get(nt) for nt in set(data.transmitter)}
+    sign = np.array([np.nan if rule[nt] is None else rule[nt] for nt in data.transmitter], dtype=np.float64)
+    keep = data.synapses >= synapse_threshold
+    pre, synapses = data.pre[keep], data.synapses[keep]
+    classes = np.where(data.super_class == "", "(none)", data.super_class).astype(str)
+    rows = []
+    for name in sorted(set(classes.tolist())) + ["all"]:
+        members = np.ones(len(classes), dtype=bool) if name == "all" else classes == name
+        sent = members[pre]
+        s = sign[pre[sent]]
+        row = {"super_class": name, "neurons": int(members.sum()), "neurons_signed": int(np.isfinite(sign[members]).sum()),
+               "connections": int(sent.sum()), "connections_signed": int(np.isfinite(s).sum()),
+               "synapses": int(synapses[sent].sum()), "synapses_signed": int(synapses[sent][np.isfinite(s)].sum()),
+               "synapses_excitatory": int(synapses[sent][s == 1].sum()),
+               "synapses_inhibitory": int(synapses[sent][s == -1].sum())}
+        for part in ("neurons", "connections", "synapses"):
+            row[f"{part}_fraction"] = row[f"{part}_signed"] / row[part] if row[part] else None
+        rows.append(row)
+    transmitters = {nt: {"neurons": int((data.transmitter == nt).sum()), "sign": rule[nt]} for nt in sorted(rule)}
+    return {"circuit": data.key, "species": data.species, "synapse_threshold": synapse_threshold,
+            "sign_rule": describe_signs(data, "excluded"), "transmitters": transmitters, "rows": rows,
+            "note": "Signed means the presynaptic neuron's transmitter has a sign (+1, -1 or 0) in the file's rule; "
+                    "null (\"other\") is unsigned. Connections and synapses are grouped by the presynaptic super class."}
 
 
 def wilson_interval(successes: int, n: int, level: float = .95) -> tuple[float, float] | None:

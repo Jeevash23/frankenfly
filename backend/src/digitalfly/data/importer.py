@@ -18,7 +18,10 @@ What it checks, and what it does with problems (every count goes into the circui
   missing types/sides  an error, unless `missing_cell_type` / `missing_side` name the value to use
   signs                from a transmitter column with a table in the recipe (basis "transmitter", assumed), from a
                        sign-class column the source gives (basis "source"), or none (basis "none": every
-                       connection is "other", excluded unless the model counts other transmitters as excitatory)
+                       connection is "other", excluded unless the model counts other transmitters as excitatory).
+                       The transmitter may also come from a second file, `neurons.transmitter_table`, that names a
+                       transmitter per value of chosen neuron-table columns (such as a cell type), not per neuron;
+                       ambiguous or unused rows are refused or reported
   provenance           licence and at least one citation are required; every input file's size and SHA-256
 
 Tables are CSV or TSV (standard library), or Parquet when pyarrow is installed (a build-only optional import).
@@ -190,8 +193,16 @@ def check_recipe(recipe: dict) -> dict:
     neurons, edges = _need(recipe, "neurons", dict), _need(recipe, "edges", dict)
     if neurons.get("layout", "rows") not in ("rows", "pairs") or edges.get("layout", "list") not in ("list", "matrix"):
         raise RecipeError('neurons.layout is "rows" or "pairs"; edges.layout is "list" or "matrix".')
-    if neurons.get("transmitter") and neurons.get("sign"):
-        raise RecipeError("Give a transmitter column or a sign column, not both.")
+    if sum(bool(neurons.get(k)) for k in ("transmitter", "sign", "transmitter_table")) > 1:
+        raise RecipeError("Give a transmitter column, a sign column or a transmitter table, not more than one.")
+    if neurons.get("transmitter_table") is not None:
+        spec = neurons["transmitter_table"]
+        if not isinstance(spec, dict) or not isinstance(spec.get("file"), str) or not spec["file"]:
+            raise RecipeError("neurons.transmitter_table needs a file (relative to the recipe's folder, or absolute).")
+        columns = spec.get("columns")
+        if not isinstance(columns, list) or not columns or not all(isinstance(c, str) and c for c in columns):
+            raise RecipeError("neurons.transmitter_table needs columns: the neuron-table columns its rows match, "
+                              "the most specific first.")
     if neurons.get("layout", "rows") == "pairs" and (neurons.get("side") or not (neurons.get("left_id") and neurons.get("right_id"))):
         raise RecipeError("A pairs table names left_id and right_id columns; each neuron's side comes from them.")
     if neurons.get("layout", "rows") == "rows" and not neurons.get("id"):
@@ -237,7 +248,73 @@ def _missing(value: str, markers) -> bool:
     return value.strip() == "" or value.strip() in markers
 
 
-def _neurons(recipe: dict, table: dict) -> list[dict]:
+TABLE_COLUMNS = ("column", "value", "transmitter")  # a transmitter table's required columns; others are kept for people
+
+
+def transmitter_table_path(recipe: dict) -> Path:
+    """The transmitter table of `neurons.transmitter_table`: absolute, or relative to the recipe's folder (committed
+    tables sit next to the recipes), else in the download cache like the other files."""
+    path = Path(recipe["neurons"]["transmitter_table"]["file"])
+    if path.is_absolute():
+        found = path
+    else:
+        found = Path(recipe.get("_folder") or RECIPES) / path
+        if not found.is_file():
+            found = CACHE / path
+    if not found.is_file():
+        raise FileNotFoundError(f"The transmitter table {path} is missing (looked next to the recipe and in {CACHE}).")
+    return found
+
+
+def _table_transmitters(recipe: dict, table: dict, markers: set, n: int, report: dict) -> list[tuple[str, str]]:
+    """(transmitter, the neuron-table column that matched) for each neuron-table row, from the transmitter table.
+
+    Each table row names a neuron-table column, a value of it and a transmitter. A neuron-table row is matched on
+    the listed columns in order (the most specific first); with `split`, a value matches any part of the cell. The
+    first column with a match decides. Rows that disagree within one column are refused, as are repeated rows and
+    rows naming a column not listed. Unmatched rows get "" (the sign rule's missing value)."""
+    spec = recipe["neurons"]["transmitter_table"]
+    path = transmitter_table_path(recipe)
+    rows = read_table(path, None, spec.get("format"))
+    absent = [c for c in TABLE_COLUMNS if c not in rows]
+    if absent:
+        raise RecipeError(f"The transmitter table {path.name} needs the columns {', '.join(TABLE_COLUMNS)}; "
+                          f"it lacks {', '.join(absent)}.")
+    order, split = spec["columns"], spec.get("split")
+    entries: dict[tuple[str, str], str] = {}
+    for k, (column, value, transmitter) in enumerate(zip(rows["column"], rows["value"], rows["transmitter"]), start=2):
+        if column not in order:
+            raise RecipeError(f"Transmitter table line {k} names the column {column!r}, which is not one of "
+                              f"transmitter_table.columns ({', '.join(order)}).")
+        if not value or not transmitter:
+            raise RecipeError(f"Transmitter table line {k} has an empty value or transmitter.")
+        if (column, value) in entries:
+            raise RecipeError(f"Transmitter table line {k} repeats {column} = {value!r}.")
+        entries[(column, value)] = transmitter
+    for column in order:
+        _column(table, column, "neuron")
+    out, used = [], set()
+    for k in range(n):
+        found = ("", "")
+        for column in order:
+            cell = table[column][k]
+            parts = [p.strip() for p in (cell.split(split) if split else [cell])]
+            hits = {(column, p) for p in parts if not _missing(p, markers) and (column, p) in entries}
+            if hits:
+                values = {entries[h] for h in hits}
+                if len(values) > 1:
+                    raise RecipeError(f"Neuron-table row {k + 2} matches {column} values with different transmitters "
+                                      f"({', '.join(f'{v} {entries[(column, v)]}' for _, v in sorted(hits))}).")
+                used |= hits
+                found = (values.pop(), column)
+                break
+        out.append(found)
+    report["transmitter_table"] = {"file": path.name, "rows": len(entries), "columns": order,
+                                   "rows_deciding_no_neuron": sorted(f"{c} = {v}" for c, v in set(entries) - used)}
+    return out
+
+
+def _neurons(recipe: dict, table: dict, report: dict | None = None) -> list[dict]:
     """One dict per neuron: id, side, cell_type, super_class, cell_class, transmitter (text; "" when missing)."""
     spec = recipe["neurons"]
     markers = set(spec.get("missing", [])) | {"nan", "NaN", "None", "null"}
@@ -265,12 +342,15 @@ def _neurons(recipe: dict, table: dict) -> list[dict]:
         value = _column(table, spec[key], "neuron")[k]
         return "" if _missing(value, markers) else prefix + value
 
+    looked = _table_transmitters(recipe, table, markers, n, {} if report is None else report) \
+        if spec.get("transmitter_table") else None
     rows = []
     for k in range(n):
         cell_type, full = joined(k)
         common = {"cell_type": cell_type, "full_type": full, "super_class": text("super_class", k),
                   "cell_class": text("cell_class", k, spec.get("cell_class_prefix", "")),
-                  "transmitter": text("transmitter", k) or text("sign", k)}
+                  "transmitter": looked[k][0] if looked else text("transmitter", k) or text("sign", k),
+                  "matched": looked[k][1] if looked else ""}
         if spec.get("layout", "rows") == "pairs":
             for side, key in (("left", "left_id"), ("right", "right_id")):
                 value = _column(table, spec[key], "neuron")[k]
@@ -316,7 +396,7 @@ def _whole_ids(ids: list[str], number: bool) -> tuple[list[int], list[str] | Non
 def _signs(recipe: dict, values: list[str]) -> tuple[list[str], dict]:
     """(transmitter lookup values per neuron, normalised; the file's sign_rule)."""
     spec, signs = recipe["neurons"], recipe.get("signs", {})
-    if spec.get("transmitter"):
+    if spec.get("transmitter") or spec.get("transmitter_table"):
         basis = "transmitter"
     elif spec.get("sign"):
         basis = "source"
@@ -325,7 +405,7 @@ def _signs(recipe: dict, values: list[str]) -> tuple[list[str], dict]:
     declared = signs.get("basis", basis)
     if declared != basis:
         raise RecipeError(f"signs.basis is {declared!r}, but the neuron table gives "
-                           + {"transmitter": "a transmitter column", "source": "a sign column", "none": "no transmitter or sign column"}[basis] + ".")
+                           + {"transmitter": "a transmitter column or table", "source": "a sign column", "none": "no transmitter or sign column"}[basis] + ".")
     missing_value = signs.get("missing", "unknown")
     names = [(v.strip().lower() if basis == "transmitter" else v.strip()) or missing_value for v in values]
     if basis == "none":
@@ -416,8 +496,9 @@ def build(recipe: dict, out_dir: Path | None = None, fmt: str = "auto", name: st
     replaced = check_target(name, Path(out_dir or OUT_DIR))  # before any table is read
     neuron_path, edge_path = _resolve(recipe, recipe["neurons"]), _resolve(recipe, recipe["edges"])
     table = read_table(neuron_path, recipe["neurons"].get("member"), recipe["neurons"].get("format"))
-    rows = _neurons(recipe, table)
-    report = {"neuron_rows": len(rows)}
+    report = {}
+    rows = _neurons(recipe, table, report)
+    report = {"neuron_rows": len(rows), **report}
     ids = [r["id"].strip() for r in rows]
     seen, repeated = set(), []
     for i in ids:
@@ -454,7 +535,7 @@ def build(recipe: dict, out_dir: Path | None = None, fmt: str = "auto", name: st
             for i in unlisted:
                 index[i] = len(rows)
                 rows.append({"id": i, "side": "", "cell_type": "", "full_type": "", "super_class": "", "cell_class": "",
-                             "transmitter": ""})
+                             "transmitter": "", "matched": ""})
                 ids.append(i)
         else:
             keep = [k for k, (a, b) in enumerate(zip(pre_ids, post_ids)) if a in index and b in index]
@@ -498,6 +579,10 @@ def build(recipe: dict, out_dir: Path | None = None, fmt: str = "auto", name: st
     odd = sorted({r["side"] for r in rows} - set(SIDES))
     if odd:
         raise RecipeError(f"Sides are {', '.join(SIDES)}; map {', '.join(odd)} with neurons.side_values.")
+    if "transmitter_table" in report:  # neurons (after unlisted ones are added) by the column that gave the transmitter
+        matched = [r["matched"] for r in rows]
+        report["transmitter_table"]["neurons_matched"] = {c: matched.count(c) for c in report["transmitter_table"]["columns"]}
+        report["transmitter_table"]["neurons_unmatched"] = matched.count("")
     number_ids, names = _whole_ids(ids, bool(recipe.get("number_ids")))
     transmitters, sign_rule = _signs(recipe, [r["transmitter"] for r in rows])
     lookups, columns = {}, {}
@@ -532,6 +617,11 @@ def build(recipe: dict, out_dir: Path | None = None, fmt: str = "auto", name: st
             raise RecipeError(f"The default input {spec} has no neurons.")
     hop = _hops(n, pre, post, np.flatnonzero(start))
     sources = _sources(recipe, neuron_path, edge_path)
+    if recipe["neurons"].get("transmitter_table"):
+        nt = recipe["neurons"]["transmitter_table"]
+        sources.append({**file_record(transmitter_table_path(recipe)), "role": "transmitter table",
+                        "license": nt.get("license", recipe["license"]),
+                        **({"citation": nt["citation"]} if nt.get("citation") else {})})
     report["neurons"], report["connections"], report["synapses"] = n, int(len(counts)), int(counts.sum())
     header = {
         "format": "digitalfly-circuit", "version": 3, "name": recipe["title"], "species": recipe["species"],
@@ -748,6 +838,13 @@ def describe(summary: dict) -> str:
              f"({loops['synapses']:,} synapses, {loops['policy']}); {r['unlisted_neurons']['count']:,} neurons only in the "
              f"edge table ({r['unlisted_neurons']['policy']}); {r['missing_cell_type']:,} without a cell type and "
              f"{r['missing_side']:,} without a side (filled as the recipe says)."]
+    if "transmitter_table" in r:
+        t = r["transmitter_table"]
+        lines.append(f"Transmitter table {t['file']} ({t['rows']:,} rows): "
+                     + ", ".join(f"{v:,} neurons by {c}" for c, v in t["neurons_matched"].items())
+                     + f", {t['neurons_unmatched']:,} unmatched (sign rule's missing value)"
+                     + (f"; {len(t['rows_deciding_no_neuron'])} rows decided no neuron" if t["rows_deciding_no_neuron"] else "")
+                     + ".")
     if summary.get("replaced"):
         lines.append(f"Replaced the earlier import {', '.join(summary['replaced'])}.")
     return "\n".join(lines)

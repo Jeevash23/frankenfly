@@ -9,6 +9,7 @@ validation scorecard and the connectivity explorer (partners, route, influence, 
     backend/.venv/bin/python scripts/toolkit.py compare --recording fly.csv --run runs/<run folder>
     backend/.venv/bin/python scripts/toolkit.py compare --recording fly1.mat --recording fly2.mat --run runs/<a> --run runs/<b>
     backend/.venv/bin/python scripts/toolkit.py circuits
+    backend/.venv/bin/python scripts/toolkit.py sign-coverage larva-winding2023-signed
     backend/.venv/bin/python scripts/toolkit.py scorecard --all
     backend/.venv/bin/python scripts/toolkit.py partners --query DNa02 --direction upstream
     backend/.venv/bin/python scripts/toolkit.py route --source LC10a --target DNa02 --mode strongest --level neuron
@@ -1077,7 +1078,30 @@ def open_loop_scan(args):
         sys.exit(f"{scan['errors']} of {scan['types_scanned']} cell types failed (see the error column); the others are saved.")
 
 
+def sign_coverage(args):
+    result = toolkit.sign_coverage(args.circuit, args.threshold)
+    print(f"Circuit {result['circuit']} ({result['species']}): what has a sign under the file's own rule, connections "
+          f"of at least {result['synapse_threshold']} synapses, by presynaptic super class.\n")
+    print("| Super class | Neurons signed | Connections signed | Synapses signed | Excitatory | Inhibitory |\n"
+          "| --- | --- | --- | --- | --- | --- |")
+
+    def part(r, k):
+        return f"{r[k + '_signed']:,} of {r[k]:,}" + (f" ({r[k + '_fraction']:.0%})" if r[k] else "")
+    for r in result["rows"]:
+        print(f"| {r['super_class']} | {part(r, 'neurons')} | {part(r, 'connections')} | {part(r, 'synapses')} | "
+              f"{r['synapses_excitatory']:,} | {r['synapses_inhibitory']:,} |")
+    print("\n" + "; ".join(f"{nt} {v['neurons']:,} neurons, sign {v['sign']}" for nt, v in result["transmitters"].items()))
+    print(f"\nSigns: {result['sign_rule'].get('rule', 'the fly rule')}\n{result['note']}")
+    save(output_stem("sign-coverage", args.out), result["rows"], {"command": "sign-coverage", **result}, [args.circuit])
+
+
 def add_open_loop_commands(commands):
+    c = commands.add_parser("sign-coverage", help="Share of neurons, connections and synapses with a sign under a "
+                                                  "circuit's own rule, by super class (reads the file only)")
+    c.add_argument("circuit", help="A circuit name (scripts/toolkit.py circuits lists them)")
+    c.add_argument("--threshold", type=int, default=1, help="Count connections of at least this many synapses (default 1)")
+    c.add_argument("--out", help="Output file stem (.csv and .json are written)")
+    c.set_defaults(handler=sign_coverage)
     o = commands.add_parser("open-loop", help="Drive and manipulate cell types with no body; measure mean activity "
                                               "against the unmanipulated run (any circuit, any animal)")
     o.add_argument("--silence", action="append", default=[], help="TYPE or TYPE@left|right to silence (repeatable)")
