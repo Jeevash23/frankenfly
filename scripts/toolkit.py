@@ -462,18 +462,24 @@ def partners(args):
     result = explore.partners(graph, args.query, args.direction, args.group, args.side, args.threshold, args.limit,
                               args.other_transmitters)
     q = result["query_neurons"]
-    print(f"{args.direction.capitalize()} partners of {', '.join(result['query'])} ({q['count']} neurons, "
-          f"{q['left']} left / {q['right']} right) in {graph.title}, connections ≥ {args.threshold} synapses: "
-          f"{result['total_synapses']:,} synapses from {result['groups']:,} {args.group.replace('_', ' ')}s.\n")
+    relative = graph.relative  # relative weights (format 4): summed weight in place of synapses
+    amount = (lambda r: f"{r['weight']:.4g}") if relative else (lambda r: f"{r['synapses']:,}")
+    column = "Weight" if relative else "Synapses"
+    total = (f"weight {result['total_weight']:.4g}" if relative else f"{result['total_synapses']:,} synapses")
+    kept = "every connection (relative weights)" if relative else f"connections ≥ {args.threshold} synapses"
+    print(f"{args.direction.capitalize()} partners of {', '.join(result['query'])} ({q['count']} "
+          f"{'nodes' if relative else 'neurons'}, "
+          f"{q['left']} left / {q['right']} right) in {graph.title}, {kept}: "
+          f"{total} from {result['groups']:,} {args.group.replace('_', ' ')}s.\n")
     if args.group == "cell_type":
-        print("| Cell type | Super class | Transmitter | Partners (L/R) | Synapses | Fraction | Sign |\n| --- | --- | --- | --- | --- | --- | --- |")
+        print(f"| Cell type | Super class | Transmitter | Partners (L/R) | {column} | Fraction | Sign |\n| --- | --- | --- | --- | --- | --- | --- |")
         for r in result["rows"]:
             print(f"| {r['cell_type']} | {r['super_class']} | {r['transmitter']} | {r['partners']} ({r['left']}/{r['right']}) | "
-                  f"{r['synapses']:,} | {r['fraction']:.3f} | {sign(r['sign'])} |")
+                  f"{amount(r)} | {r['fraction']:.3f} | {sign(r['sign'])} |")
     else:
-        print("| Neuron | Cell type | Side | Transmitter | Synapses | Fraction | Sign |\n| --- | --- | --- | --- | --- | --- | --- |")
+        print(f"| Neuron | Cell type | Side | Transmitter | {column} | Fraction | Sign |\n| --- | --- | --- | --- | --- | --- | --- |")
         for r in result["rows"]:
-            print(f"| {r['id']} | {r['cell_type']} | {r['side']} | {r['transmitter']} | {r['synapses']:,} | "
+            print(f"| {r['id']} | {r['cell_type']} | {r['side']} | {r['transmitter']} | {amount(r)} | "
                   f"{r['fraction']:.3f} | {sign(r['sign'])} |")
     print(f"\n{result['rule']}")
     explored("partners", args, result, [{k: v for k, v in r.items() if k != "in_running_circuit"} for r in result["rows"]],
@@ -485,7 +491,8 @@ def route(args):
     result = explore.paths(graph, args.source, args.target, args.mode, args.level, args.threshold, args.limit,
                            args.hops, args.source_side, args.target_side, args.other_transmitters)
     print(f"{args.mode.capitalize()} {args.level.replace('_', '-')} paths from {', '.join(result['source'])} to "
-          f"{', '.join(result['target'])} in {graph.title} (connections ≥ {args.threshold} synapses):\n")
+          f"{', '.join(result['target'])} in {graph.title} ("
+          + ("every connection, relative weights" if graph.relative else f"connections ≥ {args.threshold} synapses") + "):\n")
     if not result["paths"]:
         print(f"No path within {args.hops} steps.")
     print("| Path | Steps | Strength | Net sign |\n| --- | --- | --- | --- |")
@@ -495,7 +502,8 @@ def route(args):
             else " → ".join(p["cell_types"])
         print(f"| {text} | {p['steps']} | {p['strength']:.4g} | {sign(p['net_sign'])} |")
         rows.append({"path": text, "steps": p["steps"], "strength": p["strength"], "net_sign": p["net_sign"],
-                     "synapses": " ".join(str(e["synapses"]) for e in p["edges"])})
+                     **({"weights": " ".join(f"{e['weight']:.6g}" for e in p["edges"])} if graph.relative else
+                        {"synapses": " ".join(str(e["synapses"]) for e in p["edges"])})})
     print(f"\n{result['rule']}")
     explored("route", args, result, rows, graph)
 
@@ -751,6 +759,11 @@ def null_report_markdown(base, comparison, draws, scores, open_score=None, turns
                      + f" | {ok - f['draws_with_violations']}/{ok} | {violated} | "
                      + number(f["pairs_retained_mean"], "{:.1%}") + f" | {change['in']} | {change['out']} | "
                      f"{f['groups_restored']} |")
+    same = [f for f in families if f.get("draws_same_as_measured") is not None and f["mode"] == modes[0]]
+    if same:  # relative weights (format 4): draws that kept the measured wiring could not test it
+        lines += ["", "Relative weights: in-strength and out-strength are summed weights. Draws identical to the measured "
+                      "wiring (nothing could be moved, as in a complete graph): "
+                      + "; ".join(f"{f['family']} {f['draws_same_as_measured']}" for f in same) + "."]
     tuned = [f for f in families if f.get("retune")]
     if tuned:
         rule = comparison["retune_rule"]
@@ -786,10 +799,15 @@ def null_report_markdown(base, comparison, draws, scores, open_score=None, turns
                          f"{number(s.get('effect_size'), '{:+.2f}')} | {number(s.get('p_two_sided'), '{:.3f}')} |")
     split = comparison["wiring_vs_weight_placement"]
     if split and names:
+        relative = any("wiring_keeping_in_degree_per_weight_bin" in parts for by in split.values() for parts in by.values())
         lines += ["", "**Wiring versus weight placement** (Bertamini et al. 2026), reported separately and never summed. "
-                      "Weight placement: the weights null (topology fixed, synapse counts moved). Wiring: the degree "
-                      "null (partners moved, each connection keeps its synapse count) and the strength null (the same, "
-                      "keeping every neuron's input synapses too).\n",
+                      + ("Weight placement: the weights null (topology fixed, relative weights moved). Wiring: the degree "
+                         "null (partners moved, each connection keeps its weight) and the strength null (the same, within "
+                         "equal-count weight bins, keeping every node's number of inputs per bin; input weight moves).\n"
+                         if relative else
+                         "Weight placement: the weights null (topology fixed, synapse counts moved). Wiring: the degree "
+                         "null (partners moved, each connection keeps its synapse count) and the strength null (the same, "
+                         "keeping every neuron's input synapses too).\n"),
                   "| Score | Mode | Part | Null mean | Effect size | p (two-sided) |", "| --- | --- | --- | --- | --- | --- |"]
         for mode, by_score in split.items():
             for name in names:
@@ -1158,6 +1176,19 @@ def open_loop_scan(args):
 
 def sign_coverage(args):
     result = toolkit.sign_coverage(args.circuit, args.threshold)
+    if "weights" in result:  # relative weights (format 4): summed weight, never counted as synapses
+        print(f"Circuit {result['circuit']} ({result['species']}): what has a sign under the file's own rule, every "
+              f"connection, by presynaptic super class. Weights are relative ({result['weights']['quantity']}).\n")
+        print("| Super class | Nodes signed | Connections signed | Weight signed | Excitatory | Inhibitory |\n"
+              "| --- | --- | --- | --- | --- | --- |")
+        for r in result["rows"]:
+            frac = f" ({r['weight_fraction']:.0%})" if r["weight"] else ""
+            print(f"| {r['super_class']} | {r['neurons_signed']:,} of {r['neurons']:,} | {r['connections_signed']:,} of "
+                  f"{r['connections']:,} | {r['weight_signed']:.4g} of {r['weight']:.4g}{frac} | "
+                  f"{r['weight_excitatory']:.4g} | {r['weight_inhibitory']:.4g} |")
+        print(f"\nSigns: {result['sign_rule'].get('rule')}\n{result['note']}")
+        save(output_stem("sign-coverage", args.out), result["rows"], {"command": "sign-coverage", **result}, [args.circuit])
+        return
     print(f"Circuit {result['circuit']} ({result['species']}): what has a sign under the file's own rule, connections "
           f"of at least {result['synapse_threshold']} synapses, by presynaptic super class.\n")
     print("| Super class | Neurons signed | Connections signed | Synapses signed | Excitatory | Inhibitory |\n"

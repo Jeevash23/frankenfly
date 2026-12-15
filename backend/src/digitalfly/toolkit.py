@@ -41,8 +41,9 @@ import subprocess
 import sys
 import numpy as np
 from digitalfly.api.models import CellTypeIntervention, ConnectomeParameters, Interventions, RunConfig, SensorState, Stimulus
-from digitalfly.neural.connectome import (CLASSIC_SIGNS, ConnectomeCircuit, SIGN_BASES, describe_signs, load_circuit,
-                                         require_body, signs_label, structure_label)
+from digitalfly.neural.connectome import (CLASSIC_SIGNS, ConnectomeCircuit, SIGN_BASES, describe_signs, kept,
+                                         load_circuit, relative_weights, require_body, signs_label, structure_label,
+                                         weights_label)
 from digitalfly.simulation.engines import CONTROL_DT
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -716,11 +717,28 @@ def _check_open_loop(parameters, ms, average_ms):
 
 
 def _open_labels(data, dynamics: str) -> dict:
-    return {"structure": structure_label(data), "signs": signs_label(data),
-            "dynamics": "published model (Shiu et al. 2024 parameters)" if dynamics == "spiking" else "engineered",
-            "drive": "engineered: sensor-style input to chosen cell types",
-            "manipulations": "engineered: silence, scale or activate (an uncalibrated stand-in for optogenetics)",
-            "result": "describes this simulation, not the animal"}
+    labels = {"structure": structure_label(data), "signs": signs_label(data),
+              "dynamics": "published model (Shiu et al. 2024 parameters)" if dynamics == "spiking" else "engineered",
+              "drive": "engineered: sensor-style input to chosen cell types",
+              "manipulations": "engineered: silence, scale or activate (an uncalibrated stand-in for optogenetics)",
+              "result": "describes this simulation, not the animal"}
+    if relative_weights(data):  # format 4 only, so other circuits' labels are unchanged
+        labels.update(weights=weights_label(data),
+                      dynamics="engineered: the rate unit on relative weights divided by their spectral radius, so the "
+                               "global gain is the coupling's spectral radius; not a neural-mass model")
+    return labels
+
+
+def _open_weights(model: ConnectomeCircuit) -> dict:
+    """Format 4 only: what the weights are and what the rate dynamics divided them by (an empty dict otherwise)."""
+    if model.weight_scale is None:
+        return {}
+    gain = model.parameters.global_gain
+    return {"weights": {**model.data.weight_info, "scale": model.weight_scale, "label": weights_label(model.data),
+                        "coupling_spectral_radius": gain if model.weight_scale["rule"] == "spectral radius" else None,
+                        "note": "W = sign × weight ÷ scale × global gain (engineered). With the spectral-radius rule the "
+                                "global gain is the spectral radius of |W|: below 1 the linear part is stable, at 1 or "
+                                "above activity grows until the rate ceiling of 1 holds it."}}
 
 
 def open_loop(parameters: ConnectomeParameters, manipulations=None, drive=None, measure: list[str] | None = None,
@@ -773,7 +791,7 @@ def open_loop(parameters: ConnectomeParameters, manipulations=None, drive=None, 
             "average_ms": max(1, min(average_ms, ms)), "seed": seed,
             "drive": [{"cell_type": n, "side": s, "value": v} for n, s, v in items], "interventions": applied,
             "types_measured": len(rows), "rows": rows if limit is None else rows[:limit],
-            "counts": model.counts, "signs": describe_signs(data, p.other_transmitters),
+            "counts": model.counts, **_open_weights(model), "signs": describe_signs(data, p.other_transmitters),
             "units": "firing rate (spikes/s) ÷ rate scale" if p.dynamics == "spiking" else "dimensionless rate",
             "labels": _open_labels(data, p.dynamics),
             "note": "change = mean activity with the manipulations − without them (same drive, same seed); rows sorted "
@@ -872,7 +890,7 @@ def open_loop_scan(parameters: ConnectomeParameters, target: list[str], drive=No
             "mode": mode, "side": side, "value": None if mode == "silence" else value, "ms": ms,
             "average_ms": max(1, min(average_ms, ms)), "seed": seed, "types_scanned": len(rows),
             "errors": sum(r["error"] is not None for r in rows), "skipped": skipped, "rows": rows,
-            "counts": model.counts, "signs": describe_signs(data, parameters.other_transmitters),
+            "counts": model.counts, **_open_weights(model), "signs": describe_signs(data, parameters.other_transmitters),
             "labels": _open_labels(data, parameters.dynamics),
             "note": f"change = mean target activity with the type {done}{'' if side == 'both' else f' on the {side}'} − "
                     "without it (same drive, same seed), pooled over every target neuron. Results describe this "
@@ -886,8 +904,10 @@ def sign_coverage(circuit: str, synapse_threshold: int = 1) -> dict:
     data = load_circuit(circuit)
     rule = data.sign_rule["signs"] if data.sign_rule else {nt: CLASSIC_SIGNS.get(nt) for nt in set(data.transmitter)}
     sign = np.array([np.nan if rule[nt] is None else rule[nt] for nt in data.transmitter], dtype=np.float64)
-    keep = data.synapses >= synapse_threshold
+    keep = kept(data, synapse_threshold)  # every connection of a circuit with relative weights (threshold 1 only)
     pre, synapses = data.pre[keep], data.synapses[keep]
+    if relative_weights(data):
+        return _weight_coverage(data, rule, sign, pre, synapses)
     classes = np.where(data.super_class == "", "(none)", data.super_class).astype(str)
     rows = []
     for name in sorted(set(classes.tolist())) + ["all"]:
@@ -907,6 +927,30 @@ def sign_coverage(circuit: str, synapse_threshold: int = 1) -> dict:
             "sign_rule": describe_signs(data, "excluded"), "transmitters": transmitters, "rows": rows,
             "note": "Signed means the presynaptic neuron's transmitter has a sign (+1, -1 or 0) in the file's rule; "
                     "null (\"other\") is unsigned. Connections and synapses are grouped by the presynaptic super class."}
+
+
+def _weight_coverage(data, rule, sign, pre, weights) -> dict:
+    """sign_coverage for a circuit with relative weights: summed weight in place of synapses, never rounded."""
+    classes = np.where(data.super_class == "", "(none)", data.super_class).astype(str)
+    rows = []
+    for name in sorted(set(classes.tolist())) + ["all"]:
+        members = np.ones(len(classes), dtype=bool) if name == "all" else classes == name
+        sent = members[pre]
+        s = sign[pre[sent]]
+        row = {"super_class": name, "neurons": int(members.sum()), "neurons_signed": int(np.isfinite(sign[members]).sum()),
+               "connections": int(sent.sum()), "connections_signed": int(np.isfinite(s).sum()),
+               "weight": float(weights[sent].sum()), "weight_signed": float(weights[sent][np.isfinite(s)].sum()),
+               "weight_excitatory": float(weights[sent][s == 1].sum()),
+               "weight_inhibitory": float(weights[sent][s == -1].sum())}
+        for part in ("neurons", "connections", "weight"):
+            row[f"{part}_fraction"] = row[f"{part}_signed"] / row[part] if row[part] else None
+        rows.append(row)
+    transmitters = {nt: {"neurons": int((data.transmitter == nt).sum()), "sign": rule[nt]} for nt in sorted(rule)}
+    return {"circuit": data.key, "species": data.species, "synapse_threshold": None, "weights": data.weight_info,
+            "sign_rule": describe_signs(data, "excluded"), "transmitters": transmitters, "rows": rows,
+            "note": "Signed means the presynaptic node's transmitter has a sign (+1, -1 or 0) in the file's rule; "
+                    "null (\"other\") is unsigned. The circuit's weights are relative, so weight columns sum them "
+                    "(in the source's unit) where other circuits count synapses. Every connection is counted."}
 
 
 def wilson_interval(successes: int, n: int, level: float = .95) -> tuple[float, float] | None:

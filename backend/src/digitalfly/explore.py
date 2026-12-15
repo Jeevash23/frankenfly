@@ -34,6 +34,11 @@ It is a linear approximation of polysynaptic reach, with no rectification, thres
 simulation's models; negative values are net inhibition under the assumed signs. If λ ≤ 0 (an acyclic or
 inhibition-dominated graph), W is scaled by the spectral radius of |W| instead, and failing that by its largest
 row sum; the result says which rule was used.
+
+Circuits with relative weights (format 4, such as a region-level connectome) work the same way with their weights in
+place of synapse counts: fractions are shares of input or output weight, and influence scales the weights by λ as
+above. They have no synapse threshold, so a query on one takes threshold 1 (every connection) and refuses any other.
+Rows give the summed `weight` and leave `synapses` empty (None): a relative weight is never shown as a count.
 """
 import json
 import math
@@ -48,7 +53,7 @@ from scipy import sparse
 from scipy.sparse import csgraph
 from scipy.sparse import linalg as sparse_linalg
 from digitalfly.api.models import StrictModel
-from digitalfly.neural.connectome import CLASSIC_SIGNS, SIGN_BASES, load_circuit, sign_table
+from digitalfly.neural.connectome import CLASSIC_SIGNS, SIGN_BASES, load_circuit, perron_root, sign_table
 
 ROOT = Path(__file__).resolve().parents[3]
 ARCHIVE = ROOT / ".cache/circuits/fafb783-connectome.npz"
@@ -86,7 +91,8 @@ class Layer:
 
     def __init__(self, graph: "Graph", threshold: int):
         n = len(graph.ids)
-        keep = graph.synapses >= threshold
+        # Relative weights have no threshold: every connection (graph.check_threshold allows only 1 for them).
+        keep = np.ones(len(graph.synapses), dtype=bool) if graph.relative else graph.synapses >= threshold
         self.threshold = threshold
         self.pre, self.post = graph.pre[keep], graph.post[keep]
         self.syn = graph.synapses[keep].astype(np.float64)
@@ -109,9 +115,11 @@ class Graph:
     """Neurons and connections of one graph, with lookups shared by every query."""
 
     def __init__(self, key, title, kind, ids, type_names, type_index, side, super_class, transmitter, pre, post,
-                 synapses, provenance, sign_rule=None):
+                 synapses, provenance, sign_rule=None, weight_info=None):
         self.key, self.title, self.kind, self.provenance = key, title, kind, provenance
         self.sign_rule = sign_rule  # a format-3 file's own rule; None: the fly rule (CLASSIC_SIGNS)
+        self.weight_info = weight_info  # format 4: what its relative weights are; None: synapse counts
+        self.relative = weight_info is not None
         self.ids = np.asarray(ids, dtype=np.int64)
         self.type_names = np.asarray(type_names, dtype=object)
         self.type_index = np.asarray(type_index, dtype=np.int64)
@@ -119,7 +127,8 @@ class Graph:
         self.super_class = np.asarray(super_class, dtype=object)
         self.transmitter = np.asarray(transmitter, dtype=object)
         self.pre, self.post = np.asarray(pre, dtype=np.int32), np.asarray(post, dtype=np.int32)
-        self.synapses = np.asarray(synapses, dtype=np.int32)
+        # Synapse counts as whole numbers; relative weights stay real numbers.
+        self.synapses = np.asarray(synapses, dtype=np.float64 if self.relative else np.int32)
         self.order = np.argsort(self.ids, kind="stable")
         self.type_counts = np.bincount(self.type_index, minlength=len(self.type_names))
         self.type_lookup = {str(name): i for i, name in enumerate(self.type_names)}
@@ -144,6 +153,17 @@ class Graph:
                     self._layers.pop(next(iter(self._layers)))
                 self._layers[threshold] = Layer(self, threshold)
             return self._layers[threshold]
+
+    def check_threshold(self, threshold: int):
+        _check_threshold(threshold)
+        if self.relative and int(threshold) != 1:
+            raise ExploreError(f"{self.title[:1].upper()}{self.title[1:]} has relative weights ({self.weight_info.get('quantity')}), not synapse "
+                               f"counts, so a synapse threshold of {threshold} has no meaning for it. Use threshold 1, "
+                               "which keeps every connection.")
+
+    def amount(self, value) -> dict:
+        """A summed weight as the result shows it: whole synapses, or a relative weight with synapses left empty."""
+        return {"synapses": None, "weight": float(value)} if self.relative else {"synapses": int(value)}
 
     def type_members(self, t: int) -> np.ndarray:
         order, bounds = self._members
@@ -261,8 +281,9 @@ def _circuit(path: str, sha256: str) -> Graph:
                  data.type_index, data.side, data.super_class, data.transmitter, data.pre, data.post, data.synapses,
                  {"dataset": prov.get("dataset"), "release": prov.get("release"), "license": prov.get("license"),
                   "attribution": prov.get("attribution", ATTRIBUTION), "coverage": prov.get("coverage"),
-                  "sha256": sha256, **({"species": data.species} if data.version >= 3 else {})},
-                 sign_rule=data.sign_rule)
+                  "sha256": sha256, **({"species": data.species} if data.version >= 3 else {}),
+                  **({"weights": data.weight_info} if data.weight_info else {})},
+                 sign_rule=data.sign_rule, weight_info=data.weight_info)
 
 
 def brain_available() -> bool:
@@ -342,7 +363,7 @@ def _mode(values) -> str:
 def partners(graph: Graph, query: str, direction: str = "upstream", group: str = "cell_type", side: str = "both",
              threshold: int = 5, limit: int = 50, other_transmitters: str = "excluded", running=None) -> dict:
     """The query neurons' presynaptic (upstream) or postsynaptic (downstream) partners, by cell type or neuron."""
-    _check_threshold(threshold)
+    graph.check_threshold(threshold)
     if direction not in ("upstream", "downstream") or group not in ("cell_type", "neuron"):
         raise ExploreError("direction is upstream or downstream; group is cell_type or neuron.")
     neurons, labels = graph.resolve(query, side)
@@ -372,7 +393,7 @@ def partners(graph: Graph, query: str, direction: str = "upstream", group: str =
                          "transmitter": _mode(nts), "partners": int(len(members)),
                          "type_neurons": int(graph.type_counts[unique[k]]),
                          "left": int((sides == "left").sum()), "right": int((sides == "right").sum()),
-                         "synapses": int(syn[k]), "connections": int(connections[k]),
+                         **graph.amount(syn[k]), "connections": int(connections[k]),
                          "fraction": float(syn[k] / total) if total else 0.0, "sign": int(np.sign(net[k])),
                          "in_running_circuit": _in_running(running, name)})
         groups = int(len(unique))
@@ -382,7 +403,7 @@ def partners(graph: Graph, query: str, direction: str = "upstream", group: str =
         net = np.bincount(inverse, weights=signed)
         for k in np.argsort(-syn, kind="stable")[:limit]:
             info = graph.neuron(int(unique[k]))
-            rows.append({**info, "synapses": int(syn[k]), "fraction": float(syn[k] / total) if total else 0.0,
+            rows.append({**info, **graph.amount(syn[k]), "fraction": float(syn[k] / total) if total else 0.0,
                          "sign": int(np.sign(net[k])), "in_running_circuit": _in_running(running, info["cell_type"])})
         groups = int(len(unique))
     q_sides = graph.side[neurons]
@@ -391,9 +412,12 @@ def partners(graph: Graph, query: str, direction: str = "upstream", group: str =
         "threshold": threshold, "query_neurons": {"count": int(len(neurons)), "left": int((q_sides == "left").sum()),
                                                   "right": int((q_sides == "right").sum()),
                                                   "ids": [str(graph.ids[i]) for i in neurons[:500]]},
-        "total_synapses": int(total), "groups": groups, "rows": rows, "running_circuit": running and running["circuit"],
-        "rule": (f"Connections of at least {threshold} synapses. Fraction: the row's synapses ÷ every synapse "
-                 f"{'onto' if direction == 'upstream' else 'from'} the query neurons. "
+        **({"total_synapses": None, "total_weight": total, "weights": graph.weight_info} if graph.relative
+           else {"total_synapses": int(total)}),
+        "groups": groups, "rows": rows, "running_circuit": running and running["circuit"],
+        "rule": ((f"Every connection (relative weights, no threshold). Fraction: the row's weight ÷ all the weight "
+                  if graph.relative else f"Connections of at least {threshold} synapses. Fraction: the row's synapses ÷ every synapse ")
+                 + f"{'onto' if direction == 'upstream' else 'from'} the query {'nodes' if graph.relative else 'neurons'}. "
                  + graph.sign_text(other_transmitters)),
     }
 
@@ -460,7 +484,7 @@ def paths(graph: Graph, source: str, target: str, mode: str = "strongest", level
           threshold: int = 5, limit: int = 10, max_hops: int = 10, source_side: str = "both",
           target_side: str = "both", other_transmitters: str = "excluded", running=None) -> dict:
     """Shortest or strongest paths from the source to the target, between cell types or between neurons."""
-    _check_threshold(threshold)
+    graph.check_threshold(threshold)
     if mode not in ("shortest", "strongest") or level not in ("cell_type", "neuron"):
         raise ExploreError("mode is shortest or strongest; level is cell_type or neuron.")
     if not 1 <= limit <= 50 or not 1 <= max_hops <= 20:
@@ -489,7 +513,7 @@ def paths(graph: Graph, source: str, target: str, mode: str = "strongest", level
             rows.append({"cell_types": names, "steps": len(steps),
                          "strength": float(np.prod(fraction[steps])),
                          "net_sign": int(np.prod(np.sign(net[steps]))),
-                         "edges": [{"synapses": int(syn[k]), "fraction": float(fraction[k]), "sign": int(np.sign(net[k]))}
+                         "edges": [{**graph.amount(syn[k]), "fraction": float(fraction[k]), "sign": int(np.sign(net[k]))}
                                    for k in steps],
                          "in_running_circuit": [_in_running(running, name) for name in names]})
     else:
@@ -505,16 +529,20 @@ def paths(graph: Graph, source: str, target: str, mode: str = "strongest", level
             neurons = [graph.neuron(i) for i in nodes]
             rows.append({"neurons": neurons, "cell_types": [n["cell_type"] for n in neurons], "steps": len(f),
                          "strength": float(np.prod(f)), "net_sign": int(np.prod(s)),
-                         "edges": [{"synapses": int(layer.into[b, a]), "fraction": float(x), "sign": sg}
+                         "edges": [{**graph.amount(layer.into[b, a]), "fraction": float(x), "sign": sg}
                                    for a, b, x, sg in zip(nodes, nodes[1:], f, s)],
                          "in_running_circuit": [_in_running(running, n["cell_type"]) for n in neurons]})
     return {
         "graph": graph.key, "source": src_labels, "target": dst_labels, "mode": mode, "level": level,
         "threshold": threshold, "max_hops": max_hops, "paths": rows, "connected": bool(rows),
+        **({"weights": graph.weight_info} if graph.relative else {}),
         "candidate_connections": int(reachable), "running_circuit": running and running["circuit"],
-        "rule": (f"Connections of at least {threshold} synapses. Step strength f: synapses onto the next "
-                 f"{'cell type' if level == 'cell_type' else 'neuron'} ÷ all its input synapses; a path's strength "
-                 "multiplies its steps. "
+        "rule": ((f"Every connection (relative weights, no threshold). Step strength f: weight onto the next "
+                  f"{'cell type' if level == 'cell_type' else 'neuron'} ÷ all its input weight; a path's strength "
+                  if graph.relative else
+                  f"Connections of at least {threshold} synapses. Step strength f: synapses onto the next "
+                  f"{'cell type' if level == 'cell_type' else 'neuron'} ÷ all its input synapses; a path's strength ")
+                 + "multiplies its steps. "
                  + ("Strongest: the largest product (Dijkstra on −ln f). " if mode == "strongest" else
                     "Shortest: the fewest steps, ties broken by strength. ")
                  + "The first path is the optimum; the others are the best path through each other connection. "
@@ -550,6 +578,14 @@ def _operator(graph: Graph, layer: Layer, signed: bool, other_transmitters: str)
         weight = (graph.signs(other_transmitters)[layer.pre] if signed else 1.0) * layer.syn
         nz = weight != 0
         w = sparse.csr_matrix((weight[nz], (layer.post[nz], layer.pre[nz])), shape=(n, n))  # rows post, columns pre
+        if graph.relative and not (w.data < 0).any():
+            # Relative weights with no inhibition: λ is the Perron root, computed so that no thread count changes it and
+            # a graph without a cycle is recognised at any size (perron_root), whatever the weights' unit.
+            root = perron_root(w)
+            rule, lam = (f"spectral radius (Perron root, {root['method']})", root["value"]) if root["cycles"] else \
+                ("largest row sum of W (W has no cycle)", float(w.sum(axis=1).max()) if w.nnz else 1.0)
+            system = (sparse.identity(n, format="csr") - w * (SPECTRAL_TARGET / lam)).tocsr()
+            return {"system": system, "transposed": system.T.tocsr(), "lambda": lam, "rule": rule, "weights": int(w.nnz)}
         rule, lam = "largest real eigenvalue", _leading_real(w) if w.nnz else 0.0
         if not lam > 1e-9:
             rule, lam = "spectral radius of |W| (W has no positive real eigenvalue)", _spectral_radius(abs(w)) if w.nnz else 0.0
@@ -580,7 +616,7 @@ def influence(graph: Graph, query: str, direction: str = "from", group: str = "c
               threshold: int = 5, limit: int = 50, signed: bool = True, other_transmitters: str = "excluded",
               running=None) -> dict:
     """Steady-state influence of stimulating the query neurons (from), or of each neuron on the query (onto)."""
-    _check_threshold(threshold)
+    graph.check_threshold(threshold)
     if direction not in ("from", "onto") or group not in ("cell_type", "neuron"):
         raise ExploreError("direction is from or onto; group is cell_type or neuron.")
     neurons, labels = graph.resolve(query, side)
@@ -623,13 +659,16 @@ def influence(graph: Graph, query: str, direction: str = "from", group: str = "c
     return {
         "graph": graph.key, "query": labels, "side": side, "direction": direction, "group": group,
         "threshold": threshold, "signed": signed, "query_neurons": int(len(neurons)),
+        **({"weights": graph.weight_info} if graph.relative else {}),
         "query_self": float(x[neurons].sum()), "rows": rows, "nonzero": counted,
         "neurons_reached": int((shown != 0).sum()), "running_circuit": running and running["circuit"],
         "model": {"lambda": op["lambda"], "scale_rule": op["rule"], "spectral_target": SPECTRAL_TARGET,
                   "weights": op["weights"], "solver": method, "relative_residual": residual},
         "rule": ("Linear steady state r = (I − W̃)⁻¹ s, after the BANC ConnectomeInfluenceCalculator: W = "
-                 + ("signed " if signed else "unsigned ") + f"synapse counts of connections of at least {threshold} "
-                 f"synapses, W̃ = {SPECTRAL_TARGET} W ÷ λ ({op['rule']}), s = 1 on the query neurons. "
+                 + ("signed " if signed else "unsigned ")
+                 + ("relative weights of every connection (no threshold), " if graph.relative else
+                    f"synapse counts of connections of at least {threshold} synapses, ")
+                 + f"W̃ = {SPECTRAL_TARGET} W ÷ λ ({op['rule']}), s = 1 on the query neurons. "
                  + ("Each row sums r over its neurons (the query neurons excluded)." if direction == "from" else
                     "Each row is the influence on the query neurons, summed, of stimulating the row's neurons.")
                  + (" " + graph.sign_text(other_transmitters)

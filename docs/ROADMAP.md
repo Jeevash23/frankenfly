@@ -77,12 +77,12 @@ Later, once the fly core is solid: a flight body (flybody) and shared run links 
 
 ### Beyond the adult fly (started December 2026)
 
-The hub now reaches past the adult fly. Circuit format 3 and the generic importer load any wiring table of neurons and synapse counts as a brain, with its own species, licence and sign rule ([CONNECTOMES.md](CONNECTOMES.md)). Brains without a body run in open-loop experiments and the explorer. The first is the *Drosophila* larva (Winding et al. 2023), now also with signs from a cited table of published transmitters (`larva-winding2023-signed`). The second is *C. elegans* (Witvliet et al. 2021, dataset 8), added through a recipe alone. Next steps, each its own decision:
+The hub now reaches past the adult fly. Circuit format 3 and the generic importer load any wiring table of neurons and synapse counts as a brain, with its own species, licence and sign rule ([CONNECTOMES.md](CONNECTOMES.md)). Brains without a body run in open-loop experiments and the explorer. The first is the *Drosophila* larva (Winding et al. 2023), now also with signs from a cited table of published transmitters (`larva-winding2023-signed`). The second is *C. elegans* (Witvliet et al. 2021, dataset 8), added through a recipe alone. Region-level connectomes followed in circuit format 4, with relative weights, rate dynamics scaled by the spectral radius and a 68-region human consensus connectome (Shafiei et al. 2020). Next steps, each its own decision:
 
 - More larval signs. 88% of larval neurons still have no published transmitter that could be checked. A predicted transmitter per neuron from EM, if one is published for the larva with a clear licence, would fill most of the gap.
 - The whole worm. The Brittin et al. 2021 deposit (CC BY 4.0) adds parts of the nerve cords. A curated whole-animal adult connectome with a clear licence was not found.
 - Electrical synapses, which the worm depends on and the model lacks. They need their own term in the dynamics.
-- Weights other than synapse counts (region-level connectomes), which need their own dynamics.
+- For region-level connectomes, nulls that keep geometry or strengths (Váša and Mišić 2022), finer atlases, and perhaps a neural-mass unit. Each needs its own design, and the rate unit stays the default.
 - A body for another animal, which is a project of its own.
 
 Two things sit next to this work.

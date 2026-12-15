@@ -28,12 +28,23 @@ Tables are CSV or TSV (standard library), or Parquet when pyarrow is installed (
 Edges come as a list (one row per connection or per synapse, and with `pre_split` or `post_split` a cell may list
 several neurons, as for polyadic synapses) or as a dense matrix (first column and header row are
 neuron IDs, rows presynaptic). A file may be a member of a zip archive, itself a member of a zip ("member": "a.zip/b.csv").
+A table or matrix may also be one variable of a MATLAB file (format "mat", read with SciPy; `variable` is the path to it
+through structs and cells, such as ["S", "Matrices", [0, 4]], and a table names its `columns`). A matrix with
+`"labels": "order"` has no ID row or column: its row and column k are the neuron table's row k.
+
+Relative weights (format 4, `"weights": {"unit": "relative", "quantity": ...}` in the recipe): real numbers above 0
+between nodes such as brain regions, for example streamline counts or fibre densities. They are never rounded or read
+as synapse counts. `weights.direction` "undirected" turns each pair into two directed connections of the same weight
+(a full matrix must then be symmetric, and a list may not give a pair in both orders). The import reports asymmetry,
+the diagonal (self-connections), nodes without inputs or outputs and the range of the weights. Negative, zero and
+non-finite weights are refused. Such a circuit has no body.
 """
 from collections import deque
 import csv
 import hashlib
 import io
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -50,6 +61,8 @@ RECIPE_FORMAT = "digitalfly-connectome-recipe"
 JSON_EDGE_LIMIT = 50_000  # larger circuits are written as compressed NumPy archives
 MAX_DOWNLOAD = 200_000_000  # bytes; a connectome download above this is refused (ask first)
 SIDES = ("left", "right", "center", "unknown")
+WEIGHT_UNITS = ("synapses", "relative")  # a recipe's weights.unit: synapse counts (format 3) or relative weights (4)
+DIRECTIONS = ("directed", "undirected")
 TYPE_NAME_LIMIT = 120  # CellTypeName in digitalfly.api.models: interventions and API fields take at most this
 FLY_RULE = {"acetylcholine": 1, "gaba": -1, "glutamate": -1}  # the shorthand "fly": others are null ("other")
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
@@ -115,6 +128,89 @@ def read_table(path, member: str | None = None, fmt: str | None = None) -> dict[
         for h, value in zip(header, row):
             columns[h].append(value.strip())
     return columns
+
+
+def _mat_variable(raw: bytes, variable, name: str):
+    """One variable of a MATLAB v4-v7.2 file, reached through struct fields (texts) and cell or array indices (lists)."""
+    import scipy.io
+    try:
+        value = scipy.io.loadmat(io.BytesIO(raw))
+    except NotImplementedError:
+        raise RecipeError(f"{name} is a MATLAB v7.3 (HDF5) file, which needs h5py. Save it as v7 or export CSV.") from None
+    except (ValueError, TypeError, OSError) as exc:
+        raise RecipeError(f"{name} is not a readable MATLAB file: {exc}") from None
+    if not isinstance(variable, list) or not variable or not isinstance(variable[0], str):
+        raise RecipeError('A MATLAB table or matrix needs "variable": a list that starts with the variable name, then '
+                          'struct fields (texts) and indices (lists of numbers).')
+    for step in variable:
+        while isinstance(value, np.ndarray) and value.dtype == object and value.size == 1:
+            value = value.flat[0]  # a 1 × 1 cell holds one value
+        try:
+            if isinstance(step, str):
+                if isinstance(value, dict):
+                    value = value[step]
+                elif isinstance(value, np.ndarray) and value.dtype.names and step in value.dtype.names:
+                    value = value[step]
+                    if value.size == 1:
+                        value = value.flat[0]
+                else:
+                    raise KeyError(step)
+            else:
+                value = value[tuple(int(i) for i in step)]
+        except (KeyError, IndexError, TypeError, ValueError):
+            raise RecipeError(f"{name} has nothing at {step!r} on the path {variable}.") from None
+    while isinstance(value, np.ndarray) and value.dtype == object and value.size == 1 and value.ndim and \
+            isinstance(value.flat[0], np.ndarray):
+        value = value.flat[0]
+    return value
+
+
+def _mat_text(cell) -> str:
+    """A MATLAB cell or array element as text: strings stripped (trailing line ends too), one-element arrays opened."""
+    while isinstance(cell, np.ndarray):
+        if cell.size == 0:
+            return ""
+        if cell.size != 1:
+            raise RecipeError("A MATLAB table cell holds more than one value.")
+        cell = cell.flat[0]
+    if isinstance(cell, (float, np.floating)) and float(cell).is_integer():
+        return str(int(cell))
+    return str(cell).strip()
+
+
+def read_mat_table(path, variable, columns) -> dict[str, list[str]]:
+    """A MATLAB array (rows × columns, of cells, texts or numbers) as named text columns."""
+    if not isinstance(columns, list) or not columns or not all(isinstance(c, str) and c for c in columns):
+        raise RecipeError("A table from a MATLAB file names its columns: \"columns\": [names, in order].")
+    array = _mat_variable(Path(path).read_bytes(), variable, Path(path).name)
+    array = np.asarray(array, dtype=object)
+    if array.ndim == 1:
+        array = array.reshape(-1, 1)
+    if array.ndim != 2 or array.shape[1] != len(columns):
+        raise RecipeError(f"The MATLAB table at {variable} has shape {array.shape}, not rows × {len(columns)} columns.")
+    return {name: [_mat_text(array[k, j]) for k in range(array.shape[0])] for j, name in enumerate(columns)}
+
+
+def read_square(path, member: str | None = None, fmt: str | None = None, variable=None) -> np.ndarray:
+    """A square matrix of numbers without ID labels: a MATLAB variable, or a CSV/TSV of numbers only."""
+    if (fmt or "").lower() == "mat":
+        values = _mat_variable(_open_bytes(Path(path), member), variable, Path(path).name)
+        try:
+            matrix = np.asarray(values, dtype=np.float64)
+        except (TypeError, ValueError):
+            raise RecipeError(f"The MATLAB variable at {variable} is not a matrix of numbers.") from None
+    else:
+        text = _open_bytes(Path(path), member).decode("utf-8-sig")
+        delimiter = "\t" if _format(Path(path), member, fmt) == "tsv" else ","
+        rows = [r for r in csv.reader(io.StringIO(text), delimiter=delimiter) if r]
+        try:
+            matrix = np.array([[float(v) for v in r] for r in rows], dtype=np.float64)
+        except ValueError:
+            raise RecipeError(f"{Path(path).name} holds a value that is not a number (a matrix with \"labels\": "
+                              "\"order\" has no ID row or column).") from None
+    if matrix.ndim != 2 or matrix.shape[0] != matrix.shape[1]:
+        raise RecipeError(f"The matrix has shape {matrix.shape}; it must be square.")
+    return matrix
 
 
 def read_matrix(path, member: str | None = None, fmt: str | None = None):
@@ -223,7 +319,39 @@ def check_recipe(recipe: dict) -> dict:
     if suggested is not None:
         from digitalfly.api.models import ConnectomeParameters
         ConnectomeParameters.model_validate({**suggested, "circuit": "fafb783-dna02"})  # field names and ranges
+    if edges.get("labels", "ids") not in ("ids", "order") or (edges.get("labels") == "order" and edges.get("layout") != "matrix"):
+        raise RecipeError('edges.labels is "ids" (a matrix with an ID row and column) or "order" (a matrix without '
+                          "them, in the neuron table's order); it applies to matrices only.")
+    if (neurons.get("format") or "").lower() == "mat" and neurons.get("layout", "rows") != "rows":
+        raise RecipeError("A neuron table from a MATLAB file has one row per neuron (layout rows).")
+    weights = recipe.get("weights")
+    if weights is not None:
+        if not isinstance(weights, dict) or weights.get("unit", "synapses") not in WEIGHT_UNITS:
+            raise RecipeError(f"weights.unit is one of {', '.join(WEIGHT_UNITS)}.")
+        if weights.get("unit", "synapses") == "synapses" and set(weights) - {"unit"}:
+            raise RecipeError("Synapse counts take no other weights settings; direction and quantity are for "
+                              '"unit": "relative".')
+    if relative(recipe):
+        if not isinstance(weights.get("quantity"), str) or not weights["quantity"].strip():
+            raise RecipeError("Relative weights need weights.quantity: what each weight is, such as \"fibre density "
+                              "(streamlines normalised by region surface and length), group consensus\".")
+        if weights.get("direction", "directed") not in DIRECTIONS:
+            raise RecipeError(f"weights.direction is one of {', '.join(DIRECTIONS)}.")
+        unknown = set(weights) - {"unit", "quantity", "direction", "text"}
+        if unknown:
+            raise RecipeError(f"Unknown weights settings: {', '.join(sorted(unknown))}.")
+        if defaults.get("body", "none") != "none":
+            raise RecipeError("A circuit with relative weights has no body: the fly body's readout and gains were set "
+                              "for synapse counts.")
+        if suggested is not None and (suggested.get("dynamics") == "spiking" or suggested.get("synapse_threshold", 1) != 1):
+            raise RecipeError("Relative weights run with rate dynamics and no synapse threshold: suggest neither "
+                              "spiking dynamics nor a synapse_threshold other than 1.")
     return recipe
+
+
+def relative(recipe: dict) -> bool:
+    """Whether a recipe's weights are relative (a format-4 circuit) rather than synapse counts."""
+    return (recipe.get("weights") or {}).get("unit", "synapses") == "relative"
 
 
 def _resolve(recipe: dict, spec: dict) -> Path:
@@ -363,13 +491,22 @@ def _neurons(recipe: dict, table: dict, report: dict | None = None) -> list[dict
                     rows.append({"id": value, "side": side, **common})
         else:
             side = text("side", k)
-            rows.append({"id": _column(table, spec["id"], "neuron")[k], "side": spec.get("side_values", {}).get(side, side),
+            ident = " ".join(_column(table, c, "neuron")[k] for c in spec["id"]) if isinstance(spec["id"], list) \
+                else _column(table, spec["id"], "neuron")[k]  # a list of columns joins them, such as name and side
+            rows.append({"id": ident, "side": spec.get("side_values", {}).get(side, side),
                          **common})
     return rows
 
 
-def _edges(recipe: dict, path: Path):
+def _edges(recipe: dict, path: Path, ids: list[str]):
     spec = recipe["edges"]
+    if spec.get("layout", "list") == "matrix" and spec.get("labels") == "order":
+        matrix = read_square(path, spec.get("member"), spec.get("format"), spec.get("variable"))
+        if matrix.shape[0] != len(ids):
+            raise RecipeError(f"The matrix has {matrix.shape[0]} rows and the neuron table {len(ids)}; with \"labels\": "
+                              "\"order\" row k of the matrix is row k of the neuron table, so they must match.")
+        pre, post = np.nonzero(matrix != 0)  # NaN is not 0, so a NaN cell is kept and refused with the weights
+        return [ids[i] for i in pre], [ids[j] for j in post], matrix[pre, post].tolist()
     if spec.get("layout", "list") == "matrix":
         return read_matrix(path, spec.get("member"), spec.get("format"))
     table = read_table(path, spec.get("member"), spec.get("format"))
@@ -394,6 +531,61 @@ def _edges(recipe: dict, path: Path):
             raise RecipeError("An edge cell split into an empty neuron name; check pre_split and post_split.")
         pre, post, weight = [r[0] for r in rows], [r[1] for r in rows], [r[2] for r in rows]
     return pre, post, weight
+
+
+def _undirected(recipe: dict, pre: list[str], post: list[str], weight: np.ndarray, report: dict):
+    """Relative weights: an undirected source becomes two directed connections per pair. A matrix must be symmetric
+    (it holds both already); a list may not give a pair in both orders (it would count twice)."""
+    direction = recipe["weights"].get("direction", "directed")
+    report["direction"] = direction
+    if direction != "undirected":
+        return pre, post, weight
+    if recipe["edges"].get("layout", "list") == "matrix":
+        given = {(a, b): w for a, b, w in zip(pre, post, weight.tolist())}
+        odd = [(a, b) for (a, b), w in given.items() if a != b and not math.isclose(given.get((b, a), 0.), w, rel_tol=1e-9)]
+        if odd:
+            a, b = odd[0]
+            raise RecipeError(f"weights.direction is undirected, but the matrix is not symmetric in {len(odd)} cells, "
+                              f"such as {a} → {b} = {given[(a, b)]!r} and {b} → {a} = {given.get((b, a), 0.)!r}. Give a "
+                              "symmetric matrix, or set direction to directed to keep the two directions as they are.")
+        report["undirected"] = "a symmetric matrix: each pair is already two directed connections"
+        return pre, post, weight
+    pairs = set(zip(pre, post))
+    both = sorted((a, b) for a, b in pairs if a < b and (b, a) in pairs)
+    if both:
+        raise RecipeError(f"weights.direction is undirected, but {len(both)} pairs are listed in both orders, such as "
+                          f"{both[0][0]} and {both[0][1]}; each would count twice. List each pair once, or set "
+                          "direction to directed.")
+    mirror = [k for k, (a, b) in enumerate(zip(pre, post)) if a != b]
+    report["undirected"] = f"an edge list: each of {len(mirror):,} pairs added in the reverse direction too"
+    return pre + [post[k] for k in mirror], post + [pre[k] for k in mirror], np.concatenate([weight, weight[mirror]])
+
+
+def _relative_report(pre: np.ndarray, post: np.ndarray, weight: np.ndarray, n: int, ids: list[str]) -> dict:
+    """The checks a relative-weight import reports: asymmetry, nodes without inputs or outputs, the weight range."""
+    key = pre * n + post
+    lookup = dict(zip(key.tolist(), weight.tolist()))
+    off = pre != post
+    reverse = [lookup.get(int(b) * n + int(a)) for a, b in zip(pre[off], post[off])]
+    missing = sum(r is None for r in reverse)
+    differ = [abs(w - r) / max(w, r) for w, r in zip(weight[off].tolist(), reverse) if r is not None and w != r]
+    outs, ins = np.bincount(pre, minlength=n), np.bincount(post[off], minlength=n)
+    outs_off = np.bincount(pre[off], minlength=n)
+
+    def names(mask):
+        return {"count": int(mask.sum()), "examples": [ids[i] for i in np.flatnonzero(mask)[:10]]}
+    positive = weight[weight > 0]
+    return {
+        "asymmetry": {"connections_between_two_nodes": int(off.sum()), "without_the_reverse_connection": int(missing),
+                      "reciprocal_with_a_different_weight": len(differ),
+                      "largest_relative_difference": max(differ, default=0.)},
+        "nodes_without_outputs": names(outs_off == 0), "nodes_without_inputs": names(ins == 0),
+        "nodes_without_connections": names((outs == 0) & (np.bincount(post, minlength=n) == 0)),
+        "weight_range": {"min": float(positive.min()) if positive.size else None,
+                         "median": float(np.median(positive)) if positive.size else None,
+                         "max": float(positive.max()) if positive.size else None,
+                         "orders_of_magnitude": float(np.log10(positive.max() / positive.min())) if positive.size else None},
+    }
 
 
 def _whole_ids(ids: list[str], number: bool) -> tuple[list[int], list[str] | None]:
@@ -478,7 +670,7 @@ def _imported(path: Path) -> bool:
                 header = json.loads(str(archive["header"]))
         else:
             header = json.loads(path.read_bytes())
-        return header.get("format") == "digitalfly-circuit" and header.get("version") == 3 \
+        return header.get("format") == "digitalfly-circuit" and header.get("version") in (3, 4) \
             and header["provenance"]["build"]["importer"] == "digitalfly.data.importer"
     except Exception:
         return False
@@ -510,7 +702,9 @@ def build(recipe: dict, out_dir: Path | None = None, fmt: str = "auto", name: st
     name = recipe["name"]
     replaced = check_target(name, Path(out_dir or OUT_DIR))  # before any table is read
     neuron_path, edge_path = _resolve(recipe, recipe["neurons"]), _resolve(recipe, recipe["edges"])
-    table = read_table(neuron_path, recipe["neurons"].get("member"), recipe["neurons"].get("format"))
+    spec = recipe["neurons"]
+    table = read_mat_table(neuron_path, spec.get("variable"), spec.get("columns")) \
+        if (spec.get("format") or "").lower() == "mat" else read_table(neuron_path, spec.get("member"), spec.get("format"))
     report = {}
     rows = _neurons(recipe, table, report)
     report = {"neuron_rows": len(rows), **report}
@@ -522,15 +716,24 @@ def build(recipe: dict, out_dir: Path | None = None, fmt: str = "auto", name: st
         seen.add(i)
     if repeated:
         raise RecipeError(f"Neuron IDs must be unique; {len(repeated)} repeat, such as {', '.join(repeated[:5])}.")
-    pre_ids, post_ids, weight = _edges(recipe, edge_path)
+    pre_ids, post_ids, weight = _edges(recipe, edge_path, ids)
     report["edge_rows"] = len(pre_ids)
     weight = np.asarray(weight, dtype=np.float64)
+    is_relative = relative(recipe)
     bad = ~np.isfinite(weight) | (weight <= 0)
     if bad.any():
         k = int(np.flatnonzero(bad)[0])
+        if is_relative:
+            raise RecipeError(f"{int(bad.sum())} edges have a weight that is not a finite number above 0, such as "
+                              f"{weight[k]!r} ({pre_ids[k]} → {post_ids[k]}). Relative weights are real numbers above 0: "
+                              "signs come from the sign rule, a 0 in a matrix means no connection, and an edge list "
+                              "leaves such pairs out.")
         raise RecipeError(f"{int(bad.sum())} edges have a weight that is not a positive number, such as "
                            f"{weight[k]!r} ({pre_ids[k]} → {post_ids[k]}). Weights are synapse counts of at least 1.")
-    if (weight != np.round(weight)).any() or (weight < 1).any():
+    if is_relative:
+        pre_ids, post_ids, weight = _undirected(recipe, [str(p).strip() for p in pre_ids],
+                                                [str(p).strip() for p in post_ids], weight, report)
+    elif (weight != np.round(weight)).any() or (weight < 1).any():
         k = int(np.flatnonzero((weight != np.round(weight)) | (weight < 1))[0])
         raise RecipeError(f"Weights must be whole synapse counts, and {weight[k]!r} ({pre_ids[k]} → {post_ids[k]}) is not. "
                            "Format 3 does not support region-level, normalised or fractional weights: synapse "
@@ -564,14 +767,23 @@ def build(recipe: dict, out_dir: Path | None = None, fmt: str = "auto", name: st
     duplicates = len(key) - len(unique)
     if duplicates and recipe.get("duplicates", "sum") == "error":
         raise RecipeError(f"{duplicates} edges repeat a neuron pair; set duplicates to sum to add them up.")
-    counts = np.bincount(inverse, weights=weight).round().astype(np.int64)
+    if is_relative:  # relative weights stay real numbers: summed, never rounded
+        counts = np.bincount(inverse, weights=weight)
+        from digitalfly.neural.connectome import MAX_TOTAL_WEIGHT, TOO_LARGE
+        if not counts.sum() <= MAX_TOTAL_WEIGHT:
+            raise RecipeError(TOO_LARGE.format(total=float(counts.sum())))
+    else:
+        counts = np.bincount(inverse, weights=weight).round().astype(np.int64)
     pre, post = (unique // n).astype(np.int64), (unique % n).astype(np.int64)
     report["duplicate_edges_summed"] = int(duplicates)
     loops = pre == post
-    report["self_loops"] = {"count": int(loops.sum()), "synapses": int(counts[loops].sum()),
+    report["self_loops"] = {"count": int(loops.sum()), **({"weight": float(counts[loops].sum())} if is_relative else
+                                                          {"synapses": int(counts[loops].sum())}),
                             "policy": recipe.get("self_loops", "keep")}
     if recipe.get("self_loops", "keep") == "drop":
         pre, post, counts = pre[~loops], post[~loops], counts[~loops]
+    if is_relative:
+        report.update(_relative_report(pre, post, counts, n, ids))
     # Missing values, handled only as the recipe says.
     for field, option in (("cell_type", "missing_cell_type"), ("side", "missing_side")):
         empty = [k for k, r in enumerate(rows) if not r[field]]
@@ -637,11 +849,19 @@ def build(recipe: dict, out_dir: Path | None = None, fmt: str = "auto", name: st
         sources.append({**file_record(transmitter_table_path(recipe)), "role": "transmitter table",
                         "license": nt.get("license", recipe["license"]),
                         **({"citation": nt["citation"]} if nt.get("citation") else {})})
-    report["neurons"], report["connections"], report["synapses"] = n, int(len(counts)), int(counts.sum())
+    if is_relative:
+        report["neurons"], report["connections"], report["total_weight"] = n, int(len(counts)), float(counts.sum())
+    else:
+        report["neurons"], report["connections"], report["synapses"] = n, int(len(counts)), int(counts.sum())
+    amount = {"total_weight": float(counts.sum())} if is_relative else {"synapses": int(counts.sum())}
     header = {
-        "format": "digitalfly-circuit", "version": 3, "name": recipe["title"], "species": recipe["species"],
-        "kind": "Data-derived structure from an imported wiring table: identities, types, sides and synapse counts. "
-                "Signs follow the file's sign rule; gains and dynamics are runtime assumptions of the model.",
+        "format": "digitalfly-circuit", "version": 4 if is_relative else 3, "name": recipe["title"],
+        "species": recipe["species"],
+        "kind": ("Data-derived structure from an imported weight table: nodes (such as brain regions), types, sides "
+                 "and relative weights, which are not synapse counts. Signs follow the file's sign rule; gains, the "
+                 "weight scaling and dynamics are runtime assumptions of the model." if is_relative else
+                 "Data-derived structure from an imported wiring table: identities, types, sides and synapse counts. "
+                 "Signs follow the file's sign rule; gains and dynamics are runtime assumptions of the model."),
         "provenance": {
             "dataset": recipe["dataset"], "release": recipe["release"], "specimen": recipe["specimen"],
             "coverage": recipe["coverage"], "license": recipe["license"],
@@ -649,19 +869,25 @@ def build(recipe: dict, out_dir: Path | None = None, fmt: str = "auto", name: st
             "attribution": recipe.get("attribution") or "; ".join(recipe["citations"]),
             "citations": recipe["citations"], "sources": sources,
             "build": {"script": "scripts/import_connectome.py", "command": list(command or []), "recipe": recipe["name"],
-                      "importer": "digitalfly.data.importer", "synapse_threshold": 1, "hops": None,
+                      "importer": "digitalfly.data.importer", "synapse_threshold": None if is_relative else 1, "hops": None,
                       "neuron_cap": None, "whole_brain": False, "seeds": [], "numpy": np.__version__},
             "seeds": [],
-            "counts": {"neurons": n, "connections": int(len(counts)), "synapses": int(counts.sum()),
-                       "cell_types": len(lookups["cell_type"])},
-            "hop": ("synaptic steps from the default input (" + json.dumps(spec) + "), -1 where unreached"
+            "counts": {"neurons": n, "connections": int(len(counts)), **amount, "cell_types": len(lookups["cell_type"])},
+            "hop": (("connection steps" if is_relative else "synaptic steps") + " from the default input ("
+                    + json.dumps(spec) + "), -1 where unreached"
                     if spec is not None else "none: the circuit has no default input, so every hop is -1"),
             "import_report": report,
             "notes": recipe.get("notes", []),
         },
         "sign_rule": sign_rule,
-        "weights": {"unit": "synapses", "text": "Whole synapse counts as the source gives them"
-                    + (", summed over repeated rows" if duplicates else "") + "."},
+        "weights": ({"unit": "relative", "quantity": recipe["weights"]["quantity"],
+                     "direction": recipe["weights"].get("direction", "directed"),
+                     "text": recipe["weights"].get("text") or ("Relative weights as the source gives them, not synapse "
+                                                               "counts and never rounded"
+                                                               + (", summed over repeated rows" if duplicates else "") + ".")}
+                    if is_relative else
+                    {"unit": "synapses", "text": "Whole synapse counts as the source gives them"
+                     + (", summed over repeated rows" if duplicates else "") + "."}),
         "defaults": {"body": body, "readout_types": readout, "input": spec,
                      **({"suggested_parameters": suggested,
                          "suggested_label": "engineered: suggested starting values, not fitted to data"}
@@ -683,14 +909,16 @@ def build(recipe: dict, out_dir: Path | None = None, fmt: str = "auto", name: st
             **{f"neuron_{k}": v for k, v in columns.items()}, neuron_hop=hop.astype(np.int32),
             **({"neuron_name": np.array(names, dtype=str)} if names else {}),
             edge_pre=pre.astype(np.int32), edge_post=post.astype(np.int32),
-            # A count above the int32 range is kept whole in int64, never wrapped.
-            edge_synapses=counts.astype(np.int32 if counts.max(initial=0) <= np.iinfo(np.int32).max else np.int64)))
+            # A count above the int32 range is kept whole in int64, never wrapped; relative weights stay float64.
+            edge_synapses=counts.astype(np.float64) if is_relative else
+            counts.astype(np.int32 if counts.max(initial=0) <= np.iinfo(np.int32).max else np.int64)))
     for old in replaced:  # an earlier import of this name in the other format
         if old != path:
             old.unlink(missing_ok=True)
     raw = path.read_bytes()
     return {"name": name, "path": str(path), "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest(),
-            "neurons": n, "connections": int(len(counts)), "synapses": int(counts.sum()),
+            "neurons": n, "connections": int(len(counts)), **amount,
+            **({"weights": header["weights"]} if is_relative else {}),
             "cell_types": len(lookups["cell_type"]), "sign_rule": sign_rule["basis"], "body": body, "report": report,
             "replaced": [p.name for p in replaced]}
 
@@ -829,8 +1057,9 @@ def recipe_from_flags(args) -> dict:
                                       "super_class": args.super_class_column, "cell_class": args.cell_class_column,
                                       "transmitter": args.transmitter_column, "sign": args.sign_column}.items() if v},
         "edges": {k: v for k, v in {"file": str(Path(args.edges).resolve()), "layout": args.edge_layout,
-                                    "pre": args.pre_column, "post": args.post_column,
-                                    "weight": args.weight_column}.items() if v},
+                                    "pre": args.pre_column, "post": args.post_column, "weight": args.weight_column,
+                                    "labels": None if getattr(args, "matrix_labels", "ids") == "ids" else "order"}.items()
+                  if v},
         "unlisted_neurons": args.unlisted_neurons, "duplicates": args.duplicates, "self_loops": args.self_loops,
         "number_ids": args.number_ids,
         "defaults": {"body": "none", **({"input": {"super_class": args.input_super_class}} if args.input_super_class else {})},
@@ -838,6 +1067,11 @@ def recipe_from_flags(args) -> dict:
     for key in ("missing_cell_type", "missing_side"):
         if getattr(args, key):
             recipe[key] = getattr(args, key)
+    if getattr(args, "relative", None):  # format 4: relative weights
+        recipe["weights"] = {"unit": "relative", "quantity": args.relative,
+                             "direction": "undirected" if args.undirected else "directed"}
+    elif getattr(args, "undirected", False):
+        raise RecipeError("--undirected applies to relative weights (--relative); synapses are directed.")
     if args.signs:
         recipe["signs"] = json.loads(Path(args.signs).read_text()) if Path(args.signs).is_file() else json.loads(args.signs)
     return recipe
@@ -846,6 +1080,25 @@ def recipe_from_flags(args) -> dict:
 def describe(summary: dict) -> str:
     r = summary["report"]
     loops = r["self_loops"]
+    if "weights" in summary:  # relative weights (format 4)
+        a, w = r["asymmetry"], r["weight_range"]
+        return "\n".join([
+            f"Wrote {summary['path']} ({summary['bytes']:,} bytes, SHA-256 {summary['sha256'][:12]}…), circuit format 4.",
+            f"{summary['neurons']:,} nodes, {summary['connections']:,} directed connections, total weight "
+            f"{summary['total_weight']:.6g}, {summary['cell_types']:,} cell types. Weights are relative "
+            f"({summary['weights']['quantity']}; {summary['weights']['direction']}), not synapse counts. Sign rule: "
+            f"{summary['sign_rule']}. Body: {summary['body']}.",
+            f"Weights from {w['min']:.3g} to {w['max']:.3g} (median {w['median']:.3g}, "
+            f"{w['orders_of_magnitude']:.1f} orders of magnitude).",
+            f"Checks: {r['duplicate_edges_summed']:,} repeated edges summed; {loops['count']:,} self-connections on the "
+            f"diagonal (weight {loops['weight']:.4g}, {loops['policy']}); asymmetry: {a['without_the_reverse_connection']:,} "
+            f"of {a['connections_between_two_nodes']:,} connections lack the reverse one and "
+            f"{a['reciprocal_with_a_different_weight']:,} differ from it (largest relative difference "
+            f"{a['largest_relative_difference']:.3g}); {r['nodes_without_outputs']['count']:,} nodes without outputs, "
+            f"{r['nodes_without_inputs']['count']:,} without inputs, {r['nodes_without_connections']['count']:,} with "
+            f"none; {r['unlisted_neurons']['count']:,} nodes only in the edge table ({r['unlisted_neurons']['policy']}); "
+            f"{r['missing_cell_type']:,} without a cell type and {r['missing_side']:,} without a side."]
+            + ([f"Replaced the earlier import {', '.join(summary['replaced'])}."] if summary.get("replaced") else []))
     lines = [f"Wrote {summary['path']} ({summary['bytes']:,} bytes, SHA-256 {summary['sha256'][:12]}…).",
              f"{summary['neurons']:,} neurons, {summary['connections']:,} connections, {summary['synapses']:,} synapses, "
              f"{summary['cell_types']:,} cell types. Sign rule: {summary['sign_rule']}. Body: {summary['body']}.",

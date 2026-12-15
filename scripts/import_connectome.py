@@ -54,8 +54,9 @@ def build(args):
     print("Run it open loop: backend/.venv/bin/python scripts/toolkit.py open-loop --set circuit="
           f"{summary['name']} --measure <cell type> ...")
     if args.json:  # background jobs read the last line as the result: names and counts, no local path
-        print(json.dumps({k: summary[k] for k in ("name", "neurons", "connections", "synapses", "cell_types",
-                                                  "sign_rule", "body", "sha256", "replaced")}), flush=True)
+        keys = ("name", "neurons", "connections", "total_weight" if "weights" in summary else "synapses", "cell_types",
+                "sign_rule", "body", "sha256", "replaced")  # relative weights (format 4) have a total weight instead
+        print(json.dumps({k: summary[k] for k in keys}), flush=True)
 
 
 def table(args):
@@ -116,6 +117,13 @@ def main(argv=None):
     t.add_argument("--missing-cell-type", help="Cell type for neurons without one (else they are an error)")
     t.add_argument("--missing-side", help="Side for neurons without one, such as unknown (else they are an error)")
     t.add_argument("--number-ids", action="store_true", help="Number neurons 1..n when IDs are not whole numbers")
+    t.add_argument("--relative", metavar="QUANTITY",
+                   help="Relative weights (circuit format 4), such as a region-level connectome: say what each weight "
+                        "is, for example \"streamline count\". Never rounded or read as synapse counts")
+    t.add_argument("--undirected", action="store_true", help="With --relative: each pair becomes two directed "
+                                                             "connections (a matrix must be symmetric)")
+    t.add_argument("--matrix-labels", choices=["ids", "order"], default="ids",
+                   help="A matrix with an ID row and column (ids), or without them, in the neuron table's order (order)")
     t.add_argument("--write-recipe", help="Also save the recipe these flags make")
     t.set_defaults(handler=table)
     for sub in (b, t):

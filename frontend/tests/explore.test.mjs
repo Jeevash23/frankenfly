@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  amountText,
   buildDraft,
+  isRelative,
+  keptText,
+  stepTitle,
+  totalText,
+  units,
   circuitName,
   compact,
   defaultForm,
@@ -168,4 +174,33 @@ test('another animal’s graph starts on its own cell types at 1 synapse, the fl
     target: 'B',
     threshold: 1,
   });
+});
+
+// Region-level connectomes (circuit format 4): the server sends weights and leaves synapses null.
+const relative = {unit: 'relative', quantity: 'fibre density'};
+
+test('a graph with relative weights shows weights and nodes, never synapses', () => {
+  assert.equal(isRelative({weights: relative}), true);
+  assert.equal(isRelative({}), false);
+  assert.equal(isRelative(null), false);
+  assert.deepEqual(units(true).amount, 'Weight');
+  assert.deepEqual(units(false).amount, 'Synapses');
+  assert.equal(amountText({synapses: null, weight: 0.13493}), '0.135');
+  assert.equal(amountText({synapses: null, weight: 2e-8}), '2.00e-8');
+  assert.equal(amountText({synapses: 1234}), '1,234');
+  assert.equal(amountText({synapses: null}), '—'); // never a crash on null
+  assert.equal(totalText({total_synapses: null, total_weight: 0.2617}), 'weight 0.262');
+  assert.equal(totalText({total_synapses: 1234}), '1,234 synapses');
+  assert.equal(keptText({threshold: 1, weights: relative}), 'every connection (relative weights)');
+  assert.equal(keptText({threshold: 5}), '≥5 synapses');
+  const title = stepTitle({synapses: null, weight: 0.0085, fraction: 0.032});
+  assert.ok(title.startsWith('weight 8.50e-3') && !title.includes('synapse'), title);
+  assert.equal(stepTitle({synapses: 12, fraction: 0.5}), '12 synapses, 50.0% of the input');
+});
+
+test('a graph with relative weights takes no synapse threshold', () => {
+  const form = {...defaultForm, graph: 'human-shafiei2019-dk68', query: 'pericalcarine'};
+  assert.match(formProblem('partners', {...form, threshold: 5}, true), /relative weights/);
+  assert.equal(formProblem('partners', {...form, threshold: 1}, true), null);
+  assert.equal(formProblem('partners', {...form, threshold: 5}), null);
 });

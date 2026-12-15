@@ -85,6 +85,54 @@ export function graphStart(
   };
 }
 
+// What a circuit's relative weights are (circuit format 4, such as a region-level connectome), as the
+// server describes them. Such a graph has weights, not synapse counts, and no synapse threshold.
+export type Weights = {unit: 'relative'; quantity: string; direction?: string; text?: string};
+
+// Whether a graph or a result has relative weights: the server adds `weights` only for those.
+export function isRelative(thing: {weights?: Weights | null} | null | undefined): boolean {
+  return thing?.weights?.unit === 'relative';
+}
+
+// Words for a graph's connections: synapse counts and neurons, or relative weights and nodes.
+export function units(relative: boolean) {
+  return relative
+    ? {amount: 'Weight', node: 'node', nodes: 'nodes', kept: 'every connection (relative weights)'}
+    : {amount: 'Synapses', node: 'neuron', nodes: 'neurons', kept: ''};
+}
+
+// A row's or a path step's amount for a table cell: its relative weight, or its synapse count.
+// Never fails on a missing value, which the server sends as null for the other kind.
+export function amountText(item: {synapses?: unknown; weight?: unknown}): string {
+  if (typeof item.weight === 'number') return compact(item.weight);
+  if (typeof item.synapses === 'number') return item.synapses.toLocaleString();
+  return '—';
+}
+
+// The total of a partners result: "weight 0.262" or "1,234 synapses".
+export function totalText(data: {total_synapses?: unknown; total_weight?: unknown}): string {
+  if (typeof data.total_weight === 'number') return `weight ${compact(data.total_weight)}`;
+  if (typeof data.total_synapses === 'number')
+    return `${data.total_synapses.toLocaleString()} synapses`;
+  return 'no total';
+}
+
+// What a result kept: "every connection (relative weights)" or "≥5 synapses".
+export function keptText(data: {threshold?: unknown; weights?: Weights | null}): string {
+  return isRelative(data) ? units(true).kept : `≥${String(data.threshold)} synapses`;
+}
+
+// The title of a path step's arrow.
+export function stepTitle(edge: {
+  synapses?: unknown;
+  weight?: unknown;
+  fraction?: unknown;
+}): string {
+  return typeof edge.weight === 'number'
+    ? `weight ${compact(edge.weight)}, ${percent(edge.fraction)} of the input weight`
+    : `${amountText(edge)} synapses, ${percent(edge.fraction)} of the input`;
+}
+
 // The URL of one query, from the form.
 export function queryUrl(kind: Query, form: ExploreForm): string {
   const common = {graph: form.graph, threshold: String(form.threshold), limit: String(form.limit)};
@@ -119,8 +167,11 @@ export function queryUrl(kind: Query, form: ExploreForm): string {
   return `/api/explore/${kind}?${new URLSearchParams(params)}`;
 }
 
-// A plain-language problem with the form for one query, or null when it can be sent.
-export function formProblem(kind: Query, form: ExploreForm): string | null {
+// A plain-language problem with the form for one query, or null when it can be sent. `relative` is
+// true for a graph with relative weights, which takes no synapse threshold (1 keeps every connection).
+export function formProblem(kind: Query, form: ExploreForm, relative = false): string | null {
+  if (relative && form.threshold !== 1)
+    return 'This graph has relative weights, not synapse counts, so it takes no synapse threshold. Use 1, which keeps every connection.';
   if (!Number.isInteger(form.threshold) || form.threshold < 1 || form.threshold > 1000)
     return 'The synapse threshold is a whole number from 1 to 1000.';
   if (!Number.isInteger(form.limit) || form.limit < 1 || form.limit > 500)

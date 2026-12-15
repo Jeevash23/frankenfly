@@ -24,6 +24,12 @@ Format 3 files (any animal, written by digitalfly.data.importer) carry their own
 (a sign per transmitter or sign class, or none, with where it comes from), and may declare no body: such a circuit has
 no steering readout and runs only open loop (open_loop=True, toolkit.open_loop) and in the explorer. Formats 1 and 2
 load and compute exactly as before: FlyWire data, the fixed transmitter rule above, the fly body. See docs/CONNECTOMES.md.
+
+Format 4 files are format 3 with relative weights (weights unit "relative"): real numbers above 0 between nodes that
+may be brain regions, such as streamline counts or fibre densities. They have no body. Their rate dynamics divide the
+weights by the spectral radius of the nonnegative matrix of the connections the model uses (engineered), so that the
+global gain is the spectral radius of the coupling: below 1 the linear part is stable. Spiking dynamics and synapse
+thresholds other than 1 (keep every connection) count synapses and are refused for them, by name.
 """
 import hashlib
 import io
@@ -47,7 +53,23 @@ NAME_PATTERN = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 INPUT_SUPER_CLASS = "visual_projection"
 CLASSIC_SIGNS = {"acetylcholine": 1, "gaba": -1, "glutamate": -1}
 OTHER_TRANSMITTERS = ("dopamine", "serotonin", "octopamine", "unknown")
-VERSIONS = (1, 2, 3)
+VERSIONS = (1, 2, 3, 4)
+RELATIVE_VERSION = 4  # format 4: format 3 with relative (real-valued) weights, such as a region-level connectome
+WEIGHT_UNITS = {  # what a circuit's edge weights are: "synapses" for formats 1 to 3, "relative" for format 4
+    "synapses": "whole synapse counts",
+    "relative": "relative weights: real numbers above 0 in the source's own unit (such as streamline counts or fibre "
+                "densities between brain regions), not synapse counts",
+}
+# Rate dynamics on relative weights (engineered): W = sign × weight ÷ ρ × global gain, ρ the spectral radius of the
+# nonnegative matrix of the connections the model uses, so the global gain is the coupling's spectral radius.
+RELATIVE_SCALE = ("spectral radius of the nonnegative matrix of the weights of the connections the model uses (rows "
+                  "postsynaptic), so that the global gain is the spectral radius of |W|; below 1 the linear part of "
+                  "the rate dynamics is stable")
+# Relative weights must sum to at most this, so that every sum and the spectral radius stay finite.
+MAX_TOTAL_WEIGHT = 1e300
+TOO_LARGE = ("The relative weights sum to {total:.3g}, above {limit:.0e}, so their sums and spectral radius cannot be "
+             "computed. Divide every weight by one constant: relative weights have no fixed unit, and the rate dynamics "
+             "give the same result.").replace("{limit:.0e}", f"{MAX_TOTAL_WEIGHT:.0e}")
 BODIES = ("fly", "none")  # format 3: the body a circuit's readout drives; "none" runs open loop only
 SIGN_BASES = {  # format 3: where a file's sign rule comes from, and the label its signs carry
     "transmitter": "assumed from the transmitter of the presynaptic neuron",
@@ -108,6 +130,8 @@ def _describe(path: Path, raw: bytes, header: dict) -> dict:
                  "default_input": defaults.get("input"),
                  "suggested_parameters": defaults.get("suggested_parameters"),
                  "suggested_label": defaults.get("suggested_label")}
+    if header["version"] >= RELATIVE_VERSION:  # only format 4 adds this key: what its weights are
+        extra["weights"] = header.get("weights")
     return {"name": path.stem, "title": header["name"], "committed": path.parent == CIRCUIT_DIR,
             "format": path.suffix[1:], "version": header["version"], "neurons": counts.get("neurons"),
             "connections": counts.get("connections"), "cell_types": counts.get("cell_types"),
@@ -203,11 +227,18 @@ class CircuitData:
         self.synapses = np.asarray(edges["synapses"], dtype=np.float64)
         if self.synapses.ndim != 1 or not (len(self.pre) == len(self.post) == len(self.synapses)):
             raise ValueError("Circuit edge arrays differ in length.")
-        if not np.isfinite(self.synapses).all() or (self.synapses < 1).any():
-            raise ValueError("Circuit synapse counts must be positive.")
+        if self.version >= RELATIVE_VERSION:  # relative weights: any finite real number above 0
+            if not np.isfinite(self.synapses).all() or (self.synapses <= 0).any():
+                raise ValueError("Circuit weights must be finite numbers above 0.")
+            if not self.synapses.sum() <= MAX_TOTAL_WEIGHT:
+                raise ValueError(TOO_LARGE.format(total=float(self.synapses.sum())))
+        elif not np.isfinite(self.synapses).all() or (self.synapses < 1).any():
+            raise ValueError("Circuit synapse counts must be positive." + (
+                " Relative weights (such as a region-level connectome) are circuit format 4." if self.version == 3 else ""))
         # Formats 1 and 2 are FlyWire v783 circuits for the fly body, with the fixed transmitter rule (sign_rule None).
         self.species, self.sign_rule, self.body = "Drosophila melanogaster", None, "fly"
-        if self.version == 3:
+        self.weight_unit, self.weight_info = "synapses", None  # formats 1 to 3 count synapses
+        if self.version >= 3:
             self._load_v3(header, lookups)
         elif self.version == 1:  # v0.3 files describe one DNa02 pair
             dna02 = self.provenance["dna02"]
@@ -221,24 +252,41 @@ class CircuitData:
         order = np.argsort(self.type_index, kind="stable")
         bounds = np.searchsorted(self.type_index[order], np.arange(len(self.type_names) + 1))
         self.type_members = {name: order[bounds[i]:bounds[i + 1]] for i, name in enumerate(self.type_names)}
-        self.build_threshold = int(self.provenance.get("build", {}).get("synapse_threshold", 5))
+        threshold = self.provenance.get("build", {}).get("synapse_threshold", 5)
+        self.build_threshold = None if threshold is None and self.weight_unit == "relative" else int(threshold)
 
     def _load_v3(self, header, lookups):
-        """Format 3: any animal. Species, the required provenance, a sign rule and defaults that may declare no body."""
+        """Format 3: any animal. Species, the required provenance, a sign rule and defaults that may declare no body.
+        Format 4: the same, with relative weights that its header declares, and no body."""
         missing = [k for k in REQUIRED_PROVENANCE if k not in self.provenance]
         if missing:
-            raise ValueError(f"A format-3 circuit's provenance needs {', '.join(missing)}.")
+            raise ValueError(f"A format-{self.version} circuit's provenance needs {', '.join(missing)}.")
         if any(not isinstance(s, dict) or not s.get("sha256") for s in self.provenance["sources"]):
-            raise ValueError("Every source in a format-3 circuit's provenance needs its SHA-256.")
+            raise ValueError(f"Every source in a format-{self.version} circuit's provenance needs its SHA-256.")
         self.species = str(header["species"])
         self.sign_rule = _sign_rule(header["sign_rule"], list(lookups["transmitter"]))
-        # Whole synapse counts only: thresholds, the explorer and the spiking weights all count synapses.
-        if (self.synapses != np.round(self.synapses)).any():
-            raise ValueError("Format-3 weights must be whole synapse counts of at least 1.")
+        weights = header.get("weights")
+        unit = weights.get("unit") if isinstance(weights, dict) else None
+        if self.version == 3:
+            if unit not in (None, "synapses"):
+                raise ValueError(f"A format-3 circuit holds synapse counts, and this one declares weights in "
+                                 f"{unit!r}. Relative weights (such as a region-level connectome) are circuit format 4.")
+            # Whole synapse counts only: thresholds, the explorer and the spiking weights all count synapses.
+            if (self.synapses != np.round(self.synapses)).any():
+                raise ValueError("Format-3 weights must be whole synapse counts of at least 1. Relative weights (such "
+                                 "as a region-level connectome) are circuit format 4, which declares them in its header.")
+        else:
+            if unit != "relative" or not isinstance(weights.get("quantity"), str) or not weights["quantity"].strip():
+                raise ValueError('A format-4 circuit declares relative weights: a weights block with "unit": "relative" '
+                                 'and a "quantity" saying what each weight is.')
+            self.weight_unit, self.weight_info = "relative", dict(weights)
         self.defaults = dict(header["defaults"])
         self.body = self.defaults.get("body", "fly")
         if self.body not in BODIES:
             raise ValueError(f"Circuit body must be one of {', '.join(BODIES)}, not {self.body!r}.")
+        if self.weight_unit == "relative" and self.body != "none":
+            raise ValueError("A circuit with relative weights has no body: the fly body's readout and gains were set "
+                             "for synapse counts. Its defaults.body must be \"none\".")
         readout = self.defaults.get("readout_types")
         if not isinstance(readout, list) or (self.body == "none" and readout):
             raise ValueError("A circuit without a body has no steering readout: its readout_types must be [].")
@@ -340,6 +388,126 @@ def transmitter_signs(data: CircuitData, other_transmitters: str) -> np.ndarray:
         return np.array([CLASSIC_SIGNS.get(nt, other) for nt in data.transmitter], dtype=np.float64)
     table = sign_table(data, other_transmitters)
     return np.array([table[nt] for nt in data.transmitter], dtype=np.float64)
+
+
+def relative_weights(data) -> bool:
+    """Whether a circuit's weights are relative (format 4) rather than synapse counts."""
+    return getattr(data, "weight_unit", "synapses") == "relative"
+
+
+def relative_text(data, what: str) -> str:
+    quantity = (getattr(data, "weight_info", None) or {}).get("quantity", "relative weights")
+    return (f"The {data.key} circuit's weights are relative ({quantity}), not synapse counts, so {what}")
+
+
+def check_weights(data, dynamics: str | None = None, threshold: int | None = None):
+    """Raise ValueError when settings that count synapses meet a circuit with relative weights: spiking dynamics (each
+    synapse adds w_syn) and any synapse threshold but 1, which keeps every connection. Nothing for synapse counts."""
+    if not relative_weights(data):
+        return
+    if dynamics == "spiking":
+        raise ValueError(relative_text(data, "spiking dynamics cannot run on it: the spiking model of Shiu et al. 2024 "
+                                             "adds a fixed voltage per synapse. Use rate dynamics."))
+    if threshold is not None and int(threshold) != 1:
+        raise ValueError(relative_text(data, f"a synapse threshold of {threshold} has no meaning for it. Set "
+                                             "synapse_threshold to 1, which keeps every connection."))
+
+
+def kept(data, threshold: int) -> np.ndarray:
+    """The connections a synapse threshold keeps: at least `threshold` synapses, or every connection of a circuit with
+    relative weights (whose threshold must be 1, check_weights)."""
+    if relative_weights(data):
+        check_weights(data, threshold=threshold)
+        return np.ones(len(data.synapses), dtype=bool)
+    return data.synapses >= threshold
+
+
+PERRON = {"tolerance": 1e-13, "max_iterations": 200_000, "dense_fallback_rows": 2000}
+
+
+def perron_root(matrix) -> dict:
+    """The spectral radius ρ of a square nonnegative sparse matrix, computed so that it cannot depend on the number of
+    BLAS threads: only SciPy's serial sparse products and elementwise NumPy arithmetic, in a fixed order.
+
+    ρ is the largest spectral radius of the matrix's strongly connected components (the eigenvalues of a reducible
+    matrix are those of its components). A component of one node contributes its self-connection, so a matrix with no
+    component of two or more nodes and no self-connection has no cycle and ρ = 0 exactly. Each larger component is
+    irreducible: power iteration on A + sI (s its largest row sum, which makes it aperiodic) from a vector of ones
+    converges, and the Collatz-Wielandt bounds min (Ax)_i / x_i ≤ ρ ≤ max (Ax)_i / x_i hold at every step. It stops
+    when they agree to PERRON["tolerance"] (relative) and returns their midpoint. When they do not converge within
+    PERRON["max_iterations"], a component of at most PERRON["dense_fallback_rows"] rows uses dense eigenvalues (whose
+    last bits can depend on the thread count, which the result says) and a larger one returns the midpoint with the
+    width of the bounds. The result says which happened."""
+    from scipy.sparse import csgraph
+    m = sparse.csr_matrix(matrix, dtype=np.float64)
+    m.sum_duplicates()
+    m.eliminate_zeros()
+    if not m.nnz:
+        return {"value": 0., "cycles": False, "method": "no connection", "iterations": 0, "relative_bound": 0.}
+    count, label = csgraph.connected_components(m, directed=True, connection="strong")
+    sizes = np.bincount(label, minlength=count)
+    diag = m.diagonal()
+    value, method, iterations, bound = float(diag.max(initial=0.)), "the largest self-connection", 0, 0.
+    cycles = bool((sizes > 1).any() or (diag > 0).any())
+    for c in np.flatnonzero(sizes > 1):
+        members = np.flatnonzero(label == c)
+        block = m[members][:, members].tocsr()
+        shift = float(np.asarray(block.sum(axis=1)).max())
+        x = np.ones(members.size)
+        low = high = 0.
+        for step in range(PERRON["max_iterations"]):
+            y = block @ x + shift * x
+            ratio = y / x
+            low, high = float(ratio.min()) - shift, float(ratio.max()) - shift
+            x = y / y.max()
+            if high - low <= PERRON["tolerance"] * high or not (x > 0).all():
+                break
+        iterations = max(iterations, step + 1)
+        width = (high - low) / high if high > 0 else 0.
+        if np.isfinite(low) and np.isfinite(high) and (x > 0).all() and width <= PERRON["tolerance"]:
+            root, how = (low + high) / 2, "power iteration with Collatz-Wielandt bounds"
+        elif members.size <= PERRON["dense_fallback_rows"]:
+            root = float(np.abs(np.linalg.eigvals(block.toarray())).max())
+            how, width = ("dense eigenvalues, since the power iteration did not converge (the last bits can depend "
+                          "on the number of BLAS threads)"), 0.
+        else:
+            root, how = (low + high) / 2, "power iteration that did not converge: the midpoint of its bounds"
+        bound = max(bound, width)
+        if root >= value:
+            value, method = root, how
+    return {"value": value, "cycles": cycles, "method": method, "iterations": iterations, "relative_bound": bound}
+
+
+def spectral_radius(matrix) -> float:
+    """The spectral radius of a square nonnegative sparse matrix (perron_root)."""
+    return perron_root(matrix)["value"]
+
+
+def relative_scale(data, active: np.ndarray) -> dict:
+    """What the rate dynamics divide relative weights by (engineered): the spectral radius ρ of the nonnegative matrix
+    of the active connections' weights (perron_root, which no thread or worker count changes), so that the global gain
+    is the spectral radius of |W|. A matrix with no cycle has ρ = 0, and its weights are divided by their largest
+    in-strength instead (the rule says so)."""
+    n = len(data.ids)
+    matrix = sparse.csr_matrix((data.synapses[active], (data.post[active], data.pre[active])), shape=(n, n))
+    matrix.sum_duplicates()
+    root = perron_root(matrix)
+    if root["cycles"] and root["value"] > 0:
+        return {"rule": "spectral radius", "value": root["value"], "text": RELATIVE_SCALE,
+                "method": root["method"], "iterations": root["iterations"], "relative_bound": root["relative_bound"]}
+    strength = float(np.asarray(matrix.sum(axis=1)).max(initial=0)) if matrix.nnz else 0.
+    if strength > 0:
+        return {"rule": "largest in-strength", "value": strength,
+                "text": "largest in-strength of the active connections (their matrix has no cycle, so its spectral "
+                        "radius is 0): the global gain bounds every node's summed input weight"}
+    return {"rule": "none", "value": 1., "text": "no active connection, so nothing to scale"}
+
+
+def weights_label(data) -> str:
+    """What the weights are, for labels."""
+    if not relative_weights(data):
+        return "data-derived synapse counts"
+    return f"data-derived relative weights ({data.weight_info['quantity']}), not synapse counts"
 
 
 def describe_signs(data, other_transmitters: str) -> dict:
@@ -611,6 +779,7 @@ class ConnectomeCircuit:
             data = load_circuit(source)
         if not self.open_loop:
             require_body(data, "a closed-loop run, the Workbench or a turn command")
+        check_weights(data, parameters.dynamics, parameters.synapse_threshold)  # relative weights: before any change
         if self.visual is not None:  # FlyVis drives the circuit: its input neurons must be reachable
             check_flyvis_inputs(data, parameters.input_types)
         self._visual_checked = self.visual is not None
@@ -649,8 +818,10 @@ class ConnectomeCircuit:
         self.unit_names = [f"{name} {side}" for name, _, _ in self.readouts for side in ("L", "R")] + \
             [f"{input_label} L", f"{input_label} R", "Circuit mean"] + (["Speed drive"] if self.speed is not None else [])
         signs = transmitter_signs(data, p.other_transmitters)
-        active = (data.synapses >= p.synapse_threshold) & (signs[data.pre] != 0)
+        keep = kept(data, p.synapse_threshold)
+        active = keep & (signs[data.pre] != 0)
         n = len(data.ids)
+        self.weight_scale = None  # relative weights: what the rate dynamics divide them by (relative_scale)
         if p.dynamics == "spiking":
             inputs, state = (self.input_left, self.input_right), self.spiking
             if torch_device is None:
@@ -671,7 +842,11 @@ class ConnectomeCircuit:
             self._torch_rate = None
         else:
             self.spiking = None
-            weights = signs[data.pre[active]] * data.synapses[active] * p.global_gain
+            if relative_weights(data):  # engineered: the global gain is the spectral radius of |W|
+                self.weight_scale = relative_scale(data, active)
+                weights = signs[data.pre[active]] * (data.synapses[active] / self.weight_scale["value"]) * p.global_gain
+            else:
+                weights = signs[data.pre[active]] * data.synapses[active] * p.global_gain
             self.W = sparse.csr_matrix((weights, (data.post[active], data.pre[active])), shape=(n, n))
             self.W.sum_duplicates()
             self.W.sort_indices()
@@ -687,8 +862,8 @@ class ConnectomeCircuit:
         self.counts = {
             "connections_total": int(len(data.synapses)),
             "connections_active": int(active.sum()),
-            "excluded_below_threshold": int((data.synapses < p.synapse_threshold).sum()),
-            "excluded_by_sign_assumption": int(((data.synapses >= p.synapse_threshold) & (signs[data.pre] == 0)).sum()),
+            "excluded_below_threshold": int((~keep).sum()),
+            "excluded_by_sign_assumption": int((keep & (signs[data.pre] == 0)).sum()),
             "excitatory_connections": int((active & (signs[data.pre] > 0)).sum()),
             "inhibitory_connections": int((active & (signs[data.pre] < 0)).sum()),
         }
@@ -1013,7 +1188,10 @@ class ConnectomeCircuit:
                if p.backend == "torch" else {}),
             "readout_units": "firing rate (spikes/s) ÷ rate scale" if spiking else "dimensionless rate",
             "equation": ("Shiu et al. 2024 LIF: dv/dt = (v_rest − v + g)/tau_m, dg/dt = −g/tau_s; spike → g_post += sign × synapses × w_syn after 1.8 ms"
-                         if spiking else "r += dt/tau * (clip(W @ r + input, 0, 1) - r); W_ij = sign(j) * synapses(j->i) * global_gain"),
+                         if spiking else "r += dt/tau * (clip(W @ r + input, 0, 1) - r); W_ij = sign(j) * weight(j->i) / rho * global_gain"
+                         if self.weight_scale is not None else "r += dt/tau * (clip(W @ r + input, 0, 1) - r); W_ij = sign(j) * synapses(j->i) * global_gain"),
+            **({"weights": {**data.weight_info, "scale": self.weight_scale, "label": weights_label(data)}}
+               if self.weight_scale is not None else {}),
             "spiking_constants": LIF if spiking else None,
             "signs": describe_signs(data, p.other_transmitters),
             "input_mapping": input_mapping,
@@ -1056,7 +1234,10 @@ def circuit_summary(parameters: ConnectomeParameters | None = None, limit: int =
     model = ConnectomeCircuit(parameters.model_copy(update={"dynamics": "rate"}), open_loop=bodiless)
     data = model.data
     signs = transmitter_signs(data, parameters.other_transmitters)
-    active = (data.synapses >= parameters.synapse_threshold) & (signs[data.pre] != 0)
+    active = kept(data, parameters.synapse_threshold) & (signs[data.pre] != 0)
+    # Sums of synapse counts are whole; sums of relative weights stay real numbers (never rounded to a count).
+    relative = relative_weights(data)
+    amounts = (lambda values: values.tolist()) if relative else (lambda values: values.astype(np.int64).tolist())
     special = {data.type_names.index(name) for name, _, _ in model.readouts}
     special |= {int(data.type_index[i]) for i in np.concatenate([model.input_left, model.input_right])} if parameters.input_types else set()
     if model.speed is not None:
@@ -1098,7 +1279,7 @@ def circuit_summary(parameters: ConnectomeParameters | None = None, limit: int =
         pre_sign = signs[data.pre[mask]].astype(np.int64)
         keys, back = np.unique(pre_type * 2 + (pre_sign > 0), return_inverse=True)
         return {"pre": (keys // 2).tolist(), "sign": np.where(keys % 2 == 1, 1, -1).tolist(),
-                "synapses": np.bincount(back, weights=data.synapses[mask]).astype(np.int64).tolist()}
+                "synapses": amounts(np.bincount(back, weights=data.synapses[mask]))}
 
     return {
         "name": data.key, "title": data.name, "sha256": data.sha256, "parameters": parameters.model_dump(),
@@ -1111,10 +1292,13 @@ def circuit_summary(parameters: ConnectomeParameters | None = None, limit: int =
         "citations": data.provenance.get("citations", []),
         "types": types,
         "edges": {"pre": (unique // 2 // n_types).tolist(), "post": (unique // 2 % n_types).tolist(),
-                  "sign": np.where(unique % 2 == 1, 1, -1).tolist(), "synapses": synapses.astype(np.int64).tolist(),
+                  "sign": np.where(unique % 2 == 1, 1, -1).tolist(), "synapses": amounts(synapses),
                   "connections": connections.tolist()},
         **({"species": data.species, "body": data.body, "sign_rule": describe_signs(data, parameters.other_transmitters)}
            if data.version >= 3 else {}),
+        # Format 4 only: the "synapses" fields above hold sums of relative weights, in the unit this names.
+        **({"weights": {**data.weight_info, "label": weights_label(data),
+                        "note": "the synapses fields hold sums of relative weights, not synapse counts"}} if relative else {}),
         "labels": {"structure": structure_label(data),
                    "signs": "assumed from predicted transmitters" if data.version < 3 else signs_label(data),
                    "layout": "layers are hop distance to the seeds, not anatomy"},
@@ -1133,7 +1317,7 @@ def trace_paths(parameters: ConnectomeParameters, source: str, target: str, max_
     for name in (source, target):
         data.members(name)
     signs = transmitter_signs(data, parameters.other_transmitters)
-    active = (data.synapses >= parameters.synapse_threshold) & (signs[data.pre] != 0)
+    active = kept(data, parameters.synapse_threshold) & (signs[data.pre] != 0)
     n_types = len(data.type_names)
     t_pre, t_post = data.type_index[data.pre[active]], data.type_index[data.post[active]]
     key = t_pre * n_types + t_post
@@ -1162,5 +1346,6 @@ def trace_paths(parameters: ConnectomeParameters, source: str, target: str, max_
     return {"source": source, "target": target, "max_hops": max_hops, "circuit": data.key,
             "paths": [{"cell_types": [data.type_names[t] for t in path], "strength": strength,
                        "net_sign": sign} for path, strength, sign in found[:limit]],
-            "rule": "Step strength = synapses onto the next type ÷ all its input synapses in the circuit; "
-                    "net sign multiplies the assumed signs. Strongest paths by beam search."}
+            "rule": ("Step strength = relative weight onto the next type ÷ all its input weight in the circuit; "
+                     if relative_weights(data) else "Step strength = synapses onto the next type ÷ all its input synapses in the circuit; ")
+                    + "net sign multiplies the assumed signs. Strongest paths by beam search."}

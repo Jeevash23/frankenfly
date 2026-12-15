@@ -1,6 +1,6 @@
 # Connectomes beyond the adult fly
 
-DigitalFly started as one animal with one body. The brain layer is now open. Any wiring table of neurons and synapse counts can be imported as a circuit, whatever the animal, and run without a body in open-loop experiments and the explorer. The first animal after the adult fly is the larva of *Drosophila melanogaster*, from the connectome of Winding et al. 2023. It comes with and without signs taken from published transmitter studies. The second is the nematode *Caenorhabditis elegans*, from Witvliet et al. 2021, added with a recipe and two small tables and no code of its own.
+DigitalFly started as one animal with one body. The brain layer is now open. Any wiring table of neurons and synapse counts can be imported as a circuit, whatever the animal, and run without a body in open-loop experiments and the explorer. So can a region-level connectome, where each node is a brain region and each weight a real number such as a fibre density ([below](#region-level-connectomes-circuit-format-4)). The first animal after the adult fly is the larva of *Drosophila melanogaster*, from the connectome of Winding et al. 2023. It comes with and without signs taken from published transmitter studies. The second is the nematode *Caenorhabditis elegans*, from Witvliet et al. 2021, added with a recipe and two small tables and no code of its own.
 
 Nothing here changes the fly circuits. Format 1 and 2 files load and compute exactly as before, with FlyWire data, the fixed transmitter rule and the fly body.
 
@@ -11,7 +11,7 @@ Nothing here changes the fly circuits. Format 1 and 2 files load and compute exa
 | Neurons, cell types, sides and synapse counts | data-derived | The source tables, as the recipe maps them |
 | Signs | data-derived, assumed or unknown | The sign rule the file carries. It says whether signs were given by the source, assumed from transmitters, or not known at all |
 | Cell type names built from several columns | engineered grouping | The recipe joins annotation columns. The import report counts the types where this merges different annotations |
-| Dynamics | engineered (rate) or published model (spiking) | The same models as for the fly, with the same global gains |
+| Dynamics | engineered (rate) or published model (spiking) | The same models as for the fly, with the same global gains. Relative weights (format 4) run the rate model only, scaled by their spectral radius (engineered) |
 | Drive and manipulations | engineered | Sensor-style input to chosen cell types, and silence, scale or activate. None is calibrated |
 | Suggested parameters in a recipe | engineered | Starting values a recipe may suggest. They are not fitted to any data |
 
@@ -68,7 +68,7 @@ Every check prints what it found, and the circuit keeps the counts in `provenanc
 | IDs that are not whole numbers (names such as ASEL) | Refused, unless `number_ids` numbers the neurons 1 to n. The original IDs are kept as the neurons' `name` |
 | An edge names a neuron missing from the neuron table | Refused, unless `unlisted_neurons` is `drop` (its edges are dropped and counted) or `keep` (the neuron is added) |
 | A weight that is not a number, not finite, zero or negative | Refused |
-| A weight that is not a whole number | Refused, with the reason below |
+| A weight that is not a whole number | Refused, with the reason below, unless the recipe declares relative weights (format 4) |
 | A sign table that names one transmitter twice in different letter case | Refused |
 | The same pair of neurons on several rows | Summed and counted, or refused with `duplicates` set to `error` |
 | A neuron connected to itself | Kept and counted, or dropped with `self_loops` set to `drop` |
@@ -77,7 +77,7 @@ Every check prints what it found, and the circuit keeps the counts in `provenanc
 | A cell type name longer than 120 characters | Refused. Interventions and the API take at most 120. Shorten names with `cell_type_split` and `cell_type_max_parts` |
 | A transmitter or sign value the sign rule does not cover | Refused |
 
-**Weights are synapse counts.** Format 3 takes whole counts of at least 1. Region-level connectomes, normalised weights and fractional strengths are refused on purpose. Synapse thresholds, the explorer's fractions and the spiking model's weight per synapse all count synapses, so a weight of 0.37 has no meaning for them. Silently rounding such weights would change what the model computes without saying so. Support for other weight units would need its own dynamics and is left for a later format.
+**Weights are synapse counts.** Format 3 takes whole counts of at least 1. Normalised weights and fractional strengths are refused on purpose. Synapse thresholds, the explorer's fractions and the spiking model's weight per synapse all count synapses, so a weight of 0.37 has no meaning for them. Silently rounding such weights would change what the model computes without saying so. Real-valued weights have their own format, format 4, which says so in its header ([region-level connectomes](#region-level-connectomes-circuit-format-4)).
 
 ## Circuit format 3
 
@@ -348,11 +348,155 @@ They show that a second animal imports through a recipe alone, that its counts m
 
 They cannot say what the worm's neurons do. The worm relies on gap junctions and graded potentials, the volume covers only the head, glutamate's sign is chosen by the user, and the gains and drive are engineered. Results describe the simulation, not the animal.
 
+## Region-level connectomes (circuit format 4)
+
+A network-neuroscience connectome has brain regions as nodes. Its weights are real numbers such as streamline counts or fibre densities from diffusion imaging. They are not synapse counts, and DigitalFly never treats them as such. They live in circuit format 4, which is format 3 with two differences. Its `version` is 4, and its `weights` block declares `"unit": "relative"` with a `quantity` that says what each weight is. Older versions of DigitalFly do not know version 4, so they refuse the file instead of reading a density as a count. A format-3 file that holds fractions is refused with a sentence that points to format 4. A format-3 file whose weights block names another unit is refused the same way.
+
+A format-4 circuit has no body. Each node is a "neuron" in the code. The recipe chooses what its cell type, side and super class are. The walk-through below makes the region's name the cell type, its hemisphere the side and its resting-state network the super class, so the left and right copies of a region form one type, as fly cell types do.
+
+### What each part of DigitalFly does with relative weights
+
+| Part | With relative weights |
+| --- | --- |
+| Loading a file | Weights must be finite numbers above 0. The header must declare `"unit": "relative"` and a quantity, and the body must be `none` |
+| Rate dynamics | Handled. Weights are divided by their spectral radius ([below](#dynamics-on-relative-weights)) |
+| Spiking dynamics | Refused by name. The spiking model of Shiu et al. 2024 adds a fixed voltage per synapse, and a density has no synapses |
+| `synapse_threshold` | Must be 1, which keeps every connection. Any other value is refused by name. No weight threshold is offered |
+| Open-loop experiment and scan | Handled, rate dynamics only. Results carry a `weights` block with the scale used and the coupling's spectral radius, and a `weights` label |
+| Explorer partners, routes and influence | Handled. Rows give the summed `weight` and leave `synapses` empty (null). Fractions are shares of input or output weight. Threshold 1 only. The app's Explorer page shows weights, nodes and every connection, and never the word synapses, for such a graph |
+| Cell-type paths and the circuit view | Handled. The view's sums of weights stay real numbers and a `weights` block says the `synapses` fields hold weights |
+| `sign-coverage` | Handled. Weight columns replace synapse columns |
+| Null families | Handled, with weights in place of synapse counts. `strength` groups weights into equal-count bins ([NULLS](NULLS.md#relative-weights)) |
+| Preservation report | Exact. Sums of relative weights use correctly rounded sums, so a permutation of the same weights sums to the same last bit |
+| Re-tuning and the built-in turn scores | Refused, as for every circuit without a body |
+| Closed-loop runs, Workbench, `hold`, bias curves, ablation, robustness, readouts, scorecard | Refused, as for every circuit without a body |
+| Exports, NWB and the methods draft | Not reached. They need a closed-loop run, which is refused |
+| FlyVis bridge and Neuroglancer | Refused. They need FlyWire neurons |
+| The importer | Reads relative weights, never rounds them and reports what it found ([below](#importing-relative-weights)) |
+| The app's experiment API | Checks the circuit's weights before anything is queued, refusing spiking dynamics and thresholds above 1 with the hint to use the suggested parameters |
+| The GPU backend | Rate dynamics run. Spiking is refused as above |
+
+### Dynamics on relative weights
+
+This section's choices are engineered. Nothing in them is fitted to data.
+
+**The unit.** Every circuit runs the same rate unit, an Euler update every 1 ms with r += dt/τ × (clip(W r + input, 0, 1) − r). With relative weights W_ij = sign(j) × weight(j → i) ÷ ρ × global gain. Here ρ is the spectral radius of the nonnegative matrix of the weights the model uses, self-connections included.
+
+**Why the spectral radius.** It makes the global gain mean one thing on every dataset. The gain is then the spectral radius of |W|. Below 1 the linear part of the dynamics is stable, so activity spreads, decays and settles. At 1 the slowest mode no longer decays and activity grows until the rate ceiling holds it. Gains above 1 are outside the parameter's range. Without the scaling the default gain of 0.001 would mean almost nothing on fibre densities near 0.01 and runaway on streamline counts in the thousands. With it, multiplying every weight by a constant changes nothing, which a test checks. A graph without a cycle has ρ = 0, and then the weights are divided by their largest in-strength instead, and the result says which rule was used.
+
+**How ρ is computed.** The same file gives the same ρ to the last bit on every computer, whatever the number of BLAS threads or `--workers`. Dense eigenvalue routines do not promise that, and they moved in the last bits between one and four threads on graphs of a few hundred regions. ρ is therefore the largest Perron root of the graph's strongly connected components. A graph whose components are single nodes without self-connections has no cycle and ρ = 0, recognised at any size. For each larger component, power iteration on A + sI (s its largest row sum) runs in SciPy's serial sparse arithmetic from a vector of ones. The Collatz-Wielandt bounds min (Ax)ᵢ/xᵢ ≤ ρ ≤ max (Ax)ᵢ/xᵢ bracket ρ at every step, and the iteration stops when they agree to 10⁻¹³. If they do not agree within 200,000 steps, a component of up to 2,000 nodes falls back to dense eigenvalues and a larger one gives the midpoint of the bounds, and the result says which happened and how wide the bounds were. Open-loop results give the value, method and bound in `weights.scale`, and each row of a shuffled-wiring comparison gives its wiring's `weight_scale`.
+
+**What the steady state is.** Below saturation and with every connection excitatory, the settled rates are r = (I − gÂ)⁻¹ u, where Â is the scaled weight matrix, g the gain and u the drive. That is the walk sum of Katz (1953), the resolvent form of communicability (Estrada and Hatano 2008), and the steady state of a linear spreading model. Linear models of this kind are a common way to ask where activity can travel on a structural connectome (Honey et al. 2009, Abdelnour et al. 2014). The rate unit adds the clip at 0 and 1 and a time course.
+
+**The threshold.** Synapse thresholds count synapses, so they have no meaning here. A relative circuit takes `synapse_threshold` 1 only, which keeps every connection, and refuses every other value.
+
+**The default operating point.** The recipe suggests `global_gain` 0.8, `synapse_threshold` 1 and `other_transmitters` excitatory. At 0.8 the slowest mode relaxes with time constant τ ÷ (1 − 0.8) = 100 ms for τ = 20 ms, so runs of 1,000 ms reach their steady state. Shorter runs may not. The runs below use 1,000 ms and average the last 100 ms.
+
+**Signs.** Diffusion imaging measures white-matter pathways and gives no sign. The recipe's sign rule has basis `none`, as for the unsigned larva, and runs need `other_transmitters=excitatory`, an assumption stated in every result.
+
+**What this model is not.** It is not a neural-mass model of cortex. Each region is one rate with no excitatory and inhibitory populations, no delays along fibres and no oscillations. The weights are pathways measured by tractography, which cannot tell a pathway's direction and has known biases towards short and large connections. Results describe this simulation on a measured graph, not activity in the brain.
+
+### Importing relative weights
+
+A recipe declares relative weights with a `weights` block.
+
+```json
+"weights": {"unit": "relative", "quantity": "fibre density, group consensus", "direction": "undirected"}
+```
+
+- `direction` is `directed` (the default) or `undirected`. Undirected data become two directed connections of the same weight. An undirected matrix must be symmetric to a relative tolerance of 10⁻⁹, otherwise the import is refused with the first cell that differs. An undirected edge list may not give a pair in both orders, since it would count twice.
+- A matrix without an ID row and column takes `"labels": "order"`, and its row and column k are row k of the neuron table.
+- A table or a matrix may be one variable of a MATLAB file (`"format": "mat"`, read with SciPy, MATLAB v7.3 refused). `variable` is the path to it through struct fields and cell indices, such as `["LauConsensus", "Matrices", [0, 4]]`, and a table names its `columns`.
+- `id` may be a list of columns, joined with a space, which makes names such as `precentral lh` unique. With `number_ids` they become the nodes' names.
+- From flags, `table --relative "QUANTITY" --undirected --matrix-labels order` writes the same recipe.
+
+The checks for relative weights, each kept in `import_report`.
+
+| Problem | What happens |
+| --- | --- |
+| A negative, zero or non-finite weight, NaN included | Refused. A 0 in a matrix means no connection, and an edge list leaves such pairs out |
+| An asymmetric matrix | Reported (connections without the reverse one, reciprocal pairs with a different weight, the largest relative difference). Refused when `direction` is undirected |
+| The diagonal | Kept as self-connections and reported with their weight, or dropped with `self_loops` set to `drop` |
+| Nodes without inputs, outputs or any connection | Reported, with up to ten names each |
+| The range of the weights | Reported as minimum, median, maximum and orders of magnitude |
+| Repeated pairs | Summed and reported, or refused with `duplicates` set to `error` |
+
+## Walk-through: the human cortex
+
+### The source and its licence
+
+Shafiei et al. 2020 (*Biological Psychiatry* 87:727) built a group consensus structural connectome from 70 healthy adults scanned with diffusion spectrum imaging in Lausanne. The participants' connectomes are Griffa et al. 2019 on Zenodo. The consensus is deposited as Zenodo record 3067849 (DOI 10.5281/zenodo.3067849) under CC BY 4.0, the licence field of the record. It is one MATLAB file, `Consensus_Connectomes.mat` (10,738,481 bytes, SHA-256 `258439df…f5c122`), with the networks at five resolutions of the Lausanne atlas. The recipe `human-shafiei2019-dk68` reads the coarsest, the 68 cortical regions of the Desikan-Killiany atlas, with their labels.
+
+```sh
+backend/.venv/bin/python scripts/import_connectome.py build human-shafiei2019-dk68 --fetch
+```
+
+The weights are fibre densities. Griffa et al. define fibre density as the number of streamlines between two regions, normalised by the streamlines' mean length and the regions' mean surface area (after Hagmann et al. 2008). The consensus keeps the connections that a distance-dependent rule selects across participants (Betzel et al. 2019, as cited by Shafiei et al. 2020). The record itself says only "weighted adj mat", so this description comes from the papers.
+
+Other candidates were checked and set aside. Rosen and Halgren 2021 (HCP-MMP, 360 regions) states CC BY 4.0 on Zenodo but ships the HCP data use terms with it. The same Lausanne consensus at 1,000 regions in the conn2res deposit is far larger than needed. The netneurotools datasets state no licence, the ENIGMA toolbox matrices are HCP-derived under a software licence, and MICA-MICs (CC0) has no group matrix.
+
+### What the circuit contains
+
+| | |
+| --- | --- |
+| Nodes | 68 cortical regions, 34 per hemisphere. No subcortical regions, cerebellum or brainstem |
+| Connections | 641 undirected pairs as 1,282 directed connections. The matrix is symmetric with a zero diagonal |
+| Weights | Fibre densities from 6.9 × 10⁻⁷ to 0.163, median 7.6 × 10⁻⁴, 5.4 orders of magnitude. Total weight 6.68 |
+| Cell types | 34 region names, each with a left and a right node |
+| Super class | The record's resting-state network (visual, somatosensory, auditory, dorsal attention, ventral attention, cingulo-opercular, frontoparietal, default mode, other) |
+| Checks | No asymmetry, no self-connections, no node without connections |
+| Spectral radius of the weights | 0.207 |
+| Signs | None (basis `none`) |
+| Body | None |
+
+### What the open-loop runs showed
+
+Rate dynamics with the suggested parameters (gain 0.8, every connection excitatory), drive 0.5 for 1,000 ms, the mean of the last 100 ms. Numbers are dimensionless rates from the JSON files in `runs/toolkit/human/`.
+
+- **Primary visual input stays mostly in the occipital lobe.** Driving pericalcarine (V1 lies in it) on both sides gives cuneus 0.154 and lingual 0.070, then lateral occipital 0.016, superior parietal 0.015, precuneus 0.014 and insula 0.012. The insula's share comes from a direct pericalcarine to insula connection in the consensus. Every other region stays below 0.006.
+- **Input on one side stays on that side.** Driving the left pericalcarine alone and reading the change when it is silenced gives cuneus 0.157 left and 0.012 right, lingual 0.060 and 0.008, superior parietal 0.014 and 0.003.
+- **Precentral input reaches frontal and medial regions.** Driving precentral gives superior frontal 0.146, paracentral 0.128, posterior cingulate 0.113, caudal middle frontal 0.103 and postcentral 0.038.
+- **Auditory input hardly spreads.** Driving transverse temporal gives superior temporal 0.007 and every other region less, because transverse temporal sends little weight in this consensus, 0.013 in all against 0.262 from pericalcarine (`partners-a1`, `partners-v1`).
+- **Silencing a relay lowers what lies beyond it.** With pericalcarine driven, silencing the cuneus lowers precuneus from 0.014 to 0.007 and lingual from 0.070 to 0.061. A scan with precentral as the target ranks precuneus and posterior cingulate first after the driven region, though precentral itself only reaches 0.0014.
+- **The gain sets how far activity reaches.** At gain 0.5 the cuneus reaches 0.088 and at 0.95 it reaches 0.194, and posterior cingulate rises from 0.006 at 0.8 to 0.035 at 0.95.
+
+### A shuffled-wiring comparison
+
+The same drive scored the measured graph against 100 draws each of the weights, degree, strength, cell-type and Erdős–Rényi families, with the open-loop score on cuneus, lingual, lateral occipital, superior parietal and precentral (`runs/toolkit/human/nulls-v1.*`). Every draw kept what its family claims.
+
+| Score | Measured | Weights null | Degree null | Strength null (binned) | Cell-type null | Erdős–Rényi |
+| --- | --- | --- | --- | --- | --- | --- |
+| Superior parietal | 0.015 | 0.152 (p 0.020) | 0.159 (p 0.040) | 0.081 (p 0.020) | 0.016 (p 0.40) | 0.068 (p 0.040) |
+| Precentral | 0.0014 | 0.056 (p 0.020) | 0.085 (p 0.040) | 0.096 (p 0.020) | 0.0016 (p 0.42) | 0.056 (p 0.020) |
+| Cuneus | 0.154 | 0.089 (p 0.26) | 0.049 (p 0.079) | 0.032 (p 0.040) | 0.163 (p 0.32) | 0.064 (p 0.12) |
+
+Null means, with the empirical two-sided p-value of 100 draws, whose smallest possible value is 0.020. In the measured graph visual input reaches parietal and motor regions far less than in graphs that keep the degrees, the weights or the binned in-strength and move the partners. The cell-type null keeps which region connects to which and moves only the sides, and it changes almost nothing. One of the 100 degree draws could not be repaired and kept the measured wiring, and the report counts it.
+
+### What these results can and cannot mean
+
+They show that a region-level connectome imports through a recipe alone and that every tool runs on it. The routes they find, from V1 to the neighbouring occipital areas and from precentral to medial frontal areas, follow the strongest fibre densities. They mostly restate the measured graph through a linear spreading model.
+
+They cannot say how activity spreads in the human brain. The signs are assumed, each region is one rate, tractography cannot tell direction and favours short connections, and the consensus itself is chosen by a rule that depends on distance. The shuffled-wiring result says the measured graph is more local than graphs with the same degrees and weights, which is expected for a spatially embedded network. The families offered here do not keep geometry, so they cannot say whether the locality goes beyond what distance alone explains ([NULLS](NULLS.md#relative-weights)). The gain, the drive and the run length are engineered. Results describe the simulation, not the brain.
+
+### Sources for this section
+
+- Abdelnour F., Voss H.U., Raj A. (2014) Network diffusion accurately models the relationship between structural and functional brain connectivity networks. NeuroImage 90:335-347. doi:10.1016/j.neuroimage.2013.12.039
+- Betzel R.F., Griffa A., Hagmann P., Mišić B. (2019) Distance-dependent consensus thresholds for generating group-representative structural brain networks. Network Neuroscience 3:475-496. doi:10.1162/netn_a_00075
+- Estrada E., Hatano N. (2008) Communicability in complex networks. Physical Review E 77:036111. doi:10.1103/PhysRevE.77.036111
+- Griffa A., Alemán-Gómez Y., Hagmann P. (2019) Structural and functional connectome from 70 young healthy adults. Zenodo. doi:10.5281/zenodo.2872624
+- Hagmann P., Cammoun L., Gigandet X., Meuli R., Honey C.J., Wedeen V.J., Sporns O. (2008) Mapping the structural core of human cerebral cortex. PLoS Biology 6:e159. doi:10.1371/journal.pbio.0060159
+- Honey C.J., Sporns O., Cammoun L., Gigandet X., Thiran J.P., Meuli R., Hagmann P. (2009) Predicting human resting-state functional connectivity from structural connectivity. PNAS 106:2035-2040. doi:10.1073/pnas.0811168106
+- Katz L. (1953) A new status index derived from sociometric analysis. Psychometrika 18:39-43. doi:10.1007/BF02289026
+- Shafiei G., Markello R.D., Makowski C., Talpalaru A., Kirschner M., Devenyi G.A., Guma E., Hagmann P., Cashman N.R., Lepage M., Chakravarty M.M., Dagher A., Mišić B. (2020) Spatial patterning of tissue volume loss in schizophrenia reflects brain network architecture. Biological Psychiatry 87:727-735. doi:10.1016/j.biopsych.2019.09.031. Data: Zenodo, doi:10.5281/zenodo.3067849
+
 ## Limits of this version
 
-- Weights must be whole synapse counts. Region-level and normalised connectomes are refused.
+- Formats 1 to 3 hold whole synapse counts. Real-valued weights are format 4, with rate dynamics only and no synapse threshold ([region-level connectomes](#region-level-connectomes-circuit-format-4)).
 - Neuron IDs must be whole numbers, or are renumbered with their original names kept.
 - A circuit without a body runs open loop only. There is no larval or worm body.
 - There are no electrical synapses, which matters most for the worm.
 - A format 3 circuit may declare the fly body and a readout, and then runs closed loop like a FlyWire circuit, with its own licence and sign rule in exports and the methods draft. NWB column descriptions and the robustness report's scope sentence still say FlyWire. No committed recipe declares the fly body.
 - Signs are per presynaptic neuron, as in the fly model. Sources that sign each synapse separately have to be summarised per neuron first.
+- Region-level circuits run the rate unit only. There is no neural-mass model, no conduction delay and no weight threshold. API requests and command lines on them must set the synapse threshold to 1, since the default of 5 is refused. The app's Explorer starts such a graph at 1, and its open-loop and shuffled-wiring pages use the suggested parameters when a circuit has them, which set it.
+- The shuffled-wiring families rewire directed connections. On an undirected source they make the graph asymmetric (the preservation report gives the reciprocity) and they keep neither geometry nor exact strengths.
+- One human connectome is committed, the 68-region consensus. The finer Lausanne scales in the same file need only another recipe, with names made unique by their index.
