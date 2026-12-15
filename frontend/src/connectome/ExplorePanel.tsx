@@ -21,6 +21,12 @@ import {
   defaultForm,
   graphStart,
   formProblem,
+  amountText,
+  isRelative,
+  keptText,
+  stepTitle,
+  totalText,
+  units,
   manipulationBlocker,
   pathGroups,
   percent,
@@ -36,6 +42,7 @@ import {
   type NeuronRow,
   type Query,
   type TypeRow,
+  type Weights,
 } from './explore';
 import './connectome.css';
 
@@ -51,6 +58,8 @@ type GraphInfo = {
   release?: string;
   license?: string;
   sign_rule?: string;
+  // Circuit format 4: relative weights (such as fibre densities between brain regions), not synapse counts.
+  weights?: Weights;
 };
 type Result = {kind: Query; data: any; seconds: number};
 type Link = {url: string; neurons: number; truncated: boolean; label: string};
@@ -213,7 +222,9 @@ export function ExplorePanel({
     setResultState(r);
   };
   const dynamics = state?.config.connectome_parameters.dynamics ?? 'rate';
-  const problem = formProblem(kind, form);
+  const graph = graphs?.find((g) => g.key === form.graph);
+  const relativeGraph = isRelative(graph);
+  const problem = formProblem(kind, form, relativeGraph);
 
   useEffect(() => {
     let cancelled = false;
@@ -260,9 +271,8 @@ export function ExplorePanel({
     }
   };
 
-  const graph = graphs?.find((g) => g.key === form.graph);
   const run = async (k: Query = kind, f: ExploreForm = form) => {
-    if (formProblem(k, f) || loading) return;
+    if (formProblem(k, f, isRelative(graphs?.find((g) => g.key === f.graph))) || loading) return;
     setLoading(true);
     setError(null);
     setNotice(null);
@@ -380,6 +390,8 @@ export function ExplorePanel({
   const data = result?.data;
   const rows: (TypeRow | NeuronRow)[] = result && result.kind !== 'paths' ? data.rows : [];
   const byNeuron = result?.kind !== 'paths' && data?.group === 'neuron';
+  // Relative weights (circuit format 4): weights and nodes, never synapses, in every result.
+  const words = units(isRelative(data));
   const graphTitle = useMemo(
     () => graphs?.find((g) => g.key === data?.graph)?.title ?? data?.graph,
     [graphs, data],
@@ -416,19 +428,27 @@ export function ExplorePanel({
                   <option key={g.key} value={g.key} disabled={!g.available}>
                     {g.key === 'brain' ? g.title : g.key}
                     {g.key === running ? ' (running)' : ''}
-                    {g.neurons ? ` · ${g.neurons.toLocaleString()} neurons` : ''}
+                    {g.neurons
+                      ? ` · ${g.neurons.toLocaleString()} ${units(isRelative(g)).nodes}`
+                      : ''}
                     {!g.available ? ' · not prepared' : ''}
                   </option>
                 ))}
               </select>
             </label>
             <label className="field-label">
-              Synapse threshold
+              {relativeGraph ? 'Threshold (none: relative weights)' : 'Synapse threshold'}
               <input
                 aria-label="Synapse threshold"
                 type="number"
                 min={1}
-                max={1000}
+                max={relativeGraph ? 1 : 1000}
+                disabled={relativeGraph && form.threshold === 1}
+                title={
+                  relativeGraph
+                    ? 'This graph has relative weights, not synapse counts. Every connection is kept.'
+                    : undefined
+                }
                 value={form.threshold}
                 onChange={(e) => set({threshold: Number(e.target.value)})}
               />
@@ -610,7 +630,9 @@ export function ExplorePanel({
             ? 'Who connects to the query, and how much of its input or output each partner carries.'
             : kind === 'paths'
               ? 'Strongest: the path whose steps carry the largest product of input fractions. Fewest steps: the shortest path, ties broken by strength. Further rows are the best path through each other connection.'
-              : 'A linear steady state after the BANC influence calculator: signed synapse counts, rescaled so the largest real eigenvalue is 0.99, with constant input to the stimulated neurons. An approximation of polysynaptic reach, not a simulation.'}{' '}
+              : relativeGraph
+                ? 'A linear steady state after the BANC influence calculator: the relative weights, rescaled so the largest real eigenvalue is 0.99, with constant input to the stimulated regions. An approximation of reach through the graph, not a simulation.'
+                : 'A linear steady state after the BANC influence calculator: signed synapse counts, rescaled so the largest real eigenvalue is 0.99, with constant input to the stimulated neurons. An approximation of polysynaptic reach, not a simulation.'}{' '}
           {graph?.dataset ? (
             <>
               Signs follow the circuit file&apos;s own rule
@@ -634,7 +656,7 @@ export function ExplorePanel({
           </div>
           <span className="subtle-label">
             {result
-              ? `${graphTitle} · ≥${data.threshold} synapses · ${result.seconds.toFixed(2)} s`
+              ? `${graphTitle} · ${keptText(data)} · ${result.seconds.toFixed(2)} s`
               : 'Run a query'}
           </span>
         </div>
@@ -678,8 +700,8 @@ export function ExplorePanel({
           <>
             <p className="panel-copy explore-summary">
               {result.kind === 'partners'
-                ? `${data.direction === 'upstream' ? 'Inputs to' : 'Outputs of'} ${data.query.join(', ')} (${data.query_neurons.count} neurons${data.side !== 'both' ? `, ${data.side} side` : ''}): ${data.total_synapses.toLocaleString()} synapses from ${data.groups.toLocaleString()} ${data.group === 'neuron' ? 'neurons' : 'cell types'}.`
-                : `${data.direction === 'from' ? 'What stimulating' : 'What reaches'} ${data.query.join(', ')} (${data.query_neurons} neurons): ${data.neurons_reached.toLocaleString()} neurons with nonzero influence. λ = ${compact(data.model.lambda)}, ${data.model.solver}, residual ${data.model.relative_residual.toExponential(1)}.`}{' '}
+                ? `${data.direction === 'upstream' ? 'Inputs to' : 'Outputs of'} ${data.query.join(', ')} (${data.query_neurons.count} ${words.nodes}${data.side !== 'both' ? `, ${data.side} side` : ''}): ${totalText(data)} from ${data.groups.toLocaleString()} ${data.group === 'neuron' ? words.nodes : 'cell types'}.`
+                : `${data.direction === 'from' ? 'What stimulating' : 'What reaches'} ${data.query.join(', ')} (${data.query_neurons} ${words.nodes}): ${data.neurons_reached.toLocaleString()} ${words.nodes} with nonzero influence. λ = ${compact(data.model.lambda)}, ${data.model.solver}, residual ${data.model.relative_residual.toExponential(1)}.`}{' '}
               <button
                 type="button"
                 className="text-button"
@@ -704,10 +726,10 @@ export function ExplorePanel({
               <table className="circuit-table explore-table">
                 <thead>
                   <tr>
-                    <th>{byNeuron ? 'Neuron' : 'Cell type'}</th>
+                    <th>{byNeuron ? (words.node === 'node' ? 'Node' : 'Neuron') : 'Cell type'}</th>
                     {result.kind === 'partners' ? (
                       <>
-                        <th>Synapses</th>
+                        <th>{words.amount}</th>
                         <th>Share</th>
                       </>
                     ) : (
@@ -736,13 +758,13 @@ export function ExplorePanel({
                             {byNeuron
                               ? `${row.id} · ${row.side} · ${row.transmitter}`
                               : result.kind === 'partners'
-                                ? `${row.partners} of ${row.type_neurons} neurons (${row.left} L / ${row.right} R) · ${row.transmitter}`
-                                : `${row.reached} of ${row.neurons} neurons reached · ${String(row.super_class).replaceAll('_', ' ')}`}
+                                ? `${row.partners} of ${row.type_neurons} ${words.nodes} (${row.left} L / ${row.right} R) · ${row.transmitter}`
+                                : `${row.reached} of ${row.neurons} ${words.nodes} reached · ${String(row.super_class).replaceAll('_', ' ')}`}
                           </small>
                         </td>
                         {result.kind === 'partners' ? (
                           <>
-                            <td>{row.synapses.toLocaleString()}</td>
+                            <td>{amountText(row)}</td>
                             <td>{percent(row.fraction)}</td>
                           </>
                         ) : (
@@ -781,7 +803,7 @@ export function ExplorePanel({
           <>
             <p className="panel-copy explore-summary">
               {data.paths.length
-                ? `${data.mode === 'strongest' ? 'Strongest' : 'Shortest'} paths from ${data.source.join(', ')} to ${data.target.join(', ')}, between ${data.level === 'neuron' ? 'neurons' : 'cell types'}.`
+                ? `${data.mode === 'strongest' ? 'Strongest' : 'Shortest'} paths from ${data.source.join(', ')} to ${data.target.join(', ')}, between ${data.level === 'neuron' ? words.nodes : 'cell types'}.`
                 : `No path from ${data.source.join(', ')} to ${data.target.join(', ')} within ${data.max_hops} steps.`}
             </p>
             <ol className="explore-paths">
@@ -794,12 +816,9 @@ export function ExplorePanel({
                       return (
                         <span key={i} className="explore-step">
                           {i > 0 && (
-                            <span
-                              className="explore-arrow"
-                              title={`${path.edges[i - 1].synapses} synapses, ${percent(path.edges[i - 1].fraction)} of the input`}
-                            >
+                            <span className="explore-arrow" title={stepTitle(path.edges[i - 1])}>
                               {signText(path.edges[i - 1].sign)}
-                              {path.edges[i - 1].synapses}→
+                              {amountText(path.edges[i - 1])}→
                             </span>
                           )}
                           <span className="explore-node">
