@@ -132,6 +132,14 @@ def _describe(path: Path, raw: bytes, header: dict) -> dict:
                  "suggested_label": defaults.get("suggested_label")}
     if header["version"] >= RELATIVE_VERSION:  # only format 4 adds this key: what its weights are
         extra["weights"] = header.get("weights")
+    # Copies that are not measured wiring say so, and of what (only they add these keys): edited brains
+    # (digitalfly.edits) and shuffled-wiring draws (digitalfly.nulls).
+    if isinstance(prov.get("edit"), dict):
+        extra["edited"] = edit_summary(prov["edit"])
+    if isinstance(prov.get("null_draw"), dict):
+        null = prov["null_draw"]
+        extra["null_draw"] = {"parent": (null.get("parent") or {}).get("name"), "family": null.get("family"),
+                              "seed": null.get("seed")}
     return {"name": path.stem, "title": header["name"], "committed": path.parent == CIRCUIT_DIR,
             "format": path.suffix[1:], "version": header["version"], "neurons": counts.get("neurons"),
             "connections": counts.get("connections"), "cell_types": counts.get("cell_types"),
@@ -154,6 +162,19 @@ def _info(path: str, mtime_ns: int) -> dict:
     if header.get("format") != "digitalfly-circuit" or header.get("version") not in VERSIONS:
         raise ValueError(f"{path.name} is not a DigitalFly circuit file.")
     return _describe(path, raw, header)
+
+
+def edit_summary(block: dict) -> dict:
+    """What the circuit list says of an edited copy (digitalfly.edits): its parent, the measured circuit it descends
+    from, how many operations made it and whether it has invented connections."""
+    chain = block.get("chain") or []
+    parent = block.get("parent") or {}
+    return {"parent": parent.get("name"), "parent_sha256": parent.get("sha256"),
+            "root": (chain[0] or {}).get("name") if chain else parent.get("name"),
+            "operations": len(block.get("operations") or []),
+            "chain_operations": sum(len(c.get("operations") or []) for c in chain) + len(block.get("operations") or []),
+            "invented_connections": int(block.get("invented_connections") or 0),
+            "text": list(block.get("text") or [])[:20], "label": block.get("label")}
 
 
 def _whole(values, field: str, size: int | None = None) -> np.ndarray:
@@ -204,6 +225,8 @@ class CircuitData:
         self.name = header["name"]
         self.key = path.stem
         self.provenance = header["provenance"]
+        # An edited copy's record (digitalfly.edits), or None for every other circuit.
+        self.edit = self.provenance.get("edit") if isinstance(self.provenance.get("edit"), dict) else None
         lookups = header["lookups"]
         self.ids = [str(i) for i in np.asarray(neurons["id"]).tolist()]
         n = len(self.ids)
@@ -503,11 +526,24 @@ def relative_scale(data, active: np.ndarray) -> dict:
     return {"rule": "none", "value": 1., "text": "no active connection, so nothing to scale"}
 
 
+def _edited(data) -> dict | None:
+    return getattr(data, "edit", None)
+
+
+def _edited_ops(data, *kinds) -> int:
+    edit = _edited(data)
+    chain = [*(c.get("operations") or [] for c in edit.get("chain") or []), edit.get("operations") or []] if edit else []
+    return sum(1 for ops in chain for op in ops if op.get("op") in kinds)
+
+
 def weights_label(data) -> str:
-    """What the weights are, for labels."""
+    """What the weights are, for labels. An edited copy whose weights were scaled or added says so."""
+    edited = _edited_ops(data, "scale", "add") if _edited(data) else 0
+    tail = "; some scaled or invented by an edit (what-if)" if edited else ""
     if not relative_weights(data):
-        return "data-derived synapse counts"
-    return f"data-derived relative weights ({data.weight_info['quantity']}), not synapse counts"
+        return "data-derived synapse counts" + tail if not edited else f"edited: synapse counts{tail}"
+    text = f"relative weights ({data.weight_info['quantity']}), not synapse counts"
+    return f"edited: {text}{tail}" if edited else f"data-derived {text}"
 
 
 def describe_signs(data, other_transmitters: str) -> dict:
@@ -533,12 +569,27 @@ def signs_label(data) -> str:
     rule = getattr(data, "sign_rule", None)
     if rule is None:
         return "assumed"
-    return {"transmitter": "assumed from transmitters (the file's rule)", "source": "data-derived sign classes",
+    text = {"transmitter": "assumed from transmitters (the file's rule)", "source": "data-derived sign classes",
             "none": "assumed: the source gives no signs"}[rule["basis"]]
+    if _edited(data) and rule.get("edited"):  # an edited copy whose signs were set by an edit
+        names = sorted({v.get("base", k) for k, v in rule["edited"].items()})
+        return f"edited: {text.split(':')[0]}, and set by an edit for some neurons (what-if; transmitters " \
+               f"{', '.join(names[:5])})"
+    return text
 
 
 def structure_label(data) -> str:
-    """Where the wiring comes from, for labels: FlyWire v783 for formats 1 and 2, the file's dataset for format 3."""
+    """Where the wiring comes from, for labels: FlyWire v783 for formats 1 and 2, the file's dataset for format 3.
+    An edited copy (digitalfly.edits) says it is one, of what, and that it is not measured wiring."""
+    edit = _edited(data)
+    if edit:
+        chain = edit.get("chain") or [{}]
+        root = chain[0] or {}
+        n = _edited_ops(data, "cut", "scale", "remove", "sign", "add")
+        invented = int(edit.get("invented_connections") or 0) or _edited_ops(data, "add")
+        return (f"edited: a what-if copy of {root.get('name', 'its parent')}, changed by {n} "
+                f"{'edit' if n == 1 else 'edits'}; not measured wiring"
+                + ("; includes invented connections" if invented else ""))
     if data.version < 3:
         return "data-derived (FlyWire v783)"
     return f"data-derived ({data.provenance['dataset']} {data.provenance['release']})"

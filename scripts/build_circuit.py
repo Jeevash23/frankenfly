@@ -704,6 +704,8 @@ def build_custom(name, tokens, hops, threshold, cap, whole, fmt, committed, bala
         sys.exit("--balance-sides applies the cap per cell type and side, and --whole-brain has no cap.")
     if name.endswith(".flyvis"):
         sys.exit("Circuit names cannot end in .flyvis: that suffix marks a circuit's FlyVis bridge.")
+    if name.startswith("edit-"):
+        sys.exit("Circuit names starting with edit- are kept for edited brains (digitalfly.edits). Choose another name.")
     if not committed and any((OUT_DIR / f"{name}{suffix}").exists() for suffix in (".json", ".npz")):
         sys.exit(f"{name} is a built-in circuit. Choose another name for a local build.")
     data = load_prepared()
