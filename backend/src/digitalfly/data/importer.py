@@ -38,6 +38,10 @@ as synapse counts. `weights.direction` "undirected" turns each pair into two dir
 (a full matrix must then be symmetric, and a list may not give a pair in both orders). The import reports asymmetry,
 the diagonal (self-connections), nodes without inputs or outputs and the range of the weights. Negative, zero and
 non-finite weights are refused. Such a circuit has no body.
+
+Node positions (optional, `"positions"` in the recipe): three numbers per node in millimetres in a named coordinate
+space, from three neuron-table columns or a table of numbers in the neuron table's order. Only a recipe with positions
+writes them, so every other import is unchanged. Only the geometry null family reads them.
 """
 from collections import deque
 import csv
