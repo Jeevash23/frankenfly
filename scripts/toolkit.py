@@ -710,7 +710,7 @@ def add_assumption_commands(commands):
 
 # Shuffled-wiring comparisons (digitalfly.nulls): the measured circuit against null (rewired) versions of it.
 #   scripts/toolkit.py nulls --set circuit=fafb783-steering --families degree,cell-type --draws 100 --workers 2
-#   scripts/toolkit.py nulls --families all --draws 5 --score my_scores.py:score
+#   scripts/toolkit.py nulls --families all --draws 5 --modes both --score my_scores.py:score
 #   scripts/toolkit.py nulls --set circuit=fafb783-whole-brain --families degree --draws 1 --check-only
 
 HEADLINE = ("turn_target_right", "turn_target_left", "equal_input_turn", "steering_contrast", "toward_both",
@@ -720,28 +720,66 @@ HEADLINE = ("turn_target_right", "turn_target_left", "equal_input_turn", "steeri
 def null_report_markdown(base, comparison, draws, scores) -> str:
     def number(v, fmt="{:+.3f}"):
         return "—" if v is None else fmt.format(v)
+    families = comparison["families"]
+    modes = list(dict.fromkeys(f["mode"] for f in families))
     lines = [f"Circuit {base.circuit}, {base.dynamics} dynamics: the measured wiring against {draws} null draws per "
-             "family. Positive turn = rightward.\n",
-             "| Family | Draws | Claims kept in | Violated | Pairs kept from the measured wiring | Groups left measured |",
-             "| --- | --- | --- | --- | --- | --- |"]
-    for f in comparison["families"]:
+             f"family, scored in {' and '.join(modes)} mode. Positive turn = rightward.\n",
+             "| Family | Draws | Claims kept in | Violated | Pairs kept from the measured wiring | In-strength change, "
+             "median (largest) | Out-strength change, median (largest) | Groups left measured |",
+             "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+    for f in families:
+        if f["mode"] != modes[0]:
+            continue  # the same draws in every mode
         ok = f["draws"] - f["errors"]
         violated = ", ".join(f"{k} ({v})" for k, v in f["violated"].items()) or "—"
+        change = {side: f"{number(c['median_of_medians'], '{:.0%}')} ({number(c['largest'], '{:.0%}')})"
+                  for side, c in f["strength_change"].items()}
         lines.append(f"| {f['family']} | {ok}" + (f" ({f['errors']} failed)" if f["errors"] else "")
                      + f" | {ok - f['draws_with_violations']}/{ok} | {violated} | "
-                     + number(f["pairs_retained_mean"], "{:.1%}") + f" | {f['groups_restored']} |")
+                     + number(f["pairs_retained_mean"], "{:.1%}") + f" | {change['in']} | {change['out']} | "
+                     f"{f['groups_restored']} |")
+    tuned = [f for f in families if f.get("retune")]
+    if tuned:
+        rule = comparison["retune_rule"]
+        lines += ["", f"Re-tuned mode (engineered): each draw's global gain set so that the {rule['statistic']} matches "
+                      f"the measured circuit's ({rule['search']}).\n",
+                  "| Family | Re-tuned global gain: median (range) | Not reached |", "| --- | --- | --- |"]
+        for f in tuned:
+            r = f["retune"]
+            lines.append(f"| {f['family']} | {number(r['median_global_gain'], '{:.3g}')} ({number(r['min_global_gain'], '{:.3g}')}"
+                         f" to {number(r['max_global_gain'], '{:.3g}')}) | {r['not_reached']} |")
     real = (comparison["real"] or {}).get("scores") or {}
     names = [n for n in HEADLINE if n in real] + [n for n in real if "." in n] if scores else []
     for name in names:
         lines += ["", f"**{name}**: {comparison['score_notes'].get(name, 'user score')}. Measured: {number(real.get(name))}.\n",
-                  "| Family | Null mean ± SD | Null 2.5–97.5% | Measured percentile | Effect size | p (two-sided) |",
-                  "| --- | --- | --- | --- | --- | --- |"]
-        for f in comparison["families"]:
+                  "| Family | " + ("Mode | " if len(modes) > 1 else "") + "Null mean ± SD | Null 2.5–97.5% | "
+                  "Measured percentile | Effect size | p (two-sided) |",
+                  "| --- | " + ("--- | " if len(modes) > 1 else "") + "--- | --- | --- | --- | --- |"]
+        for f in sorted(families, key=lambda f: [g["family"] for g in families].index(f["family"])):
             s = f["scores"].get(name) or {}
             q = s.get("quantiles") or {}
-            lines.append(f"| {f['family']} | {number(s.get('mean'))} ± {number(s.get('sd'), '{:.3f}')} | "
+            lines.append(f"| {f['family']} | " + (f"{f['mode']} | " if len(modes) > 1 else "")
+                         + f"{number(s.get('mean'))} ± {number(s.get('sd'), '{:.3f}')} | "
                          f"{number(q.get('0.025'))} to {number(q.get('0.975'))} | {number(s.get('percentile'), '{:.1f}')} | "
                          f"{number(s.get('effect_size'), '{:+.2f}')} | {number(s.get('p_two_sided'), '{:.3f}')} |")
+    split = comparison["wiring_vs_weight_placement"]
+    if split and names:
+        lines += ["", "**Wiring versus weight placement** (Bertamini et al. 2026), reported separately and never summed. "
+                      "Weight placement: the weights null (topology fixed, synapse counts moved). Wiring: the degree "
+                      "null (partners moved, each connection keeps its synapse count) and the strength null (the same, "
+                      "keeping every neuron's input synapses too).\n",
+                  "| Score | Mode | Part | Null mean | Effect size | p (two-sided) |", "| --- | --- | --- | --- | --- | --- |"]
+        for mode, by_score in split.items():
+            for name in names:
+                for part, stats in by_score[name].items():
+                    lines.append(f"| {name} | {mode} | {part.replace('_', ' ')} ({stats['family']}) | "
+                                 f"{number(stats['mean'])} | {number(stats['effect_size'], '{:+.2f}')} | "
+                                 f"{number(stats['p_two_sided'], '{:.3f}')} |")
+    if len(modes) > 1:
+        flips = [d for d in comparison["mode_disagreements"] if d["score"] in names]
+        lines += ["", "**Fixed and re-tuned modes disagree in sign** (measured − null mean) for: "
+                  + ("; ".join(f"{d['family']} {d['score']} ({d['fixed_effect']:+.3f} fixed, {d['retuned_effect']:+.3f} "
+                               f"re-tuned)" for d in flips) if flips else "no headline score.")]
     lines.append(f"\nEffect size = (measured − null mean) / null SD; p = empirical, two-sided, with the +1 correction. "
                  f"{comparison['scope']}")
     return "\n".join(lines)
@@ -756,17 +794,20 @@ def nulls(args):
         sys.exit("--resume needs --out naming the earlier output.")
     if args.save and len(names) * args.draws > 20:
         sys.exit("--save writes every draw into data/circuits/local/; keep it to 20 draws or fewer in all.")
-    specs = nl.plan(base, names, args.draws, args.seed, scores, args.multi_edges, args.score_seed, args.save)
+    modes = list(nl.MODES) if args.modes == "both" else [m.strip() for m in args.modes.split(",") if m.strip()]
+    modes = ["fixed"] if args.check_only else modes  # nothing is scored, so nothing is re-tuned
+    specs = nl.plan(base, names, args.draws, args.seed, scores, args.multi_edges, args.score_seed, args.save, modes)
     stem = output_stem("nulls", args.out)
     log = TrialLog(stem, args.resume)
     todo = [s for s in specs if s["hash"] not in log.saved]
     print(f"Scoring {len(todo)} of {len(specs)} wirings of {base.circuit} (the measured one and {args.draws} draws of "
-          f"{', '.join(names)}) on {args.workers} worker(s); finished rows go to {shown(log.jsonl)} …", flush=True)
+          f"{', '.join(names)}, {' and '.join(modes)}) on {args.workers} worker(s); finished rows go to {shown(log.jsonl)} …",
+          flush=True)
 
     def finished(index, row):
         log.add(row)
         if row["error"]:
-            print(f"{row['family']} draw {row['draw']} failed: {row['error']}", file=sys.stderr, flush=True)
+            print(f"{row['family']} draw {row['draw']} ({row['mode']}) failed: {row['error']}", file=sys.stderr, flush=True)
     new = nl.run(base, workers=args.workers, on_result=finished, skip=set(log.saved), specs=specs)
     rows = [n if n is not None else log.saved[s["hash"]] for n, s in zip(new, specs)]
     comparison = nl.compare(rows)
@@ -777,7 +818,7 @@ def nulls(args):
     for name in names:  # the full preservation report of each family's first draw
         examples[name] = nl.preservation(data, nl.draw(data, name, args.seed, base, args.multi_edges), base)
     toolkit.with_ending(stem, ".md").write_text(text + "\n")
-    stats = [{"family": f["family"], "score": k, **{x: y for x, y in s.items() if x != "quantiles"},
+    stats = [{"family": f["family"], "mode": f["mode"], "score": k, **{x: y for x, y in s.items() if x != "quantiles"},
               **{f"q{q}": v for q, v in (s.get("quantiles") or {}).items()}}
              for f in comparison["families"] for k, s in f["scores"].items()]
     if stats:
@@ -785,7 +826,7 @@ def nulls(args):
     errors = sum(bool(r.get("error")) for r in rows)
     save(stem, [{k: v for k, v in r.items() if k != "preservation"} for r in rows],
          {"command": "nulls", "parameters": base.model_dump(), "families": names, "draws": args.draws, "seed": args.seed,
-          "multi_edges": args.multi_edges, "scores": scores, "score_seed": args.score_seed, "errors": errors,
+          "multi_edges": args.multi_edges, "modes": modes, "scores": scores, "score_seed": args.score_seed, "errors": errors,
           "comparison": comparison, "first_draw_preservation": examples,
           "rows": [{k: v for k, v in r.items() if k != "preservation"} for r in rows]}, [base.circuit])
     print(f"Also saved {shown(stem)}.md" + (f" and {shown(stem)}-statistics.csv" if stats else "")
@@ -799,7 +840,7 @@ def add_nulls_command(commands):
     n = commands.add_parser("nulls", help="Score the measured circuit against null (rewired) versions of its wiring")
     n.add_argument("--set", action="append", default=[], help="KEY=VALUE ConnectomeParameters setting (repeatable)")
     n.add_argument("--families", default="base",
-                   help="Comma-separated null families, 'base' (default: the seven without -sign) or 'all'")
+                   help="Comma-separated null families, 'base' (default: the eight without -sign) or 'all'")
     n.add_argument("--draws", type=int, default=100, help="Draws per family (default 100)")
     n.add_argument("--seed", type=int, default=0, help="Seed of the first draw; draw k uses seed + k (default 0)")
     n.add_argument("--score", action="append", default=[], help="path/to/file.py:function, a score of your own (repeatable)")
@@ -807,6 +848,9 @@ def add_nulls_command(commands):
     n.add_argument("--score-seed", type=int, default=0, help="Seed of the open-loop analyses (spiking dynamics)")
     n.add_argument("--multi-edges", choices=["repair", "keep"], default="repair",
                    help="repair (default): remove self-loops and repeated pairs by swaps; keep: leave them")
+    n.add_argument("--modes", default="fixed",
+                   help="fixed (default: the same parameters for every wiring), retuned (each draw's global gain re-set "
+                        "to the measured circuit's operating point; rate dynamics), or both")
     n.add_argument("--check-only", action="store_true", help="Make the draws and their preservation reports, score nothing")
     n.add_argument("--save", action="store_true", help="Also write every draw into data/circuits/local/ (at most 20)")
     n.add_argument("--workers", type=int, default=1, help="Parallel processes, one wiring each (default 1)")

@@ -99,6 +99,9 @@ def assert_keeps(data: CircuitData, d: nulls.Draw, p: ConnectomeParameters):
     assert np.array_equal(np.bincount(pre, weights=syn, minlength=n), np.bincount(data.pre, weights=data.synapses, minlength=n))
     if sign:
         assert counter(post, s[pre]) == counter(data.post, s[data.pre])
+    if base == "strength":  # every neuron keeps the multiset of its input synapse counts, so its in-strength
+        assert counter(post, syn) == counter(data.post, data.synapses)
+        assert np.array_equal(np.bincount(post, weights=syn, minlength=n), np.bincount(data.post, weights=data.synapses, minlength=n))
     if base == "side":
         assert counter(data.side[pre], data.side[post]) == counter(data.side[data.pre], data.side[data.post])
     if base == "super-class":
@@ -273,9 +276,71 @@ def test_the_harness_gives_the_same_numbers_with_one_and_two_workers():
     assert json.dumps(one, sort_keys=True, default=str) == json.dumps(two, sort_keys=True, default=str)
     assert one[0]["family"] == "real" and one[0]["scores"] == nulls.builtin_scores(p)
     assert [r["seed"] for r in one[1:]] == [0, 1, 0, 1] and all(r["ok"] for r in one[1:])
+    assert {r["mode"] for r in one[1:]} == {"fixed"}
     comparison = nulls.compare(two)
     degree = comparison["families"][0]
     assert degree["family"] == "degree" and degree["draws"] == 2 and degree["scores"]["equal_input_turn"]["n"] == 2
+
+
+def test_strength_change_is_reported_for_every_draw(synth):
+    data, p = synth
+    degree = nulls.preservation(data, nulls.draw(data, "degree", 0, p), p)["strength_change"]
+    strength = nulls.preservation(data, nulls.draw(data, "strength", 0, p), p)["strength_change"]
+    weights = nulls.preservation(data, nulls.draw(data, "weights", 0, p), p)["strength_change"]
+    # Degree keeps out-strength (each connection keeps its presynaptic neuron and synapses) but moves in-strength.
+    assert degree["out"]["max"] == 0 and degree["in"]["median"] > 0 and degree["in"]["changed"] > .5
+    assert strength["in"] == strength["out"] == {"median": 0., "p90": 0., "max": 0., "changed": 0., "gained_from_zero": 0}
+    assert weights["in"]["median"] > 0 and weights["out"]["median"] > 0
+    real = np.bincount(data.post, weights=data.synapses, minlength=len(data.ids))
+    moved = real.copy()
+    moved[np.flatnonzero(real)[0]] *= 3
+    assert nulls.strength_change(real, moved)["max"] == 2.
+    assert nulls.strength_change(np.array([0., 4.]), np.array([5., 4.]))["gained_from_zero"] == 1
+
+
+def test_retuning_matches_the_measured_operating_point():
+    p = ConnectomeParameters()
+    path = connectome.circuit_path(p.circuit)
+    target = nulls.operating_point(p)
+    assert 0 < target < .5  # the default gain's half-saturation criterion
+    # The measured circuit re-tuned to its own operating point keeps (nearly) the set gain.
+    own = nulls.retune(p, path, target)
+    assert own["status"] == "matched" and own["global_gain"] == pytest.approx(p.global_gain, rel=5e-3)
+    rows = nulls.run(p, ["degree"], draws=2, modes=("fixed", "retuned"))
+    assert [(r["family"], r["mode"]) for r in rows] == [("real", None)] + [("degree", "fixed")] * 2 + [("degree", "retuned")] * 2
+    fixed, tuned = rows[1], rows[3]
+    assert fixed["wiring_sha256"] == tuned["wiring_sha256"] and "tuned_global_gain" not in fixed
+    for row in rows[3:]:  # matched within the tolerance, or honestly not reached
+        assert row["retune_status"] == "matched" and row["operating_point"] == pytest.approx(target, abs=.01) \
+            or row["retune_status"].startswith("not reached") and abs(row["operating_point"] - target) > .01
+    assert tuned["tuned_global_gain"] != p.global_gain and tuned["scores"] != fixed["scores"]
+    # Fixed rows keep the hashes they had before modes existed, so earlier outputs resume.
+    assert fixed["config_hash"] == nulls.task_hash(p, rows[0]["circuit_sha256"], "degree", 0, ["builtin"], "repair", 0)
+    comparison = nulls.compare(rows)
+    assert [(f["family"], f["mode"]) for f in comparison["families"]] == [("degree", "fixed"), ("degree", "retuned")]
+    assert comparison["families"][1]["retune"]["not_reached"] == sum(r["retune_status"] != "matched" for r in rows[3:])
+    with pytest.raises(ValueError, match="spiking"):
+        nulls.operating_point(p.model_copy(update={"dynamics": "spiking"}))
+    with pytest.raises(ValueError, match="modes"):
+        nulls.plan(p, ["degree"], 1, modes=("tuned",))
+
+
+def fake(family, mode, value, real=False):
+    return {"family": "real" if real else family, "mode": None if real else mode, "draw": 0, "error": None,
+            "scores": {"s": value}, "ok": True}
+
+
+def test_compare_keeps_wiring_and_weight_placement_apart_and_flags_mode_disagreements():
+    rows = [fake(None, None, 1., real=True)]
+    rows += [fake("weights", "fixed", v) for v in (0., .5, .2)] + [fake("degree", "fixed", v) for v in (2., 3., 2.5)]
+    rows += [fake("weights", "retuned", v) for v in (0., .1, .2)] + [fake("degree", "retuned", v) for v in (0., .5, .2)]
+    c = nulls.compare(rows)
+    split = c["wiring_vs_weight_placement"]
+    assert set(split) == {"fixed", "retuned"} and set(split["fixed"]["s"]) == {"weight_placement", "wiring"}
+    assert split["fixed"]["s"]["weight_placement"]["family"] == "weights" and split["fixed"]["s"]["wiring"]["mean"] == 2.5
+    # Degree: measured below the null in fixed mode (1 − 2.5) and above it re-tuned: a disagreement in sign.
+    assert [(d["family"], d["score"]) for d in c["mode_disagreements"]] == [("degree", "s")]
+    assert c["mode_disagreements"][0]["fixed_effect"] == pytest.approx(-1.5)
 
 
 def test_null_statistics_by_hand():

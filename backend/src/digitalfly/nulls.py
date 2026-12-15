@@ -19,6 +19,7 @@ sits on the presynaptic neuron here) stay as they were:
 
   weights        topology fixed; synapse counts permuted across all connections
   degree         one group: every connection
+  strength       groups by synapse count: every neuron also keeps its input synapses (in-strength) exactly
   side           groups by (presynaptic side, postsynaptic side)
   super-class    groups by (presynaptic super class, postsynaptic super class)
   cell-type      groups by (presynaptic cell type, postsynaptic cell type)
@@ -38,8 +39,17 @@ the owner's whole-brain nulls do; the model then sums a repeated pair's synapses
 
 Each draw is reproducible from (circuit SHA-256, family, the settings the family uses, seed), has a content hash of its
 wiring, and comes with a preservation report that checks what the family claims to keep against the measured wiring
-and flags anything claimed but not kept. Labels: the neurons are data-derived, the rewired wiring is a null model
-(engineered), and results describe this simulation, not flies.
+and flags anything claimed but not kept. It also gives how far every neuron's input and output synapses (in- and
+out-strength) moved, since degree-preserving rewiring can keep every degree and still move these a lot.
+
+The harness scores each wiring in one or both modes (Liu 2026 shows the verdict can depend on this): "fixed", the same
+parameters for the measured circuit and every draw, and "retuned" (engineered), where each draw's global gain is first
+set by a stated rule (RETUNE) so that it sits at the measured circuit's operating point. It reports the weight-placement
+effect (the weights null) and the wiring effect (the degree and strength nulls) side by side, never summed (Bertamini et
+al. 2026), and lists the scores whose effect has opposite signs in the two modes.
+
+Labels: the neurons are data-derived, the rewired wiring is a null model (engineered), re-tuning is engineered, and
+results describe this simulation, not flies.
 """
 from dataclasses import dataclass, field
 import hashlib
@@ -56,9 +66,18 @@ from digitalfly.api.models import ConnectomeParameters
 from digitalfly.neural import connectome
 from digitalfly.neural.connectome import CircuitData, input_population, load_circuit, transmitter_signs
 
-BASE = ("weights", "degree", "side", "super-class", "cell-type", "boundary", "erdos-renyi")
+BASE = ("weights", "degree", "strength", "side", "super-class", "cell-type", "boundary", "erdos-renyi")
 FAMILIES = tuple(f for base in BASE for f in (base, f"{base}-sign"))
-GROUPED = {"degree": (), "side": ("side",), "super-class": ("super_class",), "cell-type": ("type",), "boundary": ()}
+GROUPED = ("degree", "strength", "side", "super-class", "cell-type", "boundary")
+MODES = ("fixed", "retuned")
+# Re-tuning (engineered): each draw's global gain is set so that the draw sits at the measured circuit's operating point,
+# the quantity behind the default gain's half-saturation criterion (docs/RESEARCH.md, "Parameters and how the defaults
+# were chosen"): the largest mean readout activity over readout types and sides, both sensor inputs held at 1.0.
+RETUNE = {"statistic": "largest mean readout activity over readout types and sides, both sensor inputs held at 1.0 for "
+                       "500 ms (rate dynamics)",
+          "search": "bisection on log(global gain) between the set gain ÷ 256 and × 256 (at most 1), 12 steps",
+          "match": "the closer end of the final bracket; matched when within 0.01 of the target",
+          "ms": 500, "input": 1.0, "span": 256, "steps": 12, "tolerance": .01}
 MULTI_EDGES = ("repair", "keep")
 REPAIR_ROUNDS = 200
 REPAIR_STALL = 50  # rounds without fewer bad connections before giving up (a fully connected block has no other way)
@@ -69,6 +88,8 @@ DESCRIPTIONS = {
     "weights": "Topology fixed; synapse counts permuted across all connections.",
     "degree": "Directed degree-preserving: postsynaptic ends permuted across all connections; each connection keeps its "
               "presynaptic neuron and synapse count.",
+    "strength": "As degree, permuted only among connections with the same synapse count, so every neuron also keeps its "
+                "input synapses (in-strength).",
     "side": "As degree, permuted only among connections with the same (presynaptic side, postsynaptic side).",
     "super-class": "As degree, permuted only among connections with the same (presynaptic, postsynaptic) super class.",
     "cell-type": "As degree, permuted only among connections with the same (presynaptic, postsynaptic) cell type.",
@@ -118,7 +139,7 @@ def _split(family: str) -> tuple[str, bool]:
 
 
 def families(text: str | None) -> list[str]:
-    """Family names from a comma-separated list; "all" is every family, "base" the seven without -sign."""
+    """Family names from a comma-separated list; "all" is every family, "base" the eight without -sign."""
     if not text or text == "base":
         return list(BASE)
     if text == "all":
@@ -159,7 +180,7 @@ def claims(family: str, data: CircuitData | None = None, parameters: ConnectomeP
         kept = ["connections", "weights", "simple"] + (["sign_connections", "sign_synapses"] if sign else [])
     else:
         kept = ["connections", "out_degree", "in_degree", "out_strength", "weights", "sign_connections", "sign_synapses"]
-        kept += {"side": ["side_blocks"], "super-class": ["super_class_blocks"],
+        kept += {"strength": ["in_strength"], "side": ["side_blocks"], "super-class": ["super_class_blocks"],
                  "cell-type": ["type_blocks", "type_block_synapses"], "boundary": ["boundary_connections"]}.get(base, [])
         if sign:
             kept.append("sign_in_degree")
@@ -338,7 +359,9 @@ def draw(data: CircuitData, family: str, seed: int, parameters: ConnectomeParame
             new_pre.append(a), new_post.append(b), new_syn.append(syn[edges][rng.permutation(edges.size)])
         return Draw(**made, pre=np.concatenate(new_pre), post=np.concatenate(new_post), synapses=np.concatenate(new_syn))
     columns = []
-    if base == "side":
+    if base == "strength":
+        columns.append(_codes(syn))
+    elif base == "side":
         side = _codes(data.side)
         columns += [side[pre], side[post]]
     elif base == "super-class":
@@ -507,10 +530,24 @@ def preservation(data: CircuitData, d: Draw, parameters: ConnectomeParameters | 
             "active_connections": {"real": real["_active_connections"], "draw": mine["_active_connections"]},
             "weight_quantiles": {"quantiles": weights_q, "real": np.quantile(real["weights"], weights_q).tolist(),
                                  "draw": np.quantile(mine["weights"], weights_q).tolist()},
+            "strength_change": {"in": strength_change(real["in_strength"], mine["in_strength"]),
+                                "out": strength_change(real["out_strength"], mine["out_strength"])},
             "repair": d.repair,
             "properties": PROPERTIES,
             "note": "Each check compares the draw with the measured wiring exactly. Active connections and hops use "
                     "the model's synapse threshold and sign rule. Unclaimed properties may be kept by chance."}
+
+
+def strength_change(real: np.ndarray, draw: np.ndarray) -> dict:
+    """How much each neuron's input (or output) synapses changed: |draw − measured| / measured over the neurons with
+    any in the measured wiring (median, 90th percentile, maximum, the fraction that changed at all), and how many
+    neurons without any gained some. Degree-preserving rewiring can keep every degree and still move these a lot."""
+    has = real > 0
+    change = np.abs(draw[has] - real[has]) / real[has]
+    if not change.size:
+        return {"median": 0., "p90": 0., "max": 0., "changed": 0., "gained_from_zero": int((draw > 0).sum())}
+    return {"median": float(np.median(change)), "p90": float(np.quantile(change, .9)), "max": float(change.max()),
+            "changed": float((change > 0).mean()), "gained_from_zero": int(((~has) & (draw > 0)).sum())}
 
 
 def compact(report: dict) -> dict:
@@ -522,7 +559,7 @@ def compact(report: dict) -> dict:
             "draw": {p: checks[p]["draw"] for p in ("side_blocks", "sign_connections", "reciprocity", "simple",
                                                     "input_readout_hops")},
             "pairs_retained": report["pairs_retained"], "active_connections": report["active_connections"]["draw"],
-            "repair": report["repair"]}
+            "strength_change": report["strength_change"], "repair": report["repair"]}
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -685,15 +722,64 @@ def _score(parameters, path, specs, seed, file=None) -> dict:
     return scores
 
 
+def _readout_peak(held: dict, types) -> float:
+    return max(held["readout"][f"{t} {side}"] for t in types for side in "LR")
+
+
+def operating_point(parameters: ConnectomeParameters, path: Path | None = None, types=None) -> float:
+    """RETUNE's statistic: the largest mean readout activity over readout types and sides with both sensor inputs held
+    at 1.0 for 500 ms. The default global gain was chosen to keep this below half saturation (docs/RESEARCH.md)."""
+    if parameters.dynamics != "rate":
+        raise ValueError("Re-tuning sets the global gain of rate dynamics; spiking dynamics are not re-tuned.")
+    if types is None:
+        types = parameters.readout_types or load_circuit(path or parameters.circuit).defaults["readout_types"]
+    return _readout_peak(toolkit.hold(parameters, RETUNE["input"], RETUNE["input"], RETUNE["ms"], path=path), types)
+
+
+def retune(parameters: ConnectomeParameters, path: Path, target: float, types=None) -> dict:
+    """Re-tuning (engineered): the global gain at which the wiring in `path` reaches `target`, RETUNE's statistic of
+    the measured circuit. Bisection on log(gain) between the set gain ÷ 256 and × 256 (at most 1), 12 steps; when the
+    target lies outside what the two ends reach, or the operating point jumps across it, the closest gain found is used
+    and the status says "not reached"."""
+    g0 = parameters.global_gain
+    if not g0 > 0:
+        raise ValueError("Re-tuning needs a global gain above 0 to start from.")
+    if types is None:
+        types = parameters.readout_types or load_circuit(path).defaults["readout_types"]
+
+    def at(gain):
+        return operating_point(parameters.model_copy(update={"global_gain": gain}), path, types)
+    lo, hi = g0 / RETUNE["span"], min(g0 * RETUNE["span"], 1.)
+    f_lo, f_hi = at(lo), at(hi)
+    if (f_lo - target) * (f_hi - target) > 0:
+        gain, value = (lo, f_lo) if abs(f_lo - target) <= abs(f_hi - target) else (hi, f_hi)
+        return {"global_gain": gain, "operating_point": value, "target": target, "status": "not reached",
+                "evaluations": 2}  # status: the target lies outside what the two ends reach
+    for _ in range(RETUNE["steps"]):
+        mid = math.sqrt(lo * hi)
+        f_mid = at(mid)
+        if (f_mid - target) * (f_lo - target) > 0:
+            lo, f_lo = mid, f_mid
+        else:
+            hi, f_hi = mid, f_mid
+    gain, value = (lo, f_lo) if abs(f_lo - target) <= abs(f_hi - target) else (hi, f_hi)
+    # The operating point can jump as the gain rises (activity running away), so a bracket is not a match.
+    status = "matched" if abs(value - target) <= RETUNE["tolerance"] else "not reached (jumps across the target)"
+    return {"global_gain": gain, "operating_point": value, "target": target, "status": status,
+            "evaluations": RETUNE["steps"] + 2}
+
+
 def task_hash(parameters: ConnectomeParameters, circuit_sha256: str, family: str, seed, specs, multi_edges: str,
-              score_seed: int) -> str:
-    """A short identity of one scored wiring, for --resume: the parameters, circuit, family, its settings, seed and
-    scores."""
+              score_seed: int, mode: str = "fixed") -> str:
+    """A short identity of one scored wiring, for --resume: the parameters, circuit, family, its settings, seed,
+    scores and, for re-tuned scoring, the mode and the re-tuning rule."""
     settings = None if family == "real" else settings_for(family, parameters, multi_edges)
-    text = json.dumps({"parameters": toolkit.hashable(parameters.model_dump(mode="json")), "circuit_sha256": circuit_sha256,
-                       "family": family, "settings": settings, "seed": seed, "scores": score_identity(specs),
-                       "score_seed": score_seed}, sort_keys=True, default=str)
-    return hashlib.sha256(text.encode()).hexdigest()[:16]
+    identity = {"parameters": toolkit.hashable(parameters.model_dump(mode="json")), "circuit_sha256": circuit_sha256,
+                "family": family, "settings": settings, "seed": seed, "scores": score_identity(specs),
+                "score_seed": score_seed}
+    if mode != "fixed":  # fixed rows keep the hashes they had before modes existed
+        identity.update(mode=mode, retune=RETUNE)
+    return hashlib.sha256(json.dumps(identity, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 
 def _flat(row: dict) -> dict:
@@ -702,10 +788,12 @@ def _flat(row: dict) -> dict:
 
 
 def _task(task):
-    """(index, row): score the measured circuit (family "real") or one draw written to a temporary file."""
+    """(index, row): score the measured circuit (family "real") or one draw written to a temporary file, with the
+    parameters as given (mode "fixed") or with its global gain re-tuned (mode "retuned")."""
     index, spec = task
     p = ConnectomeParameters.model_validate(spec["parameters"])
-    row = {"family": spec["family"], "draw": spec["draw"], "seed": spec["seed"], "config_hash": spec["hash"]}
+    row = {"family": spec["family"], "mode": spec["mode"], "draw": spec["draw"], "seed": spec["seed"],
+           "config_hash": spec["hash"]}
     path = None
     try:
         data = load_circuit(p.circuit)
@@ -717,8 +805,11 @@ def _task(task):
             return index, _flat({**row, "error": None})
         d = draw(data, spec["family"], spec["seed"], p, spec["multi_edges"])
         report = preservation(data, d, p)
+        change = report["strength_change"]
         row.update(wiring_sha256=d.wiring_sha256, draw_name=d.name, circuit_sha256=data.sha256, ok=report["ok"],
                    violations="+".join(report["violations"]) or None, pairs_retained=report["pairs_retained"],
+                   in_strength_change_median=change["in"]["median"], in_strength_change_max=change["in"]["max"],
+                   out_strength_change_median=change["out"]["median"], out_strength_change_max=change["out"]["max"],
                    reciprocity=report["checks"]["reciprocity"]["draw"],
                    self_loops=report["checks"]["simple"]["draw"]["self_loops"],
                    repeated_pairs=report["checks"]["simple"]["draw"]["repeated_pairs"],
@@ -726,15 +817,16 @@ def _task(task):
                    groups_restored=d.repair.get("groups_restored"), preservation=compact(report))
         if spec["save"]:
             row["saved"] = str(save_draw(data, d))
-            path = None
-            if spec["scores"]:
-                row["scores"] = _score(p, Path(row["saved"]), spec["scores"], spec["score_seed"])
-        elif spec["scores"]:
+            target = Path(row["saved"])
+        elif spec["scores"] or spec["mode"] == "retuned":
             folder = Path(spec["folder"]) if spec["folder"] else Path(tempfile.gettempdir())
-            path = write_draw(data, d, folder, overwrite=True)
-            row["scores"] = _score(p, path, spec["scores"], spec["score_seed"])
-        else:
-            row["scores"] = {}
+            target = path = write_draw(data, d, folder, overwrite=True)
+        if spec["mode"] == "retuned":
+            tuned = retune(p, target, spec["retune_target"])
+            row.update(tuned_global_gain=tuned["global_gain"], retune_status=tuned["status"],
+                       operating_point=tuned["operating_point"], operating_point_target=tuned["target"])
+            p = p.model_copy(update={"global_gain": tuned["global_gain"]})
+        row["scores"] = _score(p, target, spec["scores"], spec["score_seed"]) if spec["scores"] else {}
         return index, _flat({**row, "error": None})
     except Exception as exc:
         return index, {**row, "error": f"{type(exc).__name__}: {exc}"}
@@ -744,33 +836,42 @@ def _task(task):
 
 
 def plan(parameters: ConnectomeParameters, family_names, draws: int, seed: int = 0, scores=("builtin",),
-         multi_edges: str = "repair", score_seed: int = 0, save: bool = False) -> list[dict]:
+         multi_edges: str = "repair", score_seed: int = 0, save: bool = False, modes=("fixed",)) -> list[dict]:
     """The wirings to score: the measured circuit first, then `draws` draws of every family with seeds
-    seed, seed + 1, …; each with the hash --resume uses."""
+    seed, seed + 1, …, once per mode; each with the hash --resume uses. Re-tuned mode needs rate dynamics; its target
+    is the measured circuit's operating point (RETUNE), whose own gain is the set one by construction."""
     data = load_circuit(parameters.circuit)
     for f in family_names:
         _split(f)
+    unknown = set(modes) - set(MODES)
+    if unknown or not modes:
+        raise ValueError(f"Choose modes from {', '.join(MODES)}.")
     for spec in scores:
         if spec != "builtin":
             load_score(spec)  # a missing file or function fails before anything runs
+    target = operating_point(parameters) if "retuned" in modes else None
     base = {"parameters": parameters.model_dump(mode="json"), "circuit_sha256": data.sha256, "scores": list(scores),
-            "multi_edges": multi_edges, "score_seed": score_seed, "save": save}
-    specs = [{**base, "family": "real", "draw": None, "seed": None}]
-    specs += [{**base, "family": f, "draw": k, "seed": seed + k} for f in family_names for k in range(draws)]
+            "multi_edges": multi_edges, "score_seed": score_seed, "save": save, "retune_target": target}
+    specs = [{**base, "family": "real", "mode": None, "draw": None, "seed": None}]
+    specs += [{**base, "family": f, "mode": m, "draw": k, "seed": seed + k}
+              for m in modes for f in family_names for k in range(draws)]
     for spec in specs:
-        spec["hash"] = task_hash(parameters, data.sha256, spec["family"], spec["seed"], scores, multi_edges, score_seed)
+        spec["hash"] = task_hash(parameters, data.sha256, spec["family"], spec["seed"], scores, multi_edges, score_seed,
+                                 spec["mode"] or "fixed")
     return specs
 
 
 def run(parameters: ConnectomeParameters, family_names=BASE, draws: int = 100, seed: int = 0, scores=("builtin",),
         workers: int = 1, on_result=None, skip=(), multi_edges: str = "repair", score_seed: int = 0,
-        save: bool = False, specs: list[dict] | None = None) -> list[dict]:
-    """Score the measured circuit and `draws` draws of each family. Rows follow `plan`'s order (specs whose hash is in
-    `skip` are left out and come back as None); each draw is written to a temporary file, scored and deleted (with
-    `save`, written into data/circuits/local/ and kept). Every draw and score depends only on its own seed, so the
-    rows do not depend on the number of workers. A wiring that fails becomes a row with an `error` text; a worker
-    process that dies costs no rows (as in toolkit.run_trials). `on_result(index, row)` is called as each finishes."""
-    specs = specs if specs is not None else plan(parameters, family_names, draws, seed, scores, multi_edges, score_seed, save)
+        save: bool = False, specs: list[dict] | None = None, modes=("fixed",)) -> list[dict]:
+    """Score the measured circuit and `draws` draws of each family, in each mode. Rows follow `plan`'s order (specs
+    whose hash is in `skip` are left out and come back as None); each draw is written to a temporary file, scored and
+    deleted (with `save`, written into data/circuits/local/ and kept). Every draw and score depends only on its own
+    seed, so the rows do not depend on the number of workers. A wiring that fails becomes a row with an `error` text; a
+    worker process that dies costs no rows (as in toolkit.run_trials). `on_result(index, row)` is called as each
+    finishes."""
+    specs = specs if specs is not None else plan(parameters, family_names, draws, seed, scores, multi_edges, score_seed,
+                                                 save, modes)
     rows = [None] * len(specs)
     with tempfile.TemporaryDirectory(prefix="digitalfly-nulls-") as folder:
         tasks = [(k, {**s, "folder": folder}) for k, s in enumerate(specs) if s["hash"] not in set(skip)]
@@ -785,8 +886,8 @@ def run(parameters: ConnectomeParameters, family_names=BASE, draws: int = 100, s
         else:
             def failed(task, error):
                 s = task[1]
-                return {"family": s["family"], "draw": s["draw"], "seed": s["seed"], "config_hash": s["hash"],
-                        "error": error}
+                return {"family": s["family"], "mode": s["mode"], "draw": s["draw"], "seed": s["seed"],
+                        "config_hash": s["hash"], "error": error}
             with toolkit.thread_limit(workers):
                 toolkit._parallel(_task, tasks, workers, finished, failed)
     return rows
@@ -814,15 +915,29 @@ def null_statistics(real: float | None, values) -> dict:
     return result
 
 
+# Bertamini et al. 2026: report the effect of where the weights sit apart from the effect of which neurons connect.
+DECOMPOSITION = {"weight_placement": "weights", "wiring": "degree", "wiring_keeping_in_strength": "strength"}
+
+
+def _median(values):
+    values = [v for v in values if v is not None]
+    return float(np.median(values)) if values else None
+
+
 def compare(rows: list[dict]) -> dict:
-    """Per family: how its draws kept what it claims (draws with violations, which properties, pairs retained), and
-    for every score the real value against the family's draws (null_statistics). Rows with an error are left out."""
+    """Per family and mode: how its draws kept what it claims (draws with violations, which properties, pairs
+    retained, how much in- and out-strength moved), the re-tuned gains, and for every score the real value against
+    the family's draws (null_statistics). Then, side by side and never summed, the weight-placement effect (weights
+    null) and the wiring effect (degree null, and the strength null that also keeps in-strength), and every family and
+    score whose effect (measured − null mean) has opposite signs in the fixed and re-tuned modes. Rows with an error
+    are left out."""
     rows = [r for r in rows if r is not None]
     real = next((r for r in rows if r["family"] == "real" and not r.get("error")), None)
+    real_scores = (real or {}).get("scores") or {}
     names = list(dict.fromkeys(k for r in rows if not r.get("error") for k in (r.get("scores") or {})))
     result = []
-    for family in dict.fromkeys(r["family"] for r in rows if r["family"] != "real"):
-        group = [r for r in rows if r["family"] == family]
+    for family, mode in dict.fromkeys((r["family"], r.get("mode") or "fixed") for r in rows if r["family"] != "real"):
+        group = [r for r in rows if r["family"] == family and (r.get("mode") or "fixed") == mode]
         ok = [r for r in group if not r.get("error")]
         violated = {}
         for r in ok:
@@ -830,18 +945,50 @@ def compare(rows: list[dict]) -> dict:
                 if p:
                     violated[p] = violated.get(p, 0) + 1
         retained = [r["pairs_retained"] for r in ok if r.get("pairs_retained") is not None]
-        item = {"family": family, "description": describe_family(family), "draws": len(group), "errors": len(group) - len(ok),
-                "draws_with_violations": sum(not r.get("ok", True) for r in ok), "violated": violated,
-                "claims": (ok[0].get("preservation") or {}).get("claims") if ok else None,
+        item = {"family": family, "mode": mode, "description": describe_family(family), "draws": len(group),
+                "errors": len(group) - len(ok), "draws_with_violations": sum(not r.get("ok", True) for r in ok),
+                "violated": violated, "claims": (ok[0].get("preservation") or {}).get("claims") if ok else None,
                 "pairs_retained_mean": float(np.mean(retained)) if retained else None,
+                "strength_change": {side: {"median_of_medians": _median([r.get(f"{side}_strength_change_median") for r in ok]),
+                                           "largest": max((r.get(f"{side}_strength_change_max") or 0 for r in ok), default=None)}
+                                    for side in ("in", "out")},
                 "groups_restored": sum(r.get("groups_restored") or 0 for r in ok),
                 "repeated_pairs": sum(r.get("repeated_pairs") or 0 for r in ok),
                 "self_loops": sum(r.get("self_loops") or 0 for r in ok),
-                "scores": {name: null_statistics((real or {}).get("scores", {}).get(name),
-                                                 [(r.get("scores") or {}).get(name) for r in ok]) for name in names}}
+                "scores": {name: null_statistics(real_scores.get(name), [(r.get("scores") or {}).get(name) for r in ok])
+                           for name in names}}
+        if mode == "retuned":
+            gains = [r["tuned_global_gain"] for r in ok if r.get("tuned_global_gain") is not None]
+            item["retune"] = {"median_global_gain": _median(gains), "min_global_gain": min(gains, default=None),
+                              "max_global_gain": max(gains, default=None),
+                              "not_reached": sum(r.get("retune_status", "").startswith("not reached") for r in ok)}
         result.append(item)
+    found = {(f["family"], f["mode"]): f for f in result}
+    decomposition = {}
+    for mode in dict.fromkeys(f["mode"] for f in result):
+        parts = {part: found[(family, mode)] for part, family in DECOMPOSITION.items() if (family, mode) in found}
+        if "weight_placement" in parts and "wiring" in parts:
+            decomposition[mode] = {name: {part: {"family": f["family"], **{k: f["scores"][name][k] for k in
+                                                 ("mean", "sd", "effect_size", "p_two_sided", "percentile")}}
+                                          for part, f in parts.items()} for name in names}
+    disagreements = []
+    for family in dict.fromkeys(f["family"] for f in result):
+        fixed, tuned = found.get((family, "fixed")), found.get((family, "retuned"))
+        if not fixed or not tuned:
+            continue
+        for name in names:
+            a, b = fixed["scores"][name], tuned["scores"][name]
+            if a["real"] is None or a["mean"] is None or b["mean"] is None:
+                continue
+            da, db = a["real"] - a["mean"], b["real"] - b["mean"]
+            if np.sign(da) * np.sign(db) < 0:
+                disagreements.append({"family": family, "score": name, "fixed_effect": da, "retuned_effect": db,
+                                      "fixed_p": a["p_two_sided"], "retuned_p": b["p_two_sided"]})
     return {"real": real and {"scores": real.get("scores"), "wiring_sha256": real.get("wiring_sha256")},
-            "families": result, "scope": SCOPE, "score_notes": SCORE_NOTES,
+            "families": result, "wiring_vs_weight_placement": decomposition, "mode_disagreements": disagreements,
+            "retune_rule": RETUNE, "scope": SCOPE, "score_notes": SCORE_NOTES,
             "method": "Each family's draws come from seeds seed … seed + draws − 1. Percentile: mid-rank. Effect size: "
-                      "(real − null mean) / null SD. p: empirical two-sided with the +1 correction. Rows with an error "
-                      "are left out."}
+                      "(real − null mean) / null SD. p: empirical two-sided with the +1 correction. Fixed mode scores "
+                      "every wiring with the same parameters; re-tuned mode (engineered) first sets each draw's global "
+                      "gain by RETUNE's rule. Weight placement and wiring are reported separately and never summed. "
+                      "Rows with an error are left out."}
