@@ -187,6 +187,9 @@
   font-size: 13px;
   color: var(--ink-muted);
 }
+.hp-actions .text-button {
+  padding: 0;
+}
 .text-button.danger {
   color: var(--ink-error);
   text-decoration-color: var(--signal);

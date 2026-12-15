@@ -16,6 +16,9 @@ import {OpenLoopPage} from './lab/OpenLoopPage';
 import {AnimalsPage} from './lab/AnimalsPage';
 import {NullsPage} from './lab/NullsPage';
 import {PartsPage} from './parts/PartsPage';
+import {useSets} from './parts/useHighlight';
+import {writeHighlight} from './parts/highlight';
+import {setParts} from './parts/parts';
 import {Overview, type QuickAction} from './overview/Overview';
 import {ConnectomeCircuitView} from './connectome/CircuitView';
 import {BuildPanel} from './connectome/BuildPanel';
@@ -127,6 +130,8 @@ export default function App() {
   }, []);
   const toggleTheme = () => chooseTheme(toggledTheme(themeChoice, system));
   const [paletteOpen, setPaletteOpen] = useState(false);
+  // Saved sets of every brain, for the palette: choosing one makes it that brain's highlight.
+  const {sets: savedSets} = useSets(null, paletteOpen);
 
   const [quitOpen, setQuitOpen] = useState(false);
   const [quitting, setQuitting] = useState(false);
@@ -386,8 +391,23 @@ export default function App() {
         run: openQuit,
       },
     ];
-    return [...pages, ...actions.filter((a): a is PaletteCommand => !!a)];
+    const sets: PaletteCommand[] = (savedSets ?? []).map((set) => {
+      const {parts} = setParts(set);
+      return {
+        id: `set:${set.id}`,
+        kind: 'action',
+        label: `Highlight ${set.name}`,
+        hint: `Set · ${set.circuit} · ${parts.length} ${parts.length === 1 ? 'part' : 'parts'}`,
+        keywords: `set saved highlight parts ${set.circuit} ${parts.slice(0, 20).join(' ')}`,
+        run: () => {
+          writeHighlight(set.circuit, parts);
+          go('parts', {circuit: set.circuit});
+        },
+      };
+    });
+    return [...pages, ...actions.filter((a): a is PaletteCommand => !!a), ...sets];
   }, [
+    savedSets,
     canToggleRun,
     running,
     disabled,
