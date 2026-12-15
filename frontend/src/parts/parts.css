@@ -3,6 +3,7 @@
    are in responsive.css. Drawings arrive once; nothing loops. */
 
 .parts-page {
+  min-width: 0;
   padding-bottom: 48px;
 }
 .pp-reading {
@@ -622,6 +623,7 @@
 }
 .pc-drawing {
   min-width: 0;
+  contain: inline-size;
 }
 .pc-drawing svg {
   display: block;
@@ -736,6 +738,8 @@
   margin: 0;
 }
 .pm-scroll {
+  /* Its width never comes from the drawing, so a wide matrix scrolls instead of widening the page. */
+  contain: inline-size;
   overflow-x: auto;
   padding: 0 0 6px;
 }

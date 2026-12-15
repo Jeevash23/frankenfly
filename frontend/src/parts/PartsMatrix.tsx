@@ -339,7 +339,7 @@ export function PartsMatrix({
               />
             )}
             {data.rows.map((r, i) => {
-              const marked = highlight.has(r.key);
+              const marked = types && highlight.has(r.key);
               const y = top + (i + 0.5) * cell;
               return (
                 <g
@@ -359,7 +359,7 @@ export function PartsMatrix({
               );
             })}
             {data.columns.map((c, j) => {
-              const marked = highlight.has(c.key);
+              const marked = types && highlight.has(c.key);
               const x = x0 + (j + 0.5) * cell;
               return (
                 <g

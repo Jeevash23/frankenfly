@@ -100,7 +100,14 @@ export function PartCloseUp({
   const outY = H - 52;
   const xsIn = spread(inputs.length, W, narrow ? 44 : 70);
   const xsOut = spread(outputs.length, W, narrow ? 44 : 70);
-  const cut = (s: string) => (narrow && s.length > 11 ? `${s.slice(0, 10)}…` : s);
+  // Names are cut to the room between neighbours; the full name is in the node's label.
+  const room = (n: number) => (n > 1 ? (W - 2 * (narrow ? 44 : 70)) / (n - 1) : W / 2);
+  const fit = (s: string, n: number) => {
+    // A name at the edge has only its margin on the outer side.
+    const chars = Math.max(5, Math.floor(Math.min(room(n), 2 * (narrow ? 44 : 70)) / 7.6));
+    return s.length > chars ? `${s.slice(0, chars - 1)}…` : s;
+  };
+  const cut = (s: string) => (narrow && s.length > 14 ? `${s.slice(0, 13)}…` : s);
   const choose = (part: string) => (e: KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -124,11 +131,12 @@ export function PartCloseUp({
         onKeyDown={choose(p.cell_type)}
         style={{'--k': k} as React.CSSProperties}
       >
+        <title>{p.cell_type}</title>
         <circle cx={x} cy={y} r={13} />
         <circle cx={x} cy={y} r={22} className="pc-hit" />
         {marked && <SvgMark x={x + 15} y={y - 13} />}
         <text x={x} y={label === 'above' ? y - 22 : y + 30} textAnchor="middle" className="pc-name">
-          {cut(p.cell_type)}
+          {fit(p.cell_type, label === 'above' ? inputs.length : outputs.length)}
         </text>
       </g>
     );
