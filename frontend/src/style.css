@@ -10,7 +10,7 @@
   background: var(--canvas);
   font-synthesis: none;
   font-weight: 400;
-  font-size: 13px;
+  font-size: 14px;
   color-scheme: light;
   /* Surfaces, from the page behind everything to the brightest field. */
   --canvas: #ffffff;
@@ -84,8 +84,8 @@
   --radius-lg: 10px;
   /* Running text is at least --text-min; only decorations (eyebrows, badges, chart ticks) are
      smaller, never below --text-deco. */
-  --text-min: 11px;
-  --text-deco: 10px;
+  --text-min: 12px;
+  --text-deco: 11px;
   --serif: 'Instrument Serif', Georgia, serif;
   --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 }
@@ -360,13 +360,13 @@ input::-webkit-inner-spin-button {
   gap: 10px;
 }
 .panel-heading h2 {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 550;
   letter-spacing: -0.15px;
   margin: 0;
 }
 .section-no {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
   margin-right: 1px;
@@ -530,7 +530,7 @@ input::-webkit-inner-spin-button {
   gap: 8px;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: 12px;
   padding: 10px 15px;
   font-weight: 500;
   min-height: 36px;
@@ -558,7 +558,7 @@ input::-webkit-inner-spin-button {
   align-items: center;
   justify-content: center;
   padding: 9px 12px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .icon-button {
   width: 32px;
@@ -593,7 +593,7 @@ input::-webkit-inner-spin-button {
   border-bottom: 1px solid var(--line-strong);
   color: var(--ink-muted);
   text-align: center;
-  font-size: 11px;
+  font-size: 12px;
 }
 .select-wrap {
   position: relative;
@@ -607,7 +607,7 @@ input::-webkit-inner-spin-button {
   padding: 10px 31px 10px 11px;
   width: 100%;
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .select-wrap > svg {
   position: absolute;
@@ -886,7 +886,7 @@ input::-webkit-inner-spin-button {
 }
 .map-axis {
   font:
-    10px 'DM Sans Variable',
+    11px 'Instrument Sans',
     sans-serif;
   fill: var(--ink-muted);
   pointer-events: none;
@@ -940,7 +940,7 @@ input::-webkit-inner-spin-button {
   width: 100%;
   padding: 0;
   text-align: right;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-green);
   font-variant-numeric: tabular-nums;
 }
@@ -959,7 +959,7 @@ input::-webkit-inner-spin-button {
 }
 .slider-label b {
   font-weight: 500;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-green);
 }
 .slider-label small {
@@ -1155,7 +1155,7 @@ input[type='range']::-moz-range-thumb {
   flex: 1;
   display: flex;
   flex-direction: column;
-  font-size: 11px;
+  font-size: 12px;
   gap: 4px;
 }
 .export-button small {
@@ -1293,7 +1293,7 @@ footer > span {
   padding: 12px 16px;
   border-radius: 4px;
   margin-bottom: 17px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
 }
 .alert > span {
@@ -1367,7 +1367,7 @@ footer > span {
   color: var(--ink-heading);
 }
 .model-dialog > p {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
   color: var(--ink-muted);
 }
@@ -1379,7 +1379,7 @@ footer > span {
   margin: 20px 0;
   border-block: 1px solid var(--line);
   color: var(--ink-green);
-  font-size: 11px;
+  font-size: 12px;
 }
 .model-chain svg {
   width: 13px;
@@ -1401,7 +1401,7 @@ footer > span {
   color: var(--ink-green);
 }
 .model-dialog h3 {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   margin-top: 23px;
 }
@@ -1409,7 +1409,7 @@ footer > span {
   padding: 12px 14px;
   background: var(--surface-3);
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: 12px;
   border-left: 2px solid var(--accent-line);
   margin: 23px 0;
 }
@@ -1481,7 +1481,7 @@ footer > span {
   border-radius: 4px;
   background: var(--field);
   color: var(--ink-green);
-  font-size: 12px;
+  font-size: 13px;
 }
 .check-label small {
   display: block;

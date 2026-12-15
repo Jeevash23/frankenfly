@@ -36,7 +36,7 @@ const GaitRaster = memo(
                     width={Math.max(1, (0.02 / Math.max(end - start, 0.02)) * 472)}
                     height="9"
                     rx="1"
-                    fill={i < 3 ? '#52765e' : '#b18b51'}
+                    fill={i < 3 ? 'var(--ink-strong)' : 'var(--cobalt)'}
                   />
                 ) : null,
               )}
@@ -118,7 +118,7 @@ export function BodyMeasurements({state}: {state: State | null}) {
                   <circle cx="12" cy="12" r="9" fill="none" stroke="var(--chart-grid)" />
                   <path
                     d={`M12 12L${12 + 8 * Math.cos(signals.cpg_phase_rad?.[i] ?? 0)} ${12 + 8 * Math.sin(signals.cpg_phase_rad?.[i] ?? 0)}`}
-                    stroke="#5a7550"
+                    stroke="var(--ink-strong)"
                     strokeWidth="1.5"
                   />
                 </svg>
@@ -174,7 +174,7 @@ export function EyePanel({state}: {state: State | null}) {
                   d={(state.vision[side] ?? [])
                     .map((v, i) => `${i ? 'L' : 'M'}${(i / 720) * 360},${34 - Math.min(1, v) * 32}`)
                     .join(' ')}
-                  stroke={side === 'left' ? '#4c765c' : '#b58f51'}
+                  stroke={side === 'left' ? 'var(--ink-strong)' : 'var(--cobalt)'}
                   strokeDasharray={side === 'right' ? '4 2' : undefined}
                   strokeWidth=".8"
                   fill="none"
@@ -304,7 +304,7 @@ export function CircuitPanel({
               markerHeight="6"
               orient="auto-start-reverse"
             >
-              <path d="M0 0L10 5L0 10Z" fill="#6f8c6c" />
+              <path d="M0 0L10 5L0 10Z" fill="var(--ink-strong)" />
             </marker>
             <marker
               id="negative-arrow"
@@ -315,7 +315,7 @@ export function CircuitPanel({
               markerHeight="6"
               orient="auto-start-reverse"
             >
-              <path d="M8 0V10" stroke="#b89158" strokeWidth="2" />
+              <path d="M8 0V10" stroke="var(--cobalt)" strokeWidth="2" />
             </marker>
           </defs>
           {[
@@ -334,7 +334,7 @@ export function CircuitPanel({
                   key={`${pre}-${post}`}
                   d={`M${positions[pre][0] + 34} ${positions[pre][1]} C${positions[pre][0] + 110} ${positions[pre][1]},${positions[post][0] - 110} ${positions[post][1]},${positions[post][0] - 38} ${positions[post][1]}`}
                   fill="none"
-                  stroke={weight > 0 ? '#73936e' : '#b48e59'}
+                  stroke={weight > 0 ? 'var(--ink-strong)' : 'var(--cobalt)'}
                   strokeWidth={Math.min(3, 1 + Math.abs(weight))}
                   opacity={selected === post || selected === pre ? 0.85 : 0.2}
                   strokeDasharray={weight < 0 ? '5 5' : undefined}
@@ -363,17 +363,17 @@ export function CircuitPanel({
               <circle
                 r="40"
                 fill="none"
-                stroke={selected === i ? '#8ba27a' : 'transparent'}
+                stroke={selected === i ? 'var(--signal)' : 'transparent'}
                 strokeWidth="1"
               />
               <circle
                 r="32"
                 fill={i % 2 ? 'var(--node-fill-alt)' : 'var(--node-fill)'}
-                stroke={i % 2 ? '#ba955d' : '#7d9a73'}
+                stroke={i % 2 ? 'var(--cobalt)' : 'var(--ink-strong)'}
               />
               <circle
                 r={26 * Math.sqrt(state?.sample?.rates[i] ?? 0)}
-                fill={i % 2 ? '#d9bd80' : '#a4bf91'}
+                fill={i % 2 ? 'var(--node-fill-alt)' : 'var(--node-fill)'}
                 opacity=".45"
               />
               <text textAnchor="middle" y="5" className="node-rate">

@@ -63,7 +63,7 @@ const Edge = memo(function Edge({
     <path
       d={curve(from, to)}
       fill="none"
-      stroke={sign > 0 ? '#73936e' : '#b48e59'}
+      stroke={sign > 0 ? 'var(--ink-strong)' : 'var(--cobalt)'}
       strokeWidth={Math.min(3.2, 0.5 + Math.log10(synapses))}
       strokeDasharray={sign > 0 ? undefined : '5 4'}
       opacity={faded ? 0.08 : 0.5}
@@ -519,7 +519,15 @@ const TypeNode = memo(function TypeNode({
         cy={y}
         r={r}
         fill={fill}
-        stroke={active ? '#ba9455' : manipulation ? '#9c6f2c' : input ? '#c29a55' : '#9fb390'}
+        stroke={
+          active
+            ? 'var(--ink-strong)'
+            : manipulation
+              ? 'var(--signal)'
+              : input
+                ? 'var(--cobalt)'
+                : 'var(--line-strong)'
+        }
         strokeWidth={active ? 2.5 : manipulation ? 1.6 : input ? 1.4 : 0.7}
         strokeDasharray={silenced ? '2 2' : manipulation ? '5 2' : undefined}
       >
@@ -731,7 +739,7 @@ function CircuitDiagram({
               markerHeight="5"
               orient="auto-start-reverse"
             >
-              <path d="M0 0L10 5L0 10Z" fill="#6f8c6c" />
+              <path d="M0 0L10 5L0 10Z" fill="var(--ink-strong)" />
             </marker>
             <marker
               id="connectome-negative"
@@ -742,7 +750,7 @@ function CircuitDiagram({
               markerHeight="5"
               orient="auto-start-reverse"
             >
-              <path d="M8 0V10" stroke="#b89158" strokeWidth="2" />
+              <path d="M8 0V10" stroke="var(--cobalt)" strokeWidth="2" />
             </marker>
           </defs>
           {[
@@ -846,7 +854,7 @@ function CircuitDiagram({
                   <circle
                     r={radius}
                     fill={activityColor(value)}
-                    stroke={side === 'left' ? '#52765e' : '#b18b51'}
+                    stroke={side === 'left' ? 'var(--ink-strong)' : 'var(--cobalt)'}
                     strokeWidth="2"
                     strokeDasharray={side === 'right' ? '5 3' : undefined}
                   />
@@ -877,13 +885,13 @@ function CircuitDiagram({
         <div className="connectome-legend">
           <span>
             <svg width="26" height="8" aria-hidden="true">
-              <path d="M1 4H25" stroke="#73936e" strokeWidth="2" />
+              <path d="M1 4H25" stroke="var(--ink-strong)" strokeWidth="2" />
             </svg>
             Solid: excitatory (acetylcholine)
           </span>
           <span>
             <svg width="26" height="8" aria-hidden="true">
-              <path d="M1 4H25" stroke="#b48e59" strokeWidth="2" strokeDasharray="5 4" />
+              <path d="M1 4H25" stroke="var(--cobalt)" strokeWidth="2" strokeDasharray="5 4" />
             </svg>
             Dashed, capped: inhibitory (GABA, glutamate)
           </span>
@@ -894,7 +902,7 @@ function CircuitDiagram({
                 cy="7"
                 r="5.5"
                 fill="var(--paper)"
-                stroke="#c29a55"
+                stroke="var(--cobalt)"
                 strokeWidth="1.4"
               />
             </svg>

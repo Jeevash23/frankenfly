@@ -8,20 +8,20 @@
 }
 .connectome-svg .dna02-label {
   font:
-    12px 'DM Sans Variable',
+    12px 'Instrument Sans',
     sans-serif;
   fill: var(--ink-green);
 }
 .connectome-svg .dna02-rate {
   font:
-    15px 'DM Sans Variable',
+    15px 'Instrument Sans',
     sans-serif;
   fill: var(--ink-heading);
   font-variant-numeric: tabular-nums;
 }
 .connectome-svg .type-label {
   font:
-    10px 'DM Sans Variable',
+    11px 'Instrument Sans',
     sans-serif;
   fill: var(--ink-green);
   pointer-events: none;
@@ -88,7 +88,7 @@
   border: 0;
   background: transparent;
   width: 100%;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-green);
   outline: 0;
 }
@@ -112,7 +112,7 @@
   border-radius: 4px;
   background: var(--field);
   color: var(--ink-green);
-  font-size: 12px;
+  font-size: 13px;
 }
 .model-driver {
   display: flex;
@@ -120,7 +120,7 @@
   align-items: baseline;
   padding: 10px 18px;
   border-top: 1px solid var(--line);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-muted);
   line-height: 1.5;
 }
@@ -132,7 +132,7 @@
 .slowdown-note {
   margin: 0;
   padding: 8px 18px 10px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-warning);
   background: var(--note-warn-bg);
   border-top: 1px solid var(--note-warn-line);
@@ -148,7 +148,7 @@
   border-radius: 4px;
   background: var(--field);
   color: var(--ink-green);
-  font-size: 12px;
+  font-size: 13px;
 }
 .anatomy-tint-note {
   padding: 0 20px;
@@ -168,7 +168,7 @@
   margin: 0;
 }
 .population-form h3 {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--ink-green);
 }
@@ -179,7 +179,7 @@
   border-radius: 4px;
   background: var(--field);
   color: var(--ink-green);
-  font-size: 12px;
+  font-size: 13px;
   width: 100%;
 }
 .path-trace {
@@ -205,7 +205,7 @@
   border-radius: 4px;
   background: var(--field);
   color: var(--ink-green);
-  font-size: 11px;
+  font-size: 12px;
 }
 .path-row {
   display: flex;
@@ -268,7 +268,7 @@
   border-bottom: 1px solid var(--line-soft);
   background: transparent;
   color: var(--ink-green);
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
 }
 .seed-suggestions button:hover,
@@ -283,7 +283,7 @@
   display: flex;
   gap: 8px;
   align-items: flex-start;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-green);
   line-height: 1.4;
 }
@@ -304,7 +304,7 @@
   width: calc(100% - 40px);
   margin: 0 20px;
   border-collapse: collapse;
-  font-size: 11px;
+  font-size: 12px;
 }
 .circuit-table th {
   text-align: left;
@@ -453,7 +453,7 @@
 }
 .motor-path legend {
   padding: 0 8px 0 0;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--ink-label);
 }
@@ -558,7 +558,7 @@
 .explore-paths {
   margin: 0 20px;
   padding: 0 0 0 18px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-green);
   max-height: 620px;
   overflow: auto;

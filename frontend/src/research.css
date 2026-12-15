@@ -36,7 +36,7 @@
 }
 .research-tabs button {
   padding: 0 0 14px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-muted);
   position: relative;
 }
@@ -66,14 +66,14 @@
   margin: 10px 0;
 }
 .research-intro p {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-muted);
   line-height: 1.65;
   margin: 0;
   max-width: 560px;
 }
 .panel-copy {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
   color: var(--ink-muted);
   margin: 12px 20px 18px;
@@ -91,13 +91,13 @@
   font-size: var(--text-deco);
 }
 .research-note h3 {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-green);
   font-weight: 500;
   margin: 0 0 9px;
 }
 .research-note p {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.8;
   color: var(--ink-muted);
   margin: 0;
@@ -113,7 +113,7 @@
   flex-shrink: 0;
 }
 .sex-selector button {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-muted);
   display: grid;
   grid-template-columns: 20px 1fr;
@@ -214,7 +214,7 @@
   place-items: center;
   background: #21362c;
   color: #a7b89c;
-  font-size: 12px;
+  font-size: 13px;
   margin-inline: 10px;
 }
 .anatomy-controls {
@@ -238,7 +238,7 @@
 .anatomy-controls input[type='number'] {
   width: 80px;
   padding: 5px 7px;
-  font-size: 11px;
+  font-size: 12px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 3px;
@@ -273,7 +273,7 @@ input[type='checkbox'] {
   flex: 1;
 }
 .neuron-list-row strong {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--ink-green);
 }
@@ -302,7 +302,7 @@ input[type='checkbox'] {
   color: var(--ink-green);
 }
 .anatomy-details > p {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
   color: var(--ink-muted);
 }
@@ -325,7 +325,7 @@ input[type='checkbox'] {
 }
 .anatomy-details dd,
 .circuit-inspector dd {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-green);
   line-height: 1.6;
   margin: 0;
@@ -363,7 +363,7 @@ input[type='checkbox'] {
   border: 0;
 }
 .dataset-links strong {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
 }
 .dataset-links span {
@@ -431,7 +431,7 @@ input[type='checkbox'] {
 }
 .gait-grid svg text {
   font:
-    10px 'DM Sans Variable',
+    11px 'Instrument Sans',
     sans-serif;
   fill: var(--ink-muted);
 }
@@ -515,7 +515,7 @@ input[type='checkbox'] {
 }
 .circuit-stage {
   font:
-    11px 'DM Sans Variable',
+    12px 'Instrument Sans',
     sans-serif;
   fill: var(--ink-muted);
 }
@@ -529,7 +529,7 @@ input[type='checkbox'] {
 }
 .node-rate {
   font:
-    20px 'DM Sans Variable',
+    20px 'Instrument Sans',
     sans-serif;
   fill: var(--ink-green);
   font-variant-numeric: tabular-nums;
@@ -537,7 +537,7 @@ input[type='checkbox'] {
 }
 .node-name {
   font:
-    11px 'DM Sans Variable',
+    12px 'Instrument Sans',
     sans-serif;
   fill: var(--ink-green);
 }
@@ -625,7 +625,7 @@ input[type='checkbox'] {
   border-radius: 4px;
   background: var(--field);
   color: var(--ink-green);
-  font-size: 12px;
+  font-size: 13px;
   width: 100%;
 }
 .parameter-fields input {
@@ -638,7 +638,7 @@ input[type='checkbox'] {
   background: var(--surface-2);
   border: 1px solid var(--line);
   color: var(--ink-green);
-  font-size: 12px;
+  font-size: 13px;
   border-radius: 4px;
   overflow: auto;
 }
@@ -694,7 +694,7 @@ input[type='checkbox'] {
 .empty-research p {
   max-width: 490px;
   margin: 10px auto;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.75;
   color: var(--ink-muted);
 }
@@ -733,7 +733,7 @@ input[type='checkbox'] {
 }
 .imported-graph text {
   font:
-    11px 'DM Sans Variable',
+    12px 'Instrument Sans',
     sans-serif;
   fill: var(--ink-green);
 }
@@ -793,7 +793,7 @@ input[type='checkbox'] {
   border: 1px solid var(--line);
   border-radius: 4px;
   color: var(--ink-green);
-  font-size: 11px;
+  font-size: 12px;
   gap: 16px;
 }
 .protocol-banner > span,
@@ -899,7 +899,7 @@ input[type='checkbox'] {
 .protocol-table input {
   width: 100%;
   min-width: 50px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-green);
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -932,7 +932,7 @@ input[type='checkbox'] {
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-green);
 }
 .comparison-body > .primary-button {
@@ -1025,11 +1025,11 @@ input[type='checkbox'] {
   border-radius: 4px;
   background: var(--note-warn-bg);
   color: var(--ink-error);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
 }
 .library-hint {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-muted);
   margin: 0 0 19px;
   line-height: 1.7;
@@ -1064,7 +1064,7 @@ input[type='checkbox'] {
   text-align: center;
 }
 .library-table td strong {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--ink-green);
   display: block;
@@ -1100,12 +1100,12 @@ input[type='checkbox'] {
 }
 .trajectory-panel svg text {
   font:
-    11px 'DM Sans Variable',
+    12px 'Instrument Sans',
     sans-serif;
   fill: var(--ink-muted);
 }
 .comparison-outcomes h3 {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-green);
   font-weight: 500;
   margin: 6px 0 10px;
@@ -1125,7 +1125,7 @@ input[type='checkbox'] {
   border-radius: 50%;
 }
 .outcome strong {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-green);
   font-weight: 500;
 }
@@ -1150,7 +1150,7 @@ input[type='checkbox'] {
   color: var(--ink-muted);
 }
 .outcome dd {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-green);
   margin: 0;
   font-variant-numeric: tabular-nums;
@@ -1218,11 +1218,11 @@ input[type='checkbox'] {
   font-size: var(--text-min);
 }
 .panel-copy {
-  font-size: 12px;
+  font-size: 13px;
 }
 .retina-side {
   font:
-    10px 'DM Sans Variable',
+    11px 'Instrument Sans',
     sans-serif;
   fill: var(--ink-muted);
 }
@@ -1252,7 +1252,7 @@ fieldset.condition-list {
 }
 .custom-block h3 {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--ink-heading);
 }
@@ -1477,7 +1477,7 @@ fieldset.condition-list {
   background: var(--field);
   color: var(--ink-green);
   font-family: inherit;
-  font-size: 12px;
+  font-size: 13px;
   resize: vertical;
 }
 .run-notes-form > small {
@@ -1549,7 +1549,7 @@ fieldset.condition-list {
   font-weight: 400;
 }
 .summary-estimate {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-green);
 }
 .summary-chart {
@@ -1569,7 +1569,7 @@ fieldset.condition-list {
 }
 .summary-chart svg text {
   font:
-    11px 'DM Sans Variable',
+    12px 'Instrument Sans',
     sans-serif;
   fill: var(--ink-muted);
 }
@@ -1650,7 +1650,7 @@ fieldset.condition-list {
   color: var(--ink-label);
 }
 .scorecard-summary {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-green);
   margin: 10px 0;
 }

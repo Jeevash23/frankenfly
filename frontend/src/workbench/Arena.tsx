@@ -82,17 +82,17 @@ export function Arena({
           y1={fy}
           x2={tx}
           y2={ty}
-          stroke="#aaa67e"
+          stroke="var(--ink-soft)"
           strokeDasharray="3 4"
           strokeWidth=".8"
         />
       )}
       {target && (
         <g transform={`translate(${tx},${ty})`}>
-          <circle r="14" fill="#bd9956" opacity=".1" />
-          <circle r="7" fill="none" stroke="#af8645" strokeWidth="1" />
-          <circle r="2" fill="#af8645" />
-          <path d="M-11 0h5M6 0h5M0-11v5M0 6v5" stroke="#af8645" strokeWidth=".8" />
+          <circle r="14" fill="var(--signal)" opacity=".1" />
+          <circle r="7" fill="none" stroke="var(--signal)" strokeWidth="1" />
+          <circle r="2" fill="var(--signal)" />
+          <path d="M-11 0h5M6 0h5M0-11v5M0 6v5" stroke="var(--signal)" strokeWidth=".8" />
         </g>
       )}
       {pose && (

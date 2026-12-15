@@ -3,7 +3,7 @@ import type {Command, SavedRun} from '../types';
 import {fmt} from '../format';
 import {conditionName} from '../models';
 
-const lineColors = ['#527751', '#ba9152', '#8584b2', '#a26e67'];
+const lineColors = ['var(--ink-strong)', 'var(--cobalt)', 'var(--ink-soft)', 'var(--signal)'];
 // Each overlaid run also gets its own line style, so runs never differ by color alone.
 const lineDashes = [undefined, '7 4', '2 3', '9 3 2 3'];
 
@@ -54,7 +54,7 @@ export function SavedComparison({
               strokeWidth="2"
             />
           ))}
-          <circle cx="220" cy="165" r="3" fill="#768e61" />
+          <circle cx="220" cy="165" r="3" fill="var(--ink-strong)" />
           <text x="220" y="328" textAnchor="middle">
             X ±{fmt(extent, 1)} mm
           </text>

@@ -125,14 +125,14 @@ function fontSizes(css) {
 }
 const px = (size) => parseFloat(size.startsWith('var(') ? tokens[size.slice(4, -1)] : size);
 
-test('text has an 11 px floor; only decorations go down to 10 px', () => {
-  assert.equal(px('var(--text-min)'), 11);
-  assert.equal(px('var(--text-deco)'), 10);
+test('text has a 12 px floor; only decorations go down to 11 px', () => {
+  assert.equal(px('var(--text-min)'), 12);
+  assert.equal(px('var(--text-deco)'), 11);
   const problems = [];
   for (const sheet of sheets)
     for (const {selector, size} of fontSizes(read(sheet))) {
       const value = px(size);
-      if (value < 10 || (value < 11 && !DECORATIONS.test(selector)))
+      if (value < 11 || (value < 12 && !DECORATIONS.test(selector)))
         problems.push(`${sheet}: ${selector} ${size}`);
     }
   assert.deepEqual(problems, []);

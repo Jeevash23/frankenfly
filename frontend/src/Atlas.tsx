@@ -180,7 +180,7 @@ function BrainCanvas({
     ctx.moveTo(26, 464);
     ctx.lineTo(26 + bar, 464);
     ctx.stroke();
-    ctx.font = '10px "DM Sans Variable",sans-serif';
+    ctx.font = '10px "Instrument Sans",sans-serif';
     ctx.fillText('100 µm', 26, 483);
     ctx.fillStyle = '#7e9588';
     ctx.fillText('Native coordinates · anatomical reconstruction', width - 270, 483);

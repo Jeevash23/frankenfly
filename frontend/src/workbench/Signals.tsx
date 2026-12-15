@@ -15,7 +15,13 @@ const engineeredNames = [
 ];
 // The v0.3 connectome units, for states sent before unit names were included.
 const connectomeNames = ['DNa02 L', 'DNa02 R', 'Visual input L', 'Visual input R', 'Circuit mean'];
-const typeColors = ['var(--series-a)', 'var(--series-b)', '#7f7fae', '#a26e67', '#5f8f8a'];
+const typeColors = [
+  'var(--series-a)',
+  'var(--series-b)',
+  'var(--ink-soft)',
+  'var(--signal)',
+  'var(--ok)',
+];
 const typeDashes = [undefined, '6 4', '2 3', '8 3 2 3', '1 4'];
 
 // Left is a solid line, right a dashed one, so the two never differ by color alone.
