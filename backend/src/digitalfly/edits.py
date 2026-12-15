@@ -54,7 +54,7 @@ import re
 import threading
 import uuid
 import zipfile
-from typing import Annotated, Literal, Union
+from typing import Annotated, Any, Literal, Union
 import numpy as np
 from pydantic import Field, TypeAdapter, ValidationError, field_validator, model_validator
 from scipy import sparse
@@ -181,6 +181,145 @@ class EditRequest(StrictModel):
 class SaveRequest(EditRequest):
     """POST /api/edits: save the edit as a circuit under edit-NAME."""
     replace: bool = Field(default=False, description="Replace an earlier edit of this name (never anything else)")
+
+
+class EditPartsRecord(StrictModel):
+    types: list[str]
+    side: str
+    set: dict[str, str] | None = None
+
+
+class EditOperation(StrictModel):
+    """One operation as the file records it, with what it changed in numbers and in a sentence."""
+    number: int
+    op: str
+    text: str
+    changes: dict[str, Any]
+    pre: EditPartsRecord | None = None
+    post: EditPartsRecord | None = None
+    parts: EditPartsRecord | None = None
+    pairs: str | None = None
+    factor: float | None = None
+    sign: str | None = None
+    amount: float | None = None
+    invented: bool | None = None
+
+
+class EditAxis(StrictModel):
+    key: str
+    removed: bool
+    resigned: bool
+
+
+class EditCell(StrictModel):
+    row: int
+    column: int
+    before: float
+    after: float
+    sign_before: float
+    sign_after: float
+    changed: bool
+
+
+class EditMatrix(StrictModel):
+    """The cells of the part-to-part matrix the edit touches, before and after (rows send, columns receive)."""
+    rows: list[EditAxis]
+    columns: list[EditAxis]
+    cells: list[EditCell]
+
+
+class EditPartner(StrictModel):
+    cell_type: str
+    before: float
+    after: float
+    sign_before: float
+    sign_after: float
+    removed: bool
+
+
+class EditCloseUp(StrictModel):
+    """One part's strongest inputs and outputs before and after the edit."""
+    cell_type: str
+    inputs: list[EditPartner]
+    outputs: list[EditPartner]
+    self_before: float
+    self_after: float
+    removed: bool
+    resigned: bool
+    neurons_before: int
+    neurons_after: int
+    sign_before: str
+    sign_after: str
+
+
+class EditListed(StrictModel):
+    names: list[str]
+    count: int
+
+
+class EditSignClass(StrictModel):
+    neurons: int
+    amount: float
+
+
+class EditReport(StrictModel):
+    """What an edit changes, before and after saving (POST /api/edits/preview, and inside POST /api/edits)."""
+    parent: dict[str, Any]
+    name: str = Field(description="The circuit name it is (or would be) saved under")
+    title: str
+    note: str | None
+    words: dict[str, str]
+    operations: list[EditOperation]
+    totals: dict[str, dict[str, Any]]
+    lost_inputs: EditListed
+    lost_outputs: EditListed
+    signs: dict[str, dict[str, EditSignClass]]
+    body: dict[str, Any]
+    format: dict[str, Any]
+    invented: int
+    warnings: list[str]
+    chain: list[dict[str, Any]]
+    labels: dict[str, str]
+    matrix: EditMatrix
+    close_up: EditCloseUp | None
+
+
+class EditSaved(StrictModel):
+    name: str
+    format: str
+    sha256: str
+    bytes: int
+    replaced: bool
+    title: str
+    report: EditReport
+
+
+class EditItem(StrictModel):
+    """One edited brain on this computer (GET /api/edits)."""
+    name: str
+    title: str | None
+    format: str
+    version: int | None
+    parent: str | None
+    parent_title: str | None
+    parent_sha256: str | None
+    parent_exists: bool
+    parent_changed: bool = Field(description="The parent's file differs from the one the edit was made from")
+    chain: list[dict[str, Any]]
+    operations: list[dict[str, Any]]
+    text: list[str]
+    note: str | None
+    invented_connections: int
+    body: str
+    neurons: int | None
+    connections: int | None
+    editor_version: int | None
+    bytes: int
+    sha256: str
+
+
+class EditList(StrictModel):
+    edits: list[EditItem]
 
 
 # ------------------------------------------------------------------------------------------------------ the state
@@ -1171,7 +1310,7 @@ def save(parent: str, operations, name: str | None = None, note: str | None = No
                                        "name.") from exc
         finally:
             tmp.unlink(missing_ok=True)
-    return {"name": target, "path_name": path.name, "sha256": hashlib.sha256(body).hexdigest(), "bytes": len(body),
+    return {"name": target, "format": suffix[1:], "sha256": hashlib.sha256(body).hexdigest(), "bytes": len(body),
             "replaced": bool(existing), "title": report["title"], "report": report}
 
 

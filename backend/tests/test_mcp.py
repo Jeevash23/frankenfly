@@ -12,7 +12,8 @@ from digitalfly.client import Client, ClientError
 TOY = {"engine": "toy", "neural_model": "connectome", "seed": 3, "speed": 2}
 READ_ONLY = {"status", "list_circuits", "list_jobs", "get_scorecards", "list_runs", "get_run", "comparison_summary",
              "list_presets", "explore_partners", "explore_route", "explore_influence", "neuroglancer_link",
-             "list_plugins", "run_metrics", "list_reports", "get_report", "list_recipes", "list_cell_types"}
+             "list_plugins", "run_metrics", "list_reports", "get_report", "list_recipes", "list_cell_types",
+             "preview_edit", "list_edits"}
 
 
 class AppClient(Client):
@@ -59,12 +60,16 @@ def test_tools_are_annotated_and_nothing_destructive_is_exposed(toolbox):
     specs = {s.name: s for s in toolbox.specs()}
     assert {n for n, s in specs.items() if s.read_only} == READ_ONLY
     assert all(s.description.startswith("[read-only]") for n, s in specs.items() if n in READ_ONLY)
-    assert not any(word in name for name in specs for word in ("delete", "remove", "overwrite", "save_preset"))
+    # The one tool that deletes anything is delete_edit, which deletes only edited brains the editor wrote.
+    assert not any(word in name for name in specs if name != "delete_edit"
+                   for word in ("delete", "remove", "overwrite", "save_preset"))
+    assert specs["delete_edit"].description.startswith("[deletes an edited brain]")
+    assert specs["save_edit"].description.startswith("[writes an edited brain (a new circuit)]")
     # Tools that replace the live run are marked destructive and need an explicit discard_current.
     import inspect
     for name in ("reset_run", "start_comparison"):
         assert specs[name].destructive and inspect.signature(specs[name].function).parameters["discard_current"].default is False
-    assert {n for n, s in specs.items() if s.destructive} == {"reset_run", "start_comparison"}
+    assert {n for n, s in specs.items() if s.destructive} == {"reset_run", "start_comparison", "delete_edit"}
 
 
 def test_an_agent_drives_a_short_run_and_reads_it_back(toolbox, tmp_path):

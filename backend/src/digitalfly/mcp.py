@@ -9,7 +9,8 @@ validation, origin checks and refusals apply. The server speaks MCP over stdio a
 append-only audit log (JSONL, one "call" line before and one "result" line after every tool call, in the git-ignored
 `audit/` folder; a call is refused when its line cannot be written). Read-only tools say so in their MCP annotations
 and descriptions. Nothing destructive is exposed: saved runs and presets cannot be deleted or overwritten, and the
-tools that replace the live run (reset_run, start_comparison) refuse to discard a recorded run unless asked to with
+only circuits a tool may replace or delete are edited brains the editor wrote (save_edit with replace, delete_edit),
+never measured wiring. The tools that replace the live run (reset_run, start_comparison) refuse to discard a recorded run unless asked to with
 discard_current=true. docs/USAGE.md#agents-and-the-mcp-server describes the setup for Claude Code and other clients.
 """
 import argparse
@@ -157,18 +158,21 @@ class ToolSpec:
     destructive: bool
     idempotent: bool
     function: Any
+    marker: str | None = None
 
     @property
     def description(self) -> str:
         text = " ".join((self.function.__doc__ or "").split())
-        marker = "[read-only] " if self.read_only else "[changes the live experiment] " if self.destructive else ""
+        marker = "[read-only] " if self.read_only else f"[{self.marker}] " if self.marker else \
+            "[changes the live experiment] " if self.destructive else ""
         return marker + text
 
 
-def tool(title: str, read_only: bool = False, destructive: bool = False, idempotent: bool = False):
+def tool(title: str, read_only: bool = False, destructive: bool = False, idempotent: bool = False,
+         marker: str | None = None):
     def mark(function):
         function.mcp_tool = {"title": title, "read_only": read_only, "destructive": destructive,
-                             "idempotent": idempotent or read_only}
+                             "idempotent": idempotent or read_only, **({"marker": marker} if marker else {})}
         return function
     return mark
 
@@ -542,6 +546,56 @@ class Toolbox:
         its key. The run can go on afterwards."""
         result = self.client.export(share_safe=share_safe)
         return {**result, "key": Path(result.get("path", "")).name or None}
+
+    # ---- Edited brains (docs/EDITS.md): changed copies of a circuit, a what-if and never measured wiring ----------
+
+    @tool("Preview an edited brain", read_only=True)
+    def preview_edit(self, parent: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$", description=(
+            "The circuit to edit, by name from list_circuits"))],
+            operations: Annotated[list[dict], Field(min_length=1, max_length=50, description=(
+                'Operations in order, each one of: {"op": "cut", "pre": PARTS, "post": PARTS, "pairs": "all" | '
+                '"same-side" | "crossing"}; {"op": "scale", ..., "factor": F}; {"op": "remove", "parts": PARTS}; '
+                '{"op": "sign", "parts": PARTS, "sign": "excitatory" | "inhibitory" | "unknown"}; {"op": "add", "pre": '
+                'PARTS, "post": PARTS, "amount": A} (invented connections). PARTS is {"types": [cell types], "side": '
+                '"both" | "left" | "right"} or {"set": "<saved set id>"}'))],
+            name: Annotated[str | None, Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,57}$")] = None,
+            note: Annotated[str | None, Field(max_length=300)] = None) -> dict:
+        """What an edit of a circuit would change: neurons, connections and synapses (or weight) removed, added or
+        changed by operation, parts that lose all their inputs or outputs, sign classes before and after, and
+        whether the copy keeps a body. Writes nothing. An edited brain is a what-if, not measured wiring."""
+        report = self.client.preview_edit(parent, operations, name=name, note=note)
+        return {k: v for k, v in report.items() if k not in ("matrix", "close_up")}
+
+    @tool("List edited brains", read_only=True)
+    def list_edits(self) -> dict:
+        """The edited brains on this computer, each with its parent, its operations in words and whether its parent
+        has changed since."""
+        return self.client.edits()
+
+    @tool("Save an edited brain", marker="writes an edited brain (a new circuit)")
+    def save_edit(self, parent: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$")],
+                  operations: Annotated[list[dict], Field(min_length=1, max_length=50, description=(
+                      "Operations in order, as preview_edit takes them"))],
+                  name: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,57}$", description=(
+                      'Saved as the circuit "edit-NAME"'))],
+                  note: Annotated[str | None, Field(max_length=300, description=(
+                      "The question the edit is made for, kept in the file"))] = None,
+                  replace: Annotated[bool, Field(description=(
+                      "Replace an earlier edit of this name (never a measured circuit or anything else)"))] = False) -> dict:
+        """Save an edit of a circuit as a new circuit named edit-NAME, which every experiment can then run (open loop,
+        shuffled wiring, the explorer; the Workbench while it keeps a body). It is always labelled as edited and is
+        never measured wiring. Names only: no paths."""
+        saved = self.client.save_edit(parent, operations, name=name, note=note, replace=replace)
+        report = saved.get("report") or {}
+        return {**{k: v for k, v in saved.items() if k != "report"},
+                "report": {k: v for k, v in report.items() if k not in ("matrix", "close_up")}}
+
+    @tool("Delete an edited brain", destructive=True, idempotent=True, marker="deletes an edited brain")
+    def delete_edit(self, name: Annotated[str, Field(pattern=r"^edit-[a-z0-9][a-z0-9_-]{0,57}$", description=(
+            "An edited brain's name from list_edits"))]) -> dict:
+        """Delete an edited brain the editor wrote. Measured circuits, imports, builds and null draws are never
+        deleted; an edit in use by a run or an experiment is refused."""
+        return self.client.delete_edit(name)
 
     # ---- Background work in the app ------------------------------------------------------------------------------
 

@@ -628,3 +628,120 @@ def test_the_methods_paragraph_of_a_run_on_an_edit_never_calls_it_data_derived()
     text = provenance._edited_sentence(node)
     assert text.startswith("Connectivity was an edited copy of the fafb783-steering circuit, changed by 2 operations")
     assert "not measured wiring" in text and "data-derived" not in text
+
+
+# ------------------------------------------------------------------------------------------------- the API and MCP
+
+@pytest.fixture
+def client(tmp_path, local, monkeypatch):
+    from fastapi.testclient import TestClient
+    from digitalfly.api.models import RunConfig
+    from digitalfly.main import create_app
+    for module in ("digitalfly.simulation.experiment", "digitalfly.main", "digitalfly.data.research"):
+        monkeypatch.setattr(f"{module}.ROOT", tmp_path)
+    app = create_app(RunConfig(engine="toy"), render=False)
+    with TestClient(app, base_url="http://127.0.0.1:8000") as test_client:
+        assert app.state.worker.ready.wait(10)
+        yield test_client
+
+
+def detail(response, status):
+    assert response.status_code == status, response.text
+    value = response.json()["detail"]
+    return value if isinstance(value, str) else json.dumps(value)
+
+
+def test_the_api_previews_saves_lists_and_deletes_an_edit(client, local):
+    before = {c["name"]: c for c in client.get("/api/connectome/circuits").json()["circuits"]}
+    body = {"parent": "toy-brain", "operations": [cut("LCa", "DNx")], "name": "api", "note": "Is LCa needed?"}
+    preview = client.post("/api/edits/preview", json={**body, "focus": "DNy"})
+    assert preview.status_code == 200, preview.text
+    report = preview.json()
+    assert report["name"] == "edit-api" and report["close_up"]["cell_type"] == "DNy" and not list(local.glob("edit-*"))
+    saved_ = client.post("/api/edits", json=body)
+    assert saved_.status_code == 201, saved_.text
+    assert saved_.json()["name"] == "edit-api" and "path" not in json.dumps({k: v for k, v in saved_.json().items()
+                                                                              if k != "report"})
+    assert "exists already" in detail(client.post("/api/edits", json=body), 409)
+    assert client.post("/api/edits", json={**body, "replace": True}).json()["replaced"]
+    listed = client.get("/api/edits").json()["edits"]
+    assert [e["name"] for e in listed] == ["edit-api"] and listed[0]["note"] == "Is LCa needed?"
+    after = {c["name"]: c for c in client.get("/api/connectome/circuits").json()["circuits"]}
+    assert after["edit-api"]["edited"]["parent"] == "toy-brain"
+    assert all(after[name] == entry for name, entry in before.items())  # every other answer as it was
+    graphs = {g["key"]: g for g in client.get("/api/explore/graphs").json()["graphs"]}
+    assert graphs["edit-api"]["edited"]["parent"] == "toy-brain" and "edited" not in graphs["toy-brain"]
+    assert client.get("/api/parts", params={"circuit": "edit-api"}).json()["edited"]["operations"] == 1
+    assert client.delete("/api/edits/edit-api").json() == {"deleted": "edit-api"}
+    assert client.get("/api/edits").json() == {"edits": []}
+
+
+@pytest.mark.parametrize("path, body, status, words", [
+    ("/api/edits/preview", {"parent": "toy-brain", "operations": [cut("DNx", "LCa")]}, 422, "No connection runs"),
+    ("/api/edits/preview", {"parent": "nope", "operations": [cut("DNx", "LCa")]}, 404, "no circuit named nope"),
+    ("/api/edits/preview", {"parent": "../toy-brain", "operations": [cut("DNx", "LCa")]}, 422, "pattern"),
+    ("/api/edits/preview", {"parent": "toy-brain", "operations": []}, 422, "at least 1"),
+    ("/api/edits", {"parent": "toy-brain", "operations": [cut("LCa", "DNx")], "name": "../x"}, 422, "pattern"),
+    ("/api/edits", {"parent": "toy-brain", "operations": [cut("LCa", "DNx")], "name": "Toy"}, 422, "pattern"),
+    ("/api/edits", {"parent": "toy-brain", "operations": [{"op": "drop"}]}, 422, "does not match any of the expected tags"),
+    ("/api/edits", {"parent": "toy-brain", "operations": [{**cut("LCa", "DNx"), "op": "scale", "factor": 0}]}, 422,
+     "greater than 0"),
+    ("/api/edits", {"parent": "toy-brain", "operations": [cut("LCa", "DNx")], "path": "/tmp/x"}, 422, "Extra inputs"),
+])
+def test_every_api_refusal_is_a_sentence(client, local, path, body, status, words):
+    assert words in detail(client.post(path, json=body), status)
+    assert not list(local.glob("edit-*"))
+
+
+def test_the_api_refuses_nan_other_origins_forms_and_huge_bodies(client, local):
+    raw = '{"parent": "toy-brain", "operations": [{"op": "scale", "pre": {"types": ["LCa"]}, "post": {"types": ' \
+          '["DNx"]}, "factor": NaN}]}'
+    response = client.post("/api/edits/preview", content=raw, headers={"Content-Type": "application/json"})
+    assert response.status_code == 422
+    body = {"parent": "toy-brain", "operations": [cut("LCa", "DNx")], "name": "o"}
+    assert client.post("/api/edits", json=body, headers={"Origin": "http://evil.example"}).status_code == 403
+    assert client.post("/api/edits", content="parent=toy-brain",
+                       headers={"Content-Type": "application/x-www-form-urlencoded"}).status_code == 415
+    assert client.delete("/api/edits/edit-o", headers={"Origin": "http://evil.example"}).status_code == 403
+    assert client.post("/api/edits", json=body, headers={"Host": "evil.example"}).status_code == 400
+    huge = {"parent": "toy-brain", "operations": [cut(["x" * 120] * 500, "DNx")] * 50}
+    assert client.post("/api/edits", json=huge).status_code == 413
+    assert not list(local.glob("edit-*"))
+
+
+def test_the_delete_endpoint_never_deletes_a_measured_circuit_or_an_edit_in_use(client, local):
+    for name, status in (("toy-brain", 422), (FLY, 422), ("..%2Ftoy-brain", 404), ("edit-none", 404),
+                         ("edit-..", 422)):
+        assert client.delete(f"/api/edits/{name}").status_code in (status, 404, 405), name
+    write_circuit(local, "edit-foreign")
+    assert "not written by the editor" in detail(client.delete("/api/edits/edit-foreign"), 422)
+    assert (local / "toy-brain.json").is_file() and (local / "edit-foreign.json").is_file()
+    assert (connectome.CIRCUIT_DIR / f"{FLY}.json").is_file()
+    client.post("/api/edits", json={"parent": "toy-brain", "operations": [cut("Inh", "DNx")], "name": "live"})
+    reset = client.post("/api/reset", json={"engine": "toy", "neural_model": "connectome",
+                                            "connectome_parameters": {"circuit": "edit-live"}})
+    assert reset.status_code == 200, reset.text
+    assert "in use" in detail(client.delete("/api/edits/edit-live"), 409)
+    assert "in use" in detail(client.post("/api/edits", json={"parent": "toy-brain", "operations": [cut("LCa", "DNx")],
+                                                              "name": "live", "replace": True}), 409)
+    client.post("/api/reset", json={"engine": "toy"})
+    assert client.delete("/api/edits/edit-live").status_code == 200
+
+
+def test_the_mcp_tools_preview_save_list_and_delete_by_name_only(client, local, tmp_path):
+    from digitalfly import mcp as server
+    from test_mcp import AppClient
+    toolbox = server.Toolbox(AppClient(client), server.AuditLog(tmp_path / "audit" / "mcp.jsonl"),
+                             downloads=tmp_path / "downloads")
+    specs = {s.name: s for s in toolbox.specs()}
+    assert specs["preview_edit"].read_only and specs["list_edits"].read_only
+    assert not specs["save_edit"].read_only and specs["delete_edit"].destructive
+    preview = toolbox.call("preview_edit", {"parent": "toy-brain", "operations": [cut("LCa", "DNx")]})
+    assert "matrix" not in preview and preview["operations"][0]["changes"]["connections_removed"] == 2
+    saved_ = toolbox.call("save_edit", {"parent": "toy-brain", "operations": [cut("LCa", "DNx")], "name": "agent"})
+    assert saved_["name"] == "edit-agent" and str(local) not in json.dumps(saved_)
+    assert [e["name"] for e in toolbox.call("list_edits")["edits"]] == ["edit-agent"]
+    with pytest.raises(server.ToolFailure, match="422"):
+        toolbox.call("delete_edit", {"name": "toy-brain"})
+    assert toolbox.call("delete_edit", {"name": "edit-agent"}) == {"deleted": "edit-agent"}
+    assert (local / "toy-brain.json").is_file()
