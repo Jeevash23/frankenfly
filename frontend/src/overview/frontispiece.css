@@ -347,7 +347,53 @@
   transform: translateX(3px);
 }
 
-/* ---- Motion: once, and none at all when the reader asks for less --------------------------- */
+/* ---- Small life in the meadow --------------------------------------------------------------- */
+.front-life {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 1;
+  height: 300px;
+  pointer-events: none;
+  display: none;
+}
+.mote {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+/* By day a midge: a speck of ink. By night a firefly: a warm point that glows and dims. */
+.mote i {
+  position: absolute;
+  width: 2.5px;
+  height: 2.5px;
+  margin: -1.25px;
+  border-radius: 50%;
+  background: var(--ink-strong);
+  opacity: 0.42;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .mote i {
+    width: 3px;
+    height: 3px;
+    background: #ffe9a8;
+    opacity: 1;
+    box-shadow:
+      0 0 6px 2px #ffd66b99,
+      0 0 16px 6px #ffc94a40;
+  }
+}
+:root[data-theme='dark'] .mote i {
+  width: 3px;
+  height: 3px;
+  background: #ffe9a8;
+  opacity: 1;
+  box-shadow:
+    0 0 6px 2px #ffd66b99,
+    0 0 16px 6px #ffc94a40;
+}
+
+/* ---- Motion. The entrances happen once. The meadow keeps a little life of its own. None of it
+   runs when the reader asks for less. ------------------------------------------------------- */
 @media (prefers-reduced-motion: no-preference) {
   .front-label,
   .front-title,
@@ -373,6 +419,46 @@
   .front-fly[data-poked] {
     animation: front-poked 0.6s var(--ease) both;
   }
+  /* The fly turns a few degrees toward the pointer, and shifts its weight now and then. */
+  .front-fly {
+    rotate: calc(-9deg + var(--look, 0deg));
+  }
+  .front-fly:hover {
+    rotate: calc(-6deg + var(--look, 0deg));
+  }
+  .front-fly img {
+    animation: fly-idle 7s ease-in-out 1.8s infinite;
+  }
+  /* The painting drifts a little against the pointer, as a distant view does. */
+  .front-painting img {
+    scale: 1.04;
+    translate: calc(var(--drift, 0) * -14px) 0;
+    transition: translate 1.4s var(--ease);
+  }
+  .front-life {
+    display: block;
+    translate: calc(var(--drift, 0) * -22px) 0;
+    transition: translate 1.4s var(--ease);
+    animation: front-rise 1.6s var(--ease) 1s both;
+  }
+  .mote {
+    animation: mote-x var(--time-x) ease-in-out var(--wait) infinite alternate;
+  }
+  .mote i {
+    animation: mote-y var(--time-y) ease-in-out var(--wait) infinite alternate;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .mote i {
+      animation:
+        mote-y var(--time-y) ease-in-out var(--wait) infinite alternate,
+        mote-glow 3.4s ease-in-out var(--wait) infinite;
+    }
+  }
+  :root[data-theme='dark'] .mote i {
+    animation:
+      mote-y var(--time-y) ease-in-out var(--wait) infinite alternate,
+      mote-glow 3.4s ease-in-out var(--wait) infinite;
+  }
   /* A plate's drawing is laid down from left to right, as ink would be, the first time it is seen. */
   .plate-figure {
     clip-path: inset(0 100% 0 0);
@@ -391,6 +477,44 @@
   .plate.seen .plate-text {
     opacity: 1;
     translate: 0 0;
+  }
+}
+@keyframes fly-idle {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  38% {
+    transform: translateY(-2.5px) rotate(1.1deg);
+  }
+  64% {
+    transform: translateY(1px) rotate(-0.7deg);
+  }
+}
+@keyframes mote-x {
+  from {
+    translate: calc(var(--span-x) * -1) 0;
+  }
+  to {
+    translate: var(--span-x) 0;
+  }
+}
+@keyframes mote-y {
+  from {
+    translate: 0 var(--span-y);
+  }
+  to {
+    translate: 0 calc(var(--span-y) * -1);
+  }
+}
+@keyframes mote-glow {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  45%,
+  60% {
+    opacity: 1;
   }
 }
 @keyframes front-rise {

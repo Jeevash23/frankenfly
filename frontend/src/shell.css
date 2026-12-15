@@ -1105,3 +1105,16 @@ select option {
   top: 6px;
   right: 6px;
 }
+
+/* ---- Arriving on a page -------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  .page-body > * {
+    animation: page-in 0.5s var(--ease) both;
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}

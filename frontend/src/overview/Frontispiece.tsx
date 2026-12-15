@@ -224,6 +224,19 @@ const WORDS = [
 // Small counts are written out, as in a book.
 export const inWords = (n: number) => WORDS[n] ?? n.toLocaleString('en-US');
 
+// Where each mote lives in the meadow (percent across, pixels up from the bottom), how far it
+// wanders each way, and how long each sweep takes. The two sweeps have different lengths, so a
+// path does not visibly repeat.
+const LIFE = [
+  {x: 58, y: 150, dx: 46, dy: 26, tx: 11, ty: 7, wait: 0},
+  {x: 66, y: 118, dx: 34, dy: 34, tx: 13, ty: 9, wait: 1.5},
+  {x: 74, y: 172, dx: 52, dy: 22, tx: 17, ty: 6, wait: 0.6},
+  {x: 83, y: 136, dx: 30, dy: 30, tx: 9, ty: 12, wait: 2.4},
+  {x: 44, y: 128, dx: 40, dy: 20, tx: 15, ty: 8, wait: 3.1},
+  {x: 27, y: 104, dx: 36, dy: 24, tx: 19, ty: 10, wait: 0.9},
+  {x: 91, y: 190, dx: 26, dy: 28, tx: 12, ty: 14, wait: 1.9},
+];
+
 const POKES = [
   'Poked. It noticed.',
   'Poked again. To poke its brain, open the Workbench.',
@@ -235,6 +248,45 @@ const POKES = [
 export function Frontispiece() {
   const [circuits, setCircuits] = useState<CircuitEntry[] | null>(null);
   const [pokes, setPokes] = useState(0);
+  const hero = useRef<HTMLElement | null>(null);
+  // The scene answers the pointer: the painting drifts a little against it, and the fly turns
+  // toward it. Both are set as CSS variables, at most once a frame, and not at all under reduced
+  // motion.
+  useEffect(() => {
+    const element = hero.current;
+    if (!element || reducedMotion()) return;
+    let frame = 0;
+    let last: PointerEvent | null = null;
+    const apply = () => {
+      frame = 0;
+      if (!last) return;
+      const box = element.getBoundingClientRect();
+      const x = Math.max(-1, Math.min(1, ((last.clientX - box.left) / box.width) * 2 - 1));
+      const fly = element.querySelector<HTMLElement>('.front-fly')?.getBoundingClientRect();
+      // How far the pointer is to the side of the fly, in fly widths, turned into a few degrees.
+      const aside = fly ? (last.clientX - (fly.left + fly.width / 2)) / fly.width : 0;
+      element.style.setProperty('--drift', x.toFixed(3));
+      element.style.setProperty(
+        '--look',
+        `${(Math.max(-1.6, Math.min(1.6, aside)) * 7).toFixed(2)}deg`,
+      );
+    };
+    const moved = (event: PointerEvent) => {
+      last = event;
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    const left = () => {
+      element.style.setProperty('--drift', '0');
+      element.style.setProperty('--look', '0deg');
+    };
+    element.addEventListener('pointermove', moved);
+    element.addEventListener('pointerleave', left);
+    return () => {
+      cancelAnimationFrame(frame);
+      element.removeEventListener('pointermove', moved);
+      element.removeEventListener('pointerleave', left);
+    };
+  }, []);
   useEffect(() => {
     let cancelled = false;
     void request<{circuits: CircuitEntry[]}>('GET', '/api/connectome/circuits').then((r) => {
@@ -249,7 +301,7 @@ export function Frontispiece() {
   const diagrams = shown.reduce((sum, p) => sum + p.circuits, 0);
   return (
     <div className="front">
-      <section className="front-hero" aria-labelledby="front-title">
+      <section className="front-hero" aria-labelledby="front-title" ref={hero}>
         <div className="front-sky">
           <p className="front-label">A local workbench for brains built from wiring</p>
           <h2 id="front-title" className="front-title">
@@ -287,6 +339,28 @@ export function Frontispiece() {
         <div className="front-painting" aria-hidden>
           <img className="art-day" src={meadowDay} alt="" width={2000} height={667} />
           <img className="art-night" src={meadowNight} alt="" width={2000} height={667} />
+        </div>
+        {/* Small life in the meadow: midges over the flowers by day, fireflies by night. */}
+        <div className="front-life" aria-hidden>
+          {LIFE.map((mote, i) => (
+            <span
+              key={i}
+              className="mote"
+              style={
+                {
+                  left: `${mote.x}%`,
+                  bottom: `${mote.y}px`,
+                  '--span-x': `${mote.dx}px`,
+                  '--span-y': `${mote.dy}px`,
+                  '--time-x': `${mote.tx}s`,
+                  '--time-y': `${mote.ty}s`,
+                  '--wait': `${mote.wait}s`,
+                } as React.CSSProperties
+              }
+            >
+              <i />
+            </span>
+          ))}
         </div>
       </section>
 
