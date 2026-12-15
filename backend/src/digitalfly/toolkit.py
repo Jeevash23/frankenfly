@@ -744,9 +744,27 @@ def _open_weights(model: ConnectomeCircuit) -> dict:
                                 "above activity grows until the rate ceiling of 1 holds it."}}
 
 
+def _with_standing(standing: Interventions | None, interventions: Interventions) -> Interventions:
+    """The standing scale items first, then the interventions' own (fitted output multipliers, digitalfly.fit)."""
+    if standing is None:
+        return interventions
+    return interventions.model_copy(update={"cell_types": [*standing.cell_types, *interventions.cell_types]})
+
+
+def check_standing(parameters: ConnectomeParameters, standing, path: Path | None = None) -> Interventions | None:
+    """Standing output multipliers (a fitted brain's, digitalfly.fit.as_fitted): scale items only, checked against the
+    circuit. None or an empty list is no standing scaling at all."""
+    if not standing:
+        return None
+    items = _interventions(standing)
+    if any(c.mode != "scale" for c in items.cell_types) or items.silence_types or items.silence_dna02 != "none":
+        raise ValueError("Standing manipulations are output multipliers only (mode scale).")
+    return check_open_interventions(parameters, items, path)
+
+
 def open_loop(parameters: ConnectomeParameters, manipulations=None, drive=None, measure: list[str] | None = None,
               ms: int = 500, average_ms: int = 100, seed: int = 0, limit: int | None = None,
-              path: Path | None = None) -> dict:
+              path: Path | None = None, standing=None) -> dict:
     """Open loop, no body: drive chosen cell types with sensor-style input, manipulate cell types (silence, scale or
     activate, as Interventions or CellTypeIntervention items) for `ms` milliseconds, and report the mean activity of
     the measured cell types (default: every type) over the last `average_ms`, against the same run without the
@@ -756,9 +774,12 @@ def open_loop(parameters: ConnectomeParameters, manipulations=None, drive=None, 
     dynamics add input gain × value to the neurons' input; spiking dynamics give them Poisson input at input gain ×
     value × input_rate_hz. Activity is the rate (rate dynamics) or firing rate ÷ rate scale (spiking); a scaled type
     shows its scaled output, as in the closed-loop model. Rows are sorted by the size of the change. `path` runs that
-    circuit file instead of the one `parameters.circuit` names (a null draw, digitalfly.nulls)."""
+    circuit file instead of the one `parameters.circuit` names (a null draw, digitalfly.nulls). `standing` output
+    multipliers (scale items: a fitted brain run as fitted, digitalfly.fit) apply in both runs, before the
+    manipulations; the report lists them apart and every change is measured with them in place."""
     _check_open_loop(parameters, ms, average_ms)
     interventions = check_open_interventions(parameters, _interventions(manipulations), path)
+    standing = check_standing(parameters, standing, path)
     model = _open_model(parameters, path)
     data = model.data
     items = _drive_items(drive)
@@ -766,9 +787,11 @@ def open_loop(parameters: ConnectomeParameters, manipulations=None, drive=None, 
     names = list(measure) if measure else list(data.type_names)
     for name in names:
         data.members(name)  # a ValueError naming a type the circuit lacks
-    base = _window_activity(model, Interventions(), vector, ms, average_ms, seed)
-    manipulated = _window_activity(model, interventions, vector, ms, average_ms, seed)
+    base = _window_activity(model, standing or Interventions(), vector, ms, average_ms, seed)
+    manipulated = _window_activity(model, _with_standing(standing, interventions), vector, ms, average_ms, seed)
     applied = model._applied.items if model._applied is not None else []
+    if standing is not None:  # the report's manipulations are the asked ones; the multipliers are listed apart
+        applied = model.manipulation(interventions).items
     columns = {}
     for label, activity in (("baseline", base), ("manipulated", manipulated)):
         columns[label] = _type_means(data, activity)
@@ -796,6 +819,8 @@ def open_loop(parameters: ConnectomeParameters, manipulations=None, drive=None, 
             "types_measured": len(rows), "rows": rows if limit is None else rows[:limit],
             "counts": model.counts, **_open_weights(model), "signs": describe_signs(data, p.other_transmitters),
             "units": "firing rate (spikes/s) ÷ rate scale" if p.dynamics == "spiking" else "dimensionless rate",
+            **({"standing": [{**i, "label": "fitted: an output multiplier chosen by a fit, applied in both runs"}
+                             for i in model.manipulation(standing).items]} if standing is not None else {}),
             "labels": _open_labels(data, p.dynamics),
             "note": "change = mean activity with the manipulations − without them (same drive, same seed); rows sorted "
                     "by |change| (by activity when nothing is manipulated). Driven and manipulated types are flagged: "
@@ -813,13 +838,15 @@ def check_open_interventions(parameters: ConnectomeParameters, interventions: In
 
 def _scan_one(task):
     """(cell type, mean target activity per target, error) with one type manipulated, or none for the baseline."""
-    parameters, path, name, targets, items, ms, average_ms, seed, mode, side, value = task
+    parameters, path, name, targets, items, ms, average_ms, seed, mode, side, value, *rest = task
     try:
         parameters = ConnectomeParameters.model_validate(parameters)
         model = _open_model(parameters, Path(path))
         data = model.data
         interventions = Interventions() if name is None else \
             Interventions(cell_types=[CellTypeIntervention(name=name, side=side, mode=mode, value=value)])
+        if rest and rest[0]:  # standing output multipliers (a fitted brain as fitted), in every run
+            interventions = _with_standing(Interventions.model_validate(rest[0]), interventions)
         activity = _window_activity(model, interventions, _drive_vector(data, items), ms, average_ms, seed)
         return name, [float(activity[data.type_members[t]].mean()) for t in targets], None
     except Exception as exc:
@@ -828,11 +855,12 @@ def _scan_one(task):
 
 def open_loop_scan(parameters: ConnectomeParameters, target: list[str], drive=None, mode: str = "silence",
                    value: float = 0., side: str = "both", cell_types: list[str] | None = None, workers: int = 1,
-                   ms: int = 500, average_ms: int = 100, seed: int = 0, on_progress=None) -> dict:
+                   ms: int = 500, average_ms: int = 100, seed: int = 0, on_progress=None, standing=None) -> dict:
     """Manipulate each cell type in turn (silence, scale or activate, on one side or both) under the same drive, and
     rank the types by how much the mean activity of the `target` types changes: the body-free ablation scan, for any
     circuit. The target types themselves are not scanned. A type whose run fails gets a row with an `error`.
-    `on_progress(done, total)` is called as runs finish (the unmanipulated run counts as one)."""
+    `on_progress(done, total)` is called as runs finish (the unmanipulated run counts as one). `standing` output
+    multipliers (a fitted brain run as fitted) apply in every run, as in open_loop."""
     if mode not in ("silence", "scale", "activate") or side not in ("both", "left", "right"):
         raise ValueError("Choose mode silence, scale or activate and side both, left or right.")
     if mode == "activate" and not value > 0:
@@ -842,6 +870,7 @@ def open_loop_scan(parameters: ConnectomeParameters, target: list[str], drive=No
     _check_open_loop(parameters, ms, average_ms)
     check = CellTypeIntervention(name="probe", side=side, mode=mode, value=value)
     Interventions.model_construct(cell_types=[check]).for_dynamics(parameters.dynamics)
+    standing = check_standing(parameters, standing)
     model = _open_model(parameters)
     data = model.data
     items = _drive_items(drive)
@@ -852,7 +881,7 @@ def open_loop_scan(parameters: ConnectomeParameters, target: list[str], drive=No
     skipped = [n for n in names if side != "both" and not len(data.members(n, side))]
     names = [n for n in names if n not in skipped]
     tasks = [(parameters.model_dump(), str(data.path), name, list(target), items, ms, average_ms, seed, mode, side, value)
-             for name in [None] + names]
+             + ((standing.model_dump(mode="json"),) if standing is not None else ()) for name in [None] + names]
     results = []
 
     def collect(found):  # in task order either way
@@ -894,6 +923,9 @@ def open_loop_scan(parameters: ConnectomeParameters, target: list[str], drive=No
             "average_ms": max(1, min(average_ms, ms)), "seed": seed, "types_scanned": len(rows),
             "errors": sum(r["error"] is not None for r in rows), "skipped": skipped, "rows": rows,
             "counts": model.counts, **_open_weights(model), "signs": describe_signs(data, parameters.other_transmitters),
+            **({"standing": [{**c.model_dump(), "label": "fitted: an output multiplier chosen by a fit, applied in "
+                                                         "every run"} for c in standing.cell_types]}
+               if standing is not None else {}),
             "labels": _open_labels(data, parameters.dynamics),
             "note": f"change = mean target activity with the type {done}{'' if side == 'both' else f' on the {side}'} − "
                     "without it (same drive, same seed), pooled over every target neuron. Results describe this "

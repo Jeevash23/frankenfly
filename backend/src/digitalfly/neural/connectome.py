@@ -142,6 +142,8 @@ def _describe(path: Path, raw: bytes, header: dict) -> dict:
     # (digitalfly.edits) and shuffled-wiring draws (digitalfly.nulls).
     if isinstance(prov.get("edit"), dict):
         extra["edited"] = edit_summary(prov["edit"])
+    if isinstance(prov.get("fit"), dict):  # a fitted brain (digitalfly.fit): what was fitted, and how to run it as fitted
+        extra["fitted"] = fit_summary(prov["fit"])
     if isinstance(prov.get("null_draw"), dict):
         null = prov["null_draw"]
         extra["null_draw"] = {"parent": (null.get("parent") or {}).get("name"), "family": null.get("family"),
@@ -182,6 +184,22 @@ def edit_summary(block: dict) -> dict:
             "invented_connections": int(block.get("invented_connections") or 0),
             "rewired": any((c or {}).get("kind") == "null draw" for c in chain),
             "text": list(block.get("text") or [])[:20], "label": block.get("label")}
+
+
+def fit_summary(block: dict) -> dict:
+    """What the circuit list says of a fitted brain (digitalfly.fit): its fitted gains (its suggested parameters),
+    its standing output multipliers, its settings and errors, and the wiring test's verdict."""
+    wiring = block.get("wiring_test") or {}
+    return {"parameters": dict(block.get("parameters") or {}), "standing": list(block.get("standing") or []),
+            "settings": [{k: s.get(k) for k in ("kind", "part", "fitted", "sign", "verdict")}
+                         for s in block.get("settings") or []],
+            "errors": block.get("errors"), "report": block.get("report"), "label": block.get("label"),
+            "wiring": (wiring.get("verdict") or {}).get("text"), "warnings": list(block.get("warnings") or [])[:8]}
+
+
+def _fitted(data) -> dict | None:
+    fit = getattr(data, "provenance", {}).get("fit")
+    return fit if isinstance(fit, dict) else None
 
 
 def classic_fly(data) -> bool:
@@ -620,6 +638,10 @@ def signs_label(data) -> str:
             "none": "assumed: the source gives no signs"}[rule["basis"]]
     if getattr(data, "classic_fly", False) and not rule.get("edited"):
         return "assumed"  # an edited fly copy whose signs were not edited reads as its format-2 parent
+    if _edited(data) and rule.get("edited") and _fitted(data):  # a fitted brain: signs set by a fit to targets
+        names = sorted({v.get("base", k) for k, v in rule["edited"].items()})
+        return f"fitted: {text.split(':')[0]}, and set by a fit to targets for some neurons (what-if, not measured; " \
+               f"transmitters {', '.join(names[:5])})"
     if _edited(data) and rule.get("edited"):  # an edited copy whose signs were set by an edit
         names = sorted({v.get("base", k) for k, v in rule["edited"].items()})
         return f"edited: {text.split(':')[0]}, and set by an edit for some neurons (what-if; transmitters " \
@@ -644,6 +666,11 @@ def structure_label(data) -> str:
                     f"{root.get('name', 'measured wiring')} changed by {n} {'edit' if n == 1 else 'edits'}; not "
                     f"measured wiring{invented}")
         rewired = any((c or {}).get("kind") == "null draw" for c in chain)
+        if _fitted(data) and not _edited_ops(data, "cut", "scale", "remove", "add") and not rewired:
+            signs = _edited_ops(data, "sign")
+            return (f"fitted: a what-if copy of {root.get('name', 'its parent')} whose free settings were fitted to "
+                    f"targets ({signs} sign {'operation' if signs == 1 else 'operations'}); the connections are "
+                    "unchanged; not measured")
         return (f"edited: a what-if copy of {root.get('name', 'its parent')}, "
                 + ("rewired by a shuffled-wiring draw and " if rewired else "")
                 + f"changed by {n} {'edit' if n == 1 else 'edits'}; not measured wiring{invented}")

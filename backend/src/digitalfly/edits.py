@@ -371,6 +371,7 @@ class _State:
     removed_by: dict = field(default_factory=dict)  # cell type -> number of the operation that removed it
     resigned: set = field(default_factory=set)  # cell types some of whose neurons had their sign set
     undirected: bool = False  # relative weights declared undirected: every operation acts on unordered pairs
+    by: str = "an edit"  # what set an edited sign, in its transmitter name: "a fit" for a fitted brain (digitalfly.fit)
     added_total: int = 0
     keys: np.ndarray | None = None  # pre × n + post of the live connections, sorted; None when it must be rebuilt
 
@@ -578,9 +579,9 @@ def _base(state: _State, name: str) -> str:
     return state.edited_names.get(name, {}).get("base", name)
 
 
-def _sign_name(base: str, sign) -> str:
+def _sign_name(base: str, sign, by: str = "an edit") -> str:
     return f"{base} ({'sign removed' if sign is None else 'set ' + ('excitatory' if sign == 1 else 'inhibitory')} " \
-           "by an edit)"
+           f"by {by})"
 
 
 def _sign(state: _State, op: SetSign, where: str) -> dict:
@@ -599,7 +600,7 @@ def _sign(state: _State, op: SetSign, where: str) -> dict:
         before[{1: "excitatory", -1: "inhibitory"}.get(_effective(s), "unsigned")] += 1
     for i in neurons[change]:
         base = _base(state, state.transmitter[i])
-        name = base if state.rule.get(base) == target else _sign_name(base, target)
+        name = base if state.rule.get(base) == target else _sign_name(base, target, state.by)
         if name not in state.rule:
             state.rule[name] = target
             state.edited_names[name] = {"base": base, "sign": target}
@@ -679,13 +680,14 @@ def _add(state: _State, op: Add, where: str) -> dict:
             "changes": changes}
 
 
-def _apply(data, operations) -> tuple[_State, list[dict]]:
+def _apply(data, operations, by: str = "an edit") -> tuple[_State, list[dict]]:
     if len(data.pre) * len(operations) > WORK_LIMIT:
         most = max(1, WORK_LIMIT // max(1, len(data.pre)))
         raise EditRefused(f"An edit of {len(operations)} operations on the {data.key} circuit, with {len(data.pre):,} "
                           f"connections, is too large to work out at once. On this brain one edit takes at most {most} "
                           "operations: save part of it, then edit the copy.")
     state = _State.of(data)
+    state.by = by
     steps = []
     for number, op in enumerate(operations, start=1):
         where = f"operation {number}"
@@ -793,11 +795,12 @@ def _body(data, state: _State) -> dict:
                     "both sides. It runs in the Workbench too."}
 
 
-def _format(data, state: _State, body: dict) -> dict:
+def _format(data, state: _State, body: dict, fitted: bool = False) -> dict:
     if data.version >= 3:
         return {"parent": data.version, "copy": data.version, "text": ""}
     why = [w for w, needed in (("carry its own sign rule", _uses_edited(state)),
-                               ("declare that it has no body", body["copy"] == "none")) if needed]
+                               ("declare that it has no body", body["copy"] == "none"),
+                               ("carry its fitted settings", fitted)) if needed]
     if not why:
         return {"parent": data.version, "copy": data.version, "text": ""}
     return {"parent": data.version, "copy": 3,
@@ -960,6 +963,23 @@ def _chain(data) -> list[dict]:
     return [{**entry, "kind": "measured"}]
 
 
+def _fit_title(data, fit: dict) -> str:
+    """A fitted brain's title (digitalfly.fit): it says first that it is fitted and not measured."""
+    chosen = [s for s in fit.get("settings") or [] if s.get("verdict") != "unseen"]
+    said = []
+    for s in chosen[:3]:
+        if s.get("kind") == "sign":
+            said.append(f"{s.get('part')} {'+1' if (s.get('sign') or 0) > 0 else '-1'}")
+        else:
+            said.append(f"{s.get('kind', '').replace('_', ' ')}{' of ' + s['part'] if s.get('part') else ''} "
+                        f"{float(s.get('fitted') or 0):.3g}")
+    targets = len([t for t in fit.get("targets") or [] if t.get("role") == "fitted"])
+    title = (f"FITTED, not measured: {data.name} with {len(chosen)} {'setting' if len(chosen) == 1 else 'settings'} "
+             f"fitted to {targets} {'target' if targets == 1 else 'targets'}"
+             + (f" ({'; '.join(said)}{'; …' if len(chosen) > 3 else ''})" if said else ""))
+    return title if len(title) <= 240 else title[:239] + "…"
+
+
 def _title(data, steps: list[dict], invented: bool) -> str:
     n = len(steps)
     head = "EDITED, with invented connections, not measured wiring" if invented else "EDITED, not measured wiring"
@@ -982,7 +1002,15 @@ def _short(record: dict) -> str:
     return f"added {names(record['pre'])} → {names(record['post'])}"
 
 
-def _kind(data, steps: list[dict], header_kind: str | None) -> str:
+def _kind(data, steps: list[dict], header_kind: str | None, fitted: bool = False) -> str:
+    if fitted:  # a fitted brain (digitalfly.fit): its signs, gains and multipliers were chosen by a fit to targets
+        text = ("Fitted copy (digitalfly.fit, written by digitalfly.edits), a what-if and not measured wiring. A fit to "
+                "targets chose its free settings: the signs set here"
+                + (f" (operation {', '.join(str(k) for k in range(1, len(steps) + 1))})" if steps else " (none)")
+                + ", and the gains and output multipliers in provenance.fit, which are its suggested parameters. The "
+                  "connections are the parent's. Fitted settings are not measured, not learned biology and not "
+                  "validated.")
+        return text + (f" Parent: {header_kind}" if header_kind else "")
     done = {}
     for number, step in enumerate(steps, start=1):
         done.setdefault(step["record"]["op"], []).append(str(number))
@@ -1027,7 +1055,9 @@ def _load(parent: str):
     return data
 
 
-def _operations(operations) -> list:
+def _operations(operations, allow_empty: bool = False) -> list:
+    if allow_empty and not operations:  # a fitted brain whose fit set no sign: its settings are in provenance.fit
+        return []
     if operations and not isinstance(operations[0], StrictModel):
         try:
             operations = OPERATIONS.validate_python(list(operations))
@@ -1053,6 +1083,7 @@ class Edit:
     focus: str | None
     body: dict = field(default_factory=dict)
     format: dict = field(default_factory=dict)
+    fit: dict | None = None  # a fitted brain's record (digitalfly.fit), or None for every other edit
 
     def report(self) -> dict:
         data, state, steps = self.data, self.state, self.steps
@@ -1109,7 +1140,8 @@ class Edit:
             "parent": {"name": data.key, "title": data.name, "sha256": data.sha256, "version": data.version,
                        "body": data.body, "relative": relative, "edited": isinstance(data.provenance.get("edit"), dict),
                        "species": data.species},
-            "name": self.name, "title": _title(data, steps, invented > 0), "note": self.note,
+            "name": self.name, "note": self.note,
+            "title": _fit_title(data, self.fit) if self.fit else _title(data, steps, invented > 0),
             "words": _words(relative),
             "operations": [{"number": k, **s["record"], "changes": s["changes"],
                             "text": _op_words(s["record"], s["changes"], relative)}
@@ -1126,16 +1158,19 @@ class Edit:
         }
 
 
-def plan(parent: str, operations, name: str | None = None, note: str | None = None, focus: str | None = None) -> Edit:
-    """Check an edit against its parent and work it out, writing nothing. EditRefused says what does not fit."""
-    operations = _operations(operations)
+def plan(parent: str, operations, name: str | None = None, note: str | None = None, focus: str | None = None,
+         fit: dict | None = None) -> Edit:
+    """Check an edit against its parent and work it out, writing nothing. EditRefused says what does not fit. `fit` is
+    a fitted brain's record (digitalfly.fit): its title then says it is fitted, its signs are set "by a fit", it may
+    have no operation at all, and the record goes into its provenance with its fitted settings."""
+    operations = _operations(operations, allow_empty=fit is not None)
     data = _load(parent)
-    state, steps = _apply(data, operations)
+    state, steps = _apply(data, operations, "a fit" if fit is not None else "an edit")
     edit = Edit(data, operations, state, steps, stem(name if name is not None else default_name(data.key, operations)),
-                note, None)
+                note, None, fit=fit)
     edit.focus = _focus(steps, focus, data)
     edit.body = _body(data, state)
-    edit.format = _format(data, state, edit.body)
+    edit.format = _format(data, state, edit.body, fitted=fit is not None)
     return edit
 
 
@@ -1209,6 +1244,9 @@ def _header(edit: Edit, header: dict, report: dict, lookups_cell_type: list, tra
         if isinstance(spec, dict) and "cell_types" in spec:
             left = [t for t in spec["cell_types"] if t in kept_types]
             defaults["input"] = {"cell_types": left} if left else None
+        if edit.fit is not None:  # a fitted brain: its fitted gains are its suggested parameters, labelled fitted
+            defaults["suggested_parameters"] = dict(edit.fit.get("parameters") or {})
+            defaults["suggested_label"] = edit.fit.get("label")
         suggested = defaults.get("suggested_parameters")
         if isinstance(suggested, dict):
             for key in ("input_types", "readout_types", "speed_types"):
@@ -1220,8 +1258,10 @@ def _header(edit: Edit, header: dict, report: dict, lookups_cell_type: list, tra
     provenance["counts"] = counts
     provenance.pop("null_draw", None)  # the parent's own record of being a draw: it is in the chain now, step by step
     provenance["edit"] = _block(edit, report, parent_counts)
+    if edit.fit is not None:
+        provenance["fit"] = edit.fit
     header["name"] = report["title"]
-    header["kind"] = _kind(data, edit.steps, header.get("kind"))
+    header["kind"] = _kind(data, edit.steps, header.get("kind"), fitted=edit.fit is not None)
     return header
 
 
@@ -1403,11 +1443,11 @@ def name_lock(folder: Path, name: str):
 
 
 def save(parent: str, operations, name: str | None = None, note: str | None = None, replace: bool = False,
-         in_use=frozenset()) -> dict:
+         in_use=frozenset(), fit: dict | None = None) -> dict:
     """Write the edit as a circuit in data/circuits/local/ under edit-NAME and return its summary. Refuses a name of a
     committed circuit or of any file it did not write, its own parent or ancestors, and an earlier edit of the name
     unless `replace` (and that edit is not in `in_use`)."""
-    edit = plan(parent, operations, name, note)
+    edit = plan(parent, operations, name, note, fit=fit)
     target = edit.name
     if target in {c["name"] for c in _chain(edit.data)}:
         raise EditConflict(f"{target} is this edit's own parent or one of its ancestors, so it cannot be saved over. "
