@@ -363,7 +363,7 @@ A format-4 circuit has no body. Each node is a "neuron" in the code. The recipe 
 | Spiking dynamics | Refused by name. The spiking model of Shiu et al. 2024 adds a fixed voltage per synapse, and a density has no synapses |
 | `synapse_threshold` | Must be 1, which keeps every connection. Any other value is refused by name. No weight threshold is offered |
 | Open-loop experiment and scan | Handled, rate dynamics only. Results carry a `weights` block with the scale used and the coupling's spectral radius, and a `weights` label |
-| Explorer partners, routes and influence | Handled. Rows give the summed `weight` and leave `synapses` empty (null). Fractions are shares of input or output weight. Threshold 1 only |
+| Explorer partners, routes and influence | Handled. Rows give the summed `weight` and leave `synapses` empty (null). Fractions are shares of input or output weight. Threshold 1 only. The app's Explorer page shows weights, nodes and every connection, and never the word synapses, for such a graph |
 | Cell-type paths and the circuit view | Handled. The view's sums of weights stay real numbers and a `weights` block says the `synapses` fields hold weights |
 | `sign-coverage` | Handled. Weight columns replace synapse columns |
 | Null families | Handled, with weights in place of synapse counts. `strength` groups weights into equal-count bins ([NULLS](NULLS.md#relative-weights)) |
@@ -497,6 +497,6 @@ They cannot say how activity spreads in the human brain. The signs are assumed, 
 - There are no electrical synapses, which matters most for the worm.
 - A format 3 circuit may declare the fly body and a readout, and then runs closed loop like a FlyWire circuit, with its own licence and sign rule in exports and the methods draft. NWB column descriptions and the robustness report's scope sentence still say FlyWire. No committed recipe declares the fly body.
 - Signs are per presynaptic neuron, as in the fly model. Sources that sign each synapse separately have to be summarised per neuron first.
-- Region-level circuits run the rate unit only. There is no neural-mass model, no conduction delay and no weight threshold. Explorer and app requests on them must set the synapse threshold to 1, since the default of 5 is refused. The app's open-loop and shuffled-wiring pages use the suggested parameters when a circuit has them, which set it.
+- Region-level circuits run the rate unit only. There is no neural-mass model, no conduction delay and no weight threshold. API requests and command lines on them must set the synapse threshold to 1, since the default of 5 is refused. The app's Explorer starts such a graph at 1, and its open-loop and shuffled-wiring pages use the suggested parameters when a circuit has them, which set it.
 - The shuffled-wiring families rewire directed connections. On an undirected source they make the graph asymmetric (the preservation report gives the reciprocity) and they keep neither geometry nor exact strengths.
 - One human connectome is committed, the 68-region consensus. The finer Lausanne scales in the same file need only another recipe, with names made unique by their index.
