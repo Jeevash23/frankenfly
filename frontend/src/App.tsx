@@ -13,6 +13,7 @@ import {ScorecardPanel} from './experiments/Scorecard';
 import {AgentsPage} from './extend/AgentsPage';
 import {ReportsPage} from './lab/ReportsPage';
 import {OpenLoopPage} from './lab/OpenLoopPage';
+import {AnimalsPage} from './lab/AnimalsPage';
 import {Overview, type QuickAction} from './overview/Overview';
 import {ConnectomeCircuitView} from './connectome/CircuitView';
 import {BuildPanel} from './connectome/BuildPanel';
@@ -570,6 +571,12 @@ export default function App() {
                   openWorkbench={() => go('workbench')}
                   focus={route.params.get('type')}
                   focusDone={() => replace('explorer')}
+                />
+              ) : page === 'animals' ? (
+                <AnimalsPage
+                  jobs={jobs}
+                  refreshJobs={refreshJobs}
+                  cancelJob={(id) => void cancelJob(id)}
                 />
               ) : page === 'build' ? (
                 <BuildPanel

@@ -555,3 +555,36 @@
     rotate: -9deg;
   }
 }
+
+/* An animal no one has drawn yet: an empty specimen frame with its name. */
+.plate-frame svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.plate-frame .frame-line {
+  fill: none;
+  stroke: var(--line);
+}
+.plate-frame .frame-corner {
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1.2;
+}
+.plate-frame .frame-faint {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-dasharray: 2 3;
+}
+.plate-frame .frame-name {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 14px;
+  fill: var(--ink-strong);
+}
+.plate-frame .frame-note {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  fill: var(--ink-label);
+}

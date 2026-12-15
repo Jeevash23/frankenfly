@@ -49,3 +49,24 @@ test('the open-loop form explains what it cannot send, and the server’s refusa
   await form.getByRole('button', {name: 'Run the experiment'}).click();
   await expect(form.getByRole('alert')).toContainText('NOT_A_TYPE');
 });
+
+test('Other animals lists the larva recipe with its licence, its files and one way to import it', async ({
+  page,
+}) => {
+  await openApp(page, '#/connectome/animals');
+  const plate = page.getByRole('article', {name: 'Drosophila larva brain (Winding et al. 2023)'});
+  await expect(plate).toBeVisible();
+  await expect(plate.getByText(/^CC BY 4\.0/)).toBeVisible();
+  await expect(plate.getByText('winding2023/Supplementary_Data_S2.csv')).toBeVisible();
+  await expect(
+    plate.getByText(
+      /Imported\. Its circuit is on this computer\.|Not on this computer yet\.|Not imported yet\./,
+    ),
+  ).toBeVisible();
+  await expect(
+    plate
+      .getByRole('button', {name: /^(Import|Download and import|Import again)/})
+      .or(plate.getByRole('link', {name: /Run an experiment/}))
+      .first(),
+  ).toBeVisible();
+});

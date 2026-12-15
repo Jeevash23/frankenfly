@@ -12,6 +12,7 @@ export type RouteId =
   | 'jobs'
   | 'scorecard'
   | 'explorer'
+  | 'animals'
   | 'build'
   | 'circuit'
   | 'atlas'
@@ -119,6 +120,15 @@ export const ROUTES: readonly RouteInfo[] = [
     title: 'Connectivity explorer',
     description: 'Partners, routes and influence across the FlyWire v783 brain or any circuit.',
     keywords: 'flywire partners paths influence neuroglancer cell type wiring',
+  },
+  {
+    id: 'animals',
+    path: '/connectome/animals',
+    group: 'Connectome',
+    label: 'Other animals',
+    title: 'Other animals',
+    description: 'Wiring diagrams of other animals, ready to download and import as circuits.',
+    keywords: 'import recipe larva worm species connectome download licence citation',
   },
   {
     id: 'build',

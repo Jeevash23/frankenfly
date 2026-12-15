@@ -345,3 +345,18 @@ test('a label keeps the brackets inside its words', () => {
     rest: 'Larval connectome (Winding et al. 2023), S1',
   });
 });
+
+test('a recipe is imported, ready, missing, blocked or broken, in that order of precedence', async () => {
+  const {recipeState} = await import('../src/lab/animals.ts');
+  assert.equal(recipeState({error: 'bad', imported: true}), 'broken');
+  assert.equal(
+    recipeState({imported: true, import_blocked: 'x', sources_ready: false}),
+    'imported',
+  );
+  assert.equal(
+    recipeState({import_blocked: 'another tool wrote it', sources_ready: true}),
+    'blocked',
+  );
+  assert.equal(recipeState({sources_ready: true}), 'ready');
+  assert.equal(recipeState({sources_ready: false}), 'missing');
+});
