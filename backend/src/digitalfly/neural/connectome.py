@@ -68,6 +68,9 @@ RELATIVE_SCALE = ("spectral radius of the nonnegative matrix of the weights of t
 # Relative weights must sum to at most this, so that every sum and the spectral radius stay finite.
 MAX_TOTAL_WEIGHT = 1e300
 POSITION_UNIT = "mm"  # optional node positions (formats 3 and 4): millimetres in a named coordinate space
+# Every coordinate lies within ±POSITION_LIMIT mm (a kilometre), so that every distance and its square stay finite.
+POSITION_LIMIT = 1e6
+POSITION_RANGE = "three finite numbers within ±1,000,000 mm"
 TOO_LARGE = ("The relative weights sum to {total:.3g}, above {limit:.0e}, so their sums and spectral radius cannot be "
              "computed. Divide every weight by one constant: relative weights have no fixed unit, and the rate dynamics "
              "give the same result.").replace("{limit:.0e}", f"{MAX_TOTAL_WEIGHT:.0e}")
@@ -325,6 +328,8 @@ class CircuitData:
             array = None
         if array is None or array.shape != (n, 3) or not np.isfinite(array).all():
             raise ValueError(f"Node positions must be {n} rows of three finite numbers (x, y, z in mm).")
+        if (np.abs(array) > POSITION_LIMIT).any():
+            raise ValueError(f"Node positions must be {POSITION_RANGE} (x, y, z), so that every distance can be computed.")
         self.positions, self.position_info = array, dict(block)
 
     def members(self, cell_type: str, side: str | None = None) -> np.ndarray:

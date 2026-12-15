@@ -256,6 +256,11 @@ def _positions(recipe: dict, table: dict, n: int, report: dict) -> tuple[np.ndar
     if not np.isfinite(values).all():
         k = int(np.flatnonzero(~np.isfinite(values).all(axis=1))[0])
         raise RecipeError(f"The position of neuron-table row {k + 2} is not three finite numbers.")
+    from digitalfly.neural.connectome import POSITION_LIMIT, POSITION_RANGE
+    if (np.abs(values) > POSITION_LIMIT).any():
+        k = int(np.flatnonzero((np.abs(values) > POSITION_LIMIT).any(axis=1))[0])
+        raise RecipeError(f"The position of neuron-table row {k + 2} is out of range. Positions are {POSITION_RANGE}, "
+                          "so that every distance between nodes can be computed.")
     from scipy.spatial.distance import pdist
     distance = pdist(values) if n <= 3000 else None  # every pair, for the report (skipped for large tables)
     upper = distance if distance is not None else np.array([])
@@ -982,10 +987,11 @@ def build(recipe: dict, out_dir: Path | None = None, fmt: str = "auto", name: st
                                          "hop": hop.tolist(), **({"name": names} if names else {}),
                                          **({"position": positions.tolist()} if positions is not None else {})},
                    "edges": {"pre": pre.tolist(), "post": post.tolist(), "synapses": counts.tolist()}}
-        _write_atomic(path, lambda handle: handle.write(json.dumps(payload, separators=(",", ":")).encode()))
+        # allow_nan=False: a circuit file is strict JSON, never NaN or Infinity (weights and positions are checked above)
+        _write_atomic(path, lambda handle: handle.write(json.dumps(payload, separators=(",", ":"), allow_nan=False).encode()))
     else:
         _write_atomic(path, lambda handle: np.savez_compressed(
-            handle, header=np.array(json.dumps(header)), neuron_id=np.array(number_ids, dtype=np.int64),
+            handle, header=np.array(json.dumps(header, allow_nan=False)), neuron_id=np.array(number_ids, dtype=np.int64),
             **{f"neuron_{k}": v for k, v in columns.items()}, neuron_hop=hop.astype(np.int32),
             **({"neuron_name": np.array(names, dtype=str)} if names else {}),
             **({"neuron_position": positions} if positions is not None else {}),

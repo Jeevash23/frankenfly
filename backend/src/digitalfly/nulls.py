@@ -103,7 +103,7 @@ ANNEAL = {"stages": 100, "iterations_per_stage": 10_000, "initial_temperature": 
 # the Euclidean distances between node positions, cut into GEOMETRY_BINS equal-width bins between the shortest and the
 # longest distance of any two nodes at different positions (nodes at one position form a bin of their own). A swap of
 # (x, y) and (u, v) to (x, u) and (y, v) is made only when each new connection falls in the bin of the one it replaces.
-GEOMETRY = {"bins": 10, "swaps_per_node": 20,
+GEOMETRY = {"bins": 10, "swaps_per_node": 20, "max_nodes": 2000,
             "rule": "equal-width bins of the Euclidean distance between node positions, from the shortest to the longest "
                     "distance between two nodes at different positions; nodes at one position form a bin of their own",
             "weights": "measured weights, sorted by the measured connections' lengths, given to the drawn connections "
@@ -188,13 +188,19 @@ def has_positions(data) -> bool:
     return getattr(data, "positions", None) is not None
 
 
+def geometry_applies(data) -> bool:
+    """Node positions and at most GEOMETRY["max_nodes"] nodes: the geometry null and the length measures need every
+    pairwise distance. Other families never compute lengths, so they run on any circuit."""
+    return has_positions(data) and len(data.ids) <= GEOMETRY["max_nodes"]
+
+
 def properties(data: CircuitData | None = None) -> dict:
     """What the preservation report checks: PROPERTIES, and for relative weights RELATIVE_PROPERTIES; `symmetric`
     for an undirected circuit and `length_bins` for one with node positions. Other circuits' reports are unchanged."""
     base = RELATIVE_PROPERTIES if data is not None and relative_weights(data) else PROPERTIES
-    if data is None or not (undirected(data) or has_positions(data)):
+    if data is None or not (undirected(data) or geometry_applies(data)):
         return base
-    return {**base, **(SYMMETRIC if undirected(data) else {}), **(LENGTHS if has_positions(data) else {})}
+    return {**base, **(SYMMETRIC if undirected(data) else {}), **(LENGTHS if geometry_applies(data) else {})}
 
 
 UNDIRECTED_KEEP = ("The {key} circuit is undirected, and its draws swap unordered pairs, which never makes a self-loop or "
@@ -795,9 +801,9 @@ def length_bins(data: CircuitData, bins: int | None = None) -> tuple[np.ndarray,
         raise ValueError(f"The geometry null keeps connection lengths, and the {data.key} circuit has no node positions "
                          "(a positions block and a position per node, which a recipe can add).")
     n, bins = len(data.ids), bins or GEOMETRY["bins"]
-    if n > 2000:
+    if n > GEOMETRY["max_nodes"]:
         raise ValueError(f"The geometry null compares every pair of nodes, and the {data.key} circuit has {n:,} nodes, "
-                         "above its limit of 2,000.")
+                         f"above its limit of {GEOMETRY['max_nodes']:,}.")
     key = (data.sha256, bins)
     if key not in _length_cache:
         p = data.positions
@@ -1091,7 +1097,7 @@ def measures(data: CircuitData, pre, post, synapses, parameters: ConnectomeParam
         found = key[lookup][at] == rev if key.size else np.zeros(0, dtype=bool)
         other = found & (pre != post) & (synapses[lookup][at] != synapses)
         extra["symmetric"] = {"without_reverse": int((~found).sum()), "reverse_with_other_weight": int(other.sum())}
-    if has_positions(data):  # connections per length bin, and the lengths themselves for the report
+    if geometry_applies(data):  # connections per length bin, and the lengths themselves for the report
         distance, label, _ = length_bins(data)
         extra["length_bins"] = np.bincount(label[pre, post] + 1, minlength=GEOMETRY["bins"] + 1)
         extra["_lengths"], extra["_length_weights"] = distance[pre, post], synapses
@@ -1170,7 +1176,7 @@ def preservation(data: CircuitData, d: Draw, parameters: ConnectomeParameters | 
     if relative:  # how closely strengths were kept: approximate, so measured and reported, never claimed
         fits["strength_fit"] = {side: strength_fit(real[f"{side}_strength"], mine[f"{side}_strength"])
                                 for side in ("in", "out")}
-    if has_positions(data):
+    if geometry_applies(data):
         fits["lengths"] = length_fit(real, mine)
     for prop in properties(data):
         kept = _equal(real[prop], mine[prop])
@@ -1324,7 +1330,7 @@ def write_draw(data: CircuitData, d: Draw, folder: Path, name: str | None = None
         with np.load(io.BytesIO(raw), allow_pickle=False) as archive:
             arrays = {key: archive[key] for key in archive.files}
         header = label(json.loads(str(arrays["header"])))
-        arrays["header"] = np.array(json.dumps(header))
+        arrays["header"] = np.array(json.dumps(header, allow_nan=False))  # draw files are strict JSON
         for key, values in (("edge_pre", d.pre), ("edge_post", d.post), ("edge_synapses", d.synapses)):
             relative = key == "edge_synapses" and relative_weights(data)  # relative weights stay float64, whatever the
             arrays[key] = np.asarray(values).astype(np.float64 if relative else arrays[key].dtype)  # parent's dtype
@@ -1339,7 +1345,7 @@ def write_draw(data: CircuitData, d: Draw, folder: Path, name: str | None = None
         kind = int if whole else float
         content["edges"] = {**content["edges"], "pre": d.pre.tolist(), "post": d.post.tolist(),
                             "synapses": [kind(s) for s in d.synapses.tolist()]}
-        tmp.write_text(json.dumps(content, separators=(",", ":")))
+        tmp.write_text(json.dumps(content, separators=(",", ":"), allow_nan=False))  # never NaN or Infinity
     try:
         tmp.replace(path)
     finally:
@@ -1707,13 +1713,15 @@ def check_family(data: CircuitData, family: str, multi_edges: str = "repair"):
         length_bins(data)
     if undirected(data) and base in GROUPED and multi_edges != "repair":
         raise ValueError(UNDIRECTED_KEEP.format(key=data.key))
+    if undirected(data):  # every family rewires its pairs: a connection without its reverse is refused here, not later
+        _pairs(data)
 
 
 def applicable(data: CircuitData) -> list[str]:
     """The region-level families this circuit can use (REGION): strength-sa with relative weights, geometry with
     node positions."""
     return [f for f in REGION if (f != "strength-sa" or relative_weights(data))
-            and (f != "geometry" or (has_positions(data) and len(data.ids) <= 2000))]
+            and (f != "geometry" or geometry_applies(data))]
 
 
 def plan(parameters: ConnectomeParameters, family_names, draws: int, seed: int = 0, scores=("builtin",),

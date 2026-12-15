@@ -486,3 +486,74 @@ DIRECTED_DRAWS = {"fafb783-dna02": "b78be26a97761e26", "fafb783-steering-balance
 @pytest.mark.parametrize("name", sorted(DIRECTED_DRAWS))
 def test_draws_of_directed_circuits_are_identical_to_mains(name):
     assert _digest(name) == DIRECTED_DRAWS[name]
+
+
+# ------------------------------------------------------------------------------------- review fixes (third review)
+
+def test_a_circuit_with_positions_above_the_geometry_limit_runs_every_other_family(tmp_path, local):
+    """Review: the length measures ran in every family's report, so every family failed on a circuit with positions
+    and more than 2,000 nodes. They now run only where geometry applies, and geometry is refused before anything runs."""
+    n, rng = 2002, np.random.default_rng(0)
+    table = "id,type,side,x,y,z\n" + "".join(f"{k},T{k % 7},{'left' if k % 2 else 'right'},{k}.0,{k % 13}.0,0\n"
+                                             for k in range(n))
+    pairs = {(int(a), int(b)) for a, b in rng.integers(0, n, (8000, 2)) if a != b}
+    (tmp_path / "neurons.csv").write_text(table)
+    (tmp_path / "edges.csv").write_text("pre,post,w\n" + "".join(f"{a},{b},{1 + (a + b) % 4}\n" for a, b in sorted(pairs)))
+    recipe = region_recipe(tmp_path, positions=None, weights={"unit": "synapses"},
+                           neurons={"file": str(tmp_path / "neurons.csv"), "id": "id", "cell_type": "type", "side": "side"},
+                           edges={"file": str(tmp_path / "edges.csv"), "pre": "pre", "post": "post", "weight": "w"},
+                           number_ids=False, defaults={"body": "none"})
+    recipe["positions"] = {"columns": ["x", "y", "z"], "unit": "mm", "space": "grid"}
+    importer.build(recipe, out_dir=local)
+    data = connectome.load_circuit("toy-cortex")
+    assert data.positions.shape == (n, 3) and not nulls.relative_weights(data)
+    p = ConnectomeParameters(circuit="toy-cortex", synapse_threshold=1, other_transmitters="excitatory")
+    assert nulls.applicable(data) == [] and "length_bins" not in nulls.properties(data)
+    for family in ("weights", "degree"):
+        report = nulls.preservation(data, nulls.draw(data, family, 0, p), p)
+        assert report["ok"] and "lengths" not in report
+    rows = nulls.run(p, ["degree"], draws=1, scores=())
+    assert all(r["error"] is None for r in rows)
+    with pytest.raises(ValueError, match="above its limit of 2,000"):
+        nulls.plan(p, ["geometry"], 1, scores=())
+
+
+@pytest.mark.parametrize("value", ["1e308", "-2e6", "1.5e6"])
+def test_positions_too_far_out_to_measure_distances_are_refused(tmp_path, local, value):
+    """Review: coordinates near 1e308 overflowed when squared and wrote Infinity and NaN into circuit and draw files."""
+    table = regions(8).replace("R1,lh,a,2.0", f"R1,lh,a,{value}")
+    with pytest.raises(importer.RecipeError, match="within ±1,000,000 mm"):
+        build(tmp_path, local, random_matrix(8, .5, 1), table=table)
+    data = build(tmp_path, local, random_matrix(8, .5, 1))
+    content = json.loads(data.path.read_text())
+    content["neurons"]["position"][2][0] = float(value)
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps(content))
+    with pytest.raises(ValueError, match="within ±1,000,000 mm"):
+        CircuitData(bad)
+
+
+def test_positions_at_the_bound_give_finite_files_and_reports(tmp_path, local):
+    far = [[1e6 * (1 if k % 2 else -1), 1e6 if k % 3 else -1e6, 0.] for k in range(8)]
+    data = build(tmp_path, local, random_matrix(8, .5, 2), table=regions(8, far))
+    json.loads(data.path.read_text(), parse_constant=lambda c: pytest.fail(f"{c} in the circuit file"))
+    for family in ("degree", "geometry"):
+        d = nulls.draw(data, family, 0, rate())
+        json.dumps(nulls.compact(nulls.preservation(data, d, rate())), allow_nan=False)
+        path = nulls.write_draw(data, d, tmp_path / "draws", overwrite=True)
+        json.loads(path.read_text(), parse_constant=lambda c: pytest.fail(f"{c} in the draw file"))
+
+
+def test_an_undirected_file_without_its_reverse_connections_is_refused_before_anything_runs(tmp_path, local, client):  # noqa: F811
+    """Review: plan() and the app's API accepted such a file and the draws failed later in the job."""
+    data = build(tmp_path, local, random_matrix(10, .4, 4))
+    content = json.loads(data.path.read_text())
+    for key in ("pre", "post", "synapses"):
+        content["edges"][key] = content["edges"][key][1:]
+    data.path.write_text(json.dumps(content))
+    with pytest.raises(ValueError, match="lack their reverse"):
+        nulls.plan(rate(), ["weights"], 1, scores=())
+    request = {"circuit": "toy-cortex", "families": ["weights"], "draws": 1, "suggested": True,
+               "open_loop": {"drive": [{"cell_type": "R0", "side": "both", "value": .5}], "measure": ["R1"]}}
+    refused = client.post("/api/experiments/nulls", json=request)
+    assert refused.status_code == 422 and "lack their reverse" in refused.text

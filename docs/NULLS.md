@@ -178,6 +178,7 @@ A circuit whose weights block says `"direction": "undirected"` holds each pair o
 - A pair keeps its weights with one end, so a node's input weight moves and no family that moves partners claims output strength on an undirected circuit. Without sign groups, the weight from each sign class moves too.
 - Measured self-connections stay where they are with their weights.
 - `--multi-edges keep` is refused, since swaps never make a self-loop or a repeated pair.
+- A file that declares undirected weights but lacks the reverse of some connection is refused when the comparison is planned or the app's request checked, before anything runs.
 
 Directed circuits, every fly, larva and worm circuit among them, are drawn exactly as before. A test pins the draws of the committed fly circuits for every family against main's code.
 
@@ -207,7 +208,7 @@ Strengths are not claimed. On the human graph, over 100 draws, the median region
 
 ### geometry, connection lengths kept within bins
 
-After Betzel and Bassett (2018), whose null keeps the degree sequence and the weight distribution exactly, and the length distribution and the relationship between weight and length approximately. The swap and bin rule are those of the authors' code as netneurotools ports it in `match_length_degree_distribution`, with replacement. It needs node positions and at most 2,000 nodes.
+After Betzel and Bassett (2018), whose null keeps the degree sequence and the weight distribution exactly, and the length distribution and the relationship between weight and length approximately. The swap and bin rule are those of the authors' code as netneurotools ports it in `match_length_degree_distribution`, with replacement. It needs node positions and at most 2,000 nodes, and above that it is refused before anything runs. Other families never compute lengths, so they run on a circuit of any size, and the length measures of the report appear only where geometry applies.
 
 - **Lengths** are the Euclidean distances between node positions, in mm.
 - **The bin rule.** Ten equal-width bins from the shortest to the longest distance between two nodes at different positions, over every pair of nodes, connected or not. Nodes at one position form a bin of their own.
