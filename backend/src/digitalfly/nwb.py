@@ -159,8 +159,8 @@ def build(directory: Path):
         identifier=directory.name, session_id=meta["run_id"],
         session_start_time=datetime.fromisoformat(meta["created_utc"]),
         experiment_description=methods,
-        data_collection="Simulated, not recorded: every signal comes from the DigitalFly model in Connectarium. Results describe this "
-                        "simulation, not flies.",
+        data_collection="Simulated, not recorded: every signal comes from the DigitalFly model in Connectarium. "
+                        "Results describe this simulation, not flies.",
         source_script=f"Connectarium {meta.get('application_version')}"
                       + (f" (git {code['git_commit']})" if code.get("git_commit") else "") + f"; {provenance.REPOSITORY}",
         source_script_file_name="digitalfly", keywords=["Drosophila", "simulation", "closed loop", "embodied"]
