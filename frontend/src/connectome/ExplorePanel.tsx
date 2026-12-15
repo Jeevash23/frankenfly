@@ -19,6 +19,7 @@ import {
   buildDraft,
   compact,
   defaultForm,
+  graphStart,
   formProblem,
   manipulationBlocker,
   pathGroups,
@@ -176,6 +177,7 @@ export function ExplorePanel({
   openBuild,
   openWorkbench,
   focus = null,
+  focusGraph = null,
   focusDone,
 }: {
   state: State | null;
@@ -186,6 +188,8 @@ export function ExplorePanel({
   // A cell type to look up (from the command palette or the Overview): its partners are queried
   // once the graphs are listed, then focusDone clears it.
   focus?: string | null;
+  // A graph to open on (from a plate or the Other animals page), with its own starting query.
+  focusGraph?: string | null;
   focusDone?: () => void;
 }) {
   const [graphs, setGraphs] = useState<GraphInfo[] | null>(null);
@@ -232,6 +236,30 @@ export function ExplorePanel({
     };
   }, [state?.config.connectome_parameters.circuit, state?.config.neural_model]);
 
+  // Another graph starts on its own cell types and threshold, not on the fly's DNa02.
+  const chooseGraph = async (key: string, list: GraphInfo[] | null = graphs) => {
+    const g = list?.find((x) => x.key === key);
+    if (!g) return set({graph: key});
+    let types: string[] = [];
+    if (g.dataset && !/^(larva|celegans)-/.test(g.key)) {
+      try {
+        const page = await getJson(
+          `/api/connectome/cell-types?${new URLSearchParams({circuit: g.key, limit: '2'})}`,
+        );
+        types = page.cell_types.map((t: {cell_type: string}) => t.cell_type);
+      } catch {
+        // the fields stay empty and say so
+      }
+    }
+    const fly = (k: string) => k === 'brain' || !list?.find((x) => x.key === k)?.dataset;
+    // Between FlyWire graphs the query carries over; to or from another animal it starts afresh.
+    if (fly(key) && fly(remembered.form.graph)) set({graph: key});
+    else {
+      set({graph: key, ...graphStart(g, types)});
+      setResult(null);
+    }
+  };
+
   const graph = graphs?.find((g) => g.key === form.graph);
   const run = async (k: Query = kind, f: ExploreForm = form) => {
     if (formProblem(k, f) || loading) return;
@@ -249,6 +277,12 @@ export function ExplorePanel({
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!focusGraph || !graphs) return;
+    focusDone?.();
+    if (graphs.some((g) => g.key === focusGraph && g.available)) void chooseGraph(focusGraph);
+  }, [focusGraph, !!graphs]);
 
   useEffect(() => {
     if (!focus || !graphs) return;
@@ -376,7 +410,7 @@ export function ExplorePanel({
               <select
                 aria-label="Graph"
                 value={form.graph}
-                onChange={(e) => set({graph: e.target.value})}
+                onChange={(e) => void chooseGraph(e.target.value)}
               >
                 {(graphs ?? [{key: form.graph, title: form.graph, available: true}]).map((g) => (
                   <option key={g.key} value={g.key} disabled={!g.available}>

@@ -243,9 +243,12 @@
   align-items: start;
   padding: 26px 28px 26px 0;
 }
-.plate + .plate {
+.plates > .plate:nth-child(2n) {
   padding-left: 28px;
   border-left: 1px solid var(--line);
+}
+.plates > .plate:nth-child(n + 3) {
+  border-top: 1px solid var(--line);
 }
 .plate-figure img {
   width: 100%;
@@ -587,4 +590,257 @@
   font-size: 11.5px;
   letter-spacing: 0.08em;
   fill: var(--ink-label);
+}
+
+/* ---- The poke: a short pathway, one cell type silenced, the model's answer ------------------ */
+.poke {
+  margin: 0 0 54px;
+  scroll-margin-top: 80px;
+}
+.poke-brains {
+  display: inline-flex;
+  margin: 0 0 18px;
+}
+.poke-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr);
+  gap: 40px;
+  align-items: start;
+  padding: 22px 0 0;
+  border-top: 1px solid var(--ink-strong);
+}
+.poke-drawing {
+  min-width: 0;
+}
+.poke-drawing svg {
+  display: block;
+  overflow: visible;
+}
+.poke-edge {
+  fill: none;
+  stroke: var(--ink-faint);
+  stroke-linecap: round;
+  transition:
+    stroke 0.4s var(--ease),
+    opacity 0.4s var(--ease);
+}
+.poke-edge.none {
+  stroke-dasharray: 2 5;
+  stroke-width: 1;
+}
+.poke-edges.off .poke-edge {
+  opacity: 0.25;
+}
+.poke-count {
+  font-family: var(--mono);
+  font-size: 12px;
+  fill: var(--ink-label);
+  paint-order: stroke;
+  stroke: var(--canvas);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.poke-node circle {
+  fill: var(--canvas);
+  stroke: var(--ink-strong);
+  stroke-width: 1.4;
+  transition:
+    fill 0.3s var(--ease),
+    stroke 0.3s var(--ease);
+}
+.poke-node.input circle {
+  stroke: var(--cobalt);
+  stroke-width: 2;
+  fill: var(--canvas);
+}
+.poke-node.target circle {
+  stroke-width: 2.6;
+}
+.poke-node .poke-name {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink-strong);
+}
+.poke-node .poke-note {
+  font-size: 12px;
+  fill: var(--ink-muted);
+}
+.poke-node.choice {
+  cursor: pointer;
+  outline: none;
+}
+.poke-node.choice .poke-hit {
+  fill: transparent;
+  stroke: none;
+}
+.poke-node.choice:hover > circle:first-of-type {
+  fill: var(--surface-3);
+}
+.poke-node.choice:focus-visible > circle:first-of-type {
+  stroke: var(--focus);
+  stroke-width: 3;
+}
+.poke-node.choice.off > circle:first-of-type {
+  fill: var(--signal);
+  stroke: var(--signal);
+}
+.poke-node.choice.off .poke-note {
+  fill: var(--signal);
+  font-weight: 600;
+}
+.poke-cross {
+  stroke: var(--canvas);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.poke-key {
+  margin: 6px 0 0;
+  font-size: var(--text-min);
+  color: var(--ink-muted);
+}
+.poke-key span {
+  font-family: var(--mono);
+  color: var(--ink-strong);
+}
+.poke-answer {
+  min-width: 0;
+}
+.poke-prompt {
+  margin: 0 0 18px;
+  font-family: var(--serif);
+  font-size: 22px;
+  line-height: 1.25;
+  color: var(--ink-strong);
+}
+.poke-prompt.waiting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-muted);
+}
+.poke-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink-strong);
+}
+.poke-sentence {
+  margin: 0 0 14px;
+  font-family: var(--serif);
+  font-size: 30px;
+  line-height: 1.1;
+  color: var(--ink-strong);
+}
+.poke-bars {
+  position: relative;
+  height: 14px;
+  margin: 0 0 12px;
+}
+.poke-bars > span {
+  position: absolute;
+  left: 0;
+  transform-origin: left;
+}
+.poke-bars .bar-without {
+  top: 2px;
+  width: 100%;
+  height: 10px;
+  background: var(--surface-4);
+}
+.poke-bars .bar-with {
+  top: 6px;
+  width: 100%;
+  height: 2px;
+  background: var(--ink-strong);
+}
+.poke-bars .bar-change {
+  top: 2px;
+  height: 10px;
+  background: var(--signal);
+}
+.poke-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 26px;
+  margin: 0 0 12px;
+}
+.poke-numbers dt {
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-label);
+}
+.poke-numbers dd {
+  margin: 2px 0 0;
+  font-family: var(--serif);
+  font-size: 26px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-strong);
+}
+.poke-numbers dd.signal {
+  color: var(--signal);
+}
+.poke-small {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+.poke-assumed {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.poke-assumed li {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-green);
+}
+.poke .lab-caveat {
+  margin-bottom: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* While the model runs, a signal travels down the pathway, slowly. */
+  .poke-drawing[data-waiting] .poke-edges:not(.off) .poke-edge:not(.none) {
+    stroke: var(--ink-muted);
+    stroke-dasharray: 6 10;
+    animation: poke-flow 1.6s linear infinite;
+  }
+  .poke-prompt.waiting .poke-dot {
+    animation: poke-breathe 1.8s ease-in-out infinite;
+  }
+  .poke-result {
+    animation: front-rise 0.6s var(--ease) both;
+  }
+  .poke-bars .bar-without,
+  .poke-bars .bar-with {
+    animation: lab-grow 0.9s var(--ease) both;
+  }
+  .poke-bars .bar-with {
+    animation-delay: 0.25s;
+  }
+  .poke-bars .bar-change {
+    animation: lab-ink 0.7s var(--ease) 0.85s both;
+  }
+}
+@keyframes poke-flow {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+@keyframes poke-breathe {
+  0%,
+  100% {
+    opacity: 0.25;
+    scale: 0.8;
+  }
+  50% {
+    opacity: 1;
+    scale: 1;
+  }
 }

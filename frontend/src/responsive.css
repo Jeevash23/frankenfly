@@ -647,9 +647,11 @@
   .plates {
     grid-template-columns: minmax(0, 1fr);
   }
-  .plate + .plate {
+  .plates > .plate:nth-child(2n) {
     padding-left: 0;
     border-left: 0;
+  }
+  .plates > .plate + .plate {
     border-top: 1px solid var(--line);
   }
 }
@@ -779,5 +781,11 @@
   .recipe-facts > div {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
+  }
+}
+@container page (max-width: 900px) {
+  .poke-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
   }
 }

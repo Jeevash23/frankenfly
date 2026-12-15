@@ -1,4 +1,4 @@
-import {Fragment, useEffect, useId, useRef, useState, type ReactNode} from 'react';
+import {Fragment, useEffect, useId, useState, type ReactNode} from 'react';
 import {Download, Square} from 'lucide-react';
 import type {CellTypePage} from '../api.gen';
 import type {Job} from '../types';
@@ -216,14 +216,14 @@ export function MarkdownView({source}: {source: string}) {
   );
 }
 
-// The width of an element, for drawings that lay out in pixels.
+// The width of an element, for drawings that lay out in pixels. The ref is a callback, so an
+// element that appears after the first render is measured too.
 export function useWidth<T extends HTMLElement>(
   fallback = 640,
-): [React.RefObject<T | null>, number] {
-  const ref = useRef<T | null>(null);
+): [(element: T | null) => void, number] {
+  const [element, setElement] = useState<T | null>(null);
   const [width, setWidth] = useState(fallback);
   useEffect(() => {
-    const element = ref.current;
     if (!element) return;
     setWidth(element.getBoundingClientRect().width || fallback);
     if (typeof ResizeObserver === 'undefined') return;
@@ -233,8 +233,8 @@ export function useWidth<T extends HTMLElement>(
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [fallback]);
-  return [ref, width];
+  }, [element, fallback]);
+  return [setElement, width];
 }
 
 // ---- Circuits and cell types --------------------------------------------------------------------

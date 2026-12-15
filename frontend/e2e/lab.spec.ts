@@ -94,3 +94,24 @@ test('a small shuffled-wiring run keeps the wiring and weight-placement effects 
   await expect(answer.getByText('Every draw kept its claims').first()).toBeVisible();
   await expect(answer.locator('.strip-measured').first()).toBeVisible();
 });
+
+test('the front page pokes the real fly model and says what changed, with its assumptions', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await openApp(page, '#/overview');
+  const poke = page.getByRole('region', {name: 'Silence one cell type, and ask the model.'});
+  await poke.scrollIntoViewIfNeeded();
+  await expect(poke.getByText('Signs come from predicted transmitters.')).toBeVisible();
+  await poke.getByRole('button', {name: /^Silence AOTU025/}).click();
+  await expect(poke.getByRole('button', {name: /^Silence AOTU025/})).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(poke.getByText(/^DNa02 (fell|rose) by \d+%, from [\d.]+ to [\d.]+\.$/)).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(poke.getByText('Results describe this simulation, not the animal.')).toBeVisible();
+  // The plates follow the circuit list: the adult fly is always there.
+  await expect(page.getByRole('article', {name: 'The adult fly'})).toBeVisible();
+});

@@ -478,6 +478,8 @@ export default function App() {
                   state={state}
                   connected={connected}
                   jobs={jobs}
+                  jobsLoaded={jobsLoaded}
+                  refreshJobs={refreshJobs}
                   quick={quick}
                   toggleRun={toggleRun}
                   canToggleRun={canToggleRun}
@@ -579,6 +581,7 @@ export default function App() {
                   openBuild={() => go('build')}
                   openWorkbench={() => go('workbench')}
                   focus={route.params.get('type')}
+                  focusGraph={route.params.get('graph')}
                   focusDone={() => replace('explorer')}
                 />
               ) : page === 'animals' ? (

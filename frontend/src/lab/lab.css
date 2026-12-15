@@ -1170,9 +1170,11 @@
   gap: 36px;
   padding: 28px 0;
 }
-.plates .recipe-plate + .recipe-plate {
+.plates.recipe-plates > .recipe-plate {
   padding-left: 0;
   border-left: 0;
+}
+.plates.recipe-plates > .recipe-plate + .recipe-plate {
   border-top: 1px solid var(--line);
 }
 .recipe-state {
