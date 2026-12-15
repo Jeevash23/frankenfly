@@ -44,7 +44,7 @@ from pathlib import Path
 import re
 import tempfile
 import time
-from typing import Literal
+from typing import Any, Literal
 import numpy as np
 from pydantic import Field, field_validator, model_validator
 from scipy import sparse
@@ -205,6 +205,28 @@ class FitRequest(CircuitChoice, OpenLoopTiming):
     @classmethod
     def plain_note(cls, value):
         return _plain(value)
+
+
+class FitSaveRequest(StrictModel):
+    """POST /api/fits: save the fit of a saved fit report as a fitted brain."""
+    report: str = Field(pattern=r"^(?:(?:app|mcp):)?[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
+                        description="The fit report's id (GET /api/reports)")
+    name: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,53}$", description='Saved as the circuit "edit-fit-NAME"')
+    replace: bool = Field(default=False, description="Replace an earlier fitted brain of this name")
+
+
+class FitItem(StrictModel):
+    """One fitted brain (GET /api/fits): the edited brain's listing and its fit."""
+    name: str
+    title: str | None
+    parent: str | None
+    parent_changed: bool
+    fit: dict[str, Any]
+    model_config = {"extra": "allow"}
+
+
+class FitList(StrictModel):
+    fits: list[FitItem]
 
 
 # ------------------------------------------------------------------------------------------------------ the plan
@@ -564,7 +586,7 @@ class Context:
         for k in indices:
             part = self.parts[k]
             wanted[part["run"]] = None
-            if part["compare"] == "unmanipulated":
+            if isinstance(part["compare"], str):  # "unmanipulated": the same part in the run without manipulations
                 wanted[part["base"]] = None
         for key in wanted:
             drive, manip = key
@@ -583,8 +605,9 @@ class Context:
             if t["relation"] == "equals":
                 b, residual = None, a - t["value"]
             else:
-                b = float((wanted[part["base"]] if part["compare"] == "unmanipulated" else activity)[
-                    part["measure"] if part["compare"] == "unmanipulated" else part["compare"]].mean())
+                unmanipulated = isinstance(part["compare"], str)
+                b = float((wanted[part["base"]] if unmanipulated else activity)[
+                    part["measure"] if unmanipulated else part["compare"]].mean())
                 d = a - b
                 residual = max(0., t["margin"] - d) if t["relation"] == "above" else max(0., t["margin"] + d)
             out.append({"target": k, "a": a, "b": b, "residual": float(residual)})
@@ -749,8 +772,6 @@ def _task(task):
         if spec["profile"]:
             row["starts"] = done["starts"]
             row["profile"] = _profile(ctx, done["values"], spec["train"], done["rms"], done["unseen"])
-        if spec.get("check") and spec["wiring"] == "measured":
-            row["check"] = _check_saved(ctx, data, settings, done["values"], spec["targets"], done["unseen"])
         row["runs"] = ctx.runs
         row["error"] = None
     except Exception as exc:
@@ -768,10 +789,12 @@ def _sign_operations(settings, values, unseen) -> list[dict]:
             for i, (s, v) in enumerate(zip(settings, values)) if s["kind"] == "sign" and i not in unseen]
 
 
-def _check_saved(ctx: Context, data, settings, values, targets, unseen) -> dict:
+def _check_saved(plan_: dict, spec: dict, values, unseen) -> dict:
     """Run every target through toolkit.open_loop's model on the copy the editor would write (signs set by its sign
     operation), with the fitted gains and multipliers, and compare with what the fit computed."""
     from digitalfly import edits
+    data, settings, targets = plan_["data"], plan_["settings"], plan_["targets"]
+    ctx = Context(plan_["parameters"], data.path, settings, targets, spec["ms"], spec["average_ms"], spec["model_seed"])
     ops = _sign_operations(settings, values, unseen)
     fitted_p = ctx.parameters(values)
     standing = ctx.standing(values)
@@ -858,6 +881,12 @@ def run(request: FitRequest, workers: int | None = None, on_progress=None, plan_
                     "seed": s.get("seed"), "error": error}
         with toolkit.thread_limit(workers):
             toolkit._parallel(_task, tasks, workers, finished, failed)
+    main = rows[0]
+    if not main.get("error"):  # in this process, where the brain's name loads as it did for the request
+        try:
+            main["check"] = _check_saved(plan_, specs[0], main["values"], main["unseen"])
+        except Exception as exc:
+            main["check"] = {"largest_difference": None, "text": f"The check could not run: {type(exc).__name__}: {exc}"}
     report = assemble(request, plan_, specs, rows)
     report["seconds"] = round(time.monotonic() - started, 1)
     return report
@@ -992,7 +1021,7 @@ def assemble(request: FitRequest, plan_: dict, specs: list[dict], rows: list[dic
     defaults_eval = {o["target"]: o for o in main["defaults_evaluated"]}
     fitted_eval = {o["target"]: o for o in main["evaluated"]}
     held_out = _held_out_rms([r for r, _ in measured], [s for _, s in measured], mode, held)
-    unmet = [k for k in train if main["train_residuals"][k] > 1e-6]
+    unmet = [k for k in train if abs(main["train_residuals"][k]) > 1e-6]
     if unmet and len(unmet) == len(train):
         warnings.append("No fitted target is met exactly. The targets may contradict each other or ask for more than "
                         "the free settings can give.")
@@ -1180,6 +1209,9 @@ def save(report: dict, name: str, replace: bool = False, in_use=frozenset(), rep
                                 "describes it. Run the fit again.")
     name = name.removeprefix(edits.PREFIX)
     name = name if name.startswith(NAME_PREFIX) else NAME_PREFIX + name
+    if report.get("fit_version") != FIT_VERSION or not isinstance(report.get("operations"), list):
+        raise edits.EditRefused("That fit report was written by another version of the fit, so it cannot be saved. "
+                                "Run the fit again.")
     block = fit_block(report, report_id)
     return edits.save(report["circuit"], report["operations"], name, report.get("note"), replace=replace,
                       in_use=in_use, fit=block)
