@@ -81,6 +81,8 @@ SEEN_TOLERANCE = 1e-9  # activity units: a setting no fitted target moves by mor
 NEAR_ZERO = 0.25  # a fitted sign closer to 0 than this barely prefers either sign
 AGREE = 0.05  # starts agree on a setting when their values lie within this share of its range
 PROFILE_POINTS = 7
+PROFILE_TOLERANCE = .02  # fits "about as well": an RMS error within 2% of the fit's (and within 1e-4)
+PINNED_SPAN = .25  # pinned: the values that fit about as well span at most this share of the bounds
 DIFF_STEP = 1e-5
 SCOPE = "describes this simulation, not the animal"
 NOT_FITTED = ("Nothing measured was fitted: not which neurons connect, not synapse counts, not weights. Only the free "
@@ -104,16 +106,22 @@ def _plain(value):
 
 
 class FitPart(StrictModel):
-    """A part whose mean activity a target reads: one cell type (a region in format 4), or a set saved on the Parts
-    page (its id), on one side or both. A set's parts are written into the report, so the fit stays readable."""
+    """A part whose mean activity a target reads: one cell type (a region in format 4), several pooled (types, such as
+    a highlight or a set the page expanded, with a name), or a set saved on the Parts page (its id), on one side or
+    both. A set's parts are written into the report, so the fit stays readable."""
     type: CellTypeName | None = None
+    types: list[CellTypeName] | None = Field(default=None, min_length=1, max_length=64)
+    name: str | None = Field(default=None, max_length=80, description="What pooled types are called, such as a set")
     set: str | None = Field(default=None, pattern=r"^[a-f0-9]{12}$")
     side: Literal["both", "left", "right"] = "both"
 
     @model_validator(mode="after")
     def one(self):
-        if (self.type is None) == (self.set is None):
-            raise ValueError("A part is one cell type (type) or one saved set (set).")
+        if sum(x is not None for x in (self.type, self.types, self.set)) != 1:
+            raise ValueError("A part is one cell type (type), several pooled (types) or one saved set (set).")
+        if self.types is not None and len(set(self.types)) != len(self.types):
+            raise ValueError("List each pooled cell type once.")
+        self.name = _plain(self.name)
         return self
 
 
@@ -257,6 +265,12 @@ def _part(data, part: FitPart, where: str) -> dict:
             raise FitRefused(f"The set {found['name']!r} ({where}) names parts the {data.key} brain does not have: "
                              f"{', '.join(gone[:5])}.")
         record.update(types=names, set={"id": found["id"], "name": found["name"]})
+    elif part.types is not None:
+        gone = [n for n in part.types if n not in data.type_members]
+        if gone:
+            raise FitRefused(f"The {data.key} brain has no {words} named {gone[0]!r} ({where}).")
+        names = list(part.types)
+        record.update(types=names, **({"name": part.name} if part.name else {}))
     else:
         if part.type not in data.type_members:
             folded = [t for t in data.type_names if t.casefold() == part.type.casefold()]
@@ -271,7 +285,8 @@ def _part(data, part: FitPart, where: str) -> dict:
 
 
 def _shown(record: dict) -> str:
-    name = f"the set {record['set']['name']!r}" if record.get("set") else ", ".join(record["types"])
+    name = f"the set {record['set']['name']!r}" if record.get("set") else record["name"] if record.get("name") \
+        else ", ".join(record["types"][:3]) + (f" and {len(record['types']) - 3} more" if len(record["types"]) > 3 else "")
     return name + ("" if record.get("side", "both") == "both" else f" ({record['side']})")
 
 
@@ -433,8 +448,8 @@ def plan(request: FitRequest) -> dict:
             _check_drive(data, t.drive)
             _check_manipulations(p, data, t.manipulations)
             for part in (t.measure, t.compare):
-                if isinstance(part, FitPart) and part.type is not None:
-                    _check_plain([part.type], f"target {k}")
+                if isinstance(part, FitPart):
+                    _check_plain([part.type] if part.type is not None else part.types or [], f"target {k}")
         except Refused as exc:
             raise FitRefused(f"Target {k}: {exc}") from exc
         targets.append(_target_record(data, t, k))
@@ -717,7 +732,7 @@ def fit_once(ctx: Context, indices: list[int], starts: int, seed: int, budget: i
 def _profile(ctx: Context, values: list[float], indices: list[int], fitted_rms: float, unseen: list[int]) -> list[dict]:
     """For each setting, the fitted targets' RMS error at PROFILE_POINTS values across its bounds (signs on their
     continuous range), the others held at the fitted values; and the values that fit as well as the fit."""
-    tolerance = max(1e-4, .05 * fitted_rms)
+    tolerance = max(1e-4, PROFILE_TOLERANCE * fitted_rms)
     out = []
     for i, s in enumerate(ctx.settings):
         if i in unseen:
@@ -986,6 +1001,11 @@ def assemble(request: FitRequest, plan_: dict, specs: list[dict], rows: list[dic
                 item.update(verdict="unpinned",
                             text=f"The targets see the {s['label']} but do not pin it: every value tried across its "
                                  "bounds fits them as well as the fitted one.")
+            elif settingspan(s, prof["as_well"]) > PINNED_SPAN:
+                low, high = prof["as_well"]
+                item.update(verdict="unpinned",
+                            text=f"The targets do not pin the {s['label']}: values from {_number(low)} to "
+                                 f"{_number(high)} fit about as well as the fitted one.")
             elif not agree:
                 item.update(verdict="unpinned",
                             text=f"Starts that fit equally well disagree on the {s['label']} ({_number(min(spread))} "
@@ -993,14 +1013,18 @@ def assemble(request: FitRequest, plan_: dict, specs: list[dict], rows: list[dic
             else:
                 low, high = prof["as_well"]
                 item.update(verdict="pinned", text=f"The {s['label']} is pinned: the starts agree, and " + (
-                    f"values from {_number(low)} to {_number(high)} fit about as well." if high > low else
+                    f"values from {_number(low)} to {_number(high)} fit about as well."
+                    if _number(high) != _number(low) else
                     f"no other value tried across its bounds ({PROFILE_POINTS} evenly spaced) fits as well."))
-            edge = (s["kind"] != "sign" and (abs(values[i] - s["low"]) <= 1e-9 * max(1, abs(s["low"]))
-                                             or abs(values[i] - s["high"]) <= 1e-9 * max(1, abs(s["high"]))))
+            position = _to_unit(s, values[i])
+            edge = s["kind"] != "sign" and (position <= 1e-4 or position >= 1 - 1e-4)
             item["on_bound"] = bool(edge)
             if edge:
                 warnings.append(f"The fitted {s['label']} sits on its bound ({_number(values[i])}). The best value may "
                                 "lie beyond it, so widen the bounds or treat it as a limit, not an estimate.")
+            if s["kind"] == "sign" and item["verdict"] == "unpinned":
+                warnings.append(f"The sign of {s['part']} is saved as {'+1' if values[i] > 0 else '-1'}, but the "
+                                "targets do not pin it, so that sign is a guess.")
             if s["kind"] == "sign" and abs(continuous[i]) < NEAR_ZERO:
                 warnings.append(f"The fitted sign of {s['part']} sits near zero ({continuous[i]:+.2f}): the targets "
                                 f"barely prefer either sign. It is saved as {'+1' if values[i] > 0 else '-1'}, which "
@@ -1029,6 +1053,10 @@ def assemble(request: FitRequest, plan_: dict, specs: list[dict], rows: list[dic
         warnings.append(f"{len(unmet)} of {len(train)} fitted targets are not met (target "
                         f"{', '.join(str(k + 1) for k in unmet)}).")
     default_train = _rms(defaults_eval[k]["residual"] for k in train)
+    if default_train and main["train_rms"] > .9 * default_train:
+        warnings.append(f"The fit barely improves on the brain's own settings: the error on the fitted targets goes "
+                        f"from {default_train:.4g} to {main['train_rms']:.4g}. The free settings cannot do what these "
+                        "targets ask.")
     if held_out and held_out.get("fitted") is not None and held_out["fitted"] >= held_out["defaults"] - 1e-12:
         warnings.append(f"The fit does not help on the held-out targets: their error is {held_out['fitted']:.4g} "
                         f"fitted and {held_out['defaults']:.4g} with the defaults. The fit does not carry over.")
@@ -1090,6 +1118,12 @@ def assemble(request: FitRequest, plan_: dict, specs: list[dict], rows: list[dic
         "runs": sum(r.get("runs") or 0 for r in rows), "runs_planned": plan_["runs_planned"], "note": request.note,
         "rows": [{k: v for k, v in r.items() if k not in ("starts", "profile", "defaults_evaluated")} for r in rows],
     }
+
+
+def settingspan(s: dict, interval) -> float:
+    """The share of a setting's bounds an interval covers (on the log scale for gains)."""
+    a, b = (_to_unit(s, v) for v in interval)
+    return abs(b - a)
 
 
 def _number(value: float) -> str:

@@ -195,11 +195,25 @@ def test_a_whole_brain_fit_is_refused(box, monkeypatch):
         fit.plan(request([target("OUT", .5)]))
 
 
-def test_a_part_with_no_neurons_on_a_side_and_a_missing_set_are_refused(box, tmp_path):
+def test_parts_may_be_one_side_pooled_types_or_a_saved_set(box, tmp_path):
+    from digitalfly.data import partsets
     single = {**target("OUT", .5), "measure": {"type": "OUT", "side": "left"}}
     fit.plan(request([single]))  # fine: OUT has a left neuron
+    pooled = {**target("OUT", .5), "measure": {"types": ["OUT", "OUT2"], "name": "Outputs"}}
+    plan = fit.plan(request([pooled]))
+    assert plan["targets"][0]["measure"] == {"side": "both", "types": ["OUT", "OUT2"], "name": "Outputs"}
+    assert "Want Outputs at 0." in plan["targets"][0]["text"]
+    saved = partsets.create(partsets.PartSetRequest(circuit="fitbox", name="Both outs", parts=["OUT", "OUT2"]))
+    plan = fit.plan(request([{**target("OUT", .5), "measure": {"set": saved["id"]}}]))
+    assert plan["targets"][0]["measure"]["set"]["name"] == "Both outs"
+    report = fit.run(request([{**target("OUT", .5), "measure": {"set": saved["id"]}}], holdout="none"))
+    assert "the set 'Both outs'" in report["targets"][0]["text"]
     with pytest.raises(fit.FitRefused, match="no saved set"):
         fit.plan(request([{**target("OUT", .5), "measure": {"set": "a" * 12}}]))
+    with pytest.raises(fit.FitRefused, match="no cell type named 'NOPE'"):
+        fit.plan(request([{**target("OUT", .5), "measure": {"types": ["OUT", "NOPE"]}}]))
+    with pytest.raises(Exception, match="one cell type"):
+        fit.FitPart.model_validate({"type": "OUT", "types": ["OUT"]})
 
 
 # ------------------------------------------------------------------------------------------------- determinism

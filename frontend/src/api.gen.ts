@@ -650,11 +650,14 @@ export interface FitList {
 }
 
 /**
- * A part whose mean activity a target reads: one cell type (a region in format 4), or a set saved on the Parts
- * page (its id), on one side or both. A set's parts are written into the report, so the fit stays readable.
+ * A part whose mean activity a target reads: one cell type (a region in format 4), several pooled (types, such as
+ * a highlight or a set the page expanded, with a name), or a set saved on the Parts page (its id), on one side or
+ * both. A set's parts are written into the report, so the fit stays readable.
  */
 export interface FitPart {
   type?: string | null;
+  types?: string[] | null;
+  name?: string | null;
   set?: string | null;
   side?: 'both' | 'left' | 'right';
 }
