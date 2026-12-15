@@ -220,6 +220,12 @@ def resolve_parameters(request: CircuitChoice) -> tuple[ConnectomeParameters, ob
         except ValueError as exc:
             raise Refused(str(exc)) from exc
     _check_populations(parameters, data)
+    from digitalfly.neural.connectome import check_weights
+    try:  # relative weights (format 4): rate dynamics only, and no synapse threshold but 1
+        check_weights(data, parameters.dynamics, parameters.synapse_threshold)
+    except ValueError as exc:
+        raise Refused(f"{exc}" + (" The circuit's suggested parameters (suggested) set both."
+                                  if data.defaults.get("suggested_parameters") and not request.suggested else "")) from exc
     return parameters, data, chosen
 
 
@@ -240,9 +246,9 @@ def _check_populations(p: ConnectomeParameters, data):
 
 def _check_spreads(p: ConnectomeParameters, data):
     """The open-loop model's own refusal (toolkit._open_model), before anything is queued."""
-    from digitalfly.neural.connectome import SIGN_BASES, transmitter_signs
+    from digitalfly.neural.connectome import SIGN_BASES, kept, transmitter_signs
     signs = transmitter_signs(data, p.other_transmitters)
-    if not ((data.synapses >= p.synapse_threshold) & (signs[data.pre] != 0)).any():
+    if not (kept(data, p.synapse_threshold) & (signs[data.pre] != 0)).any():
         basis = SIGN_BASES[data.sign_rule["basis"]] if data.sign_rule else "the fly transmitter rule"
         raise Refused(f"Every connection of the {data.key} circuit is excluded by its sign rule ({basis}) or the "
                       "synapse threshold, so nothing would spread. Set other_transmitters to excitatory to count the "
