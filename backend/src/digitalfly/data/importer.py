@@ -25,7 +25,8 @@ What it checks, and what it does with problems (every count goes into the circui
   provenance           licence and at least one citation are required; every input file's size and SHA-256
 
 Tables are CSV or TSV (standard library), or Parquet when pyarrow is installed (a build-only optional import).
-Edges come as a list (one row per connection or per synapse) or as a dense matrix (first column and header row are
+Edges come as a list (one row per connection or per synapse, and with `pre_split` or `post_split` a cell may list
+several neurons, as for polyadic synapses) or as a dense matrix (first column and header row are
 neuron IDs, rows presynaptic). A file may be a member of a zip archive, itself a member of a zip ("member": "a.zip/b.csv").
 """
 from collections import deque
@@ -226,9 +227,13 @@ def check_recipe(recipe: dict) -> dict:
 
 
 def _resolve(recipe: dict, spec: dict) -> Path:
+    """A table file: absolute, or in the download cache, or else next to the recipe (a table committed with it)."""
     path = Path(_need(spec, "file"))
     if not path.is_absolute():
+        beside = Path(recipe.get("_folder") or RECIPES) / path
         path = CACHE / path
+        if not path.is_file() and beside.is_file():
+            path = beside
     if not path.is_file():
         raise FileNotFoundError(f"{path} is missing." + (f" Fetch it with: backend/.venv/bin/python "
                                                          f"scripts/import_connectome.py fetch {recipe['name']}"
@@ -378,6 +383,16 @@ def _edges(recipe: dict, path: Path):
                 raise RecipeError(f"Edge row {k + 2} has the weight {value!r}, which is not a number.") from None
     else:
         weight = [1.0] * len(pre)  # one row per synapse
+    if spec.get("pre_split") or spec.get("post_split"):
+        # A cell may list several neurons (a polyadic synapse: one presynaptic site, several partners); each listed
+        # pre and post pair gets the row's weight, so a partner listed twice counts twice.
+        def names(cell, split):
+            return [n.strip() for n in cell.split(split)] if split else [cell]
+        rows = [(a, b, w) for cell_a, cell_b, w in zip(pre, post, weight)
+                for a in names(cell_a, spec.get("pre_split")) for b in names(cell_b, spec.get("post_split"))]
+        if any(not a or not b for a, b, _ in rows):
+            raise RecipeError("An edge cell split into an empty neuron name; check pre_split and post_split.")
+        pre, post, weight = [r[0] for r in rows], [r[1] for r in rows], [r[2] for r in rows]
     return pre, post, weight
 
 

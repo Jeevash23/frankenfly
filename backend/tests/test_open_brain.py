@@ -211,6 +211,23 @@ def test_edge_rows_without_a_weight_count_one_synapse_each(tmp_path, local):
     assert summary["connections"] == 2 and summary["synapses"] == 4 and summary["report"]["duplicate_edges_summed"] == 2
 
 
+def test_polyadic_rows_count_one_synapse_per_listed_partner_and_tables_may_sit_beside_the_recipe(tmp_path, local):
+    rows = 'pre,post\n11,"21,41"\n11,"21, 21"\n21,41\n'
+    spec = recipe(tmp_path, edges=rows, edge_spec={"weight": None, "post_split": ","})
+    folder = tmp_path / "recipes"
+    folder.mkdir()
+    (tmp_path / "neurons.csv").rename(folder / "neurons.csv")
+    spec = {**spec, "_folder": str(folder), "neurons": {**spec["neurons"], "file": "neurons.csv"}}
+    summary = importer.build(spec, out_dir=local)
+    data = connectome.load_circuit("mini-brain")
+    pair = (data.pre == data.ids.index("11")) & (data.post == data.ids.index("21"))
+    assert data.synapses[pair].tolist() == [3] and summary["synapses"] == 5 and summary["connections"] == 3
+    assert data.provenance["sources"][0]["file"] == "neurons.csv"
+    (tmp_path / "bad.csv").write_text('pre,post\n11,"21,"\n')
+    with pytest.raises(importer.RecipeError, match="empty neuron name"):
+        importer.build({**spec, "edges": {**spec["edges"], "file": str(tmp_path / "bad.csv")}}, out_dir=local)
+
+
 def test_fetch_checks_each_bundle_member_and_keeps_nothing_on_a_mismatch(tmp_path, monkeypatch):
     member = b"left_id,right_id\n1,2\n"
     record = {"name": "demo", "url": "https://example.invalid/bundle", "folder": "demo", "bytes": None,
