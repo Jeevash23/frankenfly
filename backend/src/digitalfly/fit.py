@@ -483,7 +483,12 @@ def plan(request: FitRequest) -> dict:
     # Per fit: the starts, the polish, the seen check and the evaluations of the defaults and the result.
     per_fit = (request.starts * per_start + per_start + 2 * k) * conditions + 2 * every
     runs = fits * per_fit + k * PROFILE_POINTS * every + 2 * every
-    active = max(1, int(kept(data, p.synapse_threshold).sum()))
+    # The connections a run can use: those with a sign, and those the fitted signs may switch on.
+    signs = transmitter_signs(data, p.other_transmitters) != 0
+    for setting in settings:
+        if setting["kind"] == "sign":
+            signs[setting["neurons"]] = True
+    active = max(1, int((kept(data, p.synapse_threshold) & signs[data.pre]).sum()))
     work = runs * request.ms * active
     if runs > LIMITS["runs"] or _seconds(runs, request.ms, active) > LIMITS["seconds"]:
         raise FitRefused(

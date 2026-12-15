@@ -1639,8 +1639,8 @@ def fit_command(args):
     except fit.FitRefused as exc:
         sys.exit(str(exc))
     print(f"Fitting {len(request.free)} settings of {request.circuit} to {len(request.targets)} targets: "
-          f"{plan['fits']} fits, up to {plan['runs_planned']:,} model runs ({fit._minutes(plan['runs_planned'], request.ms, 1)}"
-          f" or more) on {request.workers} worker(s) …", flush=True)
+          f"{plan['fits']} fits, up to {plan['runs_planned']:,} model runs (at most about "
+          f"{max(1, round(plan['seconds_planned'] / 60))} min of model time) on {request.workers} worker(s) …", flush=True)
 
     def progress(done, total):
         if args.progress:
