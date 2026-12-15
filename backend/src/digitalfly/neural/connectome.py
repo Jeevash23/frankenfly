@@ -99,9 +99,15 @@ def _describe(path: Path, raw: bytes, header: dict) -> dict:
         seeds, readout = [s["seed"] for s in prov.get("seeds", [])], header["defaults"]["readout_types"]
     extra = {}
     if header["version"] >= 3:  # only format 3 adds keys, so older circuits list exactly as before
-        extra = {"species": header.get("species"), "body": header["defaults"].get("body", "fly"),
+        defaults = header["defaults"]
+        extra = {"species": header.get("species"), "body": defaults.get("body", "fly"),
                  "dataset": prov.get("dataset"), "release": prov.get("release"),
-                 "sign_rule": (header.get("sign_rule") or {}).get("basis")}
+                 "sign_rule": (header.get("sign_rule") or {}).get("basis"),
+                 # What the app offers as defaults for experiments: the default input (a super class or cell types,
+                 # or null) and the recipe's suggested parameters (engineered, null when it suggests none).
+                 "default_input": defaults.get("input"),
+                 "suggested_parameters": defaults.get("suggested_parameters"),
+                 "suggested_label": defaults.get("suggested_label")}
     return {"name": path.stem, "title": header["name"], "committed": path.parent == CIRCUIT_DIR,
             "format": path.suffix[1:], "version": header["version"], "neurons": counts.get("neurons"),
             "connections": counts.get("connections"), "cell_types": counts.get("cell_types"),

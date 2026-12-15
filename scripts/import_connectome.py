@@ -53,6 +53,9 @@ def build(args):
     print(importer.describe(summary))
     print("Run it open loop: backend/.venv/bin/python scripts/toolkit.py open-loop --set circuit="
           f"{summary['name']} --measure <cell type> ...")
+    if args.json:  # background jobs read the last line as the result: names and counts, no local path
+        print(json.dumps({k: summary[k] for k in ("name", "neurons", "connections", "synapses", "cell_types",
+                                                  "sign_rule", "body", "sha256", "replaced")}), flush=True)
 
 
 def table(args):
@@ -80,6 +83,7 @@ def main(argv=None):
     b.add_argument("recipe", help="A recipe name in data/connectomes/recipes/ or a path to a recipe JSON")
     b.add_argument("--fetch", action="store_true", help="Download the recipe's sources first (when not verified yet)")
     b.add_argument("--name", help="Circuit name to write instead of the recipe's")
+    b.add_argument("--json", action="store_true", help="End with the summary as one JSON line (for the app)")
     b.set_defaults(handler=build)
     t = commands.add_parser("table", help="Import a neuron table and an edge table described by flags")
     t.add_argument("--name", required=True, help="Circuit name (lowercase letters, digits, '.', '_' and '-')")

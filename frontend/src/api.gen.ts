@@ -352,6 +352,21 @@ export interface CellTypeInterventionInput {
   value?: number;
 }
 
+export interface CellTypeItem {
+  cell_type: string;
+  neurons: number;
+  left: number;
+  right: number;
+  super_class: string;
+}
+
+export interface CellTypePage {
+  circuit: string;
+  total: number;
+  cell_types: CellTypeItem[];
+  super_classes: string[];
+}
+
 export interface ConditionSummary {
   condition: string;
   n: number;
@@ -390,6 +405,30 @@ export interface ConnectomeParametersInput {
 }
 
 /**
+ * Connectome parameters to set, any ConnectomeParameters field except circuit. Only the fields sent are set; the rest come from the circuit's suggested parameters (with suggested) or the defaults.
+ */
+export interface ConnectomeSettings {
+  dynamics?: 'rate' | 'spiking' | null;
+  backend?: 'cpu' | 'torch' | null;
+  synapse_threshold?: number | null;
+  global_gain?: number | null;
+  input_gain?: number | null;
+  output_gain?: number | null;
+  tonic_drive?: number | null;
+  tau_ms?: number | null;
+  other_transmitters?: 'excluded' | 'excitatory' | null;
+  readout_types?: string[] | null;
+  input_types?: string[] | null;
+  speed_types?: string[] | null;
+  speed_gain?: number | null;
+  spiking?: SpikingParametersInput | null;
+  readout_weights?: Record<string, number> | null;
+  readout_pool?: 'sum' | 'mean' | null;
+  motor_delay_ms?: number | null;
+  motor_tau_ms?: number | null;
+}
+
+/**
  * A comparison condition of your own: its trials hold `interventions` (none when null) and, with the connectome
  * model, the configuration's connectome parameters with these live-editable fields changed (a partial `spiking`
  * keeps the other spiking settings).
@@ -398,6 +437,13 @@ export interface CustomCondition {
   label: string;
   interventions?: InterventionsInput | null;
   connectome_parameters?: Record<string, unknown> | null;
+}
+
+/** Sensor-style input (engineered) to one cell type's neurons on one side or both, from 0 to 1. */
+export interface DriveItem {
+  cell_type: string;
+  side?: 'both' | 'left' | 'right';
+  value: number;
 }
 
 export interface ExportRequest {
@@ -429,6 +475,12 @@ export interface GraphSource {
   weight_assumption: string;
 }
 
+/** POST /api/connectome/import: import a committed recipe of data/connectomes/recipes/ by name. */
+export interface ImportRequest {
+  recipe: string;
+  fetch?: boolean;
+}
+
 export interface InterventionsInput {
   zero_left?: boolean;
   zero_right?: boolean;
@@ -436,6 +488,30 @@ export interface InterventionsInput {
   silence_dna02?: 'none' | 'left' | 'right' | 'both';
   silence_types?: string[];
   cell_types?: CellTypeInterventionInput[];
+}
+
+/**
+ * The queued job. For toolkit jobs, `report` is the id its report will have (GET /api/reports/{id}).
+ */
+export interface JobAccepted {
+  job: JobInfo;
+  report: string | null;
+}
+
+/** A background job, as GET /api/jobs lists it. */
+export interface JobInfo {
+  id: string;
+  kind: 'build' | 'replay' | 'scorecard' | 'open-loop' | 'open-loop-scan' | 'nulls' | 'import';
+  status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
+  label: string;
+  target: string | null;
+  created: string;
+  started: string | null;
+  finished: string | null;
+  progress: number | null;
+  log_tail: string[];
+  result: unknown;
+  error: string | null;
 }
 
 export interface MethodsText {
@@ -472,6 +548,88 @@ export interface NeuroglancerRequest {
   circuit?: string | null;
   title?: string;
   limit?: number;
+}
+
+/**
+ * POST /api/experiments/nulls: score the measured circuit against null (rewired) versions of its wiring.
+ */
+export interface NullsRequest {
+  circuit: string;
+  suggested?: boolean;
+  parameters?: ConnectomeSettings | null;
+  families?: (
+    | 'weights'
+    | 'weights-sign'
+    | 'degree'
+    | 'degree-sign'
+    | 'strength'
+    | 'strength-sign'
+    | 'side'
+    | 'side-sign'
+    | 'super-class'
+    | 'super-class-sign'
+    | 'cell-type'
+    | 'cell-type-sign'
+    | 'boundary'
+    | 'boundary-sign'
+    | 'erdos-renyi'
+    | 'erdos-renyi-sign'
+  )[];
+  draws?: number;
+  seed?: number;
+  modes?: ('fixed' | 'retuned')[];
+  multi_edges?: 'repair' | 'keep';
+  builtin?: boolean | null;
+  open_loop?: OpenLoopScore | null;
+  workers?: number;
+}
+
+/**
+ * POST /api/experiments/open-loop: drive cell types, manipulate others and measure mean activity, with no body.
+ */
+export interface OpenLoopRequest {
+  ms?: number;
+  average_ms?: number;
+  seed?: number;
+  circuit: string;
+  suggested?: boolean;
+  parameters?: ConnectomeSettings | null;
+  drive?: DriveItem[];
+  manipulations?: CellTypeInterventionInput[];
+  measure?: string[];
+}
+
+/**
+ * POST /api/experiments/open-loop-scan: manipulate each cell type in turn and rank them by the change in the
+ * target types' pooled mean activity.
+ */
+export interface OpenLoopScanRequest {
+  ms?: number;
+  average_ms?: number;
+  seed?: number;
+  circuit: string;
+  suggested?: boolean;
+  parameters?: ConnectomeSettings | null;
+  target: string[];
+  drive?: DriveItem[];
+  mode?: 'silence' | 'scale' | 'activate';
+  value?: number | null;
+  side?: 'both' | 'left' | 'right';
+  types?: string[];
+  workers?: number;
+}
+
+/**
+ * The declarative score of a shuffled-wiring comparison (no code): drive, optional manipulations, and the mean
+ * activity of the measured types as the scores (and their change, with manipulations).
+ */
+export interface OpenLoopScore {
+  ms?: number;
+  average_ms?: number;
+  seed?: number;
+  drive?: DriveItem[];
+  manipulations?: CellTypeInterventionInput[];
+  measure: string[];
 }
 
 export interface PairedDifference {
@@ -511,6 +669,31 @@ export interface ProtocolInput {
   events?: ProtocolEventInput[];
 }
 
+/** A committed connectome recipe and its state on this computer. */
+export interface RecipeItem {
+  name: string;
+  circuit: string | null;
+  title?: string | null;
+  species?: string | null;
+  specimen?: string | null;
+  dataset?: string | null;
+  release?: string | null;
+  coverage?: string | null;
+  license?: string | null;
+  attribution?: string | null;
+  citations?: string[];
+  defaults?: Record<string, unknown>;
+  sources?: SourceFile[];
+  sources_ready?: boolean;
+  imported?: boolean;
+  import_blocked?: string | null;
+  error?: string | null;
+}
+
+export interface RecipeList {
+  recipes: RecipeItem[];
+}
+
 /** The latest replay check of a saved run (its replay.json, from scripts/replay.py --save). */
 export interface ReplayVerdict {
   ok: boolean;
@@ -522,6 +705,41 @@ export interface ReplayVerdict {
   samples_compared?: number;
   column_errors?: Record<string, number | null>;
   software_differences?: string[];
+}
+
+/**
+ * One report: its Markdown (when the command saved one), a bounded summary of its JSON and download links.
+ */
+export interface ReportDetail {
+  id: string;
+  source: 'app' | 'agent' | 'command line';
+  command: string | null;
+  circuit: string | null;
+  created: string;
+  bytes: number;
+  files: ('json' | 'csv' | 'md' | 'statistics' | 'jsonl')[];
+  markdown: string | null;
+  summary: Record<string, unknown> | null;
+  truncated: Record<string, number>;
+  error: string | null;
+  downloads: Record<string, string>;
+}
+
+/** One saved toolkit report. */
+export interface ReportItem {
+  id: string;
+  source: 'app' | 'agent' | 'command line';
+  command: string | null;
+  circuit: string | null;
+  created: string;
+  bytes: number;
+  files: ('json' | 'csv' | 'md' | 'statistics' | 'jsonl')[];
+}
+
+export interface ReportPage {
+  reports: ReportItem[];
+  total: number;
+  unreadable: number;
 }
 
 /**
@@ -586,6 +804,15 @@ export interface Shutdown {
   instance_id: string;
 }
 
+export interface SourceFile {
+  source: string | null;
+  file: string;
+  bytes?: number | null;
+  present: boolean;
+  verified: boolean;
+  problem?: string | null;
+}
+
 export interface Speed {
   speed: number;
 }
@@ -627,7 +854,11 @@ export interface RequestBodies {
   'POST /api/configs': PresetRequest;
   'POST /api/connectivity/import': ConnectivityGraph;
   'POST /api/connectome/build': BuildRequest;
+  'POST /api/connectome/import': ImportRequest;
   'POST /api/connectome/parameters': ConnectomeParametersInput;
+  'POST /api/experiments/nulls': NullsRequest;
+  'POST /api/experiments/open-loop': OpenLoopRequest;
+  'POST /api/experiments/open-loop-scan': OpenLoopScanRequest;
   'POST /api/explore/neuroglancer': NeuroglancerRequest;
   'POST /api/export': ExportRequest;
   'POST /api/interventions': InterventionsInput;
@@ -649,6 +880,10 @@ export interface RequestBodies {
 export interface Responses {
   'GET /api/batches/{batch_id}/methods': MethodsText;
   'GET /api/batches/{batch_id}/summary': BatchSummary;
+  'GET /api/connectome/cell-types': CellTypePage;
+  'GET /api/connectome/recipes': RecipeList;
+  'GET /api/reports': ReportPage;
+  'GET /api/reports/{report_id}': ReportDetail;
   'GET /api/runs': RunPage;
   'PATCH /api/runs/{key}': RunItem;
   'GET /api/runs/{key}/methods': MethodsText;

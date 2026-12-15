@@ -50,6 +50,7 @@ TOOLKIT_COMMANDS = {"trials", "bias", "ablation", "paths", "robustness", "readou
 WRITES_OUT = TOOLKIT_COMMANDS - {"circuits", "plugins", "neuroglancer"}
 REFUSED_OPTIONS = ("--out", "--export-dir", "--publish-dir", "--save-recording", "--resume")
 # Refused for one command only: a nulls score is a file of code that would run, and --save writes circuit files.
+# The declarative open-loop score (--open-measure, --open-drive, ...) is not code and stays allowed.
 REFUSED_FOR = {"nulls": {"--score": "a score file is code that would run on this computer",
                          "--save": "it writes circuit files into data/circuits/local/"}}
 RECIPES = ROOT / "data/connectomes/recipes"
@@ -270,7 +271,8 @@ class Toolbox:
 
     @tool("List background jobs", read_only=True)
     def list_jobs(self) -> dict:
-        """Background jobs (circuit builds, replay checks, scorecards) with status, progress and result, newest first."""
+        """Background jobs (circuit builds, replay checks, scorecards, and the experiments and imports started in the
+        app) with status, progress and result, newest first. An experiment's result names its report."""
         return self.client.jobs()
 
     @tool("Validation scorecards", read_only=True)
@@ -337,6 +339,45 @@ class Toolbox:
         if name:
             return self.client._get(f"/api/configs/{urllib.parse.quote(name, safe='')}")
         return self.client._get("/api/configs")
+
+    @tool("List saved toolkit reports", read_only=True)
+    def list_reports(self, offset: Annotated[int, Field(ge=0)] = 0, limit: Annotated[int, Field(ge=1, le=200)] = 20,
+                     command: Annotated[str | None, Field(description="Only this toolkit command, such as nulls")] = None,
+                     circuit: str | None = None,
+                     source: Literal["app", "agent", "command line"] | None = None) -> dict:
+        """Saved toolkit reports, newest first: those the app's experiments saved, those run_toolkit saved, and those
+        run from the command line. Each has an id, its command, circuit, time and which files exist. Read one with
+        get_report."""
+        return self.client.reports(offset=offset, limit=limit, command=command, circuit=circuit, source=source)
+
+    @tool("Read a saved toolkit report", read_only=True)
+    def get_report(self, report_id: Annotated[str, Field(description="A report id from list_reports", max_length=210)],
+                   rows: Annotated[int, Field(ge=0, le=500, description="Longest list of rows to return")] = 50) -> dict:
+        """One saved report: its Markdown (when the command saved one) and a summary of its JSON. A shuffled-wiring
+        report gives every family's statistics without the per-draw rows; an open-loop report gives its rows. Numbers
+        to pass on must come from here or the saved files, with their labels."""
+        detail = self.client.report(report_id)
+        summary, truncated = detail.get("summary"), dict(detail.get("truncated") or {})
+        if isinstance(summary, dict):
+            for key, value in list(summary.items()):
+                if isinstance(value, list) and len(value) > rows:
+                    summary[key] = value[:rows]
+                    truncated.setdefault(key, len(value))  # the full length, when the server already cut it shorter
+        return {**detail, "truncated": truncated}
+
+    @tool("List connectome recipes", read_only=True)
+    def list_recipes(self) -> dict:
+        """The committed connectome recipes (title, species, licence, citations), whether their sources are downloaded
+        and verified on this computer, and whether their circuit is imported. import_recipe imports one by name."""
+        return self.client.recipes()
+
+    @tool("List a circuit's cell types", read_only=True)
+    def list_cell_types(self, circuit: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$")],
+                        q: Annotated[str, Field(max_length=200, description="Text the name contains")] = "",
+                        offset: Annotated[int, Field(ge=0)] = 0, limit: Annotated[int, Field(ge=1, le=1000)] = 200) -> dict:
+        """A circuit's cell types with their neurons on each side and super class, sorted by name: the names that
+        open-loop experiments and scores take."""
+        return self.client.cell_types(circuit, q=q, offset=offset, limit=limit)
 
     # ---- Connectivity explorer (read-only) ----------------------------------------------------------------------
 
@@ -628,8 +669,9 @@ class Toolbox:
         """Run one research-toolkit command (scripts/toolkit.py) in a separate process, without the app: sweeps, bias
         curves, ablation scans, assumption robustness, scorecards (not published to the app), fits to recordings,
         plugin metrics or plugin commands; open-loop experiments on any circuit, with or without a body (open-loop,
-        open-loop-scan); and shuffled-wiring comparisons (nulls, with the built-in scores only). Returns its printed
-        report and, when it saves one, the JSON results."""
+        open-loop-scan); and shuffled-wiring comparisons (nulls, with the built-in scores and the open-loop score of
+        --open-measure, --open-drive and --open-silence, --open-scale or --open-activate, which needs no code and works
+        without a body). Returns its printed report and, when it saves one, the JSON results."""
         if command not in TOOLKIT_COMMANDS and not (":" in command and command.count(":") == 1):
             raise ValueError(f"run_toolkit runs {', '.join(sorted(TOOLKIT_COMMANDS))} or a plugin command (plugin:name), "
                              f"not {command!r}.")
