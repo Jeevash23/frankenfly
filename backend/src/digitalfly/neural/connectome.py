@@ -243,6 +243,10 @@ FIT_STATES = {
 }
 
 
+def gains_fitted(parameters: dict) -> dict:
+    return {k: v for k, v in parameters.items() if k in ("global_gain", "input_gain")}
+
+
 def fit_state(data, parameters, standing=()) -> dict | None:
     """Which of a fitted brain's states a run is in: "as fitted" (its fitted parameters and output multipliers),
     its fitted gains without the multipliers, its fitted signs only, or its signs and multipliers with other gains.
@@ -266,6 +270,13 @@ def fit_state(data, parameters, standing=()) -> dict | None:
         state = "fitted signs and multipliers, other gains"
     extra = ", and its fitted output multipliers were not applied" if want and not got else ""
     text, label = (t.replace("{multipliers}", extra) for t in FIT_STATES[state])
+    if state == "as fitted":  # name only what this brain had fitted
+        kinds = {x.get("kind") for x in block.get("settings") or [] if x.get("verdict") != "unseen"}
+        what = [w for w, on in (("signs", "sign" in kinds), ("gains", bool(gains_fitted(fitted))),
+                                ("output multipliers", bool(want))) if on]
+        joined = what[0] if len(what) == 1 else ", ".join(what[:-1]) + " and " + what[-1] if what else "settings"
+        text = f"Run as fitted, with its fitted {joined}."
+        label = f"fitted: {joined} chosen by a fit to targets, all applied; not measured"
     return {"state": state, "text": text, "label": label, "has_multipliers": bool(want)}
 
 
