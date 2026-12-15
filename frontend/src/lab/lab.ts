@@ -376,7 +376,26 @@ export type NullsResult = {
   errors: number;
   comparison: {real: {scores: Record<string, number | null>}; families: FamilyComparison[]};
   first_draw_preservation?: Record<string, {ok: boolean; violations: string[]}>;
+  // An edited brain (a what-if): its comparison never calls it the measured wiring.
+  edited?: {parent?: string | null; root?: string | null} | null;
 };
+
+// What a shuffled-wiring comparison calls the wiring it tests: the measured wiring, or an edited brain.
+export function wiringWords(edited: boolean) {
+  return edited
+    ? {
+        the: 'the edited brain',
+        title: 'Edited brain',
+        short: 'Edited',
+        value: 'the edited brain’s value',
+      }
+    : {
+        the: 'the measured wiring',
+        title: 'Measured wiring',
+        short: 'Measured',
+        value: 'the measured value',
+      };
+}
 
 export const isNulls = (s: unknown): s is NullsResult =>
   !!s &&

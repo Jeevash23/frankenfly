@@ -21,6 +21,7 @@ import {
   type OpenLoopResult,
   type ScanResult,
   type ScoreStats,
+  wiringWords,
 } from './lab';
 import {useWidth} from './parts';
 import {MarkedName, PickButton} from '../parts/Mark';
@@ -378,6 +379,7 @@ export function NullsFigure({
   circuit?: string | null;
 }) {
   const names = useMemo(() => scoreNames(result), [result]);
+  const ours = wiringWords(!!result.edited);
   const [score, setScore] = useState(names[0] ?? '');
   const [mode, setMode] = useState(result.modes?.[0] ?? 'fixed');
   const groups = useMemo(() => familyRows(result, score, mode), [result, score, mode]);
@@ -433,14 +435,14 @@ export function NullsFigure({
           </p>
         )}
         <p className="nulls-real">
-          <span className="lab-kicker">Measured wiring</span>
+          <span className="lab-kicker">{ours.title}</span>
           <strong>{num(real ?? null)}</strong>
         </p>
       </div>
       <p className="lab-legend" aria-hidden>
         <span className="key-dot" /> a shuffled draw
         <span className="key-range" /> middle 95% of draws
-        <span className="key-measured" /> the measured wiring
+        <span className="key-measured" /> {ours.the}
       </p>
       <div className="nulls-groups">
         {groups.map((g) => (
@@ -490,7 +492,9 @@ export function NullsFigure({
                       </div>
                       <div>
                         <dt>Effect</dt>
-                        <dd title="Measured minus the null mean, in null standard deviations">
+                        <dd
+                          title={`${ours.short} minus the null mean, in null standard deviations`}
+                        >
                           {s.effect_size === null ? '—' : signed(s.effect_size)}
                         </dd>
                       </div>
@@ -513,10 +517,10 @@ export function NullsFigure({
         </span>
       </div>
       <figcaption>
-        Each family shuffles the measured wiring {result.draws} times and keeps some of it. The
-        effect is the measured value minus the mean of the draws, in standard deviations of the
-        draws. The wiring and weight-placement effects are shown apart and never added. p is
-        two-sided, with the +1 correction, so with {result.draws} draws the smallest possible p is{' '}
+        Each family shuffles {ours.the} {result.draws} times and keeps some of it. The effect is{' '}
+        {ours.value} minus the mean of the draws, in standard deviations of the draws. The wiring
+        and weight-placement effects are shown apart and never added. p is two-sided, with the +1
+        correction, so with {result.draws} draws the smallest possible p is{' '}
         {(2 / (result.draws + 1)).toFixed(3)}.
         {csv
           ? ''
@@ -530,7 +534,7 @@ export function NullsFigure({
               <tr>
                 <th>Family</th>
                 <th style={{textAlign: 'right'}}>Draws</th>
-                <th style={{textAlign: 'right'}}>Measured</th>
+                <th style={{textAlign: 'right'}}>{ours.short}</th>
                 <th style={{textAlign: 'right'}}>Null mean</th>
                 <th style={{textAlign: 'right'}}>2.5%</th>
                 <th style={{textAlign: 'right'}}>97.5%</th>

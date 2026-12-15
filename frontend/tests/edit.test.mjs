@@ -120,3 +120,11 @@ test('the comparison sets the two answers side by side and says what is missing'
     ['Gone', 'B', 'A'],
   );
 });
+
+test('a shuffled-wiring comparison of an edited brain never calls it the measured wiring', async () => {
+  const {wiringWords} = await import('../src/lab/lab.ts');
+  assert.equal(wiringWords(false).the, 'the measured wiring');
+  assert.equal(wiringWords(true).the, 'the edited brain');
+  assert.equal(wiringWords(true).title, 'Edited brain');
+  assert.doesNotMatch(JSON.stringify(wiringWords(true)), /easured/);
+});
