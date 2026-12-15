@@ -765,6 +765,28 @@ def null_report_markdown(base, comparison, draws, scores, open_score=None, turns
         lines += ["", "Relative weights: in-strength and out-strength are summed weights. Draws identical to the measured "
                       "wiring (nothing could be moved, as in a complete graph): "
                       + "; ".join(f"{f['family']} {f['draws_same_as_measured']}" for f in same) + "."]
+    fits = [f for f in families if f.get("strength_fit") and f["mode"] == modes[0]]
+    if fits:  # relative weights: how closely each family kept every node's strength (approximate, never claimed)
+        lines += ["", "**How closely each family kept the strengths** (in-strength, relative error over nodes; Pearson and "
+                      "Spearman correlation of measured and drawn in-strength over the draws). Only what a family claims "
+                      "is kept exactly.\n",
+                  "| Family | Largest error, median of draws (worst) | Median error, median of draws | Pearson r, median "
+                  "(smallest) | Spearman, smallest |", "| --- | --- | --- | --- | --- |"]
+        for f in fits:
+            c = f["strength_fit"]["in"]
+            lines.append(f"| {f['family']} | {number(c['largest_error_median'], '{:.1%}')} "
+                         f"({number(c['largest_error_max'], '{:.1%}')}) | {number(c['median_error_median'], '{:.1%}')} | "
+                         f"{number(c['pearson_median'], '{:.4f}')} ({number(c['pearson_min'], '{:.4f}')}) | "
+                         f"{number(c['spearman_min'], '{:.4f}')} |")
+    lengths = [f for f in families if f.get("lengths") and f["mode"] == modes[0]]
+    if lengths:  # node positions: how far each family moved the connection lengths
+        lines += ["", "**Connection lengths** (from node positions, mm): the Kolmogorov-Smirnov distance between the "
+                      "measured and the drawn length distributions, and the drawn mean length.\n",
+                  "| Family | KS distance, median (largest) | Mean length, median of draws |", "| --- | --- | --- |"]
+        for f in lengths:
+            g = f["lengths"]
+            lines.append(f"| {f['family']} | {number(g['ks_median'], '{:.3f}')} ({number(g['ks_max'], '{:.3f}')}) | "
+                         f"{number(g['mean_length_mm_median'], '{:.1f}')} mm |")
     tuned = [f for f in families if f.get("retune")]
     if tuned:
         rule = comparison["retune_rule"]
@@ -911,7 +933,8 @@ def add_nulls_command(commands):
     n = commands.add_parser("nulls", help="Score the measured circuit against null (rewired) versions of its wiring")
     n.add_argument("--set", action="append", default=[], help="KEY=VALUE ConnectomeParameters setting (repeatable)")
     n.add_argument("--families", default="base",
-                   help="Comma-separated null families, 'base' (default: the eight without -sign) or 'all'")
+                   help="Comma-separated null families, 'base' (default: the eight without -sign) or 'all' (the "
+                        "sixteen). strength-sa (relative weights) and geometry (node positions) are named one by one")
     n.add_argument("--draws", type=int, default=100, help="Draws per family (default 100)")
     n.add_argument("--seed", type=int, default=0, help="Seed of the first draw; draw k uses seed + k (default 0)")
     n.add_argument("--score", action="append", default=[], help="path/to/file.py:function, a score of your own (repeatable)")

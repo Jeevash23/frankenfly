@@ -125,14 +125,14 @@ class OpenLoopScore(OpenLoopTiming):
 
 NULL_FAMILIES = Literal["weights", "weights-sign", "degree", "degree-sign", "strength", "strength-sign", "side",
                         "side-sign", "super-class", "super-class-sign", "cell-type", "cell-type-sign", "boundary",
-                        "boundary-sign", "erdos-renyi", "erdos-renyi-sign"]
+                        "boundary-sign", "erdos-renyi", "erdos-renyi-sign", "strength-sa", "geometry"]
 
 
 class NullsRequest(CircuitChoice):
     """POST /api/experiments/nulls: score the measured circuit against null (rewired) versions of its wiring."""
     families: list[NULL_FAMILIES] = Field(default_factory=lambda: ["weights", "degree", "strength", "side", "super-class",
                                                                    "cell-type", "boundary", "erdos-renyi"],
-                                          min_length=1, max_length=16)
+                                          min_length=1, max_length=18)
     draws: int = Field(default=100, ge=1, le=MAX_DRAWS)
     seed: int = Field(default=0, ge=0, le=2**31 - 1, description="Seed of the first draw; draw k uses seed + k")
     modes: list[Literal["fixed", "retuned"]] = Field(default_factory=lambda: ["fixed"], min_length=1, max_length=2)
@@ -447,6 +447,10 @@ def submit_nulls(jobs, root: Path, request: NullsRequest):
         _check_types(data, score.measure, "open_loop.measure")
         _check_spreads(p, data)
     for family in request.families:
+        try:  # strength-sa needs relative weights, geometry node positions; undirected circuits have no keep policy
+            nulls.check_family(data, family, request.multi_edges)
+        except ValueError as exc:
+            raise Refused(str(exc)) from exc
         if family.startswith("boundary"):
             left, right, readouts = nulls.populations(data, p)
             if not len(left) and not len(right) and not readouts:

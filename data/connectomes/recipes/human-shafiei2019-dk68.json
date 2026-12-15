@@ -43,6 +43,14 @@
     "quantity": "fibre density between two regions (streamlines normalised by their mean length and the regions' mean surface area), group consensus of 70 adults",
     "direction": "undirected"
   },
+  "positions": {
+    "file": "shafiei2019/Consensus_Connectomes.mat",
+    "format": "mat",
+    "variable": ["LauConsensus", "Matrices", [0, 3]],
+    "unit": "mm",
+    "space": "the record's own region coordinates ('4 - coordinates' in LauConsensus.Readme), axes running from front to back, from right to left and from bottom to top; origin and template not named by the record",
+    "text": "One position per region from the same file and record as the weights (CC BY 4.0), row k for node k. The record names them coordinates and gives no unit. Millimetres are assumed: the positions span about 146 by 103 by 72 units, the size of a human cortex in millimetres, and the left and right copies of a region lie 12 to 103 units apart, the medial ones closest. The record's fibre lengths, also without a unit, have a median of 1.4 times the distance between the regions they connect, as tracts longer than a straight line would."
+  },
   "number_ids": true,
   "unlisted_neurons": "error",
   "duplicates": "error",
@@ -63,6 +71,7 @@
     "Each node is one cortical region of the Desikan-Killiany atlas. The cell type is the region's name, so the left and right copies of a region form one type with a node on each side. The super class is the resting-state network the record assigns to the region (visual, somatosensory, auditory, dorsal and ventral attention, cingulo-opercular, frontoparietal, default mode or other). The cell class is the record's short name.",
     "Node IDs are numbered 1 to 68 in the record's order (right hemisphere first) and the original labels (name and hemisphere) are kept as the nodes' names. The matrix has no labels of its own; its rows follow the label table.",
     "Weights are fibre densities, real numbers between 0 and 1 in no biological unit, symmetric and with a zero diagonal. The record says only 'weighted adj mat'; the definition of fibre density is in Griffa et al. 2019 and Hagmann et al. 2008, and the consensus method in Shafiei et al. 2020. Each undirected pair becomes two directed connections of the same weight. Tractography cannot tell the direction of a pathway.",
+    "Node positions come from the record's coordinates for the 68 regions (Matrices{1,4} in MATLAB's numbering), in the same row order as the labels. The record gives no unit or template, so millimetres are assumed from their scale. Only the geometry null reads them.",
     "The suggested parameters are engineered starting values. global_gain 0.8 sets the spectral radius of the coupling to 0.8, below the point where the rate model's linear part runs away (docs/CONNECTOMES.md, region-level connectomes)."
   ]
 }

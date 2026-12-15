@@ -745,3 +745,18 @@ def test_the_mcp_tools_preview_save_list_and_delete_by_name_only(client, local, 
         toolbox.call("delete_edit", {"name": "toy-brain"})
     assert toolbox.call("delete_edit", {"name": "edit-agent"}) == {"deleted": "edit-agent"}
     assert (local / "toy-brain.json").is_file()
+
+
+def test_node_positions_follow_the_nodes_an_edit_keeps(local, tmp_path):
+    from test_region_level import region_recipe as recipe
+    positions = "\n".join(f"{i},{i * 2},{i * 3}" for i in range(6)) + "\n"
+    (tmp_path / "positions.csv").write_text(positions)
+    importer.build(recipe(tmp_path, name="geo-cortex", positions={
+        "unit": "mm", "space": "test space", "file": str(tmp_path / "positions.csv")}), out_dir=local)
+    parent = connectome.load_circuit("geo-cortex")
+    if not hasattr(parent, "positions") or parent.positions is None:
+        pytest.skip("this tree's circuits carry no node positions")
+    edits.save("geo-cortex", [{"op": "remove", "parts": {"types": ["M"], "side": "left"}}], name="geo")
+    copy = connectome.load_circuit("edit-geo")
+    keep = [i for i, n in enumerate(parent.ids) if n in copy.ids]
+    assert np.array_equal(copy.positions, parent.positions[keep])

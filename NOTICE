@@ -46,6 +46,16 @@ This project includes code adapted from:
   firing-rate estimation, channel assignment and yaw calibration
   (process_voltage_spike_detection, detect_spikes, bin_spikes, estimate_fr).
 
+  netneurotools (https://github.com/netneurolab/netneurotools)
+  Copyright (c) 2018, Network Neuroscience Lab
+  Licensed under the BSD 3-Clause License (text below)
+
+  The strength-sa and geometry null families in backend/src/digitalfly/nulls.py
+  follow the algorithms of strength_preserving_rand_sa (with its annealing
+  schedule) and match_length_degree_distribution (its length bins and swap
+  rule) in netneurotools/networks/randomize.py, rewritten in NumPy and plain
+  Python for this project.
+
 MIT License text, for the two MIT-licensed works above:
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -65,6 +75,33 @@ MIT License text, for the two MIT-licensed works above:
   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
+
+BSD 3-Clause License text, for netneurotools above:
+
+  Redistribution and use in source and binary forms, with or without
+  modification, are permitted provided that the following conditions are met:
+
+  * Redistributions of source code must retain the above copyright notice, this
+    list of conditions and the following disclaimer.
+
+  * Redistributions in binary form must reproduce the above copyright notice,
+    this list of conditions and the following disclaimer in the documentation
+    and/or other materials provided with the distribution.
+
+  * Neither the name of the copyright holder nor the names of its
+    contributors may be used to endorse or promote products derived from
+    this software without specific prior written permission.
+
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+  AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+  IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+  DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+  FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+  DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+  SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+  CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+  OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+  OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 Optional components are installed separately and are not included in this
 repository: FlyVis 1.2.0 (MIT, Copyright (c) 2023 Janne K. Lappalainen,

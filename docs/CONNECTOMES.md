@@ -91,8 +91,18 @@ A format 3 file is the format 2 layout (JSON, or NumPy for larger circuits) with
 | `sign_rule` | `basis` (`transmitter`, `source` or `none`), a `text` saying where the rule comes from, and `signs`, a sign for every value of `lookups.transmitter`. A sign is 1, -1, 0 or null. Null means "other" |
 | `weights` | The unit (`synapses`) and how the counts were formed |
 | `defaults` | `body` (`fly` or `none`), `readout_types` (empty without a body), `input` (a super class or cell types, or null) and optional `suggested_parameters` with their label |
+| `positions` | Optional. `unit` (`mm`), `space` (the coordinate space, in words) and a `text`. With it, `neurons.position` holds three numbers per node (NumPy files `neuron_position`, n × 3) |
 
 The neuron and edge arrays are the same as in format 2. `hop` counts synaptic steps from the default input when there is one, and is -1 otherwise. The attribute names of the loaded circuit (`CircuitData`) are unchanged, so code written for format 2 reads format 3 too.
+
+**Node positions.** A format 3 or 4 file may give each node a position in millimetres, with the coordinate space named. Only the geometry null reads them ([NULLS](NULLS.md#nulls-for-region-level-graphs)). Every other part of DigitalFly ignores them, and only files imported from a recipe with positions have them, so other files are unchanged. The loader refuses a file whose positions lack the header block, have another unit, or are not three finite numbers within ±1,000,000 mm (a kilometre) for every node. The bound keeps every distance and its square finite, so no circuit, draw or report holds NaN or Infinity, and circuit and draw files are written as strict JSON. A recipe gives them with a `positions` block, either from three neuron-table columns or from a table of numbers in the neuron table's order.
+
+```json
+"positions": {"columns": ["x", "y", "z"], "unit": "mm", "space": "MNI152, 1 mm"}
+"positions": {"file": "atlas/Consensus.mat", "format": "mat", "variable": ["S", "Matrices", [0, 3]], "unit": "mm", "space": "..."}
+```
+
+The import refuses positions that are not numbers or do not cover every row, refuses them with `unlisted_neurons` set to `keep` (the added nodes would have none), hashes a separate positions file among the sources, and reports the range and the pairs of nodes at one position.
 
 ## Sign rules
 
@@ -321,7 +331,13 @@ Other candidates were checked and set aside. The Cook et al. 2019 tables and the
 
 Transmitters come from Supplementary File 2 of Wang et al. 2024 (*eLife* 13:RP95402, CC BY 4.0), which gives the transmitters of all 302 hermaphrodite neurons from reporter alleles. `data/connectomes/tables/celegans-wang2024-transmitters.csv` keeps, for each of the 118 classes, the classical fast transmitters listed (acetylcholine, glutamate, GABA, including dim ones, which are noted). A class with none gets its amine if it has one, and `unknown` otherwise. Orphan neurons, uptake-only neurons and the betaine-only ASI and CAN are unknown.
 
-The rule is acetylcholine +1 and GABA −1. Everything else is "other", glutamate included. Glutamate's sign in the worm depends on the receptor. AWC excites AIB through AMPA-type receptors and inhibits AIY through glutamate-gated chloride channels (Chalasani et al. 2007). Acetylcholine can inhibit too, through ACC chloride channels. A prediction from receptor expression (Fenyves et al. 2020) puts 30% of cholinergic and 5% of glutamatergic synapses as inhibitory, and 85 neurons express both excitatory and inhibitory receptors for one transmitter. Neurons with two fast transmitters (AFD, DVA, PVN and M5 with acetylcholine and glutamate, SMD with acetylcholine and GABA) and amines are "other" as well. Running with `other_transmitters=excitatory` treats every "other" connection, glutamate included, as excitatory. That is an assumption. The prediction above supports it for most glutamatergic synapses and the AWC to AIY synapse contradicts it.
+The rule is acetylcholine +1, glutamate +1 and GABA −1. Counting glutamate as excitatory is an assumption, chosen as the default because without it the touch and nociceptor neurons drive nothing ([below](#what-the-open-loop-runs-showed-1)). Its basis is in three findings. The command interneurons AVA, AVB, AVD, AVE and PVC express up to six ionotropic glutamate receptor subunits (Brockie et al. 2001). The AMPA-type receptor GLR-1 acts in the synaptic targets of the glutamatergic ASH neurons and is needed for withdrawal from nose touch and other mechanical stimuli (Hart et al. 1995, Maricq et al. 1995). A prediction from receptor expression (Fenyves et al. 2020) puts 5% of glutamatergic synapses as inhibitory.
+
+The rule is known to be wrong at some synapses. AWC inhibits AIY through glutamate-gated chloride channels, while it excites AIB through AMPA-type receptors (Chalasani et al. 2007). Chalasani et al. 2010 name the channel at AIY as GLC-3, and their results suggest that AWC's synapses onto AIA are inhibitory too, with GLC-3 involved. The model counts all three AWC synapses as excitatory. Acetylcholine can inhibit too, through ACC chloride channels, and the same prediction puts 30% of cholinergic synapses as inhibitory. The four classes with acetylcholine and glutamate (AFD, DVA, PVN and M5) count as excitatory, since both their transmitters do. SMD, with acetylcholine and GABA, the amines and the unknown classes stay "other". `other_transmitters=excitatory` also counts those as excitatory, a further assumption.
+
+Before this default, glutamate was "other" and every glutamatergic connection was left out unless `other_transmitters=excitatory` was chosen. The worm circuit built from the recipe changed with it (its SHA-256 and sign rule, not its wiring), so earlier saved worm runs with `excluded` give other numbers. Runs with `excitatory` are unchanged.
+
+The rule's sources are Brockie et al. 2001 (doi:10.1523/JNEUROSCI.21-05-01510.2001), Hart et al. 1995 (doi:10.1038/378082a0), Maricq et al. 1995 (doi:10.1038/378078a0), Chalasani et al. 2007 (doi:10.1038/nature06292), Chalasani et al. 2010 (doi:10.1038/nn.2526) and Fenyves et al. 2020 (doi:10.1371/journal.pcbi.1007974). The recipe's citations give them in full.
 
 ### What the circuit contains
 
@@ -330,23 +346,25 @@ The rule is acetylcholine +1 and GABA −1. Everything else is "other", glutamat
 | Neurons | 180 in 80 classes (left, right and center) |
 | Connections | 1,939 neuron pairs with 7,125 synapses. 5 are self-connections (7 synapses), kept and counted |
 | Dropped | 42 partner names that are not neurons |
-| Signed | 93 of 180 neurons, 754 of 1,939 connections (39%) and 2,482 of 7,125 synapses (35%). 2,231 synapses excitatory, 251 inhibitory. 56 neurons are glutamatergic |
+| Signed | 154 of 180 neurons, 1,580 of 1,939 connections (81%) and 6,160 of 7,125 synapses (86%). 5,909 synapses excitatory, 251 inhibitory. 56 neurons are glutamatergic and 5 more have acetylcholine and glutamate. The 26 without a sign are SMD, the dopamine neurons and the classes of unknown transmitter |
 | Default input | None. Choose the driven types in each run |
 | Body | None |
 
 ### What the open-loop runs showed
 
-Rate dynamics, threshold 1, gain 0.01, the named types driven at 0.5 on both sides for 500 ms, mean of the last 100 ms. Every number is from `runs/toolkit/worm/`.
+Rate dynamics, threshold 1, gain 0.01, the named types driven at 0.5 on both sides for 500 ms, mean of the last 100 ms. The runs use the recipe's rule with `other_transmitters=excluded`, so glutamate excites and the 26 neurons without a sign are left out. Each was repeated with `excitatory`, which changes the numbers below by at most 0.001 except where stated. Every number is from `runs/toolkit/worm/`.
 
-- **With glutamate unsigned, the sensory input goes nowhere.** The touch receptor neurons ALM and AVM and the nociceptor ASH are glutamatergic. With `other_transmitters=excluded`, driving them leaves every other type at 0. That is the sign rule doing what it says, not a property of the worm.
-- **Nociceptor input reaches the backward command interneuron first.** With glutamate counted as excitatory, driving ASH gives AVA 0.098, AIA 0.070, AVB 0.066, AVD 0.063, AIB 0.057 and PVC 0.005. AVA is ASH's largest target in the wiring (36 of 171 synapses), and the scan with AVA as target ranks ASH first, then ADL and AIB. This matches the textbook route from ASH to AVA.
-- **Anterior touch does not favour backward movement here.** Driving ALM and AVM gives PVC 0.084, AVB 0.047, AVD 0.021 and AVA 0.005. In the chemical wiring of this volume ALM and AVM send 33 synapses to PVC, 13 to AVB and 6 to AVD. Silencing AVD leaves AVA unchanged. Chalfie et al. 1985 found two pathways for anterior touch, through AVD and through AVB. In the animal anterior touch makes it move backward, and in this model the forward command interneurons AVB and PVC are the most active. Gap junctions, which the model lacks, and the inhibitory or mixed signs of real synapses are plausible reasons. The run cannot tell which.
+- **Sensory input now reaches the interneurons.** The touch receptor neurons ALM and AVM and the nociceptor ASH are glutamatergic. When glutamate was unsigned, driving them with `excluded` left every other type at 0. With glutamate excitatory, driving ASH leaves only AVL at 0.
+- **Nociceptor input reaches the backward command interneuron first.** Driving ASH gives AVA 0.097, AIA 0.069, AVB 0.065, AVD 0.063, AIB 0.057 and PVC 0.005. AVA is ASH's largest target in the wiring (36 of 171 synapses), and the scan with AVA as target ranks ASH first, then ADL and AIB. This matches the textbook route from ASH to AVA. With `excitatory`, RIA rises from 0.024 to 0.043, through its unsigned inputs.
+- **Anterior touch does not favour backward movement here.** Driving ALM and AVM gives PVC 0.084, AVB 0.046, AVD 0.020 and AVA 0.004. In the chemical wiring of this volume ALM and AVM send 33 synapses to PVC, 13 to AVB and 6 to AVD. Silencing AVD leaves AVA unchanged. The scans rank the driven ALM and AVM first for PVC, AVM and then PVC for AVB, and PVC first for AVA. Chalfie et al. 1985 found two pathways for anterior touch, through AVD and through AVB. In the animal anterior touch makes it move backward, and in this model the forward command interneurons AVB and PVC are the most active.
+
+**What changed and what still does not match.** Counting glutamate as excitatory lets the sensory neurons drive the circuit without the blanket assumption for every unsigned neuron, and the two runs now differ only through the 26 neurons without a sign. It does not change the touch result. The model still lacks gap junctions, on which parts of the touch circuit rely, and it counts every glutamatergic synapse as excitatory, including the inhibitory AWC synapses onto AIY and, as suggested, AIA. Either could explain why anterior touch drives the forward interneurons here. The run cannot tell which.
 
 ### What these results can and cannot mean
 
 They show that a second animal imports through a recipe alone, that its counts match the paper's own count, and that the open-loop tools run on it. The ASH result agrees with known anatomy and the touch result does not agree with behaviour, which is a useful warning. A model with only chemical synapses and transmitter-based signs does not recover the worm's touch response.
 
-They cannot say what the worm's neurons do. The worm relies on gap junctions and graded potentials, the volume covers only the head, glutamate's sign is chosen by the user, and the gains and drive are engineered. Results describe the simulation, not the animal.
+They cannot say what the worm's neurons do. The worm relies on gap junctions and graded potentials, the volume covers only the head, glutamate's sign is an assumption that is wrong at some synapses, and the gains and drive are engineered. Results describe the simulation, not the animal.
 
 ## Region-level connectomes (circuit format 4)
 
@@ -366,7 +384,8 @@ A format-4 circuit has no body. Each node is a "neuron" in the code. The recipe 
 | Explorer partners, routes and influence | Handled. Rows give the summed `weight` and leave `synapses` empty (null). Fractions are shares of input or output weight. Threshold 1 only. The app's Explorer page shows weights, nodes and every connection, and never the word synapses, for such a graph |
 | Cell-type paths and the circuit view | Handled. The view's sums of weights stay real numbers and a `weights` block says the `synapses` fields hold weights |
 | `sign-coverage` | Handled. Weight columns replace synapse columns |
-| Null families | Handled, with weights in place of synapse counts. `strength` groups weights into equal-count bins ([NULLS](NULLS.md#relative-weights)) |
+| Null families | Handled, with weights in place of synapse counts. `strength` groups weights into equal-count bins. An undirected circuit is rewired as unordered pairs, so every draw stays symmetric. `strength-sa` keeps strengths approximately and `geometry` keeps connection lengths per bin ([NULLS](NULLS.md#relative-weights)) |
+| Node positions | Optional. Read only by the `geometry` null |
 | Preservation report | Exact. Sums of relative weights use correctly rounded sums, so a permutation of the same weights sums to the same last bit |
 | Re-tuning and the built-in turn scores | Refused, as for every circuit without a body |
 | Closed-loop runs, Workbench, `hold`, bias curves, ablation, robustness, readouts, scorecard | Refused, as for every circuit without a body |
@@ -431,6 +450,8 @@ Shafiei et al. 2020 (*Biological Psychiatry* 87:727) built a group consensus str
 backend/.venv/bin/python scripts/import_connectome.py build human-shafiei2019-dk68 --fetch
 ```
 
+The same file holds a position for each region (`LauConsensus.Matrices{1,4}`, named "coordinates" in the record's readme), in the same row order as the labels and under the same licence. The recipe reads them as the regions' positions. The record gives no unit or template. Millimetres are assumed, because the positions span about 146 by 103 by 72 units, the size of a human cortex, and the record's fibre lengths have a median of 1.4 times the distance between the regions they connect. The axes run from front to back, from right to left and from bottom to top, as the region names show. The origin is not stated, which does not matter for distances.
+
 The weights are fibre densities. Griffa et al. define fibre density as the number of streamlines between two regions, normalised by the streamlines' mean length and the regions' mean surface area (after Hagmann et al. 2008). The consensus keeps the connections that a distance-dependent rule selects across participants (Betzel et al. 2019, as cited by Shafiei et al. 2020). The record itself says only "weighted adj mat", so this description comes from the papers.
 
 Other candidates were checked and set aside. Rosen and Halgren 2021 (HCP-MMP, 360 regions) states CC BY 4.0 on Zenodo but ships the HCP data use terms with it. The same Lausanne consensus at 1,000 regions in the conn2res deposit is far larger than needed. The netneurotools datasets state no licence, the ENIGMA toolbox matrices are HCP-derived under a software licence, and MICA-MICs (CC0) has no group matrix.
@@ -446,6 +467,7 @@ Other candidates were checked and set aside. Rosen and Halgren 2021 (HCP-MMP, 36
 | Super class | The record's resting-state network (visual, somatosensory, auditory, dorsal attention, ventral attention, cingulo-opercular, frontoparietal, default mode, other) |
 | Checks | No asymmetry, no self-connections, no node without connections |
 | Spectral radius of the weights | 0.207 |
+| Positions | One per region, from the record (millimetres assumed). Regions lie 10.8 to 150 mm apart, and connected ones 54 mm on average |
 | Signs | None (basis `none`) |
 | Body | None |
 
@@ -462,31 +484,43 @@ Rate dynamics with the suggested parameters (gain 0.8, every connection excitato
 
 ### A shuffled-wiring comparison
 
-The same drive scored the measured graph against 100 draws each of the weights, degree, strength, cell-type and Erdős–Rényi families, with the open-loop score on cuneus, lingual, lateral occipital, superior parietal and precentral (`runs/toolkit/human/nulls-v1.*`). Every draw kept what its family claims.
+The same drive scored the measured graph against 100 draws each of seven families, with the open-loop score on cuneus, lingual, lateral occipital, superior parietal and precentral (`runs/toolkit/human/nulls-v2.*`). Five are the general families (weights, degree, binned strength, cell type and Erdős–Rényi). Two keep what region-level studies usually keep. `strength-sa` keeps every region's number of partners and, approximately, its total weight. `geometry` keeps every region's number of partners and how many connections fall in each length bin ([NULLS](NULLS.md#nulls-for-region-level-graphs)). Every draw kept everything its family claims, and every draw is symmetric.
 
-| Score | Measured | Weights null | Degree null | Strength null (binned) | Cell-type null | Erdős–Rényi |
-| --- | --- | --- | --- | --- | --- | --- |
-| Superior parietal | 0.015 | 0.152 (p 0.020) | 0.159 (p 0.040) | 0.081 (p 0.020) | 0.016 (p 0.40) | 0.068 (p 0.040) |
-| Precentral | 0.0014 | 0.056 (p 0.020) | 0.085 (p 0.040) | 0.096 (p 0.020) | 0.0016 (p 0.42) | 0.056 (p 0.020) |
-| Cuneus | 0.154 | 0.089 (p 0.26) | 0.049 (p 0.079) | 0.032 (p 0.040) | 0.163 (p 0.32) | 0.064 (p 0.12) |
+| Score | Measured | Weights | Degree | Strength (binned) | Cell type | Erdős–Rényi | Strength, annealed | Geometry |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Superior parietal | 0.015 | 0.070 (p 0.099) | 0.061 (p 0.12) | 0.026 (p 0.59) | 0.015 (p 0.93) | 0.022 (p 0.73) | 0.023 (p 0.44) | 0.072 (p 0.020) |
+| Precentral | 0.0014 | 0.013 (p 0.020) | 0.031 (p 0.020) | 0.025 (p 0.020) | 0.0014 (p 0.20) | 0.015 (p 0.040) | 0.043 (p 0.020) | 0.010 (p 0.020) |
+| Cuneus | 0.154 | 0.036 (p 0.040) | 0.023 (p 0.040) | 0.007 (p 0.020) | 0.154 (p 0.99) | 0.020 (p 0.059) | 0.024 (p 0.020) | 0.290 (p 0.020) |
 
-Null means, with the empirical two-sided p-value of 100 draws, whose smallest possible value is 0.020. In the measured graph visual input reaches parietal and motor regions far less than in graphs that keep the degrees, the weights or the binned in-strength and move the partners. The cell-type null keeps which region connects to which and moves only the sides, and it changes almost nothing. One of the 100 degree draws could not be repaired and kept the measured wiring, and the report counts it.
+Null means, with the empirical two-sided p-value of 100 draws, whose smallest possible value is 0.020. No p-value is corrected for the 35 pairs of score and family tested.
+
+**Do the two earlier findings survive?** An earlier version of this comparison found that superior parietal and precentral receive less of the visual input than in graphs with the same degrees or weights. Of the two, only precentral survives here.
+
+- **Precentral receives less than in every family that moves partners.** Its 0.0014 lies below all 100 draws of the weights, degree, strength, strength-preserving and geometry families. The strength-preserving null gives it 0.043 on average and the geometry null 0.010. So the low activity is not explained by the regions' strengths alone, nor by the number of short and long connections alone, in this model. The cell-type null, which keeps which region connects to which, leaves it where it is.
+- **Superior parietal does not, except against geometry.** With symmetric draws its 0.015 sits at the 4th and 5th percentile of the weights and degree nulls (p 0.099 and 0.12), and in the middle of the binned-strength and strength-preserving nulls (p 0.59 and 0.44). The earlier p-values of 0.02 to 0.04 came from the asymmetric draws described below. Only the geometry null still puts it below every draw (0.072 on average). That null hands the strongest weights to the shortest connections, by rank of length, and in its draws more of the visual input travels the short way to the parietal lobe.
+- **The cuneus receives more than in most nulls and less than in the geometry null.** The geometry null gives it 0.290, almost twice the measured 0.154, because the strongest weights of its draws sit on the shortest connections around the driven pericalcarine.
+
+**How closely the strength null kept strengths.** Strengths are not kept exactly, so they are not claimed. Over the 100 `strength-sa` draws the median region's input weight was within 0.3% of the measured one, as a median over draws. The largest error in a draw was 13% in the median draw and 143% in the worst, and the correlation between measured and drawn strengths was at least 0.979 (median 0.9998). The degree null, for comparison, moved the median region's input weight by 56%. The geometry null kept the length distribution to a Kolmogorov-Smirnov distance of at most 0.031, with a mean connection length of 54.7 mm against 54.3 mm measured, where the degree null moved it to 72.4 mm.
+
+**What changed for the earlier nulls.** The human graph is undirected. Each pair of regions is two connections of the same weight. Before this version every family rewired the two connections of a pair independently, so a draw had connections without their reverse and pairs with two different weights. In the degree null only 42% of connected pairs kept their reverse, and the reciprocity column of the earlier report showed it. Since this version every family rewires an undirected circuit as unordered pairs and writes both directions, and the report checks `symmetric` for every draw. Draws of directed circuits are unchanged. The earlier draws of the human graph cannot be reproduced with this version, and the numbers above replace the earlier table. For comparison, main's code before the change, run on the same file with the same seeds and score (`runs/toolkit/human/nulls-v2-directed-rewiring.*`), gave superior parietal 0.151 (p 0.020) in the weights null, 0.156 (p 0.040) in the degree null and 0.086 (p 0.020) in the strength null. These are close to the earlier table, which was made from the file before it carried positions and so had other draws.
 
 ### What these results can and cannot mean
 
 They show that a region-level connectome imports through a recipe alone and that every tool runs on it. The routes they find, from V1 to the neighbouring occipital areas and from precentral to medial frontal areas, follow the strongest fibre densities. They mostly restate the measured graph through a linear spreading model.
 
-They cannot say how activity spreads in the human brain. The signs are assumed, each region is one rate, tractography cannot tell direction and favours short connections, and the consensus itself is chosen by a rule that depends on distance. The shuffled-wiring result says the measured graph is more local than graphs with the same degrees and weights, which is expected for a spatially embedded network. The families offered here do not keep geometry, so they cannot say whether the locality goes beyond what distance alone explains ([NULLS](NULLS.md#relative-weights)). The gain, the drive and the run length are engineered. Results describe the simulation, not the brain.
+They cannot say how activity spreads in the human brain. The signs are assumed, each region is one rate, tractography cannot tell direction and favours short connections, and the consensus itself is chosen by a rule that depends on distance. The comparison says that in this model precentral receives less of the visual input than in graphs that keep each region's strength or the distribution of connection lengths. It does not say why. These nulls keep strength or length, not both at once, and they keep lengths only to the resolution of ten bins, while weights in the geometry null follow lengths by rank alone. They are not the spatial permutation tests, such as spin tests, that compare maps of brain regions. The positions are the record's, in a unit assumed from their scale. The gain, the drive and the run length are engineered. Results describe the simulation, not the brain.
 
 ### Sources for this section
 
 - Abdelnour F., Voss H.U., Raj A. (2014) Network diffusion accurately models the relationship between structural and functional brain connectivity networks. NeuroImage 90:335-347. doi:10.1016/j.neuroimage.2013.12.039
+- Betzel R.F., Bassett D.S. (2018) Specificity and robustness of long-distance connections in weighted, interareal connectomes. PNAS 115:E4880-E4889. doi:10.1073/pnas.1720186115
 - Betzel R.F., Griffa A., Hagmann P., Mišić B. (2019) Distance-dependent consensus thresholds for generating group-representative structural brain networks. Network Neuroscience 3:475-496. doi:10.1162/netn_a_00075
 - Estrada E., Hatano N. (2008) Communicability in complex networks. Physical Review E 77:036111. doi:10.1103/PhysRevE.77.036111
 - Griffa A., Alemán-Gómez Y., Hagmann P. (2019) Structural and functional connectome from 70 young healthy adults. Zenodo. doi:10.5281/zenodo.2872624
 - Hagmann P., Cammoun L., Gigandet X., Meuli R., Honey C.J., Wedeen V.J., Sporns O. (2008) Mapping the structural core of human cerebral cortex. PLoS Biology 6:e159. doi:10.1371/journal.pbio.0060159
 - Honey C.J., Sporns O., Cammoun L., Gigandet X., Thiran J.P., Meuli R., Hagmann P. (2009) Predicting human resting-state functional connectivity from structural connectivity. PNAS 106:2035-2040. doi:10.1073/pnas.0811168106
 - Katz L. (1953) A new status index derived from sociometric analysis. Psychometrika 18:39-43. doi:10.1007/BF02289026
+- Milisav F., Bazinet V., Betzel R.F., Mišić B. (2025) A simulated annealing algorithm for randomizing weighted networks. Nature Computational Science 5:48-64. doi:10.1038/s43588-024-00735-z
 - Shafiei G., Markello R.D., Makowski C., Talpalaru A., Kirschner M., Devenyi G.A., Guma E., Hagmann P., Cashman N.R., Lepage M., Chakravarty M.M., Dagher A., Mišić B. (2020) Spatial patterning of tissue volume loss in schizophrenia reflects brain network architecture. Biological Psychiatry 87:727-735. doi:10.1016/j.biopsych.2019.09.031. Data: Zenodo, doi:10.5281/zenodo.3067849
 
 ## Limits of this version
@@ -498,5 +532,5 @@ They cannot say how activity spreads in the human brain. The signs are assumed, 
 - A format 3 circuit may declare the fly body and a readout, and then runs closed loop like a FlyWire circuit, with its own licence and sign rule in exports and the methods draft. NWB column descriptions and the robustness report's scope sentence still say FlyWire. No committed recipe declares the fly body.
 - Signs are per presynaptic neuron, as in the fly model. Sources that sign each synapse separately have to be summarised per neuron first.
 - Region-level circuits run the rate unit only. There is no neural-mass model, no conduction delay and no weight threshold. API requests and command lines on them must set the synapse threshold to 1, since the default of 5 is refused. The app's Explorer starts such a graph at 1, and its open-loop and shuffled-wiring pages use the suggested parameters when a circuit has them, which set it.
-- The shuffled-wiring families rewire directed connections. On an undirected source they make the graph asymmetric (the preservation report gives the reciprocity) and they keep neither geometry nor exact strengths.
+- On an undirected circuit the shuffled-wiring families rewire unordered pairs and keep every draw symmetric. `strength-sa` keeps strengths approximately and `geometry` keeps lengths per bin. No family keeps both, and none is a spatial permutation (spin) test for brain maps.
 - One human connectome is committed, the 68-region consensus. The finer Lausanne scales in the same file need only another recipe, with names made unique by their index.

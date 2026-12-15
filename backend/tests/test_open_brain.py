@@ -673,7 +673,11 @@ def test_committed_worm_recipe_its_tables_and_download_record_agree():
     table = importer.read_table(importer.transmitter_table_path(recipe))
     assert set(neurons["class"]) <= set(table["value"]) and set(table["column"]) == {"class"}
     assert set(table["transmitter"]) <= set(recipe["signs"]["table"])
-    assert recipe["signs"]["table"]["glutamate"] is None and recipe["signs"]["table"]["acetylcholine"] == 1
+    # Glutamate counts as excitatory by default (an assumption the rule's text states with its known exceptions).
+    assert recipe["signs"]["table"]["glutamate"] == 1 == recipe["signs"]["table"]["acetylcholine and glutamate"]
+    assert recipe["signs"]["table"]["acetylcholine"] == 1 and recipe["signs"]["table"]["gaba"] == -1
+    assert recipe["signs"]["table"]["acetylcholine and gaba"] is None and recipe["signs"]["table"]["dopamine"] is None
+    assert "GLC-3" in recipe["signs"]["text"] and "doi:10.1038/nn.2526" in " ".join(recipe["citations"])
     assert all("doi:10.7554/eLife.95402" in source for source in table["source"])
 
 
@@ -688,11 +692,19 @@ def test_worm_recipe_imports_dataset_8_and_runs_open_loop(tmp_path, monkeypatch)
     assert summary["report"]["unlisted_neurons"]["count"] == 42 and summary["report"]["self_loops"]["count"] == 5
     assert set(data.transmitter[data.members("AVA")]) == {"acetylcholine"} and len(data.members("AVA")) == 2
     assert set(data.transmitter[data.members("ASH")]) == {"glutamate"} and data.body == "none"
+    assert data.sign_rule["signs"]["glutamate"] == 1 and data.sign_rule["signs"]["unknown"] is None
     p = ConnectomeParameters(circuit="celegans-witvliet2021", synapse_threshold=1, global_gain=.01)
     excluded = toolkit.open_loop(p, drive=[("ASH", "both", .5)], measure=["AVA"], ms=200)
     assumed = toolkit.open_loop(p.model_copy(update={"other_transmitters": "excitatory"}), drive=[("ASH", "both", .5)],
                                 measure=["AVA"], ms=200)
-    assert excluded["rows"][0]["baseline"] == 0 < assumed["rows"][0]["baseline"]  # glutamate has no sign of its own
+    assert 0 < excluded["rows"][0]["baseline"] <= assumed["rows"][0]["baseline"]  # glutamatergic ASH reaches AVA
+    # With glutamate unsigned, as before this default, the same input reaches nothing.
+    unsigned = importer.load_recipe("celegans-witvliet2021")
+    unsigned["signs"]["table"]["glutamate"] = None
+    importer.build(unsigned, out_dir=tmp_path, name="worm-unsigned")
+    off = toolkit.open_loop(p.model_copy(update={"circuit": "worm-unsigned"}), drive=[("ASH", "both", .5)],
+                            measure=["AVA"], ms=200)
+    assert off["rows"][0]["baseline"] == 0
 
 
 def test_the_app_lists_imported_circuits_honestly_and_refuses_them_in_the_workbench(mini, tmp_path, monkeypatch):
