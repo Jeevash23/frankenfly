@@ -405,9 +405,10 @@ export function BuildPanel({
           </tbody>
         </table>
         <p className="panel-copy">
-          Every circuit is FlyWire FAFB v783 data under CC BY-NC 4.0: non-commercial use only,
-          credit the FlyWire Consortium. Local circuits live in data/circuits/local/ and are not
-          committed. Using a circuit starts a fresh run.
+          Circuits built here are FlyWire FAFB v783 data under CC BY-NC 4.0: non-commercial use
+          only, credit the FlyWire Consortium. Imported circuits of other animals keep their own
+          licence and are listed with their animal. Local circuits live in data/circuits/local/ and
+          are not committed. Using a circuit starts a fresh run.
         </p>
       </section>
     </div>

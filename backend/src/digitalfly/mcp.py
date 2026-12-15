@@ -45,9 +45,19 @@ MAX_OUTPUT_CHARS = 20000
 # Toolkit commands an agent may run (plugin commands, "plugin:name", are allowed too). The server chooses where they
 # write; these options would let a caller write elsewhere, so they are refused.
 TOOLKIT_COMMANDS = {"trials", "bias", "ablation", "paths", "robustness", "readouts", "scorecard", "compare", "metrics",
-                    "partners", "route", "influence", "neuroglancer", "circuits", "plugins"}
+                    "partners", "route", "influence", "neuroglancer", "circuits", "plugins",
+                    "open-loop", "open-loop-scan", "nulls"}
 WRITES_OUT = TOOLKIT_COMMANDS - {"circuits", "plugins", "neuroglancer"}
 REFUSED_OPTIONS = ("--out", "--export-dir", "--publish-dir", "--save-recording", "--resume")
+# Refused for one command only: a nulls score is a file of code that would run, and --save writes circuit files.
+REFUSED_FOR = {"nulls": {"--score": "a score file is code that would run on this computer",
+                         "--save": "it writes circuit files into data/circuits/local/"}}
+RECIPES = ROOT / "data/connectomes/recipes"
+
+
+def _names(flag: str, option: str) -> bool:
+    """Whether a command-line flag names an option, in full or as an abbreviation the command line would accept."""
+    return len(flag) > 2 and flag.startswith("--") and option.startswith(flag)
 MAX_WORKERS = 4
 RUN_MARGIN_S = .3  # run_for pauses this much simulated time before its end and steps the rest
 SUMMARY_KEYS = ("run_id", "status", "t", "key", "path", "bytes", "job", "id", "batch_id", "total", "returncode", "url",
@@ -505,6 +515,28 @@ class Toolbox:
         return self.client.build_circuit(name, seeds, hops=hops, threshold=threshold, cap=cap, whole_brain=whole_brain,
                                          balance_sides=balance_sides)
 
+    @tool("Import a connectome recipe")
+    def import_recipe(self, name: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$", description=(
+            "A committed recipe in data/connectomes/recipes/, such as larva-winding2023"))],
+            fetch: Annotated[bool, Field(description=(
+                "Download the recipe's sources first when they are not on this computer (each checked by size and "
+                "SHA-256)"))] = False,
+            timeout_s: Annotated[float, Field(gt=0, le=3600)] = 900) -> dict:
+        """Import another animal's connectome as a local circuit from a committed recipe (scripts/import_connectome.py
+        build). Recipes are chosen by name only, never by file path. The circuit then appears in list_circuits and
+        runs in open-loop experiments and the explorer. An earlier import of the same name is replaced; no other
+        circuit ever is."""
+        recipes = sorted(p.stem for p in RECIPES.glob("*.json"))
+        if name not in recipes:
+            raise ValueError(f"No committed recipe named {name}; the recipes are {', '.join(recipes) or 'none'}.")
+        command_line = [self.python, str(self.toolkit.with_name("import_connectome.py")), "build", name]
+        if not self._toolkit_lock.acquire(blocking=False):
+            raise ValueError("Another toolkit command from this server is still running; wait for it to finish.")
+        try:
+            return self._run_process(command_line + (["--fetch"] if fetch else []), timeout_s, None)
+        finally:
+            self._toolkit_lock.release()
+
     @tool("Score a model")
     def run_scorecard(self, model: Literal["engineered", "connectome"] = "connectome", circuit: str | None = None,
                       dynamics: Literal["rate", "spiking"] = "rate", engine: Literal["toy", "flygym"] = "toy") -> dict:
@@ -587,23 +619,31 @@ class Toolbox:
     @tool("Research toolkit command")
     def run_toolkit(self, command: Annotated[str, Field(description=(
             "trials, bias, ablation, paths, robustness, readouts, scorecard, compare, metrics, partners, route, "
-            "influence, neuroglancer, circuits, plugins, or a plugin command plugin:name"))],
+            "influence, neuroglancer, circuits, plugins, open-loop, open-loop-scan, nulls, or a plugin command "
+            "plugin:name"))],
             arguments: Annotated[list[str], Field(max_length=200, description=(
                 'Command-line arguments as a list, e.g. ["--set", "circuit=fafb783-steering"]; see '
                 "scripts/toolkit.py COMMAND --help. The server chooses where results are saved."))] = [],  # noqa: B006
             timeout_s: Annotated[float, Field(gt=0, le=3600)] = 900) -> dict:
         """Run one research-toolkit command (scripts/toolkit.py) in a separate process, without the app: sweeps, bias
         curves, ablation scans, assumption robustness, scorecards (not published to the app), fits to recordings,
-        plugin metrics or plugin commands. Returns its printed report and, when it saves one, the JSON results."""
+        plugin metrics or plugin commands; open-loop experiments on any circuit, with or without a body (open-loop,
+        open-loop-scan); and shuffled-wiring comparisons (nulls, with the built-in scores only). Returns its printed
+        report and, when it saves one, the JSON results."""
         if command not in TOOLKIT_COMMANDS and not (":" in command and command.count(":") == 1):
             raise ValueError(f"run_toolkit runs {', '.join(sorted(TOOLKIT_COMMANDS))} or a plugin command (plugin:name), "
                              f"not {command!r}.")
         arguments = [str(a) for a in arguments]
-        for argument in arguments:
-            if argument.split("=", 1)[0] in REFUSED_OPTIONS:
-                raise ValueError(f"{argument.split('=', 1)[0]} is chosen by the server; leave it out.")
+        for argument in arguments:  # abbreviations count: the command line accepts --ou for --out
+            flag = argument.split("=", 1)[0]
+            for option, reason in REFUSED_FOR.get(command, {}).items():  # first: --save also begins --save-recording
+                if _names(flag, option):
+                    raise ValueError(f"{option} is not available to agents for {command}: {reason}.")
+            for option in REFUSED_OPTIONS:
+                if _names(flag, option):
+                    raise ValueError(f"{option} is chosen by the server; leave it out.")
         for flag, value in zip(arguments, arguments[1:] + [""]):
-            if flag.split("=", 1)[0] == "--workers":
+            if _names(flag.split("=", 1)[0], "--workers"):
                 count = value if "=" not in flag else flag.split("=", 1)[1]
                 if not count.isdigit() or not 1 <= int(count) <= MAX_WORKERS:
                     raise ValueError(f"Use 1 to {MAX_WORKERS} workers.")

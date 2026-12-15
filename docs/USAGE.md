@@ -393,7 +393,8 @@ Tools marked read-only carry the MCP `readOnlyHint` and start their description 
 | `set_stimulus`, `set_interventions`, `set_connectome_parameters` | Live changes, recorded and replayed like the browser's | changes the live run |
 | `export_run`, `export_nwb`, `replay_check` | Save the live run; write a saved run as NWB (a copy goes to `runs/downloads/`); check a run replays | writes files |
 | `build_circuit`, `run_scorecard`, `cancel_job`, `cancel_comparison` | Background jobs in the app | starts or stops jobs |
-| `run_trials`, `run_toolkit` | Trials and sweeps, or one toolkit command (bias, ablation, robustness, readouts, scorecard, compare, metrics, explorer, plugin commands), in a separate process; results go to `runs/toolkit/mcp/` | writes files |
+| `run_trials`, `run_toolkit` | Trials and sweeps, or one toolkit command (bias, ablation, robustness, readouts, scorecard, compare, metrics, explorer, open-loop, open-loop-scan, nulls with the built-in scores, plugin commands), in a separate process; results go to `runs/toolkit/mcp/` | writes files |
+| `import_recipe` | Import a committed connectome recipe by name (such as `larva-winding2023`) as a local circuit, optionally downloading its checked sources | writes a local circuit |
 
 **Limits on the toolkit tools.**
 

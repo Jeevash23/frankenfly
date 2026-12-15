@@ -33,6 +33,7 @@ DigitalFly is a local research workspace for embodied sensorimotor experiments. 
   - Scores run with fixed parameters or with each draw's global gain re-tuned to the measured operating point (engineered). The wiring effect and the weight-placement effect are reported apart.
   - Draws are labelled circuit files that every analysis can load. Circuits without a body are scored with a function built on the open-loop experiment. A circuit's own self-connections stay in place.
   - Draws of the committed circuits are identical for one and two workers and for both modes of a comparison.
+- **After v0.7, agents.** The MCP server now has 33 tools. `run_toolkit` runs the open-loop experiments and the shuffled-wiring comparison, and `import_recipe` imports a committed connectome recipe by name. Score files and saved draws stay out of an agent's reach.
 - CI on every pull request: backend tests on Python 3.12–3.14, FlyGym physics tests under Xvfb, frontend checks on Node 22 and 24, browser end-to-end tests, a generated-type check and dependency audits; a Docker build and smoke test; a weekly download-link check.
 
 ## Validation summary

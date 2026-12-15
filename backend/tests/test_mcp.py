@@ -153,6 +153,37 @@ def test_comparisons_and_toolkit_commands_are_bounded(toolbox, monkeypatch):
     assert seen[1][0][-1] == "--no-publish"  # toolkit scorecards never replace the app's latest card
 
 
+def test_agents_reach_open_loop_and_nulls_but_never_a_score_file_or_another_folder(toolbox, monkeypatch):
+    """The open-loop experiments and the shuffled-wiring comparison are toolkit commands an agent may run. A nulls
+    score file is code, so it is refused, as is --save; abbreviated options are refused like their full names."""
+    seen = []
+    monkeypatch.setattr(toolbox, "_run_process", lambda line, timeout, stem: seen.append((line, stem)) or {})
+    for command in ("open-loop", "open-loop-scan", "nulls"):
+        toolbox.call("run_toolkit", {"command": command, "arguments": ["--set", "circuit=fafb783-dna02"]})
+        line, stem = seen[-1]
+        assert line[2] == command and line[-2] == "--out" and stem.parent.name == "mcp"
+    for arguments, message in ((["--score", "x.py:f"], "--score is not available to agents for nulls"),
+                               (["--sco=x.py:f"], "--score is not available"), (["--sa"], "--save is not available"),
+                               (["--ou", "/tmp/x"], "--out is chosen by the server"),
+                               (["--res"], "--resume is chosen by the server"), (["--work", "16"], "1 to 4 workers")):
+        with pytest.raises(server.ToolFailure, match=message):
+            toolbox.call("run_toolkit", {"command": "nulls", "arguments": arguments})
+    assert len(seen) == 3  # none of the refused calls ran
+    toolbox.call("run_toolkit", {"command": "open-loop", "arguments": ["--seed", "3", "--set", "circuit=fafb783-dna02"]})
+    assert "--seed" in seen[-1][0]  # --seed and --set are not abbreviations of a refused option
+
+
+def test_agents_import_committed_recipes_by_name_only(toolbox, monkeypatch):
+    seen = []
+    monkeypatch.setattr(toolbox, "_run_process", lambda line, timeout, stem: seen.append(line) or {"returncode": 0})
+    toolbox.call("import_recipe", {"name": "larva-winding2023", "fetch": True})
+    assert seen[0][1].endswith("scripts/import_connectome.py") and seen[0][2:] == ["build", "larva-winding2023", "--fetch"]
+    for name in ("no-such-recipe", "../larva-winding2023", "/etc/passwd", "larva-winding2023.json"):
+        with pytest.raises(server.ToolFailure):
+            toolbox.call("import_recipe", {"name": name})
+    assert len(seen) == 1
+
+
 def test_toolkit_trials_run_in_a_separate_process(toolbox, monkeypatch, tmp_path):
     monkeypatch.setattr(server, "ROOT", tmp_path)  # results go to the test folder
     result = toolbox.call("run_trials", {"seeds": "1", "bearings": "45", "distances": "12", "duration_s": .5,

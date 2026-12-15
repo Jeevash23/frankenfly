@@ -359,7 +359,9 @@ export function ExplorePanel({
             <Network size={16} />
             <h2>Connectivity explorer</h2>
           </div>
-          <span className="mini-badge">FLYWIRE V783 · LOCAL</span>
+          <span className="mini-badge">
+            {graph?.dataset ? 'IMPORTED · LOCAL' : 'FLYWIRE V783 · LOCAL'}
+          </span>
         </div>
         <form
           className="explore-form"

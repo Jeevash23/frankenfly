@@ -57,6 +57,10 @@ export function AgentsPage() {
           </li>
           <li>start comparisons, toolkit trials and sweeps, and score models on the scorecard;</li>
           <li>query the connectivity explorer;</li>
+          <li>
+            run open-loop experiments and shuffled-wiring comparisons on any circuit, and import a
+            committed connectome recipe such as the larva;
+          </li>
           <li>read saved runs with their provenance manifest and methods draft, and export NWB.</li>
         </ul>
         <p className="microcopy">
