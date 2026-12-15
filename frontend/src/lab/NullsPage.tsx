@@ -104,7 +104,12 @@ export function NullsPage({
             </label>
             {circuitsError && <p className="lab-note error">{circuitsError}</p>}
             {circuit && (
-              <BrainNotes circuit={circuit} suggested={form.suggested} others={form.others} />
+              <BrainNotes
+                circuit={circuit}
+                suggested={form.suggested}
+                others={form.others}
+                bodyNote="A fly body exists. The turn scores read its steering readout, held open loop."
+              />
             )}
             {circuit?.suggested_parameters && (
               <label className="check-row">

@@ -108,6 +108,8 @@ export function Poke({
 
   // The drawing: the input at the top, the choices in a row, the target at the foot.
   const W = Math.max(300, width);
+  // On a phone the notes under the nodes would run into each other; they stay in the labels.
+  const narrow = W < 520;
   const H = 372;
   const inX = W / 2;
   const inY = 36;
@@ -212,7 +214,7 @@ export function Poke({
                     {c.label}
                   </text>
                   <text x={xs[i]} y={rowY + 52} textAnchor="middle" className="poke-note">
-                    {off ? 'silenced' : c.note}
+                    {off ? 'silenced' : narrow ? '' : c.note}
                   </text>
                 </g>
               );
@@ -222,9 +224,11 @@ export function Poke({
               <text x={inX + 28} y={outY - 2} className="poke-name">
                 {pathway.target.label}
               </text>
-              <text x={inX + 28} y={outY + 14} className="poke-note">
-                {pathway.target.note}
-              </text>
+              {!narrow && (
+                <text x={inX + 28} y={outY + 14} className="poke-note">
+                  {pathway.target.note}
+                </text>
+              )}
             </g>
           </svg>
           <p className="poke-key">

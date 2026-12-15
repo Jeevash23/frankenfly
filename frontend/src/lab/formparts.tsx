@@ -70,10 +70,12 @@ export function BrainNotes({
   circuit,
   suggested: fromSuggested,
   others: chosen,
+  bodyNote = 'A fly body exists, but this run leaves it out.',
 }: {
   circuit: Circuit;
   suggested: boolean;
   others: string;
+  bodyNote?: string;
 }) {
   const suggested = circuit.suggested_parameters ?? null;
   const others = chosen || (fromSuggested && suggested?.other_transmitters) || 'excluded';
@@ -96,9 +98,7 @@ export function BrainNotes({
       <div>
         <dt>Body</dt>
         <dd>
-          {circuit.body === 'none'
-            ? 'None. The run is open loop, with no behaviour.'
-            : 'A fly body exists, but this run leaves it out.'}
+          {circuit.body === 'none' ? 'None. The run is open loop, with no behaviour.' : bodyNote}
         </dd>
       </div>
       <div>

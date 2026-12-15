@@ -757,8 +757,12 @@
   .drive-row {
     grid-template-columns: minmax(0, 1fr) 70px 32px;
   }
-  .drive-row select {
-    grid-column: 1;
+  .drive-row > .lab-field {
+    grid-column: 1 / -1;
+  }
+  .alert.toy-alert {
+    flex-wrap: nowrap;
+    align-items: flex-start;
   }
   .change-row {
     grid-template-columns: minmax(0, 1fr) 86px 32px;
