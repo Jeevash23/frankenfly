@@ -44,6 +44,7 @@ import {
   type TypeRow,
   type Weights,
 } from './explore';
+import {MarkedName, PickButton} from '../parts/Mark';
 import './connectome.css';
 
 type GraphInfo = {
@@ -291,11 +292,20 @@ export function ExplorePanel({
   useEffect(() => {
     if (!focusGraph || !graphs) return;
     focusDone?.();
-    if (graphs.some((g) => g.key === focusGraph && g.available)) void chooseGraph(focusGraph);
+    const g = graphs.find((x) => x.key === focusGraph && x.available);
+    if (!g) return;
+    // A part from the Parts page: its partners in its own brain, at once.
+    if (focus) {
+      const next = {...remembered.form, graph: g.key, ...graphStart(g, [focus]), query: focus};
+      setFormState((remembered.form = next));
+      setKind('partners');
+      setResult(null);
+      void run('partners', next);
+    } else void chooseGraph(focusGraph);
   }, [focusGraph, !!graphs]);
 
   useEffect(() => {
-    if (!focus || !graphs) return;
+    if (!focus || !graphs || focusGraph) return;
     focusDone?.();
     const next = {...remembered.form, query: focus};
     setFormState((remembered.form = next));
@@ -752,8 +762,13 @@ export function ExplorePanel({
                     const inCircuit: InCircuit = row.in_running_circuit;
                     return (
                       <tr key={byNeuron ? row.id : row.cell_type}>
-                        <td>
-                          {byNeuron ? row.cell_type : row.cell_type}
+                        <td className="explore-part">
+                          <PickButton
+                            circuit={form.graph}
+                            part={row.cell_type}
+                            label={byNeuron ? `${row.cell_type}, the type of ${row.id}` : undefined}
+                          />
+                          {row.cell_type}
                           <small>
                             {byNeuron
                               ? `${row.id} · ${row.side} · ${row.transmitter}`
@@ -822,7 +837,7 @@ export function ExplorePanel({
                             </span>
                           )}
                           <span className="explore-node">
-                            {t}
+                            <MarkedName circuit={form.graph} part={t} />
                             {neuron && <small>{neuron.side}</small>}
                             <Actions
                               cellType={t}

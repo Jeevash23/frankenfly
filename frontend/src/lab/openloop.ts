@@ -164,3 +164,53 @@ export function formProblem(form: OpenLoopForm): string | null {
   if (form.gain.trim() && !(Number(form.gain) > 0)) return 'The global gain is a number above 0.';
   return null;
 }
+
+// Parts named in the page's address (from the Parts page): "drive", "silence" and "measure", each
+// one cell type or several joined by "|".
+export type FocusParts = {
+  drive?: string | null;
+  silence?: string | null;
+  measure?: string | null;
+};
+
+const named = (value: string | null | undefined) =>
+  (value ?? '')
+    .split('|')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 32);
+
+// The form a link asks for, on top of where the brain starts: driving parts replaces the drive and
+// drops the example's change; silencing parts keeps the example's drive, which a change needs;
+// measured parts replace the measure list. Null when the link names nothing.
+export function fromParts(
+  start: Partial<OpenLoopForm>,
+  focus: FocusParts,
+): Partial<OpenLoopForm> | null {
+  const drive = named(focus.drive);
+  const silence = named(focus.silence);
+  const measure = named(focus.measure);
+  if (!drive.length && !silence.length && !measure.length) return null;
+  const out: Partial<OpenLoopForm> = {kind: 'one'};
+  if (drive.length) {
+    out.drive = drive.map((cell_type) => ({cell_type, side: 'both', value: 0.5}));
+    out.changes = [];
+    out.measure = [];
+  }
+  if (silence.length) {
+    out.changes = silence.map((name) => ({name, side: 'both', mode: 'silence', value: 0}));
+    out.measure = (start.measure ?? []).filter((m) => !silence.includes(m));
+  }
+  if (measure.length) out.measure = measure;
+  return out;
+}
+
+// A drive list with a set's parts added at 0.5 on both sides, each once, at most 32 rows.
+export function drivenParts(drive: DriveRow[], parts: string[]): DriveRow[] {
+  const kept = drive.filter((d) => d.cell_type.trim());
+  const fresh = parts.filter((p) => !kept.some((d) => d.cell_type === p));
+  return [
+    ...kept,
+    ...fresh.map((cell_type) => ({cell_type, side: 'both' as Side, value: 0.5})),
+  ].slice(0, 32);
+}

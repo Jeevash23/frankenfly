@@ -1,0 +1,145 @@
+/* The highlight's mark, the same on every page: a small red diamond, filled. The pick button is the
+   same diamond, empty until its part is highlighted. Shape and colour both say it; the button's
+   pressed state and the mark's label say it to screen readers. */
+
+.hl-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  flex: none;
+}
+.hl-mark svg,
+.hl-pick svg,
+.hl-mark-key svg {
+  display: block;
+  width: 10px;
+  height: 10px;
+  overflow: visible;
+}
+.hl-mark path,
+.hl-mark-svg {
+  fill: var(--signal);
+  stroke: var(--signal);
+  stroke-width: 0.6;
+  stroke-linejoin: round;
+}
+.hl-mark-svg {
+  pointer-events: none;
+}
+
+.hl-pick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: -3px 4px -3px -4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
+  vertical-align: middle;
+}
+.hl-pick path {
+  fill: transparent;
+  stroke: var(--ink-soft);
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+  transition:
+    fill 0.25s var(--ease),
+    stroke 0.25s var(--ease),
+    transform 0.25s var(--ease);
+  transform-origin: 5px 5px;
+}
+.hl-pick:hover path {
+  stroke: var(--ink-strong);
+}
+.hl-pick:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+.hl-pick[aria-pressed='true'] path {
+  fill: var(--signal);
+  stroke: var(--signal);
+}
+.hl-pick.large {
+  width: 30px;
+  height: 30px;
+}
+.hl-pick.large svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* A set or the highlight chosen where a form takes cell types. */
+.set-chooser {
+  margin: 8px 0 0;
+}
+.set-chooser-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+.set-chooser-field select {
+  max-width: 340px;
+  min-width: 0;
+  color: var(--ink-strong);
+}
+.hl-mark-key path {
+  fill: var(--signal);
+}
+.set-chooser-said {
+  margin: 6px 0 0;
+  font-size: var(--text-min);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+/* Marks on the other pages. */
+.type-chips li.marked {
+  border-color: var(--signal);
+}
+.type-chips li .hl-mark {
+  margin-right: 2px;
+}
+.open-name .hl-pick,
+.scan-name .hl-pick {
+  margin-right: 2px;
+}
+.explore-part .hl-pick {
+  margin-right: 4px;
+}
+.nulls-pick {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-strong);
+}
+.inspector-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.inspector-title .hl-pick {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hl-pick[aria-pressed='true'] path {
+    animation: hl-set 0.35s var(--ease);
+  }
+  @keyframes hl-set {
+    from {
+      transform: scale(0.4) rotate(-45deg);
+    }
+  }
+}

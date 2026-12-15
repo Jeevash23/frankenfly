@@ -29,6 +29,8 @@ import {
   type Node,
   type Spot,
 } from './layout';
+import {HighlightMark, PickButton, SvgMark} from '../parts/Mark';
+import {useHighlight} from '../parts/useHighlight';
 import './connectome.css';
 
 const SIGN_TEXT: Record<number, string> = {1: 'excitatory', [-1]: 'inhibitory', 0: 'excluded'};
@@ -396,15 +398,25 @@ export function ConnectomeCircuitView({
   intervene,
   reset,
   disabled,
+  focusType = null,
 }: {
   state: State | null;
   command: Command;
   intervene: (change: InterventionChange) => void;
   reset: (override?: Partial<Config>) => void;
   disabled: boolean;
+  // A cell type to select once the circuit is read (from a link on the Parts page).
+  focusType?: string | null;
 }) {
   const {circuit, error, loading, changed} = useCircuit(state);
   const [selected, setSelected] = useState<number | null>(null);
+  const focusedOnce = useRef<string | null>(null);
+  useEffect(() => {
+    if (!circuit || !focusType || focusedOnce.current === focusType) return;
+    focusedOnce.current = focusType;
+    const type = circuit.types.find((t) => t.name === focusType);
+    if (type) setSelected(type.index);
+  }, [circuit, focusType]);
   const [query, setQuery] = useState('');
   // The selection (and, by remounting the diagram, traced paths) resets only when another circuit
   // file is shown; parameter edits keep it.
@@ -488,6 +500,7 @@ const TypeNode = memo(function TypeNode({
   silenced,
   manipulation,
   tabbable,
+  highlighted = false,
 }: {
   nodeKey: string;
   name: string;
@@ -504,6 +517,8 @@ const TypeNode = memo(function TypeNode({
   // What acts on the type, e.g. "DNa03 left output ×0.5", or null.
   manipulation: string | null;
   tabbable: boolean;
+  // Picked on the Parts page or elsewhere: the red diamond beside the node.
+  highlighted?: boolean;
 }) {
   return (
     <g
@@ -512,7 +527,7 @@ const TypeNode = memo(function TypeNode({
       role="button"
       tabIndex={tabbable ? 0 : -1}
       aria-pressed={active}
-      aria-label={`Inspect ${name}: ${count} neurons${manipulation ? `, ${manipulation}` : ''}`}
+      aria-label={`Inspect ${name}: ${count} neurons${manipulation ? `, ${manipulation}` : ''}${highlighted ? ', highlighted' : ''}`}
     >
       <circle
         cx={x}
@@ -536,7 +551,8 @@ const TypeNode = memo(function TypeNode({
           {manipulation ? ` · ${manipulation}` : ''}
         </title>
       </circle>
-      {(active || count >= 12) && (
+      {highlighted && <SvgMark x={x + r * 0.8 + 4} y={y - r * 0.8 - 4} size={8} />}
+      {(active || highlighted || count >= 12) && (
         <text x={x} y={y - r - 3} textAnchor="middle" className="type-label">
           {name}
         </text>
@@ -579,6 +595,7 @@ function CircuitDiagram({
   byIndex: Map<number, CircuitType>;
 }) {
   const rates = state?.connectome?.type_rates ?? [];
+  const highlight = useHighlight(circuit.name);
   const {circuits} = useCircuitList();
   const balanced = sideBalanced(circuits.find((c) => c.name === circuit.name));
   const parameters = state?.config.connectome_parameters;
@@ -834,6 +851,7 @@ function CircuitDiagram({
                 silenced={off}
                 manipulation={manipulated.get(type.name)?.join('; ') ?? null}
                 tabbable={tabStop === key}
+                highlighted={highlight.has(type.name)}
               />
             );
           })}
@@ -908,6 +926,12 @@ function CircuitDiagram({
             </svg>
             Gold ring: neurons that receive the sensor input
           </span>
+          {highlight.parts.length > 0 && (
+            <span>
+              <HighlightMark title="Highlighted on the Parts page" />
+              Red diamond: highlighted ({highlight.parts.length})
+            </span>
+          )}
           <span>
             Node size: neurons in the type · fill: live mean{' '}
             {dynamics === 'spiking' ? 'firing rate ÷ rate scale' : 'rate'}
@@ -925,7 +949,10 @@ function CircuitDiagram({
         {selectedType && selected !== null ? (
           <>
             <span className="eyebrow">SELECTED CELL TYPE</span>
-            <h2>{selectedType.name}</h2>
+            <h2 className="inspector-title">
+              {selectedType.name}
+              <PickButton circuit={circuit.name} part={selectedType.name} />
+            </h2>
             <div className="selected-rate">
               {silencedBoth(selectedType.name) ? 'silenced' : fmt(rates[selected], 3)}
               <small>

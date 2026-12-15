@@ -13,6 +13,8 @@ const sheets = [
   'lab/lab.css',
   'paper.css',
   'overview/frontispiece.css',
+  'parts/parts.css',
+  'parts/highlight.css',
 ];
 const style = read('style.css');
 const themes = themeTokens(style);
@@ -149,6 +151,8 @@ test('every width-dependent rule lives in responsive.css', () => {
     'shell.css',
     'lab/lab.css',
     'paper.css',
+    'parts/parts.css',
+    'parts/highlight.css',
   ]) {
     assert.doesNotMatch(read(sheet), /@media[^{]*width/, `${sheet} has a width media query`);
     assert.doesNotMatch(read(sheet), /@container/, `${sheet} has a container query`);
