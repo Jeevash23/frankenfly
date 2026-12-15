@@ -15,7 +15,11 @@
     "Witvliet D. et al. (2020) Connectomes across development reveal principles of brain maturation, BossDB dataset witvliet2020. doi:10.60533/BOSS-2020-FQI7",
     "Wang C., Vidal B., Sural S., Loer C., Aguilar G.R., Merritt D.M., Toker I.A., Vogt M.C., Cros C.C., Hobert O. (2024) A neurotransmitter atlas of C. elegans males and hermaphrodites. eLife 13:RP95402. doi:10.7554/eLife.95402",
     "Fenyves B.G., Szilágyi G.S., Vassy Z., Sőti C., Csermely P. (2020) Synaptic polarity and sign-balance prediction using gene expression data in the Caenorhabditis elegans chemical synapse neuronal connectome network. PLoS Computational Biology 16:e1007974. doi:10.1371/journal.pcbi.1007974",
-    "Chalasani S.H., Chronis N., Tsunozaki M., Gray J.M., Ramot D., Goodman M.B., Bargmann C.I. (2007) Dissecting a circuit for olfactory behaviour in Caenorhabditis elegans. Nature 450:63-70. doi:10.1038/nature06292"
+    "Chalasani S.H., Chronis N., Tsunozaki M., Gray J.M., Ramot D., Goodman M.B., Bargmann C.I. (2007) Dissecting a circuit for olfactory behaviour in Caenorhabditis elegans. Nature 450:63-70. doi:10.1038/nature06292",
+    "Chalasani S.H., Kato S., Albrecht D.R., Nakagawa T., Abbott L.F., Bargmann C.I. (2010) Neuropeptide feedback modifies odor-evoked dynamics in Caenorhabditis elegans olfactory neurons. Nature Neuroscience 13:615-621. doi:10.1038/nn.2526",
+    "Brockie P.J., Madsen D.M., Zheng Y., Mellem J., Maricq A.V. (2001) Differential expression of glutamate receptor subunits in the nervous system of Caenorhabditis elegans and their regulation by the homeodomain protein UNC-42. Journal of Neuroscience 21:1510-1522. doi:10.1523/JNEUROSCI.21-05-01510.2001",
+    "Hart A.C., Sims S., Kaplan J.M. (1995) Synaptic code for sensory modalities revealed by C. elegans GLR-1 glutamate receptor. Nature 378:82-85. doi:10.1038/378082a0",
+    "Maricq A.V., Peckol E., Driscoll M., Bargmann C.I. (1995) Mechanosensory signalling in C. elegans mediated by the GLR-1 glutamate receptor. Nature 378:78-81. doi:10.1038/378078a0"
   ],
   "sources": [
     "witvliet2021-bossdb"
@@ -47,12 +51,12 @@
   "self_loops": "keep",
   "signs": {
     "basis": "transmitter",
-    "text": "Assumed from the transmitter identity of each neuron class (Wang et al. 2024, Supplementary File 2), not measured synapse by synapse. Acetylcholine excites and GABA inhibits. Glutamate is \"other\" (null) because its sign depends on the receptor: AWC excites AIB through AMPA-type receptors and inhibits AIY through glutamate-gated chloride channels (Chalasani et al. 2007). Neurons with two fast transmitters (acetylcholine with glutamate or GABA), amines and neurons of unknown transmitter are \"other\" too. Acetylcholine can also inhibit through ACC chloride channels; a receptor-based prediction (Fenyves et al. 2020) puts 30% of cholinergic and 5% of glutamatergic synapses as inhibitory. other_transmitters=excitatory counts every \"other\" connection, glutamate included, as excitatory: an assumption.",
+    "text": "Assumed from the transmitter identity of each neuron class (Wang et al. 2024, Supplementary File 2), not measured synapse by synapse. Acetylcholine excites and GABA inhibits. Glutamate is counted as excitatory, an assumption chosen as the default. The basis is that the command interneurons AVA, AVB, AVD, AVE and PVC express several ionotropic glutamate receptor subunits (Brockie et al. 2001), that the AMPA-type receptor GLR-1 acts in the targets of the glutamatergic ASH neurons and is needed for withdrawal from nose touch and other mechanical stimuli (Hart et al. 1995, Maricq et al. 1995), and that a receptor-based prediction puts 5% of glutamatergic synapses as inhibitory (Fenyves et al. 2020). Known exceptions are counted wrongly by this rule. AWC inhibits AIY through glutamate-gated chloride channels while it excites AIB through AMPA-type receptors (Chalasani et al. 2007). The channel at AIY is GLC-3, and AWC inhibits AIA through it too (Chalasani et al. 2010). Neurons with acetylcholine and glutamate count as excitatory, since both of their transmitters do. Neurons with acetylcholine and GABA (SMD), amines and neurons of unknown transmitter are \"other\" (null). Acetylcholine can also inhibit through ACC chloride channels. The same prediction puts 30% of cholinergic synapses as inhibitory. other_transmitters=excitatory counts every \"other\" connection as excitatory, a further assumption.",
     "table": {
       "acetylcholine": 1,
       "gaba": -1,
-      "glutamate": null,
-      "acetylcholine and glutamate": null,
+      "glutamate": 1,
+      "acetylcholine and glutamate": 1,
       "acetylcholine and gaba": null,
       "dopamine": null,
       "serotonin": null,
