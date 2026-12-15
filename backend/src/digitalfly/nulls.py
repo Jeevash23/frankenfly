@@ -82,6 +82,32 @@ from digitalfly.neural.connectome import (CircuitData, input_population, load_ci
 
 BASE = ("weights", "degree", "strength", "side", "super-class", "cell-type", "boundary", "erdos-renyi")
 FAMILIES = tuple(f for base in BASE for f in (base, f"{base}-sign"))
+# Families for region-level graphs, named explicitly (never in "base" or "all", so older command lines run as before):
+# strength-sa needs relative weights, geometry needs node positions.
+REGION = ("strength-sa", "geometry")
+KNOWN = FAMILIES + REGION
+# Undirected circuits (relative weights declared undirected): every family rewires unordered pairs and writes both
+# directions. Grouped families use Maslov-Sneppen double-edge swaps within each group. A valid swap is made with
+# probability 1/2 (a lazy chain, so that a group with one other arrangement does not return to the measured one after an
+# even number of swaps), and a group stops after 2 × SWAP_ROUNDS valid swaps per pair, about SWAP_ROUNDS made, or after
+# SWAP_ATTEMPTS attempts per pair (fewer swaps in dense groups).
+SWAP_ROUNDS = 10
+SWAP_ATTEMPTS = 100
+# strength-sa (Milisav et al. 2025): the annealing schedule of the paper and of netneurotools' strength_preserving_rand_sa.
+# Energy: mean squared error between the measured and the drawn strength of every node (in- and out-strength summed for
+# directed graphs), in units of the mean measured strength so that one schedule serves every weight unit (engineered).
+ANNEAL = {"stages": 100, "iterations_per_stage": 10_000, "initial_temperature": 1000., "cooling": .5,
+          "energy": "mean squared error of node strengths in units of the mean measured strength",
+          "accept": "lower energy, or with probability exp(−Δenergy / temperature)", "returns": "the lowest energy seen"}
+# geometry (Betzel and Bassett 2018, the bin rule of the authors' code as netneurotools ports it): connection lengths are
+# the Euclidean distances between node positions, cut into GEOMETRY_BINS equal-width bins between the shortest and the
+# longest distance of any two nodes at different positions (nodes at one position form a bin of their own). A swap of
+# (x, y) and (u, v) to (x, u) and (y, v) is made only when each new connection falls in the bin of the one it replaces.
+GEOMETRY = {"bins": 10, "swaps_per_node": 20,
+            "rule": "equal-width bins of the Euclidean distance between node positions, from the shortest to the longest "
+                    "distance between two nodes at different positions; nodes at one position form a bin of their own",
+            "weights": "measured weights, sorted by the measured connections' lengths, given to the drawn connections "
+                       "sorted by length (ties by connection order)"}
 GROUPED = ("degree", "strength", "side", "super-class", "cell-type", "boundary")
 MODES = ("fixed", "retuned")
 # Re-tuning (engineered): each draw's global gain is set so that the draw sits at the measured circuit's operating point,
@@ -115,6 +141,12 @@ DESCRIPTIONS = {
                 "(interior) connections get the degree permutation among themselves.",
     "erdos-renyi": "The same neurons and number of connections; pairs drawn uniformly without self-loops or repeats; "
                    "synapse counts permuted onto them.",
+    "strength-sa": "Degree-preserving Maslov-Sneppen rewiring of unordered pairs (connectedness kept when the measured "
+                   "graph is connected), then the weights permuted by simulated annealing so that every node's strength "
+                   "comes close to the measured one (Milisav et al. 2025). Strengths are kept approximately, not exactly.",
+    "geometry": "Degree-preserving swaps made only when each new connection has the length bin of the one it replaces, "
+                "so the number of connections in every length bin is kept; the measured weights are then given to the "
+                "drawn connections by rank of length (Betzel and Bassett 2018).",
 }
 # What each check measures, for reports.
 PROPERTIES = {
@@ -142,17 +174,47 @@ RELATIVE_PROPERTIES = {
     **{k: v.replace("synapse counts", "relative weights").replace("synapses", "weight") for k, v in PROPERTIES.items()},
     "in_degree_by_weight_bin": "every node's number of inputs in each weight bin of the strength family",
 }
+# Only for circuits declared undirected, and only for circuits with node positions.
+SYMMETRIC = {"symmetric": "every connection's reverse is present with the same weight (as many exceptions as measured)"}
+LENGTHS = {"length_bins": "the number of connections in each length bin of the geometry family"}
+
+
+def undirected(data) -> bool:
+    """Whether a circuit's weights are declared undirected (relative weights only): each pair is two connections."""
+    return relative_weights(data) and (getattr(data, "weight_info", None) or {}).get("direction") == "undirected"
+
+
+def has_positions(data) -> bool:
+    return getattr(data, "positions", None) is not None
 
 
 def properties(data: CircuitData | None = None) -> dict:
-    """What the preservation report checks: PROPERTIES, and for relative weights RELATIVE_PROPERTIES."""
-    return RELATIVE_PROPERTIES if data is not None and relative_weights(data) else PROPERTIES
+    """What the preservation report checks: PROPERTIES, and for relative weights RELATIVE_PROPERTIES; `symmetric`
+    for an undirected circuit and `length_bins` for one with node positions. Other circuits' reports are unchanged."""
+    base = RELATIVE_PROPERTIES if data is not None and relative_weights(data) else PROPERTIES
+    if data is None or not (undirected(data) or has_positions(data)):
+        return base
+    return {**base, **(SYMMETRIC if undirected(data) else {}), **(LENGTHS if has_positions(data) else {})}
 
 
-def describe_family(family: str, relative: bool = False) -> str:
-    """The family in words; `relative` for a circuit with relative weights (format 4)."""
+UNDIRECTED_KEEP = ("The {key} circuit is undirected, and its draws swap unordered pairs, which never makes a self-loop or "
+                   "a repeated pair, so there is nothing for multi_edges keep to keep. Use repair.")
+DIRECTED_SA = ("The degree family's rewiring (postsynaptic ends permuted, then repaired), then the weights permuted by "
+               "simulated annealing so that every node's input and output strength comes close to the measured one "
+               "(Milisav et al. 2025). Strengths are kept approximately, not exactly.")
+UNDIRECTED_NOTE = (" On this undirected circuit the family rewires unordered pairs, by double-edge swaps within the same "
+                   "groups where it moves partners, and writes both directions of each, so every draw stays symmetric.")
+
+
+def describe_family(family: str, relative: bool = False, symmetric: bool = False) -> str:
+    """The family in words; `relative` for a circuit with relative weights (format 4), `symmetric` for one declared
+    undirected."""
     base, sign = _split(family)
     text = DESCRIPTIONS[base]
+    if base == "strength-sa" and not symmetric:
+        return DIRECTED_SA
+    if base in REGION:
+        return text + (UNDIRECTED_NOTE if symmetric else "")
     if relative:
         text = (f"As degree, permuted only among connections in the same weight bin ({STRENGTH_BINS} equal-count bins "
                 "of the measured relative weights): every node keeps its number of inputs in each bin, and its input "
@@ -163,17 +225,18 @@ def describe_family(family: str, relative: bool = False) -> str:
                  "sign-excluded in-degree." if base in GROUPED else
                  " Synapse counts permuted only within a sign class." if base == "weights" else
                  " Each sign class keeps its number of connections, drawn from that class's neurons.")
-    return text
+    return text + (UNDIRECTED_NOTE if symmetric else "")
 
 
 def _split(family: str) -> tuple[str, bool]:
-    if family not in FAMILIES:
-        raise ValueError(f"{family!r} is not a null family; choose from {', '.join(FAMILIES)}.")
+    if family not in KNOWN:
+        raise ValueError(f"{family!r} is not a null family; choose from {', '.join(KNOWN)}.")
     return family.removesuffix("-sign"), family.endswith("-sign")
 
 
 def families(text: str | None) -> list[str]:
-    """Family names from a comma-separated list; "all" is every family, "base" the eight without -sign."""
+    """Family names from a comma-separated list; "all" is the sixteen families of every circuit, "base" the eight
+    without -sign. The region-level families (REGION) are named one by one."""
     if not text or text == "base":
         return list(BASE)
     if text == "all":
@@ -200,13 +263,28 @@ def settings_for(family: str, parameters: ConnectomeParameters, multi_edges: str
         result["input_types"], result["readout_types"] = parameters.input_types, parameters.readout_types
     if base == "strength" and data is not None and relative_weights(data):
         result["weight_bins"] = STRENGTH_BINS
+    if base == "strength-sa":
+        result.update(swap_rounds=SWAP_ROUNDS, anneal={k: v for k, v in ANNEAL.items() if not isinstance(v, str)})
+    if base == "geometry":
+        result["length_bins"], result["swaps_per_node"] = GEOMETRY["bins"], GEOMETRY["swaps_per_node"]
+    if data is not None and undirected(data):  # only undirected circuits: their draws are made from unordered pairs
+        result["direction"] = "undirected"
+        if base in GROUPED:
+            result.update(swap_rounds=SWAP_ROUNDS, swap_attempts=SWAP_ATTEMPTS)
     return result
 
 
 def claims(family: str, data: CircuitData | None = None, parameters: ConnectomeParameters | None = None,
            multi_edges: str = "repair") -> list[str]:
-    """What a family keeps by construction (the preservation report checks each)."""
+    """What a family keeps by construction (the preservation report checks each). Only what is kept exactly is
+    claimed: strength-sa keeps strengths approximately, and the report gives by how much instead."""
     base, sign = _split(family)
+    pairs = data is not None and undirected(data)
+    if base in REGION:
+        kept = ["connections", "out_degree", "in_degree", "weights", "sign_connections", "simple", "symmetric"]
+        if base == "geometry":
+            kept.append("length_bins")
+        return [p for p in properties(data) if p in kept]
     if base == "weights":
         kept = ["connections", "same_pairs", "out_degree", "in_degree", "weights", "type_blocks", "super_class_blocks",
                 "side_blocks", "sign_connections", "sign_in_degree", "reciprocity", "simple"]
@@ -226,6 +304,10 @@ def claims(family: str, data: CircuitData | None = None, parameters: ConnectomeP
             kept.append("sign_in_degree")
         if multi_edges == "repair":
             kept.append("simple")
+        if pairs:  # a swap moves a pair's far end, so output weight and, without sign groups, sign weights move
+            kept = [k for k in kept if k != "out_strength" and (sign or k != "sign_synapses")]
+    if pairs:
+        kept.append("symmetric")
     return [p for p in properties(data) if p in kept]
 
 
@@ -242,6 +324,7 @@ class Draw:
     synapses: np.ndarray
     repair: dict = field(default_factory=dict)
     binning: dict = field(default_factory=dict)  # relative weights, strength family: the weight bins (weight_bins)
+    details: dict = field(default_factory=dict)  # strength-sa: the annealing record; geometry: the swaps and length bins
 
     @property
     def wiring_sha256(self) -> str:
@@ -380,6 +463,431 @@ def _erdos_renyi(n: int, count: int, pres: np.ndarray, rng, taken: np.ndarray) -
     return chosen // n, chosen % n
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Undirected circuits: unordered pairs, double-edge swaps, and the two region-level families.
+
+def _pairs(data: CircuitData):
+    """An undirected circuit's connections as unordered pairs: (indices of the self-connections, x, y with x < y, the
+    index of x → y, the index of y → x). Refused when a connection lacks its reverse."""
+    n, pre, post = len(data.ids), data.pre, data.post
+    key = pre * n + post
+    order = np.argsort(key, kind="stable")
+    forward = np.flatnonzero(pre < post)
+    reverse = post[forward] * n + pre[forward]
+    at = np.minimum(np.searchsorted(key[order], reverse), max(key.size - 1, 0))
+    found = key[order][at] == reverse if key.size else np.zeros(0, dtype=bool)
+    if not found.all() or int((pre > post).sum()) != forward.size:
+        raise ValueError(f"The {data.key} circuit declares undirected weights, but {int((~found).sum()) or 'some'} of its "
+                         "connections lack their reverse connection, so it cannot be rewired as unordered pairs.")
+    return np.flatnonzero(pre == post), pre[forward].copy(), post[forward].copy(), forward, order[at]
+
+
+def _undirected_wiring(data: CircuitData, loops, x, y, forward_weight, backward_weight):
+    """Both directions of every pair, after the measured self-connections: (pre, post, weights)."""
+    return (np.concatenate([data.pre[loops], x, y]), np.concatenate([data.post[loops], y, x]),
+            np.concatenate([data.synapses[loops], forward_weight, backward_weight]))
+
+
+def _orient(x, y, wf, wb, left, right):
+    """Orient each pair so that its x side has the smaller label (left = label of x's side, right = of y's side): the
+    pair keeps its weights, swapped with its ends. Returns the oriented arrays and each side's label code."""
+    rows = np.unique(np.concatenate([left, right]), axis=0, return_inverse=True)[1].reshape(-1)
+    lx, ly = rows[:x.size], rows[x.size:]
+    flip = ly < lx
+    return (np.where(flip, y, x), np.where(flip, x, y), np.where(flip, wb, wf), np.where(flip, wf, wb),
+            np.where(flip, ly, lx), np.where(flip, lx, ly))
+
+
+def _connected(n: int, x, y) -> bool:
+    """Whether the graph of these pairs links every node into one component."""
+    if n <= 1:
+        return True
+    from scipy.sparse import csgraph
+    graph = sparse.csr_matrix((np.ones(x.size), (x, y)), shape=(n, n))
+    return csgraph.connected_components(graph, directed=False)[0] == 1
+
+
+def _swap_pairs(n: int, x, y, wf, wb, groups, flippable, rng, keep_connected: bool = False):
+    """Maslov-Sneppen double-edge swaps of unordered pairs: (a, b) and (c, d) become (a, d) and (c, b) when the four
+    nodes differ and neither new pair exists, so every node keeps its number of pairs. Only pairs of the same group are
+    swapped, oriented so that a and c share a label and b and d share one; a pair of a group whose two sides share a
+    label may also be turned round first (a coin per attempt). A pair keeps its weights with its x end. Groups below 0
+    stay where they are. A valid swap is made with probability 1/2 (a lazy chain), and each group stops after
+    2 × SWAP_ROUNDS valid swaps per pair or SWAP_ATTEMPTS attempts per pair. With `keep_connected`, a swap that would
+    split the graph is not valid (as in BCT's randmio_und_connected)."""
+    x, y, wf, wb = x.tolist(), y.tolist(), wf.tolist(), wb.tolist()
+    present = {min(a, b) * n + max(a, b) for a, b in zip(x, y)}
+    neighbours = None
+    if keep_connected:
+        neighbours = [set() for _ in range(n)]
+        for a, b in zip(x, y):
+            neighbours[a].add(b), neighbours[b].add(a)
+
+    def rewire(old, new):
+        for p, q in old:
+            neighbours[p].discard(q), neighbours[q].discard(p)
+        for p, q in new:
+            neighbours[p].add(q), neighbours[q].add(p)
+
+    def stays_connected(a, b, c, d) -> bool:
+        """After the swap, a still reaches b, c and d, so no node is cut off (the graph was connected before)."""
+        rewire(((a, b), (c, d)), ((a, d), (c, b)))
+        seen, todo, goals = {a}, [a], {b, c, d}
+        while todo and goals:
+            for nxt in neighbours[todo.pop()]:
+                if nxt not in seen:
+                    seen.add(nxt), todo.append(nxt), goals.discard(nxt)
+        rewire(((a, d), (c, b)), ((a, b), (c, d)))
+        return not goals
+    attempts = swaps = valid = unchanged = moved_groups = 0
+    groups = np.asarray(groups)
+    for g in np.unique(groups[groups >= 0]).tolist():
+        members = np.flatnonzero(groups == g)
+        m = members.size
+        if m < 2:
+            continue
+        moved_groups += 1
+        target, limit, done, proposed, tried = 2 * SWAP_ROUNDS * m, SWAP_ATTEMPTS * m, 0, 0, 0
+        flip_ok = bool(flippable[g])
+        while tried < limit and proposed < target:
+            chunk = rng.random((min(limit - tried, 65_536), 4))
+            picks = (chunk[:, :2] * m).astype(np.int64).clip(0, m - 1)
+            for (i, j), coin, lazy in zip(members[picks].tolist(), (chunk[:, 2] < .5).tolist(),
+                                          (chunk[:, 3] < .5).tolist()):
+                tried += 1
+                if i == j:
+                    continue
+                a, b, c, d = x[i], y[i], x[j], y[j]
+                turned = flip_ok and coin
+                if turned:
+                    c, d = d, c
+                k1, k2 = min(a, d) * n + max(a, d), min(c, b) * n + max(c, b)
+                if a == c or a == d or b == c or b == d or k1 in present or k2 in present:
+                    continue
+                if neighbours is not None and not stays_connected(a, b, c, d):
+                    continue
+                proposed += 1
+                if not lazy:
+                    present.discard(min(a, b) * n + max(a, b)), present.discard(min(c, d) * n + max(c, d))
+                    present.add(k1), present.add(k2)
+                    if neighbours is not None:
+                        rewire(((a, b), (c, d)), ((a, d), (c, b)))
+                    y[i] = d
+                    if turned:
+                        wf[j], wb[j] = wb[j], wf[j]
+                    x[j], y[j] = c, b
+                    done += 1
+                if proposed >= target:
+                    break
+        attempts, swaps, valid, unchanged = attempts + tried, swaps + done, valid + proposed, unchanged + (done == 0)
+    info = {"method": "Maslov-Sneppen double-edge swaps of unordered pairs within groups, each valid swap made with "
+                      "probability 1/2", "attempts": attempts, "valid_swaps": valid, "swaps": swaps,
+            "groups_with_two_or_more_pairs": moved_groups, "groups_restored": unchanged, "keep_connected": keep_connected}
+    return (np.array(x, dtype=np.int64), np.array(y, dtype=np.int64), np.array(wf, dtype=np.float64),
+            np.array(wb, dtype=np.float64), info)
+
+
+def _erdos_renyi_pairs(n: int, count: int, first, second, rng, taken: set) -> tuple[np.ndarray, np.ndarray]:
+    """`count` distinct unordered pairs, one end from `first` and the other from `second` (the same set for pairs
+    within one class), no self-loops and none of the keys in `taken`, which is updated."""
+    first, second = np.asarray(first), np.asarray(second)
+    same = np.array_equal(first, second)
+    room = first.size * (first.size - 1) // 2 if same else int(np.intersect1d(first, second).size == 0) * first.size * second.size
+    if not same and np.intersect1d(first, second).size:
+        raise ValueError("Pair classes must be the same set or disjoint.")
+    if count > room - sum(1 for k in taken if (k // n in first and k % n in second) or (k // n in second and k % n in first)):
+        raise ValueError("Too many connections for an Erdős–Rényi draw of unordered pairs from these nodes.")
+    xs, ys = [], []
+    while len(xs) < count:
+        want = int((count - len(xs)) * 1.2) + 64
+        a, b = first[rng.integers(0, first.size, want)], second[rng.integers(0, second.size, want)]
+        for p, q in zip(a.tolist(), b.tolist()):
+            k = min(p, q) * n + max(p, q)
+            if p != q and k not in taken:
+                taken.add(k), xs.append(p), ys.append(q)
+                if len(xs) == count:
+                    break
+    return np.array(xs, dtype=np.int64), np.array(ys, dtype=np.int64)
+
+
+def _draw_undirected(data: CircuitData, base: str, sign: bool, settings: dict, rng, parameters, sign_of, made: dict):
+    """A draw of an undirected circuit: unordered pairs are rewired and written in both directions, so the draw is as
+    symmetric as the measured wiring. Measured self-connections stay where they are with their weights."""
+    n = len(data.ids)
+    loops, x, y, i_xy, i_yx = _pairs(data)
+    wf, wb = data.synapses[i_xy].copy(), data.synapses[i_yx].copy()
+    node_label = sign_of if sign else np.zeros(n, dtype=np.int64)
+    if base in ("weights", "erdos-renyi"):
+        x, y, wf, wb, lx, ly = _orient(x, y, wf, wb, node_label[x][:, None], node_label[y][:, None])
+        groups = _groups([lx, ly], x.size)
+        if base == "weights":
+            order = _permute_within(groups, np.arange(x.size), rng)
+            return Draw(**made, **dict(zip(("pre", "post", "synapses"), _undirected_wiring(data, loops, x, y, wf[order], wb[order]))))
+        taken = set((data.pre[loops] * n + data.post[loops]).tolist())
+        new_x, new_y, new_f, new_b = [], [], [], []
+        for g in np.unique(groups).tolist():
+            members = np.flatnonzero(groups == g)
+            first = np.flatnonzero(node_label == node_label[x[members[0]]])
+            second = np.flatnonzero(node_label == node_label[y[members[0]]])
+            a, b = _erdos_renyi_pairs(n, members.size, first, second, rng, taken)
+            order = members[rng.permutation(members.size)]
+            new_x.append(a), new_y.append(b), new_f.append(wf[order]), new_b.append(wb[order])
+        cat = (lambda parts: np.concatenate(parts) if parts else np.zeros(0))
+        return Draw(**made, **dict(zip(("pre", "post", "synapses"), _undirected_wiring(
+            data, loops, cat(new_x).astype(np.int64), cat(new_y).astype(np.int64), cat(new_f), cat(new_b)))))
+    # Grouped families: double-edge swaps within the groups the directed family uses, read on each side of a pair.
+    columns_x, columns_y, binning = [node_label[x]], [node_label[y]], {}
+    if base == "strength" and relative_weights(data):
+        index, binning = weight_bins(data.synapses, settings["weight_bins"])
+        columns_x.append(index[i_xy]), columns_y.append(index[i_yx])
+    elif base == "strength":
+        codes = _codes(data.synapses)
+        columns_x.append(codes[i_xy]), columns_y.append(codes[i_yx])
+    elif base == "side":
+        side = _codes(data.side)
+        columns_x.append(side[x]), columns_y.append(side[y])
+    elif base == "super-class":
+        sc = _codes(data.super_class)
+        columns_x.append(sc[x]), columns_y.append(sc[y])
+    elif base == "cell-type":
+        columns_x.append(data.type_index[x]), columns_y.append(data.type_index[y])
+    movable = np.ones(x.size, dtype=bool)
+    if base == "boundary":
+        left, right, readouts = populations(data, parameters)
+        inputs = np.zeros(n, dtype=bool)
+        inputs[np.concatenate([left, right])] = True
+        outputs = np.zeros(n, dtype=bool)
+        for name, _, _ in readouts:
+            outputs[data.type_members[name]] = True
+        if not inputs.any() and not outputs.any():
+            raise ValueError(f"The boundary null keeps the connections out of the input population and onto the readout "
+                             f"population, and the {data.key} circuit has neither, so it would be the degree null "
+                             "under another name. Name input cell types (input_types) or use degree.")
+        movable = ~(inputs[x] | inputs[y] | outputs[x] | outputs[y])  # either direction touches the boundary
+    x, y, wf, wb, lx, ly = _orient(x, y, wf, wb, np.stack(columns_x, axis=1), np.stack(columns_y, axis=1))
+    groups = _groups([lx, ly], x.size)
+    flippable = np.zeros(int(groups.max(initial=-1)) + 1, dtype=bool)
+    flippable[groups[lx == ly]] = True
+    groups = np.where(movable, groups, -1)
+    x, y, wf, wb, info = _swap_pairs(n, x, y, wf, wb, groups, flippable, rng)
+    pre, post, synapses = _undirected_wiring(data, loops, x, y, wf, wb)
+    return Draw(**made, pre=pre, post=post, synapses=synapses, repair={"policy": "repair", **info}, binning=binning)
+
+
+def _anneal(n: int, out_a, out_b, in_a, in_b, weights, target_out, target_in, rng, directed: bool) -> tuple[list, dict]:
+    """Simulated annealing of weight placement (Milisav et al. 2025, ANNEAL's schedule): a move swaps the weights of
+    two connection slots and is accepted when it lowers the energy, or with probability exp(−Δ / temperature). Slot k
+    adds weights[k][0] to the output strength of out_a[k] and the input strength of in_a[k], and weights[k][1] (a pair's
+    reverse weight, or 0) to out_b[k] and in_b[k]. Energy: mean squared strength error over nodes, in units of the mean
+    measured strength, for output strength (undirected) or output plus input strength (directed). Pure Python floats
+    and the seeded generator only, so the result depends on the seed alone. Returns the order of the weights at the
+    lowest energy seen and a record."""
+    m = len(weights)
+    scale = sum(target_out) / n if n else 0.
+    scale = scale if scale > 0 else 1.
+    f = [w[0] / scale for w in weights]
+    b = [w[1] / scale for w in weights]
+    r_out = [-t / scale for t in target_out]
+    r_in = [-t / scale for t in target_in]
+    for k in range(m):
+        r_out[out_a[k]] += f[k]; r_out[out_b[k]] += b[k]
+        r_in[in_a[k]] += f[k]; r_in[in_b[k]] += b[k]
+    def energy():
+        e = math.fsum(v * v for v in r_out) / n
+        return e + math.fsum(v * v for v in r_in) / n if directed else e
+    order, start = list(range(m)), energy()
+    current = best = start
+    best_order, accepted, temperature = order[:], 0, ANNEAL["initial_temperature"]
+    if m >= 2:
+        for _ in range(ANNEAL["stages"]):
+            picks = rng.integers(0, m, size=(ANNEAL["iterations_per_stage"], 2)).tolist()
+            draws = rng.random(ANNEAL["iterations_per_stage"]).tolist()
+            for (i, j), u in zip(picks, draws):
+                if i == j:
+                    continue
+                ti, tj = order[i], order[j]
+                df, db = f[tj] - f[ti], b[tj] - b[ti]
+                if df == 0 and db == 0:
+                    order[i], order[j] = tj, ti
+                    continue
+                change_out, change_in = {}, {}
+                for table, node, delta in ((change_out, out_a[i], df), (change_out, out_b[i], db),
+                                           (change_out, out_a[j], -df), (change_out, out_b[j], -db)):
+                    table[node] = table.get(node, 0.) + delta
+                if directed:
+                    for table, node, delta in ((change_in, in_a[i], df), (change_in, in_b[i], db),
+                                               (change_in, in_a[j], -df), (change_in, in_b[j], -db)):
+                        table[node] = table.get(node, 0.) + delta
+                delta_energy = sum((r_out[k] + v) ** 2 - r_out[k] ** 2 for k, v in change_out.items())
+                delta_energy += sum((r_in[k] + v) ** 2 - r_in[k] ** 2 for k, v in change_in.items())
+                delta_energy /= n
+                if delta_energy <= 0 or (delta_energy < 700 * temperature and u < math.exp(-delta_energy / temperature)):
+                    for k, v in change_out.items():
+                        r_out[k] += v
+                    for k, v in change_in.items():
+                        r_in[k] += v
+                    order[i], order[j] = tj, ti
+                    current += delta_energy
+                    accepted += 1
+                    if current < best:
+                        best, best_order = current, order[:]
+            temperature *= ANNEAL["cooling"]
+    return best_order, {"schedule": {k: v for k, v in ANNEAL.items()}, "strength_unit": scale,
+                        "initial_energy": start, "lowest_energy": best, "accepted_moves": accepted,
+                        "final_temperature": temperature}
+
+
+def _strength_sa(data: CircuitData, settings: dict, rng, parameters, made: dict) -> "Draw":
+    """strength-sa: degree-preserving rewiring, then weights placed by simulated annealing so that every node's strength
+    comes close to the measured one (Milisav et al. 2025). Undirected circuits: Maslov-Sneppen swaps of unordered pairs,
+    keeping the graph connected when the measured one is (as netneurotools does), and output strength matched.
+    Directed circuits: the degree family's rewiring (stub permutation and repair), and in- and output strength matched."""
+    if not relative_weights(data):
+        raise ValueError(f"The strength-sa null places relative weights to match each node's strength, and the {data.key} "
+                         "circuit holds synapse counts. Use the strength null, which keeps input synapses exactly.")
+    n = len(data.ids)
+    target_out = _sums(data.pre, data.synapses, n, True).tolist()
+    target_in = _sums(data.post, data.synapses, n, True).tolist()
+    if undirected(data):
+        loops, x, y, i_xy, i_yx = _pairs(data)
+        connected = _connected(n, x, y)
+        x, y, wf, wb, info = _swap_pairs(n, x, y, data.synapses[i_xy], data.synapses[i_yx], np.zeros(x.size, dtype=np.int64),
+                                         np.array([True]), rng, keep_connected=connected)
+        lw = data.synapses[loops]
+        # Self-connections stay in place, so they are taken out of the target and not moved.
+        for node, w in zip(data.pre[loops].tolist(), lw.tolist()):
+            target_out[node] -= w
+            target_in[node] -= w
+        weights = list(zip(wf.tolist(), wb.tolist()))
+        order, record = _anneal(n, x.tolist(), y.tolist(), y.tolist(), x.tolist(), weights, target_out, target_in, rng,
+                                directed=False)
+        wf, wb = np.array([weights[k][0] for k in order]), np.array([weights[k][1] for k in order])
+        pre, post, synapses = _undirected_wiring(data, loops, x, y, wf, wb)
+    else:
+        post_new, repair, _ = _directed_grouped(data, "degree", False, {"multi_edges": "repair"}, rng, parameters, "repair")
+        info = {"method": "the degree family's rewiring: postsynaptic ends permuted, then repaired", **repair}
+        loops = data.pre == post_new
+        fixed = loops & (data.pre == data.post)
+        for node, w in zip(data.pre[fixed].tolist(), data.synapses[fixed].tolist()):
+            target_out[node] -= w
+            target_in[node] -= w
+        slots = np.flatnonzero(~fixed)
+        weights = [(w, 0.) for w in data.synapses[slots].tolist()]
+        a, c = data.pre[slots].tolist(), post_new[slots].tolist()
+        order, record = _anneal(n, a, a, c, c, weights, target_out, target_in, rng, directed=True)
+        pre, post, synapses = data.pre.copy(), post_new, data.synapses.copy()
+        synapses[slots] = [weights[k][0] for k in order]
+        connected = None
+    record.update(rewiring=info, keep_connected=connected)
+    return Draw(**made, pre=pre, post=post, synapses=synapses,
+                repair={"policy": "repair", **{k: info.get(k) for k in ("swaps", "attempts", "groups_restored")}},
+                details={"annealing": record})
+
+
+_length_cache = {}
+
+
+def length_bins(data: CircuitData, bins: int | None = None) -> tuple[np.ndarray, np.ndarray, dict]:
+    """(distance matrix in mm, length-bin label matrix, description) from a circuit's node positions: GEOMETRY's rule,
+    equal-width bins between the shortest and the longest distance of two nodes at different positions; label −1 for
+    nodes at one position (and for a node with itself)."""
+    if not has_positions(data):
+        raise ValueError(f"The geometry null keeps connection lengths, and the {data.key} circuit has no node positions "
+                         "(a positions block and a position per node, which a recipe can add).")
+    n, bins = len(data.ids), bins or GEOMETRY["bins"]
+    if n > 2000:
+        raise ValueError(f"The geometry null compares every pair of nodes, and the {data.key} circuit has {n:,} nodes, "
+                         "above its limit of 2,000.")
+    key = (data.sha256, bins)
+    if key not in _length_cache:
+        p = data.positions
+        distance = np.sqrt(((p[:, None, :] - p[None, :, :]) ** 2).sum(axis=-1))
+        positive = distance[distance > 0]
+        lo, hi = (float(positive.min()), float(positive.max())) if positive.size else (0., 0.)
+        edges = np.linspace(lo, hi, bins + 1)
+        label = np.clip(np.searchsorted(edges, distance, side="right") - 1, 0, bins - 1).astype(np.int64)
+        label[distance == 0] = -1
+        _length_cache.clear()
+        _length_cache[key] = (distance, label, {"bins": bins, "rule": GEOMETRY["rule"], "edges_mm": edges.tolist(),
+                                                "unit": "mm", "space": data.position_info["space"]})
+    return _length_cache[key]
+
+
+def _geometry(data: CircuitData, settings: dict, rng, made: dict) -> "Draw":
+    """geometry (Betzel and Bassett 2018, the swap rule of the authors' code as netneurotools' match_length_degree_
+    distribution ports it, with replacement): pick a connection (x, y) at random, list every other connection (u, v)
+    with four different nodes such that the new connections (x, u) and (y, v) are absent and fall in the length bins
+    of (x, y) and (u, v), and make one of them at random; a connection with no such partner leaves the list. Undirected
+    pairs may also be turned round, (u, v) as (v, u). Directed: (x → y) and (u → v) become (x → v) and (u → y). It
+    stops after swaps_per_node × nodes swaps or when the list is too short. Degrees and the number of connections in
+    every length bin are kept exactly. The measured weights are then given to the drawn connections by rank of length,
+    so the weight-length relationship is kept approximately."""
+    distance, label, described = length_bins(data, settings["length_bins"])
+    n = len(data.ids)
+    symmetric = undirected(data)
+    if symmetric:
+        loops, x, y, i_xy, i_yx = _pairs(data)
+        weights_f, weights_b = data.synapses[i_xy], data.synapses[i_yx]
+    else:
+        loops = np.flatnonzero(data.pre == data.post)
+        moving = np.flatnonzero(data.pre != data.post)
+        x, y = data.pre[moving].copy(), data.post[moving].copy()
+        weights_f = data.synapses[moving]
+    measured_x, measured_y = x.copy(), y.copy()
+    adjacency = np.zeros((n, n), dtype=bool)
+    adjacency[data.pre, data.post] = True
+    candidates = np.arange(x.size)
+    target, swaps, tries = settings["swaps_per_node"] * n, 0, 0
+    while candidates.size >= 2 and swaps < target:
+        r = int(candidates[rng.integers(candidates.size)])
+        tries += 1
+        a, b = x[r], y[r]
+        others = candidates[candidates != r]
+        u, v = x[others], y[others]
+        ok = (u != a) & (u != b) & (v != a) & (v != b)
+        if symmetric:  # (a, b), (u, v) → (a, u), (b, v), or with (u, v) turned round, (a, v), (b, u)
+            one = ok & (label[a, u] == label[a, b]) & (label[b, v] == label[u, v]) & ~adjacency[a, u] & ~adjacency[b, v]
+            two = ok & (label[a, v] == label[a, b]) & (label[b, u] == label[u, v]) & ~adjacency[a, v] & ~adjacency[b, u]
+        else:  # (a → b), (u → v) → (a → v), (u → b)
+            one = ok & (label[a, v] == label[a, b]) & (label[u, b] == label[u, v]) & ~adjacency[a, v] & ~adjacency[u, b]
+            two = np.zeros_like(one)
+        options = np.concatenate([np.flatnonzero(one), np.flatnonzero(two) + others.size])
+        if not options.size:
+            candidates = candidates[candidates != r]
+            continue
+        pick = int(options[rng.integers(options.size)])
+        q, turned = int(others[pick % others.size]), pick >= others.size
+        u, v = (y[q], x[q]) if turned else (x[q], y[q])
+        if symmetric:
+            adjacency[[a, b, u, v], [b, a, v, u]] = False
+            adjacency[[a, u, b, v], [u, a, v, b]] = True
+            x[r], y[r], x[q], y[q] = a, u, b, v
+        else:
+            adjacency[[a, u], [b, v]] = False
+            adjacency[[a, u], [v, b]] = True
+            y[r], y[q] = v, b
+        swaps += 1
+    # Weights by rank of length: the measured weights sorted by their connection's length go to the drawn connections
+    # sorted by theirs (ties broken by connection order), so the weight multiset is exact.
+    before = np.lexsort((np.arange(x.size), distance[measured_x, measured_y]))
+    after = np.lexsort((np.arange(x.size), distance[x, y]))
+    placed_f = np.empty(x.size)
+    placed_f[after] = weights_f[before]
+    if symmetric:
+        placed_b = np.empty(x.size)
+        placed_b[after] = weights_b[before]
+        pre, post, synapses = _undirected_wiring(data, loops, x, y, placed_f, placed_b)
+    else:
+        pre = np.concatenate([data.pre[loops], x])
+        post = np.concatenate([data.post[loops], y])
+        synapses = np.concatenate([data.synapses[loops], placed_f])
+    record = {"swaps": swaps, "target_swaps": target, "tries": tries,
+              "stopped": "target reached" if swaps >= target else "no connection left with a partner to swap",
+              "lengths": described}
+    return Draw(**made, pre=pre, post=post, synapses=synapses, repair={"policy": "repair", "swaps": swaps},
+                details={"geometry": record})
+
+
 def populations(data: CircuitData, parameters: ConnectomeParameters):
     """(left input neurons, right input neurons, [(readout type, left neurons, right neurons)]) as the model uses them."""
     left, right = input_population(data, parameters.input_types)
@@ -401,6 +909,14 @@ def draw(data: CircuitData, family: str, seed: int, parameters: ConnectomeParame
     sign_of = _sign_class(data, parameters.other_transmitters) if sign else None
     made = {"family": family, "seed": int(seed), "settings": settings, "parent_key": data.key,
             "parent_sha256": data.sha256}
+    if base == "strength-sa":
+        return _strength_sa(data, settings, rng, parameters, made)
+    if base == "geometry":
+        return _geometry(data, settings, rng, made)
+    if undirected(data):  # unordered pairs, both directions written: directed circuits never reach this
+        if base in GROUPED and multi_edges != "repair":
+            raise ValueError(UNDIRECTED_KEEP.format(key=data.key))
+        return _draw_undirected(data, base, sign, settings, rng, parameters, sign_of, made)
     if base == "weights":
         groups = sign_of[pre] if sign else np.zeros(pre.size, dtype=np.int64)
         return Draw(**made, pre=pre.copy(), post=post.copy(), synapses=_permute_within(groups, syn, rng))
@@ -416,6 +932,18 @@ def draw(data: CircuitData, family: str, seed: int, parameters: ConnectomeParame
             taken = np.concatenate([taken, a * n + b])
             new_pre.append(a), new_post.append(b), new_syn.append(syn[edges][rng.permutation(edges.size)])
         return Draw(**made, pre=np.concatenate(new_pre), post=np.concatenate(new_post), synapses=np.concatenate(new_syn))
+    new_post, repair, binning = _directed_grouped(data, base, sign, settings, rng, parameters, multi_edges, sign_of)
+    return Draw(**made, pre=pre.copy(), post=new_post, synapses=syn.copy(), repair=repair, binning=binning)
+
+
+def _directed_grouped(data: CircuitData, base: str, sign: bool, settings: dict, rng, parameters, multi_edges: str,
+                      sign_of=None):
+    """The grouped families on a directed circuit: postsynaptic ends permuted within groups (a stub permutation),
+    then self-loops and repeated pairs repaired under the "repair" policy. Returns (new post, repair record, the
+    weight bins of the binned strength family)."""
+    n, pre, post, syn = len(data.ids), data.pre, data.post, data.synapses
+    if sign and sign_of is None:
+        sign_of = _sign_class(data, parameters.other_transmitters)
     columns, binning = [], {}
     if base == "strength" and relative_weights(data):  # real weights are rarely equal: equal-count weight bins
         index, binning = weight_bins(syn, settings["weight_bins"])
@@ -480,7 +1008,7 @@ def draw(data: CircuitData, family: str, seed: int, parameters: ConnectomeParame
                       connections_restored=int(restored.sum()))
         if passes > 1:
             repair["passes"] = passes
-    return Draw(**made, pre=pre.copy(), post=new_post, synapses=syn.copy(), repair=repair, binning=binning)
+    return new_post, repair, binning
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -556,6 +1084,17 @@ def measures(data: CircuitData, pre, post, synapses, parameters: ConnectomeParam
         edges = weight_bins(data.synapses, STRENGTH_BINS)[1]["edges"]
         index = np.searchsorted(np.asarray(edges[1:-1]), synapses, side="right").astype(np.int64)
         extra["in_degree_by_weight_bin"] = np.bincount(post * STRENGTH_BINS + index, minlength=STRENGTH_BINS * n)
+    if undirected(data):  # connections without their reverse, and reverses with another weight
+        lookup = np.argsort(key, kind="stable")
+        rev = post * n + pre
+        at = np.minimum(np.searchsorted(key[lookup], rev), max(key.size - 1, 0))
+        found = key[lookup][at] == rev if key.size else np.zeros(0, dtype=bool)
+        other = found & (pre != post) & (synapses[lookup][at] != synapses)
+        extra["symmetric"] = {"without_reverse": int((~found).sum()), "reverse_with_other_weight": int(other.sum())}
+    if has_positions(data):  # connections per length bin, and the lengths themselves for the report
+        distance, label, _ = length_bins(data)
+        extra["length_bins"] = np.bincount(label[pre, post] + 1, minlength=GEOMETRY["bins"] + 1)
+        extra["_lengths"], extra["_length_weights"] = distance[pre, post], synapses
     return {
         **extra,
         "connections": int(pre.size),
@@ -610,7 +1149,7 @@ _real_cache = {}
 
 def _real_measures(data: CircuitData, parameters: ConnectomeParameters) -> dict:
     key = (data.sha256, parameters.synapse_threshold, parameters.other_transmitters,
-           tuple(parameters.input_types or ()), tuple(parameters.readout_types or ()))
+           tuple(parameters.input_types or ()), tuple(parameters.readout_types or ()), GEOMETRY["bins"])
     if key not in _real_cache:
         _real_cache.clear()
         _real_cache[key] = measures(data, data.pre, data.post, data.synapses, parameters)
@@ -627,6 +1166,12 @@ def preservation(data: CircuitData, d: Draw, parameters: ConnectomeParameters | 
     mine = measures(data, d.pre, d.post, d.synapses, parameters)
     claimed = claims(d.family, data, parameters, d.settings.get("multi_edges", "repair"))
     checks, relative = {}, relative_weights(data)
+    fits = {}
+    if relative:  # how closely strengths were kept: approximate, so measured and reported, never claimed
+        fits["strength_fit"] = {side: strength_fit(real[f"{side}_strength"], mine[f"{side}_strength"])
+                                for side in ("in", "out")}
+    if has_positions(data):
+        fits["lengths"] = length_fit(real, mine)
     for prop in properties(data):
         kept = _equal(real[prop], mine[prop])
         checks[prop] = {"claimed": prop in claimed, "preserved": kept}
@@ -634,7 +1179,8 @@ def preservation(data: CircuitData, d: Draw, parameters: ConnectomeParameters | 
             checks[prop].update(real=_shown(real[prop]), draw=_shown(mine[prop]))
     violations = [p for p in claimed if not checks[p]["preserved"]]
     weights_q = [0, .25, .5, .75, .9, .99, 1]
-    return {"family": d.family, "description": describe_family(d.family, relative), "seed": d.seed, "settings": d.settings,
+    return {"family": d.family, "description": describe_family(d.family, relative, undirected(data)), "seed": d.seed,
+            "settings": d.settings,
             "parent": {"name": d.parent_key, "sha256": d.parent_sha256}, "wiring_sha256": d.wiring_sha256,
             "claims": claimed, "violations": violations, "ok": not violations, "checks": checks,
             "pairs_retained": float(np.isin(mine["_distinct_pairs"], real["_distinct_pairs"]).mean()),
@@ -643,7 +1189,7 @@ def preservation(data: CircuitData, d: Draw, parameters: ConnectomeParameters | 
                                  "draw": np.quantile(mine["weights"], weights_q).tolist()},
             "strength_change": {"in": strength_change(real["in_strength"], mine["in_strength"]),
                                 "out": strength_change(real["out_strength"], mine["out_strength"])},
-            "repair": d.repair,
+            "repair": d.repair, **fits, **({"details": d.details} if d.details else {}),
             **({"weights": data.weight_info, "weight_bins": d.binning or None} if relative else {}),
             "properties": properties(data),
             "note": "Each check compares the draw with the measured wiring exactly. Active connections and hops use "
@@ -662,6 +1208,57 @@ def strength_change(real: np.ndarray, draw: np.ndarray) -> dict:
             "changed": float((change > 0).mean()), "gained_from_zero": int(((~has) & (draw > 0)).sum())}
 
 
+def _pearson(a, b) -> float | None:
+    """Pearson correlation in correctly rounded sums (no BLAS, so no thread count can change it); None when either
+    side is constant."""
+    a, b = np.asarray(a, dtype=np.float64), np.asarray(b, dtype=np.float64)
+    if a.size < 2:
+        return None
+    da, db = a - math.fsum(a) / a.size, b - math.fsum(b) / b.size
+    sa, sb = math.fsum(da * da), math.fsum(db * db)
+    if not sa > 0 or not sb > 0:
+        return None
+    return math.fsum(da * db) / math.sqrt(sa * sb)
+
+
+def strength_fit(real: np.ndarray, draw: np.ndarray) -> dict:
+    """How closely a draw kept every node's strength: the largest and median relative error over nodes with any
+    measured strength (as strength_change), and the Pearson and Spearman correlations of measured and drawn strength."""
+    from scipy.stats import rankdata
+    change = strength_change(real, draw)
+    return {"largest_relative_error": change["max"], "median_relative_error": change["median"],
+            "pearson": _pearson(real, draw), "spearman": _pearson(rankdata(real), rankdata(draw))}
+
+
+def length_fit(real: dict, mine: dict) -> dict:
+    """How the draw's connection lengths compare with the measured ones (mm): the mean of each, the largest gap between
+    their distribution functions (Kolmogorov-Smirnov distance) and the Spearman correlation of weight with length in
+    each. Reported, not claimed: only the counts per length bin are kept exactly."""
+    from scipy.stats import rankdata
+    a, b = np.sort(real["_lengths"]), np.sort(mine["_lengths"])
+    grid = np.concatenate([a, b])
+    gap = float(np.abs(np.searchsorted(a, grid, side="right") / max(a.size, 1)
+                       - np.searchsorted(b, grid, side="right") / max(b.size, 1)).max(initial=0.))
+    def rho(lengths, weights):
+        return _pearson(rankdata(lengths), rankdata(weights))
+    return {"mean_mm": {"real": math.fsum(a) / max(a.size, 1), "draw": math.fsum(b) / max(b.size, 1)},
+            "ks_distance": gap, "weight_length_spearman": {"real": rho(real["_lengths"], real["_length_weights"]),
+                                                          "draw": rho(mine["_lengths"], mine["_length_weights"])}}
+
+
+def _short_details(details: dict) -> dict:
+    """The per-draw record of strength-sa and geometry without the long lists."""
+    out = {}
+    if "annealing" in details:
+        a = details["annealing"]
+        out["annealing"] = {k: a[k] for k in ("initial_energy", "lowest_energy", "accepted_moves", "keep_connected")}
+        out["annealing"]["rewiring_swaps"] = a["rewiring"].get("swaps")
+    if "geometry" in details:
+        g = details["geometry"]
+        out["geometry"] = {k: g[k] for k in ("swaps", "target_swaps", "stopped")}
+    return out
+
+
 def compact(report: dict) -> dict:
     """A short preservation report for per-draw rows: claims, violations, what else happened to be kept, and the
     draw's values of the small measures (side table, sign counts, reciprocity, self-loops and repeats, hops)."""
@@ -672,7 +1269,9 @@ def compact(report: dict) -> dict:
                                                     "input_readout_hops")},
             "pairs_retained": report["pairs_retained"], "active_connections": report["active_connections"]["draw"],
             "strength_change": report["strength_change"], "repair": report["repair"],
-            **({"weight_bins": report["weight_bins"]} if report.get("weight_bins") else {})}
+            **({"weight_bins": report["weight_bins"]} if report.get("weight_bins") else {}),
+            **{k: report[k] for k in ("strength_fit", "lengths") if k in report},
+            **({"details": _short_details(report["details"])} if report.get("details") else {})}
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -702,13 +1301,15 @@ def write_draw(data: CircuitData, d: Draw, folder: Path, name: str | None = None
         provenance = dict(header["provenance"])
         provenance["null_draw"] = {
             "generator": f"digitalfly.nulls (digitalfly {__version__})", "family": d.family,
-            "description": describe_family(d.family, relative_weights(data)), "settings": d.settings, "seed": d.seed,
+            "description": describe_family(d.family, relative_weights(data), undirected(data)), "settings": d.settings,
+            "seed": d.seed,
             "parent": {"name": data.key, "title": data.name, "sha256": data.sha256},
             "wiring_sha256": d.wiring_sha256,
             # The claims as for any circuit of this weight unit (the threshold-dependent hops claim is left out here).
-            "claims": claims(d.family, data if relative_weights(data) else None,
+            "claims": claims(d.family, data if relative_weights(data) or has_positions(data) else None,
                              multi_edges=d.settings.get("multi_edges", "repair")),
             "repair": d.repair, **({"weight_bins": d.binning} if d.binning else {}),
+            **({"details": d.details} if d.details else {}),
             "label": "null model (engineered rewiring of data-derived neurons); not measured wiring"}
         header["provenance"] = provenance
         header["name"] = f"NULL DRAW, not measured wiring: {d.family} null of {data.name} (seed {d.seed})"
@@ -1057,9 +1658,16 @@ def _task(task):
                    active_connections=report["active_connections"]["draw"],
                    groups_restored=d.repair.get("groups_restored"), preservation=compact(report))
         if relative_weights(data):  # format 4 only: the weight unit, and whether the draw kept the measured wiring
+            fit = report["strength_fit"]
             row.update(weight_unit="relative",
                        same_as_measured=d.wiring_sha256 == wiring_hash(data.pre, data.post, data.synapses),
+                       in_strength_pearson=fit["in"]["pearson"], in_strength_spearman=fit["in"]["spearman"],
+                       out_strength_pearson=fit["out"]["pearson"], out_strength_spearman=fit["out"]["spearman"],
                        **_scale_row(data, d.pre, d.post, d.synapses, p))
+        if "lengths" in report:  # circuits with node positions: how far the connection lengths moved
+            row.update(length_ks=report["lengths"]["ks_distance"], mean_length_mm=report["lengths"]["mean_mm"]["draw"])
+        if "symmetric" in report["checks"]:
+            row["symmetric"] = report["checks"]["symmetric"]["preserved"]
         if spec["save"]:
             row["saved"] = str(save_draw(data, d, exist_ok=True))
             target = Path(row["saved"])
@@ -1086,6 +1694,26 @@ def _task(task):
                 pass
 
 
+def check_family(data: CircuitData, family: str, multi_edges: str = "repair"):
+    """Refuse, before anything runs, a family that cannot apply to this circuit: strength-sa needs relative weights,
+    geometry needs node positions (and at most 2,000 nodes), and an undirected circuit has no multi_edges keep."""
+    base = _split(family)[0]
+    if base == "strength-sa" and not relative_weights(data):
+        raise ValueError(f"The strength-sa null places relative weights to match each node's strength, and the {data.key} "
+                         "circuit holds synapse counts. Use the strength null, which keeps input synapses exactly.")
+    if base == "geometry":
+        length_bins(data)
+    if undirected(data) and base in GROUPED and multi_edges != "repair":
+        raise ValueError(UNDIRECTED_KEEP.format(key=data.key))
+
+
+def applicable(data: CircuitData) -> list[str]:
+    """The region-level families this circuit can use (REGION): strength-sa with relative weights, geometry with
+    node positions."""
+    return [f for f in REGION if (f != "strength-sa" or relative_weights(data))
+            and (f != "geometry" or (has_positions(data) and len(data.ids) <= 2000))]
+
+
 def plan(parameters: ConnectomeParameters, family_names, draws: int, seed: int = 0, scores=("builtin",),
          multi_edges: str = "repair", score_seed: int = 0, save: bool = False, modes=("fixed",)) -> list[dict]:
     """The wirings to score: the measured circuit first, then `draws` draws of every family with seeds
@@ -1094,6 +1722,7 @@ def plan(parameters: ConnectomeParameters, family_names, draws: int, seed: int =
     data = load_circuit(parameters.circuit)
     connectome.check_weights(data, parameters.dynamics, parameters.synapse_threshold)  # relative weights: refused early
     for f in family_names:
+        check_family(data, f, multi_edges)
         if _split(f)[0] == "boundary":  # fails here, before anything runs, when the circuit has no boundary
             left, right, readouts = populations(data, parameters)
             if not len(left) and not len(right) and not readouts:
@@ -1205,6 +1834,7 @@ def compare(rows: list[dict]) -> dict:
     are left out."""
     rows = [r for r in rows if r is not None]
     relative = any(r.get("weight_unit") == "relative" for r in rows)  # a circuit with relative weights (format 4)
+    symmetric = any("symmetric" in r for r in rows)  # a circuit declared undirected
     real = next((r for r in rows if r["family"] == "real" and not r.get("error")), None)
     real_scores = (real or {}).get("scores") or {}
     names = list(dict.fromkeys(k for r in rows if not r.get("error") for k in (r.get("scores") or {})))
@@ -1218,7 +1848,8 @@ def compare(rows: list[dict]) -> dict:
                 if p:
                     violated[p] = violated.get(p, 0) + 1
         retained = [r["pairs_retained"] for r in ok if r.get("pairs_retained") is not None]
-        item = {"family": family, "mode": mode, "description": describe_family(family, relative), "draws": len(group),
+        item = {"family": family, "mode": mode, "description": describe_family(family, relative, symmetric),
+                "draws": len(group),
                 "errors": len(group) - len(ok), "draws_with_violations": sum(not r.get("ok", True) for r in ok),
                 "violated": violated, "claims": (ok[0].get("preservation") or {}).get("claims") if ok else None,
                 "pairs_retained_mean": float(np.mean(retained)) if retained else None,
@@ -1232,6 +1863,19 @@ def compare(rows: list[dict]) -> dict:
                            for name in names}}
         if relative:  # draws that could not move a connection (a complete graph has nothing to swap) are the measured wiring
             item["draws_same_as_measured"] = sum(bool(r.get("same_as_measured")) for r in ok)
+            # How closely strengths were kept, over the draws (approximate for every family but by construction none).
+            item["strength_fit"] = {side: {
+                "largest_error_median": _median([r.get(f"{side}_strength_change_max") for r in ok]),
+                "largest_error_max": max((r.get(f"{side}_strength_change_max") or 0 for r in ok), default=None),
+                "median_error_median": _median([r.get(f"{side}_strength_change_median") for r in ok]),
+                "pearson_min": min((r[f"{side}_strength_pearson"] for r in ok if r.get(f"{side}_strength_pearson") is not None), default=None),
+                "pearson_median": _median([r.get(f"{side}_strength_pearson") for r in ok]),
+                "spearman_min": min((r[f"{side}_strength_spearman"] for r in ok if r.get(f"{side}_strength_spearman") is not None), default=None)}
+                for side in ("in", "out")}
+        if any(r.get("length_ks") is not None for r in ok):
+            item["lengths"] = {"ks_median": _median([r.get("length_ks") for r in ok]),
+                               "ks_max": max((r.get("length_ks") or 0 for r in ok), default=None),
+                               "mean_length_mm_median": _median([r.get("mean_length_mm") for r in ok])}
         if mode == "retuned":
             gains = [r["tuned_global_gain"] for r in ok if r.get("tuned_global_gain") is not None]
             item["retune"] = {"median_global_gain": _median(gains), "min_global_gain": min(gains, default=None),
