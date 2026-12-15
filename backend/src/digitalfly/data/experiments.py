@@ -267,7 +267,12 @@ def _check_plain(names, what: str):
 
 def _check_drive(data, drive: list[DriveItem]):
     _check_plain([d.cell_type for d in drive], "drive")
-    _check_types(data, [d.cell_type for d in drive], "drive")
+    _check_types(data, list(dict.fromkeys(d.cell_type for d in drive)), "drive")
+    for k, item in enumerate(drive):  # each side of a type once: left and right may differ, "both" covers both
+        if any(o.cell_type == item.cell_type and (o.side == item.side or "both" in (o.side, item.side))
+               for o in drive[:k]):
+            raise Refused(f"Drive each side of a cell type once: {item.cell_type} ({item.side}) is driven twice "
+                          "(“both” covers left and right).")
     for item in drive:
         if not len(data.members(item.cell_type, None if item.side == "both" else item.side)):
             raise Refused(f"{item.cell_type} has no {item.side} neurons in the {data.key} circuit (drive).")

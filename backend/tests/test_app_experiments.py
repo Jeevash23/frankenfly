@@ -240,11 +240,16 @@ def test_an_open_loop_job_saves_a_report_the_app_lists_and_reads(client):
         json.loads(json.dumps(detail["summary"]["rows"]))
     assert client.get(f"/api/reports/{report_id}/files/statistics").status_code == 404
     assert client.get(f"/api/reports/{report_id}/files/exe").status_code == 422
-    # Overrides on top of the suggested parameters, sent to the command line as JSON values.
-    body = {**body, "parameters": {"synapse_threshold": 2, "spiking": {"synapse_weight_mv": .5}}, "measure": ["OutD"]}
+    # Overrides on top of the suggested parameters, sent to the command line as JSON values, and a different drive
+    # on each side of one type.
+    body = {**body, "parameters": {"synapse_threshold": 2, "spiking": {"synapse_weight_mv": .5}}, "measure": ["OutD"],
+            "drive": [{"cell_type": "SensA", "side": "left", "value": .2}, {"cell_type": "SensA", "side": "right",
+                                                                            "value": .9}]}
     job = follow(client, start(client, "/api/experiments/open-loop", body)["job"])
     saved = client.get(f"/api/reports/{job['result']['report']}").json()["summary"]["parameters"]
     assert saved["synapse_threshold"] == 2 and saved["global_gain"] == .05 and saved["spiking"]["synapse_weight_mv"] == .5
+    drive = client.get(f"/api/reports/{job['result']['report']}").json()["summary"]["drive"]
+    assert drive == [{"cell_type": "SensA", "side": "left", "value": .2}, {"cell_type": "SensA", "side": "right", "value": .9}]
 
 
 def test_experiment_requests_are_checked_before_anything_is_queued(client):
@@ -257,6 +262,8 @@ def test_experiment_requests_are_checked_before_anything_is_queued(client):
              ({"drive": [{"cell_type": "SensA", "value": 1.5}]}, "less than or equal to 1"),
              ({"drive": [{"cell_type": "SensA", "side": "middle", "value": .5}]}, "'both', 'left' or 'right'"),
              ({"drive": [{"cell_type": " SensA", "value": .5}]}, "starts or ends with a space"),
+             ({"drive": [{"cell_type": "SensA", "value": .5}, {"cell_type": "SensA", "side": "left", "value": .2}]},
+              "SensA (left) is driven twice"),
              ({"measure": ["Nope"]}, "(measure): Nope"),
              ({"measure": ["OutD", "OutD"]}, "List each cell type once"),
              ({"manipulations": [{"name": "Nope", "mode": "silence"}]}, "Not a cell type in the mini-brain circuit: Nope"),
