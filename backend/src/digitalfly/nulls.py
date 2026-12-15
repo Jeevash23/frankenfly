@@ -723,13 +723,17 @@ def write_draw(data: CircuitData, d: Draw, folder: Path, name: str | None = None
         header = label(json.loads(str(arrays["header"])))
         arrays["header"] = np.array(json.dumps(header))
         for key, values in (("edge_pre", d.pre), ("edge_post", d.post), ("edge_synapses", d.synapses)):
-            arrays[key] = np.asarray(values).astype(arrays[key].dtype)
+            relative = key == "edge_synapses" and relative_weights(data)  # relative weights stay float64, whatever the
+            arrays[key] = np.asarray(values).astype(np.float64 if relative else arrays[key].dtype)  # parent's dtype
         with tmp.open("wb") as handle:
             np.savez_compressed(handle, **arrays)
     else:
         content = json.loads(raw)
         content = label(content)
-        kind = int if all(float(s).is_integer() for s in data.synapses[:1000]) else float
+        # The number type comes from the parent's declared weight kind and from every weight, never a sample:
+        # relative weights stay real numbers; synapse counts are written as whole numbers when every one is whole.
+        whole = not relative_weights(data) and all(float(s).is_integer() for s in d.synapses.tolist())
+        kind = int if whole else float
         content["edges"] = {**content["edges"], "pre": d.pre.tolist(), "post": d.post.tolist(),
                             "synapses": [kind(s) for s in d.synapses.tolist()]}
         tmp.write_text(json.dumps(content, separators=(",", ":")))
@@ -1011,6 +1015,16 @@ def _flat(row: dict) -> dict:
     return {**row, **{f"score.{k}": v for k, v in (row.get("scores") or {}).items()}}
 
 
+def _scale_row(data: CircuitData, pre, post, synapses, parameters: ConnectomeParameters) -> dict:
+    """Relative weights: the value and rule of the scale the rate dynamics use for one wiring (connectome.relative_scale,
+    which no thread or worker count changes), so a report records the number each score was computed with."""
+    from types import SimpleNamespace
+    wiring = SimpleNamespace(ids=data.ids, pre=np.asarray(pre), post=np.asarray(post), synapses=np.asarray(synapses))
+    signs = transmitter_signs(data, parameters.other_transmitters)
+    scale = connectome.relative_scale(wiring, signs[wiring.pre] != 0)
+    return {"weight_scale": scale["value"], "weight_scale_rule": scale["rule"]}
+
+
 def _task(task):
     """(index, row): score the measured circuit (family "real") or one draw written to a temporary file, with the
     parameters as given (mode "fixed") or with its global gain re-tuned (mode "retuned")."""
@@ -1026,6 +1040,8 @@ def _task(task):
             raise ValueError(f"The {p.circuit} circuit changed while the comparison ran.")
         if spec["family"] == "real":
             row.update(wiring_sha256=wiring_hash(data.pre, data.post, data.synapses), circuit_sha256=data.sha256)
+            if relative_weights(data):  # format 4: the scale the rate dynamics divide this wiring's weights by
+                row.update(weight_unit="relative", **_scale_row(data, data.pre, data.post, data.synapses, p))
             row["scores"] = _score(p, data.path, spec["scores"], spec["score_seed"]) if spec["scores"] else {}
             return index, _flat({**row, "error": None})
         d = draw(data, spec["family"], spec["seed"], p, spec["multi_edges"])
@@ -1042,7 +1058,8 @@ def _task(task):
                    groups_restored=d.repair.get("groups_restored"), preservation=compact(report))
         if relative_weights(data):  # format 4 only: the weight unit, and whether the draw kept the measured wiring
             row.update(weight_unit="relative",
-                       same_as_measured=d.wiring_sha256 == wiring_hash(data.pre, data.post, data.synapses))
+                       same_as_measured=d.wiring_sha256 == wiring_hash(data.pre, data.post, data.synapses),
+                       **_scale_row(data, d.pre, d.post, d.synapses, p))
         if spec["save"]:
             row["saved"] = str(save_draw(data, d, exist_ok=True))
             target = Path(row["saved"])
