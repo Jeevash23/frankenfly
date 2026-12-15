@@ -1,11 +1,15 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/banner-dark.jpg">
-  <img src=".github/banner-light.jpg" alt="DigitalFly, a virtual fruit fly you can poke" width="100%">
+  <img src=".github/banner-light.jpg" alt="The banner, a painted meadow under the name DigitalFly" width="100%">
 </picture>
 
-<h1 align="center">DigitalFly</h1>
+<h1 align="center">Connectarium</h1>
 
-<p align="center"><b>A virtual fruit fly you can poke.</b><br>
+<p align="center">Connectarium is a local workbench for brain models built from measured wiring in several animals, from the adult fruit fly and its larva to the worm <i>C. elegans</i> and a region-level human cortex.<br>
+Any of these brains can run in open-loop experiments, be tested against shuffled versions of its own wiring, and be edited or fitted.<br>
+DigitalFly is the fly inside it, the only animal here with a body, and most of this page is about it.</p>
+
+<p align="center"><b>DigitalFly, a virtual fruit fly you can poke.</b><br>
 A physics-simulated fly walks toward what it sees, steered by a brain you can inspect, silence and tune:<br>six hand-built units, or circuits wired from the FlyWire connectome, with rate or spiking neurons.<br>
 Build your own circuit around any cell type, manipulate any cell type on either side, run batch experiments,<br>test which modelling assumptions a result depends on, and compare with recorded flies.<br>
 Everything runs on your own computer, in your browser.</p>
@@ -100,7 +104,7 @@ All simulation runs in Python; the browser only displays it. Physics advances ev
 - [Architecture](docs/ARCHITECTURE.md): the closed loop, equations, timing and safety boundaries
 - [Dependencies](docs/DEPENDENCIES.md): pinned versions, CI and how to reproduce validation
 - [Status](STATUS.md): what's implemented and how it was validated
-- [For agents](AGENTS.md): how an AI agent drives DigitalFly or changes its code
+- [For agents](AGENTS.md): how an AI agent drives Connectarium or changes its code
 - [Changelog](CHANGELOG.md): what changed in each version
 - [Examples](examples/README.md): scripts that drive the app and run batches from Python
 - [Contributing](CONTRIBUTING.md), [security](SECURITY.md) and [how to cite](CITATION.cff)
@@ -122,6 +126,10 @@ The backend is FastAPI with FlyGym and MuJoCo (`backend/`); the interface is Rea
 ## What it is not
 
 DigitalFly does not simulate the nerve cord, flight, learning, courtship or a male body, and it has been compared with only one recorded fly, not fitted or validated. The six-unit controller has hand-chosen weights. The connectome model uses real wiring, but assumed signs and an engineered connection to the eyes and legs; the DNa02 circuit, and both original circuits with spiking neurons, steer with a strong left-turn bias. Part of that bias comes from how the neuron cap sampled the two sides: the side-balanced circuits reduce it (the DNa02 circuit's turn with equal input on both sides falls from −0.179 to −0.082) but do not remove it, the balanced DNa02 circuit still circles most targets, and the balanced steering circuit leans right instead. Balancing is another sampling assumption, not a correction, and several conclusions change with the dynamics or the synapse threshold ([which ones](docs/RESEARCH.md#how-sensitive-is-a-result-to-the-modelling-assumptions)). The whole brain can be built but runs far slower than real time. The motor path's delay and low-pass, the cell-type manipulations and the compound-eye encoder (a green-object detector) are engineered, not fitted or calibrated. Results show what these models compute, not established fly biology. The [research guide](docs/RESEARCH.md#what-remains-before-biological-simulation-claims) describes what a biologically validated version would need.
+
+## Names you will still see
+
+Connectarium began as DigitalFly, and the parts that programs read keep that name. The Python package is `digitalfly`, circuit files say `"format": "digitalfly-circuit"`, settings variables start with `DIGITALFLY_`, and plugins register under the entry-point group `digitalfly.plugins`. The same goes for the MCP server's own name, the `digitalfly:` terms in provenance records, the keys the browser saves settings under and the repository, which is still called frankenfly. They keep the old name so that saved runs, circuits, plugins and scripts made before the rename go on working unchanged.
 
 ## License and credits
 

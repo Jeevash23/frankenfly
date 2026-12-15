@@ -1,4 +1,4 @@
-# Using DigitalFly
+# Using Connectarium
 
 ## Starting and stopping
 
@@ -22,7 +22,7 @@ When the server starts, it removes what an interrupted export, run deletion, rep
 
 ### Presets
 
-A preset is a named run configuration. `--config` takes a preset name or the path of a configuration file. These ship with DigitalFly, in `configs/`:
+A preset is a named run configuration. `--config` takes a preset name or the path of a configuration file. These ship with Connectarium, in `configs/`:
 
 | Preset | Starts |
 | --- | --- |
@@ -420,7 +420,7 @@ fly.download_report(report["id"], "csv")
 
 ## Agents and the MCP server
 
-DigitalFly includes an [MCP](https://modelcontextprotocol.io) server. With it, an AI agent such as Claude Code can drive the running app:
+Connectarium includes an [MCP](https://modelcontextprotocol.io) server. With it, an AI agent such as Claude Code can drive the running app:
 
 - run, pause and step the live experiment, and change its target, interventions and connectome parameters;
 - start comparisons, toolkit trials and sweeps;
@@ -443,8 +443,10 @@ backend/.venv/bin/python scripts/mcp.py --list-tools
 Use absolute paths, so the server starts from any folder:
 
 ```sh
-claude mcp add digitalfly -- /path/to/frankenfly/backend/.venv/bin/python /path/to/frankenfly/scripts/mcp.py
+claude mcp add connectarium -- /path/to/frankenfly/backend/.venv/bin/python /path/to/frankenfly/scripts/mcp.py
 ```
+
+A server added earlier under the name `digitalfly` keeps working, and its tools keep the `mcp__digitalfly__` prefix.
 
 Other ways to add it:
 
@@ -452,15 +454,15 @@ Other ways to add it:
 - **The app on another port:** append `--url http://127.0.0.1:8001` after `scripts/mcp.py`, or add `-e DIGITALFLY_URL=http://127.0.0.1:8001` before `--`.
 - **The installed command:** `backend/.venv/bin/digitalfly-mcp` does the same as `scripts/mcp.py`.
 
-`claude mcp list` shows whether the server connects. The tools appear as `mcp__digitalfly__status`, `mcp__digitalfly__reset_run` and so on.
+`claude mcp list` shows whether the server connects. The tools appear as `mcp__connectarium__status`, `mcp__connectarium__reset_run` and so on.
 
 ### Other MCP clients
 
 Claude Desktop, Cursor, VS Code and other MCP clients start the same stdio command. Most take a JSON entry like this one; some name the key `servers` instead of `mcpServers`.
 
 ```json
-{"mcpServers": {"digitalfly": {"command": "/path/to/frankenfly/backend/.venv/bin/python",
-                                "args": ["/path/to/frankenfly/scripts/mcp.py", "--url", "http://127.0.0.1:8000"]}}}
+{"mcpServers": {"connectarium": {"command": "/path/to/frankenfly/backend/.venv/bin/python",
+                                  "args": ["/path/to/frankenfly/scripts/mcp.py", "--url", "http://127.0.0.1:8000"]}}}
 ```
 
 ### Next to Virtual Fly Brain
@@ -561,13 +563,13 @@ backend/.venv/bin/python scripts/toolkit.py scorecard --model engineered --tests
 
 **Body viewport disabled:** `--no-render` keeps the real physics and shows the labeled pose map instead. If the body itself fails to initialize, the app shows the error and keeps FlyGym selected; it never switches to the toy demo silently. The toy demo is always labeled **"Toy demo: a kinematic body, not FlyGym physics."**
 
-**Linux rendering:** unless you set `MUJOCO_GL`, DigitalFly tries MuJoCo's default GLFW when there is a display, then EGL, then OSMesa, each in a short test process, and uses the first that renders. A `MUJOCO_GL` you set is never overridden. When none works (a server or container without graphics libraries), physics still runs without the 3D view, compound-eye vision is unavailable, and the message says what to do: start with `--toy`; run under a virtual display with `MUJOCO_GL=glfw xvfb-run -a ./scripts/start.sh`; or install EGL or OSMesa (Debian/Ubuntu: `sudo apt install libegl1`, or `libosmesa6`; recent Mesa releases no longer ship OSMesa). Setup never installs drivers or system packages; the Docker image includes EGL and OSMesa. See [headless servers](INSTALL.md#headless-servers).
+**Linux rendering:** unless you set `MUJOCO_GL`, Connectarium tries MuJoCo's default GLFW when there is a display, then EGL, then OSMesa, each in a short test process, and uses the first that renders. A `MUJOCO_GL` you set is never overridden. When none works (a server or container without graphics libraries), physics still runs without the 3D view, compound-eye vision is unavailable, and the message says what to do: start with `--toy`; run under a virtual display with `MUJOCO_GL=glfw xvfb-run -a ./scripts/start.sh`; or install EGL or OSMesa (Debian/Ubuntu: `sudo apt install libegl1`, or `libosmesa6`; recent Mesa releases no longer ship OSMesa). Setup never installs drivers or system packages; the Docker image includes EGL and OSMesa. See [headless servers](INSTALL.md#headless-servers).
 
 **Scripting the running app:** use the Python client ([Scripting the app from Python](#scripting-the-app-from-python)). The REST schema is at http://127.0.0.1:8000/api/openapi.json (OpenAPI 3.1). Open it in the browser, or save it with `curl -o openapi.json http://127.0.0.1:8000/api/openapi.json` and load the file in any OpenAPI viewer or client generator. The app serves no interactive documentation page: one would need scripts from a CDN, which its security policy blocks. The state that `/api/ws` and `/api/status` send is described by `GET /api/schema/state` (JSON Schema); `backend/.venv/bin/python scripts/gen_types.py` turns both schemas into the frontend's TypeScript types (`frontend/src/api.gen.ts`), and `--check` fails when they are out of date.
 
 **Connectome circuit unavailable:** the committed circuits are `data/circuits/fafb783-dna02.json` and `fafb783-steering.json`, and their side-balanced versions `fafb783-dna02-balanced.json` and `fafb783-steering-balanced.json`. If one is missing or edited, restore it from version control or rebuild it with `scripts/build_circuit.py` (see the [research guide](RESEARCH.md#building-the-subcircuit)). A local circuit that no longer loads appears in the circuit list with its error; delete or rebuild it. The app refuses to rebuild the circuit the running experiment uses; if `build_circuit.py` rewrites it anyway, the run keeps its loaded wiring and asks you to Reset before parameter edits.
 
-**"The simulation has stopped … Restart DigitalFly":** the simulation thread ended, which a failing command or display update should no longer cause. Stop the server with Ctrl+C and start it again; please report what you did before it happened.
+**"The simulation has stopped … Restart Connectarium":** the simulation thread ended, which a failing command or display update should no longer cause. Stop the server with Ctrl+C and start it again; please report what you did before it happened.
 
 **Builder not ready:** the **Build a circuit** tab and `build_circuit.py build` need the prepared FlyWire archive in `.cache/circuits/`. Run `./scripts/setup.sh --with builder` once, which installs the build-only data lock and runs `scripts/build_circuit.py prepare` (see the research guide).
 

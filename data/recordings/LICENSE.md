@@ -1,6 +1,6 @@
 # Data license for `data/recordings/`
 
-This folder holds only metadata: `downloads.json` records each recorded-fly dataset that DigitalFly can compare with (URL, release, size, MD5 and SHA-256 hashes, license and citation). The data files themselves are not redistributed. `scripts/fetch_recording.py` downloads them into the ignored `.cache/recordings/` folder and checks their hashes. Keep raw recordings there: this folder is not ignored by git.
+This folder holds only metadata: `downloads.json` records each recorded-fly dataset that Connectarium can compare with (URL, release, size, MD5 and SHA-256 hashes, license and citation). The data files themselves are not redistributed. `scripts/fetch_recording.py` downloads them into the ignored `.cache/recordings/` folder and checks their hashes. Keep raw recordings there: this folder is not ignored by git.
 
 | File | Source | License |
 | --- | --- | --- |

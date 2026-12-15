@@ -1,6 +1,6 @@
-# Installing and updating DigitalFly
+# Installing and updating Connectarium
 
-DigitalFly runs on your own computer: a Python server simulates the fly, and your browser shows it. There are four ways to install it:
+Connectarium runs on your own computer: a Python server runs the brains and simulates the fly, and your browser shows them. There are four ways to install it:
 
 | Route | Needs | Use it for |
 | --- | --- | --- |
@@ -132,7 +132,7 @@ This was verified with the Dev Containers command-line tool 0.89 (post-create se
 
 ## Headless servers
 
-Physics never needs a display; the 3D view and compound-eye sensing need an offscreen OpenGL context. Unless you set `MUJOCO_GL`, DigitalFly tries GLFW when there is a display, then EGL, then OSMesa, and uses the first that renders; `python3 scripts/doctor.py` shows which work. On a server without graphics libraries, install one of them (Debian and Ubuntu):
+Physics never needs a display; the 3D view and compound-eye sensing need an offscreen OpenGL context. Unless you set `MUJOCO_GL`, Connectarium tries GLFW when there is a display, then EGL, then OSMesa, and uses the first that renders; `python3 scripts/doctor.py` shows which work. On a server without graphics libraries, install one of them (Debian and Ubuntu):
 
 ```sh
 sudo apt install libegl1 libgl1-mesa-dri     # EGL on the CPU (Mesa llvmpipe), or a GPU's EGL driver

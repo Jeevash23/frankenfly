@@ -6,7 +6,7 @@ The [status summary](../../STATUS.md) records the reference validation without p
 
 ## Before you start
 
-**Graphics.** FlyGym physics tests, the smoke test, the benchmarks, FlyGym evaluations and replay of eye-input runs need an OpenGL backend. On a desktop session the default works. Unless `MUJOCO_GL` is set, DigitalFly uses the first backend that renders: GLFW when there is a display, then EGL, then OSMesa (`python3 scripts/doctor.py` shows which work). On Linux without a display or a working EGL, `./scripts/check.sh` runs the tests under `xvfb-run` with `MUJOCO_GL=glfw` when it is installed, which is how the v0.6 reference ran. Set `MUJOCO_GL` to choose:
+**Graphics.** FlyGym physics tests, the smoke test, the benchmarks, FlyGym evaluations and replay of eye-input runs need an OpenGL backend. On a desktop session the default works. Unless `MUJOCO_GL` is set, Connectarium uses the first backend that renders: GLFW when there is a display, then EGL, then OSMesa (`python3 scripts/doctor.py` shows which work). On Linux without a display or a working EGL, `./scripts/check.sh` runs the tests under `xvfb-run` with `MUJOCO_GL=glfw` when it is installed, which is how the v0.6 reference ran. Set `MUJOCO_GL` to choose:
 
 ```sh
 MUJOCO_GL=egl ./scripts/check.sh                   # needs libEGL (for example Ubuntu's libegl1)

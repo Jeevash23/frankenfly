@@ -10,11 +10,11 @@ The circuit files and FlyVis bridges in this folder are built from FlyWire FAFB 
 
 Every circuit and bridge file also states its license, attribution and sources in its own header (`provenance` in circuits; `license`, `attribution` and `sources` in bridges).
 
-The raw downloads are not redistributed. `scripts/build_circuit.py` fetches them into the ignored `.cache/circuits/` folder and checks their hashes against `downloads.json`. The code of the two upstream repositories is MIT-licensed; DigitalFly uses their data files only, not their code.
+The raw downloads are not redistributed. `scripts/build_circuit.py` fetches them into the ignored `.cache/circuits/` folder and checks their hashes against `downloads.json`. The code of the two upstream repositories is MIT-licensed; Connectarium uses their data files only, not their code.
 
 ## Commercial use
 
-The circuit and bridge files are licensed for **non-commercial use only**. Anyone using DigitalFly commercially must remove or replace them, and the connectome model and FlyVis eyes with them. The engineered six-unit model does not use them.
+The circuit and bridge files are licensed for **non-commercial use only**. Anyone using Connectarium commercially must remove or replace them, and the connectome model and FlyVis eyes with them. The engineered six-unit model does not use them.
 
 ## Credit
 

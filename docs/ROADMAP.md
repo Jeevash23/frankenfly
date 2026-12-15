@@ -1,8 +1,8 @@
-# DigitalFly roadmap: from virtual fly to computational-neuroscience hub
+# Connectarium roadmap: from virtual fly to computational-neuroscience hub
 
-Written 13 November 2026, at v0.6.0. This is a plan, not a promise: each item lands as its own release with the usual changelog, tests and replay guarantees.
+Written 13 November 2026, at v0.6.0, when the project was called DigitalFly. This is a plan, not a promise: each item lands as its own release with the usual changelog, tests and replay guarantees.
 
-## Where DigitalFly stands
+## Where Connectarium stands
 
 v0.6 is a solid research workspace: a FlyGym 2.1 body, the engineered and FlyWire v783 brains (rate or spiking, up to the whole brain), FlyVis eyes, per-side manipulations of any cell type, side-balanced circuits, ablation scans, sweeps, assumption sensitivity, matched-seed comparisons, a run library with exact replay, a fit against one recorded fly, a Python client, Docker and CI.
 
@@ -35,7 +35,7 @@ What nobody ships yet:
 2. **A validation scorecard**: a standing suite of known perturbation → behavior results that any model is scored against. Eon lists it as planned.
 3. **A simulation tool that agents can drive** (MCP), and one that links connectivity queries directly to experiments.
 
-DigitalFly's advantage is rigor: matched seeds, exact replay, assumption sensitivity and fits to recordings. The plan is to be the **reproducible, validated hub** for embodied fly neuroscience, open to other models through plugins and standard formats, rather than just another embodied fly.
+Connectarium's advantage is rigor: matched seeds, exact replay, assumption sensitivity and fits to recordings. The plan is to be the **reproducible, validated hub** for embodied fly neuroscience, open to other models through plugins and standard formats, rather than just another embodied fly.
 
 ## Phases
 

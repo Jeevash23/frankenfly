@@ -1,6 +1,6 @@
 # Examples
 
-Two short scripts that use DigitalFly from Python. Run them from the repository root after `./scripts/setup.sh`. Results describe this simulation, not flies.
+Two short scripts that use Connectarium from Python. Run them from the repository root after `./scripts/setup.sh`. Results describe this simulation, not flies.
 
 | Script | What it shows | Needs |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ See [Scripting the app from Python](../docs/USAGE.md#scripting-the-app-from-pyth
 
 ## Plugins
 
-[`plugins/digitalfly-example-plugin`](plugins/digitalfly-example-plugin) is a DigitalFly plugin package with one of each contribution: a metric (`example:straightness`), a scorecard test (`example:target_side`, an example rather than a published result), a sensor (`example:crossed`, left and right swapped), a stimulus program (`example:zigzag`) and a toolkit command. Install it into the project environment to try it, and uninstall it the same way:
+[`plugins/digitalfly-example-plugin`](plugins/digitalfly-example-plugin) is a Connectarium plugin package with one of each contribution: a metric (`example:straightness`), a scorecard test (`example:target_side`, an example rather than a published result), a sensor (`example:crossed`, left and right swapped), a stimulus program (`example:zigzag`) and a toolkit command. Install it into the project environment to try it, and uninstall it the same way:
 
 ```sh
 backend/.venv/bin/python -m pip install --no-deps -e examples/plugins/digitalfly-example-plugin

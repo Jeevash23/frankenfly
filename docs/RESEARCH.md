@@ -1,6 +1,6 @@
-# DigitalFly research workspace — v0.7
+# Connectarium research workspace — v0.7
 
-This is an experimental sensorimotor workbench with explicit modeling assumptions. Its tests establish computational behavior and repeatability, not biological validity. See the [setup instructions](../README.md#quick-start) and [validation summary](../STATUS.md).
+This guide covers DigitalFly, the embodied fly, and its brains. Other animals' brains are in [CONNECTOMES](CONNECTOMES.md). This is an experimental sensorimotor workbench with explicit modeling assumptions. Its tests establish computational behavior and repeatability, not biological validity. See the [setup instructions](../README.md#quick-start) and [validation summary](../STATUS.md).
 
 ## What is now possible
 
@@ -199,7 +199,7 @@ x    = (I − W̃)⁻ᵀ e                        e = 1 on every query neuron ("
 
 What influence is not: it has no rectification, thresholds, gains or time, so it is not what the simulation's rate or spiking dynamics would do, and it is neither BANC's published numbers (which come from the BANC dataset, report a log-transformed "adjusted influence" and use their own transmitter sets) nor a measured effect. Use it to rank candidates for a manipulation, then test them in the model, where one click on a row silences or activates the cell type in the running circuit.
 
-**Neuroglancer.** Any selection, path or circuit becomes a Neuroglancer link (`neuroglancer-demo.appspot.com`) whose state names FlyWire's public v783 segmentation (`precomputed://gs://flywire_v141_m783`), a faint brain outline (`gs://flywire_neuropil_meshes/whole_neuropil/brain_mesh_v141.surf`) and, switched off, the FAFB EM images (`gs://flywire_em/aligned/v1`), with one coloured layer per group. Meshes stream from these public buckets when the link is opened; DigitalFly downloads nothing. The link records only root IDs, so it works for every v783 circuit, and links hold at most 5,000 neurons by default (20,000 at most). A synthetic or non-FlyWire graph is refused, since its IDs are not in the segmentation. The views show FlyWire data under CC BY-NC 4.0; credit the FlyWire Consortium.
+**Neuroglancer.** Any selection, path or circuit becomes a Neuroglancer link (`neuroglancer-demo.appspot.com`) whose state names FlyWire's public v783 segmentation (`precomputed://gs://flywire_v141_m783`), a faint brain outline (`gs://flywire_neuropil_meshes/whole_neuropil/brain_mesh_v141.surf`) and, switched off, the FAFB EM images (`gs://flywire_em/aligned/v1`), with one coloured layer per group. Meshes stream from these public buckets when the link is opened; Connectarium downloads nothing. The link records only root IDs, so it works for every v783 circuit, and links hold at most 5,000 neurons by default (20,000 at most). A synthetic or non-FlyWire graph is refused, since its IDs are not in the segmentation. The views show FlyWire data under CC BY-NC 4.0; credit the FlyWire Consortium.
 
 **Performance.** On the reference laptop the archive loads in 0.5 s and the threshold's sparse matrices take 0.3 s; partner queries take under 0.05 s, paths 0.1–0.4 s, and influence 0.4–1.4 s (the first one computes λ, then it is cached per threshold and sign rule). The whole brain then holds about 0.4 GB of memory in the app, and the two most recently used thresholds are kept.
 
@@ -694,7 +694,7 @@ What the scorecard shows, read with its flags:
 
 ### Comparing with real flies
 
-`digitalfly.compare` fits rotational velocity to the right − left firing rate of a readout pair, choosing the lag (0–0.5 s) with the best r²: the relation Rayshubskiy et al. measured for DNa02. It reads a recording in one documented CSV (or NumPy) format, with columns `t_s`, `rate_left_hz`, `rate_right_hz`, `rotational_velocity_deg_s` (rightward positive) and optionally `forward_velocity_mm_s`, and it reads exported DigitalFly runs directly, converting spiking activity back to spikes/s:
+`digitalfly.compare` fits rotational velocity to the right − left firing rate of a readout pair, choosing the lag (0–0.5 s) with the best r²: the relation Rayshubskiy et al. measured for DNa02. It reads a recording in one documented CSV (or NumPy) format, with columns `t_s`, `rate_left_hz`, `rate_right_hz`, `rotational_velocity_deg_s` (rightward positive) and optionally `forward_velocity_mm_s`, and it reads runs exported from Connectarium directly, converting spiking activity back to spikes/s:
 
 ```sh
 backend/.venv/bin/python scripts/toolkit.py compare --recording fly.csv --run runs/YOUR_RUN_FOLDER

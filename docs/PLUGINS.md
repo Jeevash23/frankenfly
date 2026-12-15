@@ -1,8 +1,8 @@
 # Plugins
 
-**Plugin API version 1** (DigitalFly 0.7, `digitalfly.plugins.API_VERSION`). This page is the reference for writing a plugin. A change that breaks a plugin written against it raises the version, and DigitalFly lists plugins written for another version as incompatible instead of loading them.
+**Plugin API version 1** (since version 0.7, `digitalfly.plugins.API_VERSION`). This page is the reference for writing a plugin. A change that breaks a plugin written against it raises the version, and Connectarium lists plugins written for another version as incompatible instead of loading them.
 
-A plugin adds things to DigitalFly without forking it:
+A plugin adds things to Connectarium without forking it:
 
 - **sensors**: replace the geometric encoder's two values;
 - **stimulus programs**: write target and intervention schedules;
@@ -16,7 +16,7 @@ Brain models are not part of API 1 (see [Not yet pluggable](#not-yet-pluggable))
 
 ## The ground rules
 
-- **Nothing runs until it is named.** A plugin's module is imported when DigitalFly discovers plugins (the app's plugin listing, every toolkit command, a configuration that names a plugin), but no contribution runs unless a run, a scorecard, a metric request or a command names it as `plugin:name`.
+- **Nothing runs until it is named.** A plugin's module is imported when Connectarium discovers plugins (the app's plugin listing, every toolkit command, a configuration that names a plugin), but no contribution runs unless a run, a scorecard, a metric request or a command names it as `plugin:name`.
 - **Defaults never change.** Installing a plugin changes no default setting and no built-in scorecard test. It doesn't change the numbers, hashes, exports or replay of any run made without it.
   - `RunConfig.plugins` is left out of every serialized configuration when it is unset, so configuration hashes and exported metadata stay byte for byte the same.
   - Scorecards that include plugin tests are never published as the app's latest card for a model.
@@ -38,7 +38,7 @@ A plugin is an installed Python distribution with one entry point in the `digita
 [project]
 name = "my-fly-plugin"
 version = "0.1.0"
-dependencies = []          # DigitalFly itself is not declared: the plugin runs in DigitalFly's environment
+dependencies = []          # Connectarium itself is not declared: the plugin runs in Connectarium's environment
 
 [project.entry-points."digitalfly.plugins"]
 myplugin = "my_fly_plugin:plugin"
@@ -48,7 +48,7 @@ The entry point's name (`myplugin`) is the plugin's name. It must match `[a-z0-9
 
 The object the entry point names is a `digitalfly.plugins.Plugin`, or a function without arguments that returns one.
 
-Install the plugin into DigitalFly's environment:
+Install the plugin into Connectarium's environment:
 
 ```sh
 backend/.venv/bin/python -m pip install --no-deps -e path/to/my-fly-plugin
@@ -92,7 +92,7 @@ A sensor replaces the two values (left, right) that the geometric encoder gives 
 - the built-in encoder's values: `geometric_left` and `geometric_right`;
 - the target's `bearing_rad` (positive = left) and `distance_mm`.
 
-**What DigitalFly does with the result.** It must be two finite numbers, which DigitalFly clips to `[0, 1]`. It is recorded as `raw_left` and `raw_right`. Input interventions (`zero_left`, `zero_right`) still apply after the sensor.
+**What Connectarium does with the result.** It must be two finite numbers, which Connectarium clips to `[0, 1]`. It is recorded as `raw_left` and `raw_right`. Input interventions (`zero_left`, `zero_right`) still apply after the sensor.
 
 **Determinism.** A sensor must be a deterministic function of its reading: no clocks, no global random state and no state carried between calls. Otherwise its runs do not replay.
 
@@ -229,4 +229,4 @@ Wiring tables of other animals do not need a plugin. They become circuits throug
 
 - `API_VERSION` changes only when a published name, signature or behaviour on this page changes incompatibly.
 - Additions, such as new optional fields on `SensorReading` or new contribution kinds, keep the version.
-- A plugin declares the version it was written for. DigitalFly loads only plugins whose version matches its own, and lists the others with the reason.
+- A plugin declares the version it was written for. Connectarium loads only plugins whose version matches its own, and lists the others with the reason.

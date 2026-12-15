@@ -1,6 +1,6 @@
 # Connectomes beyond the adult fly
 
-DigitalFly started as one animal with one body. The brain layer is now open. Any wiring table of neurons and synapse counts can be imported as a circuit, whatever the animal, and run without a body in open-loop experiments and the explorer. So can a region-level connectome, where each node is a brain region and each weight a real number such as a fibre density ([below](#region-level-connectomes-circuit-format-4)). The first animal after the adult fly is the larva of *Drosophila melanogaster*, from the connectome of Winding et al. 2023. It comes with and without signs taken from published transmitter studies. The second is the nematode *Caenorhabditis elegans*, from Witvliet et al. 2021, added with a recipe and two small tables and no code of its own.
+Connectarium started as DigitalFly, one animal with one body. The brain layer is now open. Any wiring table of neurons and synapse counts can be imported as a circuit, whatever the animal, and run without a body in open-loop experiments and the explorer. So can a region-level connectome, where each node is a brain region and each weight a real number such as a fibre density ([below](#region-level-connectomes-circuit-format-4)). The first animal after the adult fly is the larva of *Drosophila melanogaster*, from the connectome of Winding et al. 2023. It comes with and without signs taken from published transmitter studies. The second is the nematode *Caenorhabditis elegans*, from Witvliet et al. 2021, added with a recipe and two small tables and no code of its own.
 
 Nothing here changes the fly circuits. Format 1 and 2 files load and compute exactly as before, with FlyWire data, the fixed transmitter rule and the fly body.
 
@@ -95,7 +95,7 @@ A format 3 file is the format 2 layout (JSON, or NumPy for larger circuits) with
 
 The neuron and edge arrays are the same as in format 2. `hop` counts synaptic steps from the default input when there is one, and is -1 otherwise. The attribute names of the loaded circuit (`CircuitData`) are unchanged, so code written for format 2 reads format 3 too.
 
-**Node positions.** A format 3 or 4 file may give each node a position in millimetres, with the coordinate space named. Only the geometry null reads them ([NULLS](NULLS.md#nulls-for-region-level-graphs)). Every other part of DigitalFly ignores them, and only files imported from a recipe with positions have them, so other files are unchanged. The loader refuses a file whose positions lack the header block, have another unit, or are not three finite numbers within ±1,000,000 mm (a kilometre) for every node. The bound keeps every distance and its square finite, so no circuit, draw or report holds NaN or Infinity, and circuit and draw files are written as strict JSON. A recipe gives them with a `positions` block, either from three neuron-table columns or from a table of numbers in the neuron table's order.
+**Node positions.** A format 3 or 4 file may give each node a position in millimetres, with the coordinate space named. Only the geometry null reads them ([NULLS](NULLS.md#nulls-for-region-level-graphs)). Every other part of Connectarium ignores them, and only files imported from a recipe with positions have them, so other files are unchanged. The loader refuses a file whose positions lack the header block, have another unit, or are not three finite numbers within ±1,000,000 mm (a kilometre) for every node. The bound keeps every distance and its square finite, so no circuit, draw or report holds NaN or Infinity, and circuit and draw files are written as strict JSON. A recipe gives them with a `positions` block, either from three neuron-table columns or from a table of numbers in the neuron table's order.
 
 ```json
 "positions": {"columns": ["x", "y", "z"], "unit": "mm", "space": "MNI152, 1 mm"}
@@ -108,7 +108,7 @@ The import refuses positions that are not numbers or do not cover every row, ref
 
 The fly circuits use one fixed rule. Acetylcholine excites, GABA and glutamate inhibit, and dopamine, serotonin, octopamine and unknown transmitters are excluded unless `other_transmitters` is `excitatory`. That rule is wrong for other animals. In mammalian cortex glutamate excites, for example.
 
-A format 3 file carries its own rule, and every part of DigitalFly reads it, from the model and the explorer to exports and the methods draft. The three bases are
+A format 3 file carries its own rule, and every part of Connectarium reads it, from the model and the explorer to exports and the methods draft. The three bases are
 
 - **transmitter**. The source gives a transmitter per neuron, or a transmitter table gives one per cell type, and the recipe gives a sign per transmitter. These signs are assumed. `"table": "fly"` is shorthand for the fly rule. A mammal-style recipe writes `{"acetylcholine": 1, "glutamate": 1, "gaba": -1}`.
 - **source**. The source gives a sign class per neuron, such as excitatory or inhibitory, and the recipe maps each class to a sign. These signs are as data-derived as the source.
@@ -120,7 +120,7 @@ Null always means "other". It is 0 (the connection is left out) by default, and 
 
 ## Circuits without a body
 
-A circuit whose `defaults.body` is `none` has no steering readout. It describes a brain that DigitalFly cannot connect to a body. Such a circuit works in
+A circuit whose `defaults.body` is `none` has no steering readout. It describes a brain that Connectarium cannot connect to a body. Such a circuit works in
 
 - the open-loop experiment and its scan (below),
 - the explorer (partners, routes and influence, with the file's sign rule in every result),
@@ -193,11 +193,11 @@ backend/.venv/bin/python scripts/import_connectome.py build larva-winding2023 --
 | Super class | The 17 S2 cell types (sensory, PN, LN, KC, MBON, MBIN, LHN, DN-VNC and others), empty for the unannotated neurons |
 | Cell class | The level-7 cluster of Winding et al., as `cluster N` (93 clusters) |
 | Default input | Super class `sensory` (434 neurons) |
-| Body | None. The larva has no body in DigitalFly |
+| Body | None. The larva has no body in Connectarium |
 
 ### What it lacks
 
-- **No transmitters or signs.** Data S1 and S2 give none, so the sign rule's basis is `none`. Every connection is "other". DigitalFly does not invent signs. To run anything you must choose `other_transmitters=excitatory`, which treats every synapse as excitatory. That is an assumption, and it is known to be false for parts of this brain. The recipe `larva-winding2023-signed` adds signs from published work for the cell types that have them ([below](#signs-from-published-transmitters)).
+- **No transmitters or signs.** Data S1 and S2 give none, so the sign rule's basis is `none`. Every connection is "other". Connectarium does not invent signs. To run anything you must choose `other_transmitters=excitatory`, which treats every synapse as excitatory. That is an assumption, and it is known to be false for parts of this brain. The recipe `larva-winding2023-signed` adds signs from published work for the cell types that have them ([below](#signs-from-published-transmitters)).
 - No electrical synapses, neuromodulation, or the ventral nerve cord. Descending neurons have no targets in the circuit.
 - No body, so no behaviour.
 - One animal, at one stage.
@@ -368,11 +368,11 @@ They cannot say what the worm's neurons do. The worm relies on gap junctions and
 
 ## Region-level connectomes (circuit format 4)
 
-A network-neuroscience connectome has brain regions as nodes. Its weights are real numbers such as streamline counts or fibre densities from diffusion imaging. They are not synapse counts, and DigitalFly never treats them as such. They live in circuit format 4, which is format 3 with two differences. Its `version` is 4, and its `weights` block declares `"unit": "relative"` with a `quantity` that says what each weight is. Older versions of DigitalFly do not know version 4, so they refuse the file instead of reading a density as a count. A format-3 file that holds fractions is refused with a sentence that points to format 4. A format-3 file whose weights block names another unit is refused the same way.
+A network-neuroscience connectome has brain regions as nodes. Its weights are real numbers such as streamline counts or fibre densities from diffusion imaging. They are not synapse counts, and Connectarium never treats them as such. They live in circuit format 4, which is format 3 with two differences. Its `version` is 4, and its `weights` block declares `"unit": "relative"` with a `quantity` that says what each weight is. Older versions do not know version 4, so they refuse the file instead of reading a density as a count. A format-3 file that holds fractions is refused with a sentence that points to format 4. A format-3 file whose weights block names another unit is refused the same way.
 
 A format-4 circuit has no body. Each node is a "neuron" in the code. The recipe chooses what its cell type, side and super class are. The walk-through below makes the region's name the cell type, its hemisphere the side and its resting-state network the super class, so the left and right copies of a region form one type, as fly cell types do.
 
-### What each part of DigitalFly does with relative weights
+### What each part of Connectarium does with relative weights
 
 | Part | With relative weights |
 | --- | --- |

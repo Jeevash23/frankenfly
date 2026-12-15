@@ -1,6 +1,6 @@
-# Contributing to DigitalFly
+# Contributing to Connectarium
 
-Thank you for helping. DigitalFly is a research and teaching workbench, so two things matter as much as working code: runs must stay reproducible, and every part of a model must say honestly what it is (data-derived, assumed, engineered or a published model). Bug reports, scientific questions and small, focused pull requests are all welcome.
+Thank you for helping. Connectarium is a research and teaching workbench, so two things matter as much as working code: runs must stay reproducible, and every part of a model must say honestly what it is (data-derived, assumed, engineered or a published model). Bug reports, scientific questions and small, focused pull requests are all welcome.
 
 - **Bugs and feature ideas:** open an issue with the matching template.
 - **Scientific questions** about the models, data or results: use the "Scientific question" template.

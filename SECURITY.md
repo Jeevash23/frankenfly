@@ -10,7 +10,7 @@ Only the latest release is supported with fixes.
 
 ## Threat model
 
-DigitalFly is a **local, single-user application**. The server, the simulation and the browser interface all run on your own computer, for you alone. It has no accounts, no authentication, no telemetry and no cloud services; at run time the app contacts nothing outside your computer.
+Connectarium is a **local, single-user application**. The server, the simulation and the browser interface all run on your own computer, for you alone. It has no accounts, no authentication, no telemetry and no cloud services; at run time the app contacts nothing outside your computer.
 
 What the app defends against is a web page or another program on your computer trying to drive the local server through your browser. The defenses:
 
@@ -29,4 +29,4 @@ What the app defends against is a web page or another program on your computer t
 - **Exposing the server to a network.** Binding it to another interface that others can reach, publishing a container port beyond `127.0.0.1`, port forwarding or putting it behind a proxy makes an unauthenticated control API reachable by others; this is not supported.
 - **Someone who already controls your user account** or your machine.
 - **Scientific validity.** Wrong model results are bugs, not vulnerabilities; please use the issue templates.
-- **Vulnerabilities in dependencies** that DigitalFly does not reach in practice. Do tell us if you find one that it does.
+- **Vulnerabilities in dependencies** that Connectarium does not reach in practice. Do tell us if you find one that it does.

@@ -1,17 +1,20 @@
 cff-version: 1.2.0
 message: >-
-  If you use DigitalFly, please cite it as below. Please also cite the
+  If you use Connectarium, please cite it as below. Please also cite the
   models and data it builds on (the references below), and follow the
   licenses of the data you use: all FlyWire-derived data is CC BY-NC 4.0,
   for non-commercial use only (see docs/ATTRIBUTION.md).
 type: software
-title: DigitalFly
+title: Connectarium
 abstract: >-
-  A local, inspectable sensorimotor workbench: a physics-simulated fruit fly
-  (FlyGym / NeuroMechFly on MuJoCo) walks toward what it sees, steered by an
-  engineered six-unit controller or by FlyWire v783 connectome circuits with
-  rate or spiking dynamics on the CPU or an optional GPU backend, with
-  optional FlyVis eyes, per-side cell-type interventions, matched-seed
+  A local workbench for brain models built from measured wiring in several
+  animals (the adult fruit fly, the fruit-fly larva, C. elegans and a
+  region-level human cortex), released up to 0.7.0 as DigitalFly. With its
+  embodied fly, DigitalFly, it is also an inspectable sensorimotor workbench,
+  in which a physics-simulated fruit fly (FlyGym / NeuroMechFly on MuJoCo)
+  walks toward what it sees, steered by an engineered six-unit controller
+  or by FlyWire v783 connectome circuits with rate or spiking dynamics on
+  the CPU or an optional GPU backend, with optional FlyVis eyes, per-side cell-type interventions, matched-seed
   experiments, exact and verifiable replay, a validation scorecard against
   published perturbation results, a connectivity explorer with Neuroglancer
   links, provenance manifests and NWB export, a research toolkit with an

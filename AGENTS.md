@@ -1,6 +1,8 @@
 # For agents
 
-How an AI agent works with DigitalFly, either driving it to run experiments or changing its code. Everything here works with no person at the screen.
+How an AI agent works with Connectarium, either driving it to run experiments or changing its code. Everything here works with no person at the screen.
+
+Connectarium is a hub for brain models built from measured wiring in several animals (the adult fly, the larva, the worm and a region-level human cortex). DigitalFly is the fly inside it, the only animal here with a body. The Python package, the circuit format, the settings variables and the plugin group are still named `digitalfly` ([names you will still see](README.md#names-you-will-still-see)).
 
 ## Ground rules
 
