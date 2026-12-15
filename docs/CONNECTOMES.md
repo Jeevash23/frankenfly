@@ -1,6 +1,6 @@
 # Connectomes beyond the adult fly
 
-DigitalFly started as one animal with one body. The brain layer is now open. Any wiring table of neurons and synapse counts can be imported as a circuit, whatever the animal, and run without a body in open-loop experiments and the explorer. The first animal after the adult fly is the larva of *Drosophila melanogaster*, from the connectome of Winding et al. 2023.
+DigitalFly started as one animal with one body. The brain layer is now open. Any wiring table of neurons and synapse counts can be imported as a circuit, whatever the animal, and run without a body in open-loop experiments and the explorer. The first animal after the adult fly is the larva of *Drosophila melanogaster*, from the connectome of Winding et al. 2023. It comes with and without signs taken from published transmitter studies. The second is the nematode *Caenorhabditis elegans*, from Witvliet et al. 2021, added with a recipe and two small tables and no code of its own.
 
 Nothing here changes the fly circuits. Format 1 and 2 files load and compute exactly as before, with FlyWire data, the fixed transmitter rule and the fly body.
 
@@ -40,7 +40,9 @@ A recipe is a small JSON file and the better way to share an import. New connect
 
 - `name`, `title`, `species`, `specimen`, `dataset`, `release`, `coverage`, `license` and `citations`. All are required. An import without a licence and at least one citation is refused.
 - `sources`, the names of download records in `data/connectomes/downloads.json`, each with its URL, size, SHA-256 and licence.
-- `neurons` and `edges`, the files and which columns hold what. `cell_type` may be a list of columns. `cell_type_split`, `cell_type_skip` and `cell_type_max_parts` shape names built from annotation columns.
+- `neurons` and `edges`, the files and which columns hold what. `cell_type` may be a list of columns. `cell_type_split`, `cell_type_skip` and `cell_type_max_parts` shape names built from annotation columns. In an edge list, `pre_split` or `post_split` (such as `","`) lets one cell list several neurons. Each listed pair then counts the row's synapses, which is how synapse tables with one presynaptic site and several partners are counted.
+- `neurons.transmitter_table`, a second file that names a transmitter per value of chosen neuron-table columns instead of per neuron (below).
+- A relative file path is looked for in the download cache first and then next to the recipe, so a recipe can carry a small table committed beside it in `data/connectomes/tables/`.
 - `signs`, the sign rule (below).
 - `defaults`, with `body` (`"none"` by default), `input` (a super class or a list of cell types for the default input) and optional `suggested_parameters`.
 - Options for what to do with problems in the tables (below).
@@ -98,9 +100,11 @@ The fly circuits use one fixed rule. Acetylcholine excites, GABA and glutamate i
 
 A format 3 file carries its own rule, and every part of DigitalFly reads it, from the model and the explorer to exports and the methods draft. The three bases are
 
-- **transmitter**. The source gives a transmitter per neuron and the recipe gives a sign per transmitter. These signs are assumed. `"table": "fly"` is shorthand for the fly rule. A mammal-style recipe writes `{"acetylcholine": 1, "glutamate": 1, "gaba": -1}`.
+- **transmitter**. The source gives a transmitter per neuron, or a transmitter table gives one per cell type, and the recipe gives a sign per transmitter. These signs are assumed. `"table": "fly"` is shorthand for the fly rule. A mammal-style recipe writes `{"acetylcholine": 1, "glutamate": 1, "gaba": -1}`.
 - **source**. The source gives a sign class per neuron, such as excitatory or inhibitory, and the recipe maps each class to a sign. These signs are as data-derived as the source.
 - **none**. The source gives neither. Every neuron's transmitter is `unknown` with sign null.
+
+**Transmitter tables.** Most connectomes give no transmitter, but papers name the transmitter of many cell types. A transmitter table collects those facts in a CSV with the columns `column`, `value` and `transmitter`, plus any columns for people, such as the source and the evidence. Each row says that neurons whose `column` holds `value` use `transmitter`. The recipe lists the neuron-table columns to match in `transmitter_table.columns`, the most specific first, and `split` lets a value match one part of an annotation cell. The first column with a match decides. Neurons with no match get the rule's missing value, `unknown`. The import refuses a table whose rows disagree for one neuron, repeat a row or name a column not listed. It reports the rows that decided no neuron, which catches typos, and how many neurons each column matched. The table is recorded with its SHA-256 among the circuit's sources. `scripts/toolkit.py sign-coverage NAME` then counts the neurons, connections and synapses with a sign, by super class.
 
 Null always means "other". It is 0 (the connection is left out) by default, and +1 when the model's `other_transmitters` is `excitatory`. So a circuit with no sign data computes nothing until you choose that assumption, and the open-loop experiment says so instead of returning silence.
 
@@ -183,7 +187,7 @@ backend/.venv/bin/python scripts/import_connectome.py build larva-winding2023 --
 
 ### What it lacks
 
-- **No transmitters or signs.** Data S1 and S2 give none, so the sign rule's basis is `none`. Every connection is "other". DigitalFly does not invent signs. To run anything you must choose `other_transmitters=excitatory`, which treats every synapse as excitatory. That is an assumption, and it is known to be false for parts of this brain.
+- **No transmitters or signs.** Data S1 and S2 give none, so the sign rule's basis is `none`. Every connection is "other". DigitalFly does not invent signs. To run anything you must choose `other_transmitters=excitatory`, which treats every synapse as excitatory. That is an assumption, and it is known to be false for parts of this brain. The recipe `larva-winding2023-signed` adds signs from published work for the cell types that have them ([below](#signs-from-published-transmitters)).
 - No electrical synapses, neuromodulation, or the ventral nerve cord. Descending neurons have no targets in the circuit.
 - No body, so no behaviour.
 - One animal, at one stage.
@@ -210,10 +214,145 @@ They show that the import is complete and that the circuit's wiring routes olfac
 
 They cannot say how the larva responds to odours. The model has no inhibition at all, while many larval local neurons are thought to be inhibitory. In this simulation, silencing the local neurons lowers MBON activity, and in the animal it might well do the opposite. The gains, the threshold and the drive are engineered, so the sizes of the changes have no biological unit. No result here has been compared with a recording. Treat these runs as a check that the brain loads and computes, and as a starting point for questions, not as findings about the larva.
 
+### Signs from published transmitters
+
+The recipe `larva-winding2023-signed` reads the same two files and adds a transmitter table, `data/connectomes/tables/larva-winding2023-transmitters.csv`. The unsigned recipe is unchanged.
+
+```sh
+backend/.venv/bin/python scripts/import_connectome.py build larva-winding2023-signed --fetch
+backend/.venv/bin/python scripts/toolkit.py sign-coverage larva-winding2023-signed
+```
+
+**Where the transmitters come from.** Winding et al. 2023 give no transmitter per neuron, and neither does any table deposited with the paper. The table is therefore a compilation of 51 rows from papers on the larva, each with the paper, the evidence and the sentence or table that states it.
+
+| Cell types | Transmitter | Evidence | Source |
+| --- | --- | --- | --- |
+| DAN-c1, d1, f1, g1, i1, j1, k1 | dopamine | measured in the cell type (antibody staining of matched lines) | Eichler et al. 2017 |
+| OAN-e1, g1 | octopamine | measured in the cell type | Eichler et al. 2017 |
+| MBON-a1, a2, c1, e1 | acetylcholine | measured in the cell type | Saumweber et al. 2018, Supplementary Table 1 |
+| MBON-b1, b2, d1, g1, g2, h1, h2, m1 | GABA | measured in the cell type | Saumweber et al. 2018 and Eichler et al. 2017 |
+| MBON-e2, i1, j1, k1 | glutamate | measured in the cell type | Saumweber et al. 2018 and Eichler et al. 2017 |
+| APL | GABA | measured in the cell type | Eichler et al. 2017 |
+| FBN-7, FB2N-19 | acetylcholine | measured in the cell type | Eschbach et al. 2020 |
+| FBN-23, FAN-7 | GABA | measured in the cell type | Eschbach et al. 2020 |
+| FB2N-11, FB2N-18 | glutamate | measured in the cell type | Eschbach et al. 2020 |
+| Broad LNs (D1, D2, T1 to T3), Choosy LNs, Keystone | GABA | measured for the class or the cell type | Berck et al. 2016 |
+| Picky LNs 0 to 4 | glutamate | measured for the class ("at least 4 of the 5") | Berck et al. 2016 |
+| Visual projection neurons (nc-LaNs, 5th-LaN, pOLP, PVL09) and photoreceptors | acetylcholine | measured in the cell type, or for the class | Larderet et al. 2017 |
+| SP2-1 | serotonin | measured in the cell type | Larderet et al. 2017 |
+| Olfactory receptor neurons and uniglomerular projection neurons | acetylcholine | measured for the class (ChAT "in subsets of olfactory ... afferents and in many of the projection neurons") | Python and Stocker 2002 |
+| Kenyon cells | acetylcholine | inferred (cholinergic in the adult) | Eichler et al. 2017 |
+
+Data S2 names most of these types. The antennal-lobe local neurons and SP2-1 sit among its unnamed neurons, so their rows match the skeleton ID of the left neuron of each pair. Those IDs come from the neuron names in the public L1EM CATMAID of Virtual Fly Brain, which the table notes for each row. That service states no licence, so only the identities were used, not its transmitter annotations. Those annotations also disagree with each other in places. The table leaves out what could not be checked in a paper. That covers the remaining MBONs, MBIN-b1, b2, e1, e2 and l1, most feedback and feedforward neurons, the lateral horn and convergence neurons, multiglomerular projection neurons, and the gustatory, gut, respiratory and thermal sensory neurons. Those neurons are `unknown`.
+
+**The sign rule.** Acetylcholine +1, GABA −1, glutamate −1, and dopamine, octopamine, serotonin and unknown null ("other").
+
+- Acetylcholine excites. In larval central neurons it gives large excitatory responses blocked by the nicotinic antagonist D-tubocurarine (Rohrbough and Broadie 2002).
+- GABA and glutamate inhibit. Both give inhibitory responses in larval central neurons that reverse near rest and are blocked by the chloride-channel blocker picrotoxin (Rohrbough and Broadie 2002). Glutamate inhibits through the glutamate-gated chloride channel GluClα in the adult antennal lobe (Liu and Wilson 2013). The larval recordings are from motor neurons of the nerve cord, and the GluClα evidence is adult, so both are carried over to the larval brain as assumptions.
+- Dopamine, octopamine and serotonin get no sign. Their effect depends on the receptor and on volume release, and Eichler et al. 2017 describe two concurrent modes of action for the MBINs.
+
+These signs are assumed from published transmitter identity, by cell type or class. They are not measured synapse by synapse, and one transmitter can act through several receptors.
+
+**Coverage.** Saved by `sign-coverage` under `runs/toolkit/larva-signs/`. Signed means the presynaptic neuron has a sign. Connections and synapses are counted by their presynaptic neuron.
+
+| Super class | Neurons signed | Synapses signed |
+| --- | --- | --- |
+| KC | 144 of 144 | 41,411 of 41,411 (100%) |
+| MBON | 32 of 48 | 10,331 of 13,608 (76%) |
+| LN | 32 of 110 | 12,546 of 23,736 (53%) |
+| sensory | 71 of 434 | 15,785 of 30,127 (52%) |
+| PN | 52 of 206 | 13,086 of 42,343 (31%) |
+| MB-FBN | 8 of 108 | 1,885 of 22,509 (8%) |
+| MBIN | 0 of 28 (18 have an amine) | 0 of 7,691 |
+| Every other super class | 0 | 0 |
+| All | 339 of 2,956 (11%) | 95,044 of 352,611 (27%) |
+
+339 neurons have a sign and 20 more have an amine, so 359 of 2,956 have a known transmitter. 21,896 of the 110,677 connections (20%) have a signed presynaptic neuron. Of the signed synapses 75,325 are excitatory and 19,719 inhibitory. At the default threshold of 5 synapses, 5,801 of 20,533 connections (28%) and 64,849 of 199,695 synapses (32%) are signed. The signed part is the olfactory pathway and the mushroom body. Lateral horn, convergence, descending and pre-descending neurons have none.
+
+### What changes with signs
+
+The same open-loop runs as above, rate dynamics, threshold 1, olfactory sensory neurons driven at 0.5 for 500 ms, mean of the last 100 ms. The signed circuit runs twice. With `other_transmitters=excluded` the neurons without a sign drop out. With `excitatory` they count as excitatory, as before. Every number is from the JSON files in `runs/toolkit/larva-signs/`.
+
+| Gain 0.002 unless stated | All excitatory (unsigned recipe) | Signed, unknown excluded | Signed, unknown excitatory |
+| --- | --- | --- | --- |
+| Mean rate in PNs, LNs, KCs | 0.063, 0.128, 0.014 | 0.021, 0.049, 0.0038 | 0.022, 0.051, 0.0043 |
+| Mean rate in MBONs, LHNs | 0.017, 0.016 | 0.0028, 0.0019 | 0.0046, 0.0055 |
+| Cell types with any activity | 302 of 303 | 202 | 293 |
+| MBONs with the Kenyon cells silenced | −77% | −98% | −74% |
+| MBONs with the 74 unnamed local neurons (`LN`) silenced | **−42%** | **+36%** | **+41%** |
+| Left drive only, PNs left and right | 0.052 and 0.009 | 0.020 and 0.001 | 0.021 and 0.001 |
+| Left drive only, MBONs left and right | 0.011 and 0.004 | 0.0025 and 0.0005 | 0.0038 and 0.0009 |
+| Types above 0.9 at gain 0.01 | 195 | 20 | 117 |
+
+- **The local neurons now hold back mushroom-body output.** Without signs, silencing the 74 unnamed local neurons lowered MBON activity. With signs it raises it, in both versions, at gains 0.002 and 0.003 and at threshold 5 (+25% to +66% in the scans). 24 of those 74 neurons are the identified antennal-lobe local neurons, all inhibitory under the rule. The other 50 have no sign. Silencing the Broad D1 pair or APL also raises MBON activity now.
+- **The Kenyon cells still carry most of the output.** The scans still rank the olfactory neurons and the Kenyon cells first. With unknown signs excluded, silencing the Kenyon cells removes almost all MBON activity, because the other routes run through neurons without a sign.
+- **Activity no longer runs away as far.** At gain 0.01, 195 types sat near the ceiling without signs. With signs, 117 do when unknown counts as excitatory and 20 when it is excluded. Inhibition from about 20,000 signed synapses slows the runaway but does not stop it, since most of the circuit is still unsigned.
+- **Excluding unknown signs cuts the circuit off.** Only 202 types carry any activity, because the drive cannot pass through neurons without a sign. Lateral horn and descending neurons fall to almost nothing.
+- **Input on one side stays on that side**, more strongly than before.
+
+### What the signed runs can and cannot mean
+
+They show what the published transmitters change in this model. The sign of the local-neuron effect is the clearest case. In the all-excitatory run it came out opposite to what an inhibitory local neuron does, and with published signs it does not. That makes the signed recipe the better starting point for questions about the olfactory pathway and the mushroom body.
+
+They still cannot say how the larva responds to odours. 89% of the neurons have no sign, and the two ways of handling them give different numbers. Signs are per cell type, taken from staining of matched lines, from class statements or, for the Kenyon cells, from the adult. Glutamate and GABA are treated as inhibitory everywhere, although a transmitter's effect depends on its receptor. Amines have no effect at all here, and learning, neuromodulation and electrical synapses are absent. The gains, the threshold and the drive are engineered and nothing is compared with a recording. These remain results about the simulation, not the animal.
+
+## Walk-through: *C. elegans*
+
+The worm is the second animal, added with a recipe, a download record and two compiled tables. It needed two generic importer options, both described above, and no code for the worm. Edge cells may list several partners (`post_split`), and tables may sit next to the recipe.
+
+```sh
+backend/.venv/bin/python scripts/import_connectome.py build celegans-witvliet2021 --fetch
+```
+
+### The source and its licence
+
+Witvliet et al. 2021 (*Nature* 596:257) reconstructed the nerve ring and ventral ganglion of eight isogenic hermaphrodites from the first larval stage to adulthood. The recipe uses dataset 8, a young adult at 45 hours. The paper's own supplementary tables carry no open licence. The same synapse tables are deposited with the EM volumes on BossDB, and the DataCite record of that dataset's DOI (10.60533/BOSS-2020-FQI7) states CC BY 4.0. The recipe downloads that file, `vast_export_ID.zip` (470,480 bytes, SHA-256 `4afe7431…74ca`), from BossDB's public bucket and reads `Dataset8_synapse_key.csv` inside it.
+
+Other candidates were checked and set aside. The Cook et al. 2019 tables and their WormWiring copies carry no open licence. Varshney et al. 2011 is CC BY, but its data sits on WormAtlas, whose terms could not be read. OpenWorm's packages are MIT for their code but bundle other publishers' files without a separate data licence. Netzschleuder's worm entries state no licence. The Brittin et al. 2021 deposit on Zenodo (CC BY 4.0) covers the adult nerve ring and parts of the nerve cords, but as raw database dumps that need cleaning. It is the candidate for a later recipe with more of the motor circuit.
+
+### Decisions
+
+- **Animal and stage.** One young adult hermaphrodite, dataset 8. The other datasets are other stages and are not used.
+- **Chemical synapses only.** Each row of the table is one presynaptic site with its partners listed. Each listed partner counts one synapse, the way the paper's supplementary tables count polyadic synapses. Checked against the paper's Supplementary Table 2 for dataset 8 (used only for the check), 2,165 of its 2,186 pairs have the same count, 21 have one synapse more in the deposited file, and the deposited file has 24 more pairs, all with fragments, the unidentified process or self-connections. The table has no gap junctions, the authors left them out of their analyses, and the model has no electrical synapses. Many worm circuits rely on gap junctions, including parts of the touch circuit.
+- **Names, cell types and sides.** Neurons are named as in the worm literature (AVAL). The import numbers them 1 to 180 and keeps the names. The cell type is the neuron class from Wang et al. 2024 (AVAL and AVAR are AVA). The side is left or right for a final L or R and center otherwise, as for AVM, DVA or RMED. These come from `data/connectomes/tables/celegans-witvliet2021-neurons.csv`.
+- **What is left out.** Body-wall muscles, glia, unnamed fragments and one unidentified process are partners in the table but not neurons. The import drops their 42 names and counts them. There are no pharyngeal neurons, because the pharynx is outside the volume, and none of the motor neurons of the ventral and dorsal cords. With the muscles dropped, nothing measures motor output.
+
+### Signs
+
+Transmitters come from Supplementary File 2 of Wang et al. 2024 (*eLife* 13:RP95402, CC BY 4.0), which gives the transmitters of all 302 hermaphrodite neurons from reporter alleles. `data/connectomes/tables/celegans-wang2024-transmitters.csv` keeps, for each of the 118 classes, the classical fast transmitters listed (acetylcholine, glutamate, GABA, including dim ones, which are noted). A class with none gets its amine if it has one, and `unknown` otherwise. Orphan neurons, uptake-only neurons and the betaine-only ASI and CAN are unknown.
+
+The rule is acetylcholine +1 and GABA −1. Everything else is "other", glutamate included. Glutamate's sign in the worm depends on the receptor. AWC excites AIB through AMPA-type receptors and inhibits AIY through glutamate-gated chloride channels (Chalasani et al. 2007). Acetylcholine can inhibit too, through ACC chloride channels. A prediction from receptor expression (Fenyves et al. 2020) puts 30% of cholinergic and 5% of glutamatergic synapses as inhibitory, and 85 neurons express both excitatory and inhibitory receptors for one transmitter. Neurons with two fast transmitters (AFD, DVA, PVN and M5 with acetylcholine and glutamate, SMD with acetylcholine and GABA) and amines are "other" as well. Running with `other_transmitters=excitatory` treats every "other" connection, glutamate included, as excitatory. That is an assumption. The prediction above supports it for most glutamatergic synapses and the AWC to AIY synapse contradicts it.
+
+### What the circuit contains
+
+| | |
+| --- | --- |
+| Neurons | 180 in 80 classes (left, right and center) |
+| Connections | 1,939 neuron pairs with 7,125 synapses. 5 are self-connections (7 synapses), kept and counted |
+| Dropped | 42 partner names that are not neurons |
+| Signed | 93 of 180 neurons, 754 of 1,939 connections (39%) and 2,482 of 7,125 synapses (35%). 2,231 synapses excitatory, 251 inhibitory. 56 neurons are glutamatergic |
+| Default input | None. Choose the driven types in each run |
+| Body | None |
+
+### What the open-loop runs showed
+
+Rate dynamics, threshold 1, gain 0.01, the named types driven at 0.5 on both sides for 500 ms, mean of the last 100 ms. Every number is from `runs/toolkit/worm/`.
+
+- **With glutamate unsigned, the sensory input goes nowhere.** The touch receptor neurons ALM and AVM and the nociceptor ASH are glutamatergic. With `other_transmitters=excluded`, driving them leaves every other type at 0. That is the sign rule doing what it says, not a property of the worm.
+- **Nociceptor input reaches the backward command interneuron first.** With glutamate counted as excitatory, driving ASH gives AVA 0.098, AIA 0.070, AVB 0.066, AVD 0.063, AIB 0.057 and PVC 0.005. AVA is ASH's largest target in the wiring (36 of 171 synapses), and the scan with AVA as target ranks ASH first, then ADL and AIB. This matches the textbook route from ASH to AVA.
+- **Anterior touch does not favour backward movement here.** Driving ALM and AVM gives PVC 0.084, AVB 0.047, AVD 0.021 and AVA 0.005. In the chemical wiring of this volume ALM and AVM send 33 synapses to PVC, 13 to AVB and 6 to AVD. Silencing AVD leaves AVA unchanged. Chalfie et al. 1985 found two pathways for anterior touch, through AVD and through AVB. In the animal anterior touch makes it move backward, and in this model the forward command interneurons AVB and PVC are the most active. Gap junctions, which the model lacks, and the inhibitory or mixed signs of real synapses are plausible reasons. The run cannot tell which.
+
+### What these results can and cannot mean
+
+They show that a second animal imports through a recipe alone, that its counts match the paper's own count, and that the open-loop tools run on it. The ASH result agrees with known anatomy and the touch result does not agree with behaviour, which is a useful warning. A model with only chemical synapses and transmitter-based signs does not recover the worm's touch response.
+
+They cannot say what the worm's neurons do. The worm relies on gap junctions and graded potentials, the volume covers only the head, glutamate's sign is chosen by the user, and the gains and drive are engineered. Results describe the simulation, not the animal.
+
 ## Limits of this version
 
 - Weights must be whole synapse counts. Region-level and normalised connectomes are refused.
 - Neuron IDs must be whole numbers, or are renumbered with their original names kept.
 - A circuit without a body runs open loop only. There is no larval or worm body.
+- There are no electrical synapses, which matters most for the worm.
 - A format 3 circuit may declare the fly body and a readout, and then runs closed loop like a FlyWire circuit, with its own licence and sign rule in exports and the methods draft. NWB column descriptions and the robustness report's scope sentence still say FlyWire. No committed recipe declares the fly body.
 - Signs are per presynaptic neuron, as in the fly model. Sources that sign each synapse separately have to be summarised per neuron first.

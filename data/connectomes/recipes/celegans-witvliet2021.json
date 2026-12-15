@@ -1,0 +1,71 @@
+{
+  "format": "digitalfly-connectome-recipe",
+  "version": 1,
+  "name": "celegans-witvliet2021",
+  "title": "C. elegans adult nerve ring (Witvliet et al. 2021, dataset 8)",
+  "species": "Caenorhabditis elegans (hermaphrodite, young adult)",
+  "specimen": "One isogenic N2 hermaphrodite at 45 hours (young adult), dataset 8 of Witvliet et al. 2021: the nerve ring and ventral ganglion, reconstructed by serial-section EM",
+  "dataset": "Developmental connectomes of the C. elegans brain (Witvliet et al. 2021), dataset 8",
+  "release": "BossDB project witvliet2020 (DOI 10.60533/BOSS-2020-FQI7), vast_export_ID.zip, Dataset8_synapse_key.csv",
+  "coverage": "The 180 neurons of the nerve ring and ventral ganglion that make or receive a chemical synapse in dataset 8. Partners that are not neurons (body-wall muscles, glia, unnamed fragments, one unidentified process) are dropped and counted. No gap junctions, no pharynx and no ventral or dorsal nerve cord",
+  "license": "CC BY 4.0",
+  "attribution": "Witvliet D., Mulcahy B., Mitchell J.K. et al. for the connectome, as deposited on BossDB; neuron classes and transmitters from Wang C., Vidal B. et al. 2024",
+  "citations": [
+    "Witvliet D., Mulcahy B., Mitchell J.K., Meirovitch Y., Berger D.R., Wu Y., Liu Y., Koh W.X., Parvathala R., Holmyard D., Schalek R.L., Shavit N., Chisholm A.D., Lichtman J.W., Samuel A.D.T., Zhen M. (2021) Connectomes across development reveal principles of brain maturation. Nature 596:257-261. doi:10.1038/s41586-021-03778-8",
+    "Witvliet D. et al. (2020) Connectomes across development reveal principles of brain maturation, BossDB dataset witvliet2020. doi:10.60533/BOSS-2020-FQI7",
+    "Wang C., Vidal B., Sural S., Loer C., Aguilar G.R., Merritt D.M., Toker I.A., Vogt M.C., Cros C.C., Hobert O. (2024) A neurotransmitter atlas of C. elegans males and hermaphrodites. eLife 13:RP95402. doi:10.7554/eLife.95402",
+    "Fenyves B.G., Szilágyi G.S., Vassy Z., Sőti C., Csermely P. (2020) Synaptic polarity and sign-balance prediction using gene expression data in the Caenorhabditis elegans chemical synapse neuronal connectome network. PLoS Computational Biology 16:e1007974. doi:10.1371/journal.pcbi.1007974",
+    "Chalasani S.H., Chronis N., Tsunozaki M., Gray J.M., Ramot D., Goodman M.B., Bargmann C.I. (2007) Dissecting a circuit for olfactory behaviour in Caenorhabditis elegans. Nature 450:63-70. doi:10.1038/nature06292"
+  ],
+  "sources": [
+    "witvliet2021-bossdb"
+  ],
+  "neurons": {
+    "file": "../tables/celegans-witvliet2021-neurons.csv",
+    "id": "neuron",
+    "cell_type": "class",
+    "side": "side",
+    "transmitter_table": {
+      "file": "../tables/celegans-wang2024-transmitters.csv",
+      "columns": [
+        "class"
+      ],
+      "license": "Apache-2.0 (a compilation of published facts by this project, from Wang et al. 2024 Supplementary File 2, CC BY 4.0)",
+      "citation": "data/connectomes/tables/celegans-wang2024-transmitters.csv"
+    }
+  },
+  "edges": {
+    "file": "witvliet2021/vast_export_ID.zip",
+    "member": "Dataset8_synapse_key.csv",
+    "pre": "Presynaptic",
+    "post": "Postsynaptic",
+    "post_split": ","
+  },
+  "number_ids": true,
+  "unlisted_neurons": "drop",
+  "duplicates": "sum",
+  "self_loops": "keep",
+  "signs": {
+    "basis": "transmitter",
+    "text": "Assumed from the transmitter identity of each neuron class (Wang et al. 2024, Supplementary File 2), not measured synapse by synapse. Acetylcholine excites and GABA inhibits. Glutamate is \"other\" (null) because its sign depends on the receptor: AWC excites AIB through AMPA-type receptors and inhibits AIY through glutamate-gated chloride channels (Chalasani et al. 2007). Neurons with two fast transmitters (acetylcholine with glutamate or GABA), amines and neurons of unknown transmitter are \"other\" too. Acetylcholine can also inhibit through ACC chloride channels; a receptor-based prediction (Fenyves et al. 2020) puts 30% of cholinergic and 5% of glutamatergic synapses as inhibitory. other_transmitters=excitatory counts every \"other\" connection, glutamate included, as excitatory: an assumption.",
+    "table": {
+      "acetylcholine": 1,
+      "gaba": -1,
+      "glutamate": null,
+      "acetylcholine and glutamate": null,
+      "acetylcholine and gaba": null,
+      "dopamine": null,
+      "serotonin": null,
+      "unknown": null
+    }
+  },
+  "defaults": {
+    "body": "none"
+  },
+  "notes": [
+    "Each synapse table row is one presynaptic site with its listed partners. Every listed partner counts one synapse, the way the paper's supplementary tables count polyadic synapses, and a partner listed twice in a row counts twice.",
+    "Neuron IDs are numbered 1 to 180 and the names (AVAL, ...) are kept as the neurons' names. The cell type is the neuron class of Wang et al. 2024 (AVAL and AVAR are AVA). Side comes from the name: a final L or R, otherwise center (as for AVM, RMED or DVA).",
+    "Only chemical synapses: the model has no electrical synapses, and gap junctions were only partly annotated and left out by the authors too.",
+    "No pharyngeal neurons (the pharynx is outside the volume), and none of the ventral or dorsal cord motor neurons; head motor neurons and the command interneurons are included. Muscles are dropped, so no motor output is measured."
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "format": "digitalfly-connectome-recipe",
+  "version": 1,
+  "name": "larva-winding2023-signed",
+  "title": "Drosophila larva brain (Winding et al. 2023), signs from published transmitters",
+  "species": "Drosophila melanogaster (first-instar larva)",
+  "specimen": "One first-instar (L1) larva: the brain neurons reconstructed from the L1 CNS EM volume (Winding et al. 2023)",
+  "dataset": "Larval Drosophila brain connectome (Winding et al. 2023)",
+  "release": "Science 379 eadd9330, Supplementary Data S1 (all-all matrix) and S2 (pairs and cell types)",
+  "coverage": "Every brain neuron in the published all-all connectivity matrix (2,952) and every neuron of the pairs table; all connections with at least one synapse, summed over the four compartment types (axo-dendritic, axo-axonic, dendro-dendritic, dendro-axonic)",
+  "license": "CC BY 4.0",
+  "attribution": "Winding M., Pedigo B.D., Barnes C.L. et al. for the larval brain connectome and its annotations, as deposited with the Europe PMC author manuscript",
+  "citations": [
+    "Winding M., Pedigo B.D., Barnes C.L., Patsolic H.G., Park Y., Kazimiers T., Fushiki A., Andrade I.V., Khandelwal A., Valdes-Aleman J., Li F., Randel N., Barsotti E., Correia A., Fetter R.D., Hartenstein V., Priebe C.E., Vogelstein J.T., Cardona A., Zlatic M. (2023) The connectome of an insect brain. Science 379:eadd9330. doi:10.1126/science.add9330",
+    "Eichler K., Li F., Litwin-Kumar A., Park Y., Andrade I., Schneider-Mizell C.M., Saumweber T., Huser A., Eschbach C., Gerber B., Fetter R.D., Truman J.W., Priebe C.E., Abbott L.F., Thum A.S., Zlatic M., Cardona A. (2017) The complete connectome of a learning and memory centre in an insect brain. Nature 548:175-182. doi:10.1038/nature23455",
+    "Saumweber T., Rohwedder A., Schleyer M., Eichler K., Chen Y.-C., Aso Y., Cardona A., Eschbach C., Kobler O., Voigt A., Durairaja A., Mancini N., Zlatic M., Truman J.W., Thum A.S., Gerber B. (2018) Functional architecture of reward learning in mushroom body extrinsic neurons of larval Drosophila. Nature Communications 9:1104. doi:10.1038/s41467-018-03130-1",
+    "Eschbach C., Fushiki A., Winding M., Schneider-Mizell C.M., Shao M., Arruda R., Eichler K., Valdes-Aleman J., Ohyama T., Thum A.S., Gerber B., Fetter R.D., Truman J.W., Litwin-Kumar A., Cardona A., Zlatic M. (2020) Recurrent architecture for adaptive regulation of learning in the insect brain. Nature Neuroscience 23:544-555. doi:10.1038/s41593-020-0607-9",
+    "Berck M.E., Khandelwal A., Claus L., Hernandez-Nunez L., Si G., Tabone C.J., Li F., Truman J.W., Fetter R.D., Louis M., Samuel A.D., Cardona A. (2016) The wiring diagram of a glomerular olfactory system. eLife 5:e14859. doi:10.7554/eLife.14859",
+    "Larderet I., Fritsch P.M., Gendre N., Neagu-Maier G.L., Fetter R.D., Schneider-Mizell C.M., Truman J.W., Zlatic M., Cardona A., Sprecher S.G. (2017) Organization of the Drosophila larval visual circuit. eLife 6:e28387. doi:10.7554/eLife.28387",
+    "Python F., Stocker R.F. (2002) Immunoreactivity against choline acetyltransferase, gamma-aminobutyric acid, histamine, octopamine, and serotonin in the larval chemosensory system of Dosophila melanogaster. Journal of Comparative Neurology 453:157-167. doi:10.1002/cne.10383",
+    "Rohrbough J., Broadie K. (2002) Electrophysiological analysis of synaptic transmission in central neurons of Drosophila larvae. Journal of Neurophysiology 88:847-860. doi:10.1152/jn.2002.88.2.847",
+    "Liu W.W., Wilson R.I. (2013) Glutamate is an inhibitory neurotransmitter in the Drosophila olfactory system. PNAS 110:10294-10299. doi:10.1073/pnas.1220560110"
+  ],
+  "sources": [
+    "winding2023-supplement"
+  ],
+  "neurons": {
+    "file": "winding2023/Supplementary_Data_S2.csv",
+    "layout": "pairs",
+    "left_id": "left_id",
+    "right_id": "right_id",
+    "missing": [
+      "no pair"
+    ],
+    "cell_type": [
+      "celltype",
+      "additional_annotations"
+    ],
+    "cell_type_skip": [
+      "no official annotation"
+    ],
+    "cell_type_split": ";",
+    "cell_type_max_parts": 5,
+    "super_class": "celltype",
+    "cell_class": "level_7_cluster",
+    "cell_class_prefix": "cluster ",
+    "transmitter_table": {
+      "file": "../tables/larva-winding2023-transmitters.csv",
+      "columns": [
+        "left_id",
+        "additional_annotations",
+        "celltype"
+      ],
+      "split": ";",
+      "license": "Apache-2.0 (a compilation of published facts by this project; each row names its source)",
+      "citation": "data/connectomes/tables/larva-winding2023-transmitters.csv"
+    }
+  },
+  "edges": {
+    "file": "winding2023/Supplementary_Data_S1.zip",
+    "member": "Supplementary-Data-S1/all-all_connectivity_matrix.csv",
+    "layout": "matrix"
+  },
+  "unlisted_neurons": "keep",
+  "missing_cell_type": "unannotated",
+  "missing_side": "unknown",
+  "duplicates": "sum",
+  "self_loops": "keep",
+  "signs": {
+    "basis": "transmitter",
+    "text": "Assumed from published transmitter identity, by cell type or class, not measured synapse by synapse. Transmitters come from data/connectomes/tables/larva-winding2023-transmitters.csv, where each row names its paper and evidence (measured in the cell type, measured for its class, or inferred). Acetylcholine excites: larval central neurons respond to it with nicotinic, D-tubocurarine-blocked excitation (Rohrbough and Broadie 2002). GABA and glutamate inhibit: both give picrotoxin-blocked chloride responses in larval central neurons (Rohrbough and Broadie 2002), and glutamate inhibits through GluCl-alpha in the adult antennal lobe (Liu and Wilson 2013). Dopamine, octopamine and serotonin get no sign, because their effect depends on receptors and on volume release (Eichler et al. 2017 describe two concurrent modes of action for the MBINs). They are \"other\" (null), like neurons whose transmitter is unknown.",
+    "table": {
+      "acetylcholine": 1,
+      "gaba": -1,
+      "glutamate": -1,
+      "dopamine": null,
+      "octopamine": null,
+      "serotonin": null,
+      "unknown": null
+    }
+  },
+  "defaults": {
+    "body": "none",
+    "input": {
+      "super_class": "sensory"
+    }
+  },
+  "notes": [
+    "Neurons in the matrix but not in Data S2 are kept with cell type \"unannotated\" and side \"unknown\".",
+    "Cell type joins the S2 cell type and the parts of its extra annotation (split at ';', repeats and \"no official annotation\" left out), keeping the first five parts so every name fits the 120-character limit; the import report counts the types this merges.",
+    "Transmitters are matched on the S2 left skeleton ID first (named antennal-lobe local neurons and SP2-1, identified by the neuron names of the public L1EM CATMAID), then on the parts of the S2 annotation, then on the S2 cell type. Neurons without a match are \"unknown\".",
+    "No electrical synapses, neuromodulation or receptor data; the ventral nerve cord is not included."
+  ]
+}

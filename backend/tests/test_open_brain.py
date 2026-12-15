@@ -211,6 +211,23 @@ def test_edge_rows_without_a_weight_count_one_synapse_each(tmp_path, local):
     assert summary["connections"] == 2 and summary["synapses"] == 4 and summary["report"]["duplicate_edges_summed"] == 2
 
 
+def test_polyadic_rows_count_one_synapse_per_listed_partner_and_tables_may_sit_beside_the_recipe(tmp_path, local):
+    rows = 'pre,post\n11,"21,41"\n11,"21, 21"\n21,41\n'
+    spec = recipe(tmp_path, edges=rows, edge_spec={"weight": None, "post_split": ","})
+    folder = tmp_path / "recipes"
+    folder.mkdir()
+    (tmp_path / "neurons.csv").rename(folder / "neurons.csv")
+    spec = {**spec, "_folder": str(folder), "neurons": {**spec["neurons"], "file": "neurons.csv"}}
+    summary = importer.build(spec, out_dir=local)
+    data = connectome.load_circuit("mini-brain")
+    pair = (data.pre == data.ids.index("11")) & (data.post == data.ids.index("21"))
+    assert data.synapses[pair].tolist() == [3] and summary["synapses"] == 5 and summary["connections"] == 3
+    assert data.provenance["sources"][0]["file"] == "neurons.csv"
+    (tmp_path / "bad.csv").write_text('pre,post\n11,"21,"\n')
+    with pytest.raises(importer.RecipeError, match="empty neuron name"):
+        importer.build({**spec, "edges": {**spec["edges"], "file": str(tmp_path / "bad.csv")}}, out_dir=local)
+
+
 def test_fetch_checks_each_bundle_member_and_keeps_nothing_on_a_mismatch(tmp_path, monkeypatch):
     member = b"left_id,right_id\n1,2\n"
     record = {"name": "demo", "url": "https://example.invalid/bundle", "folder": "demo", "bytes": None,
@@ -232,6 +249,94 @@ def test_fetch_checks_each_bundle_member_and_keeps_nothing_on_a_mismatch(tmp_pat
     with pytest.raises(importer.RecipeError, match="does not match"):
         importer.fetch("demo", cache=tmp_path, log=lambda m: None, download=fake)
     assert not (tmp_path / "demo/S2.csv").exists()
+
+
+TABLE = """column,value,transmitter,evidence,citation
+type,InhC,gaba,measured,A test fixture
+type,InterB,glutamate,measured,A test fixture
+class,sensory,acetylcholine,class,A test fixture
+class,inter,acetylcholine,class,A test fixture
+type,Ghost,gaba,measured,names no neuron
+"""
+TABLE_SIGNS = {**MAMMAL, "table": {**MAMMAL["table"], "unknown": None}}
+
+
+def table_recipe(tmp_path, table=TABLE, **spec):
+    (tmp_path / "recipes").mkdir(exist_ok=True)
+    (tmp_path / "recipes/signs.csv").write_text(table)
+    neuron_spec = {"transmitter": None, "transmitter_table": {"file": "signs.csv", "columns": ["type", "class"], **spec}}
+    return {**recipe(tmp_path, neuron_spec=neuron_spec, signs=TABLE_SIGNS), "_folder": str(tmp_path / "recipes")}
+
+
+def test_a_transmitter_table_names_transmitters_by_column_value_most_specific_first(tmp_path, local):
+    summary = importer.build(table_recipe(tmp_path), out_dir=local)
+    data = connectome.load_circuit("mini-brain")
+    nt = {i: data.transmitter[data.ids.index(i)] for i in ("11", "21", "31", "41")}
+    # InterB and InhC match by type before their class; OutD's class "output" has no row, so it is unknown (other).
+    assert nt == {"11": "acetylcholine", "21": "glutamate", "31": "gaba", "41": "unknown"}
+    assert data.sign_rule["basis"] == "transmitter" and data.sign_rule["signs"]["unknown"] is None
+    t = summary["report"]["transmitter_table"]
+    assert t["neurons_matched"] == {"type": 4, "class": 2} and t["neurons_unmatched"] == 2
+    assert t["rows_deciding_no_neuron"] == ["class = inter", "type = Ghost"]
+    table = [s for s in data.provenance["sources"] if s.get("role") == "transmitter table"]
+    assert table[0]["file"] == "signs.csv" and len(table[0]["sha256"]) == 64 and table[0]["license"] == "CC0 1.0"
+    assert "Transmitter table signs.csv" in importer.describe(summary)
+
+
+def test_sign_coverage_counts_what_has_a_sign_by_presynaptic_super_class(tmp_path, local):
+    importer.build(table_recipe(tmp_path), out_dir=local)
+    result = toolkit.sign_coverage("mini-brain")
+    rows = {r["super_class"]: r for r in result["rows"]}
+    # OutD (output) is unknown, so its two connections (41→41 and none else) are unsigned; the rest are signed.
+    assert rows["output"]["neurons_signed"] == 0 and rows["output"]["synapses_signed"] == 0
+    assert rows["inter"]["neurons_signed"] == 4 and rows["inter"]["synapses_inhibitory"] == 12  # InhC → OutD, gaba
+    assert rows["all"]["neurons"] == 8 and rows["all"]["synapses"] == 57 and rows["all"]["synapses_signed"] == 56
+    assert result["transmitters"]["unknown"] == {"neurons": 2, "sign": None}
+    assert toolkit.sign_coverage("mini-brain", synapse_threshold=10)["rows"][-1]["connections"] == 2  # 12-synapse pairs
+    fly = {r["super_class"]: r for r in toolkit.sign_coverage("fafb783-dna02")["rows"]}["all"]
+    assert 0 < fly["synapses_signed"] <= fly["synapses"]
+
+
+def test_a_transmitter_table_matches_parts_of_a_split_cell_and_is_found_in_the_cache(tmp_path, local, monkeypatch):
+    spec = table_recipe(tmp_path, table="column,value,transmitter\nclass,deep,gaba\n", columns=["class"], split=";")
+    (tmp_path / "neurons.csv").write_text(NEURONS.replace("21,InterB,L,inter", "21,InterB,L,inter; deep"))
+    cache = tmp_path / "cache"
+    (cache / "nt").mkdir(parents=True)
+    (tmp_path / "recipes/signs.csv").rename(cache / "nt/signs.csv")
+    spec["neurons"]["transmitter_table"]["file"] = "nt/signs.csv"
+    monkeypatch.setattr(importer, "CACHE", cache)
+    summary = importer.build(spec, out_dir=local)
+    data = connectome.load_circuit("mini-brain")
+    assert data.transmitter[data.ids.index("21")] == "gaba" and data.transmitter[data.ids.index("22")] == "unknown"
+    assert summary["report"]["transmitter_table"]["neurons_matched"] == {"class": 1}
+
+
+@pytest.mark.parametrize("table, spec, message", [
+    (TABLE + "type,InhC,glutamate,x,y\n", {}, "repeats type = 'InhC'"),
+    (TABLE + "side,L,gaba,x,y\n", {}, "not one of"),
+    (TABLE.replace("column,", "col,"), {}, "needs the columns"),
+    (TABLE + "type,OutD,,x,y\n", {}, "empty value or transmitter"),
+    (TABLE.replace("class,sensory,acetylcholine", "class,sensory,serotonin"), {}, "no sign for serotonin"),
+    (TABLE, {"columns": ["type", "class", "nonexistent"]}, "no column 'nonexistent'"),
+    (TABLE, {"columns": []}, "needs columns"),
+    (TABLE, {"file": ""}, "needs a file"),
+])
+def test_a_transmitter_table_is_refused_when_it_is_ambiguous_or_malformed(tmp_path, local, table, spec, message):
+    with pytest.raises(importer.RecipeError, match=message):
+        importer.build(table_recipe(tmp_path, table=table, **spec), out_dir=local)
+    both = table_recipe(tmp_path)
+    both["neurons"]["transmitter"] = "nt"
+    with pytest.raises(importer.RecipeError, match="not more than one"):
+        importer.build(both, out_dir=local)
+
+
+def test_a_transmitter_table_refuses_parts_that_disagree(tmp_path, local):
+    spec = table_recipe(tmp_path, columns=["class"], split=";")
+    spec["neurons"]["transmitter_table"]["file"] = "signs.csv"
+    (tmp_path / "recipes/signs.csv").write_text("column,value,transmitter\nclass,inter,gaba\nclass,deep,glutamate\n")
+    (tmp_path / "neurons.csv").write_text(NEURONS.replace("21,InterB,L,inter", "21,InterB,L,inter; deep"))
+    with pytest.raises(importer.RecipeError, match="different transmitters"):
+        importer.build(spec, out_dir=local)
 
 
 def test_committed_larva_recipe_and_download_record_agree():
@@ -512,6 +617,82 @@ def test_larva_recipe_imports_the_published_counts(tmp_path, monkeypatch):
     result = toolkit.open_loop(ConnectomeParameters(circuit="larva-winding2023", other_transmitters="excitatory"),
                                drive=[("sensory / olfactory", "both", .5)], measure=["KC"], ms=200)
     assert result["rows"][0]["baseline"] > 0
+
+
+def test_the_signed_larva_recipe_reads_a_cited_table_and_leaves_the_unsigned_recipe_alone():
+    unsigned = importer.check_recipe(importer.load_recipe("larva-winding2023"))
+    signed = importer.check_recipe(importer.load_recipe("larva-winding2023-signed"))
+    assert unsigned["signs"]["basis"] == "none" and "transmitter_table" not in unsigned["neurons"]
+    assert {k: v for k, v in signed.items() if k not in ("name", "title", "citations", "signs", "neurons", "notes",
+                                                         "defaults", "_folder")} == \
+        {k: v for k, v in unsigned.items() if k not in ("name", "title", "citations", "signs", "neurons", "notes",
+                                                        "defaults", "_folder")}
+    table = importer.read_table(importer.transmitter_table_path(signed))
+    rule = signed["signs"]["table"]
+    assert set(table["transmitter"]) <= set(rule) and rule["unknown"] is None and rule["acetylcholine"] == 1
+    assert set(table["column"]) <= set(signed["neurons"]["transmitter_table"]["columns"])
+    assert set(table["evidence"]) <= {"measured in this cell type", "measured for the class", "inferred"}
+    assert all("doi:10." in source for source in table["source"]) and all(table["where"])
+    cited = " ".join(signed["citations"])
+    assert all(source.split("doi:")[1] in cited for source in table["source"])  # every source is a recipe citation
+
+
+@pytest.mark.skipif(not (LARVA / "Supplementary_Data_S2.csv").is_file(),
+                    reason="the larval connectome is not downloaded (scripts/import_connectome.py fetch larva-winding2023)")
+def test_signed_larva_recipe_gives_published_transmitters_by_type(tmp_path, monkeypatch):
+    monkeypatch.setattr(connectome, "LOCAL_DIR", tmp_path)
+    summary = importer.build(importer.load_recipe("larva-winding2023-signed"), out_dir=tmp_path)
+    data = connectome.load_circuit("larva-winding2023-signed")
+    assert summary["neurons"] == 2956 and summary["synapses"] == 352611
+    t = summary["report"]["transmitter_table"]
+    assert t["rows_deciding_no_neuron"] == [] and t["neurons_unmatched"] == 2597
+    nt = {name: set(data.transmitter[data.members(name)]) for name in ("KC", "MBON / MBON-e2", "LN / APL", "LN",
+                                                                       "MBIN / DAN-d1", "sensory / olfactory")}
+    assert nt["KC"] == {"acetylcholine"} and nt["MBON / MBON-e2"] == {"glutamate"} and nt["LN / APL"] == {"gaba"}
+    assert nt["LN"] == {"gaba", "glutamate", "unknown"} and nt["MBIN / DAN-d1"] == {"dopamine"}
+    assert nt["sensory / olfactory"] == {"acetylcholine"}
+    coverage = toolkit.sign_coverage("larva-winding2023-signed")["rows"][-1]
+    assert coverage["neurons_signed"] == 339 and coverage["synapses_signed"] == 95044
+
+
+# --------------------------------------------------------------------------------------------------------- worm
+
+WORM = importer.CACHE / "witvliet2021"
+
+
+def test_committed_worm_recipe_its_tables_and_download_record_agree():
+    recipe = importer.check_recipe(importer.load_recipe("celegans-witvliet2021"))
+    record = importer.downloads()["witvliet2021-bossdb"]
+    assert recipe["sources"] == ["witvliet2021-bossdb"] and recipe["license"] == "CC BY 4.0" == record["license"][:9]
+    assert record["save_as"] == Path(recipe["edges"]["file"]).name and len(record["sha256"]) == 64
+    assert record["bytes"] < importer.MAX_DOWNLOAD and recipe["edges"]["post_split"] == ","
+    neurons = importer.read_table(importer._resolve(recipe, recipe["neurons"]))
+    assert len(neurons["neuron"]) == len(set(neurons["neuron"])) == 180
+    assert all(n.startswith(c) for n, c in zip(neurons["neuron"], neurons["class"]))
+    assert set(neurons["side"]) == {"left", "right", "center"}
+    table = importer.read_table(importer.transmitter_table_path(recipe))
+    assert set(neurons["class"]) <= set(table["value"]) and set(table["column"]) == {"class"}
+    assert set(table["transmitter"]) <= set(recipe["signs"]["table"])
+    assert recipe["signs"]["table"]["glutamate"] is None and recipe["signs"]["table"]["acetylcholine"] == 1
+    assert all("doi:10.7554/eLife.95402" in source for source in table["source"])
+
+
+@pytest.mark.skipif(not (WORM / "vast_export_ID.zip").is_file(),
+                    reason="the worm connectome is not downloaded (scripts/import_connectome.py fetch celegans-witvliet2021)")
+def test_worm_recipe_imports_dataset_8_and_runs_open_loop(tmp_path, monkeypatch):
+    monkeypatch.setattr(connectome, "LOCAL_DIR", tmp_path)
+    summary = importer.build(importer.load_recipe("celegans-witvliet2021"), out_dir=tmp_path)
+    data = connectome.load_circuit("celegans-witvliet2021")
+    # The authors' count: one synapse per listed partner. Muscles, glia and fragments (42 names) are dropped.
+    assert summary["neurons"] == 180 and summary["connections"] == 1939 and summary["synapses"] == 7125
+    assert summary["report"]["unlisted_neurons"]["count"] == 42 and summary["report"]["self_loops"]["count"] == 5
+    assert set(data.transmitter[data.members("AVA")]) == {"acetylcholine"} and len(data.members("AVA")) == 2
+    assert set(data.transmitter[data.members("ASH")]) == {"glutamate"} and data.body == "none"
+    p = ConnectomeParameters(circuit="celegans-witvliet2021", synapse_threshold=1, global_gain=.01)
+    excluded = toolkit.open_loop(p, drive=[("ASH", "both", .5)], measure=["AVA"], ms=200)
+    assumed = toolkit.open_loop(p.model_copy(update={"other_transmitters": "excitatory"}), drive=[("ASH", "both", .5)],
+                                measure=["AVA"], ms=200)
+    assert excluded["rows"][0]["baseline"] == 0 < assumed["rows"][0]["baseline"]  # glutamate has no sign of its own
 
 
 def test_the_app_lists_imported_circuits_honestly_and_refuses_them_in_the_workbench(mini, tmp_path, monkeypatch):

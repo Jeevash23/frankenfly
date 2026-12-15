@@ -33,5 +33,19 @@
       }
     ],
     "retrieved_utc": "2026-12-15"
+  },
+  {
+    "name": "witvliet2021-bossdb",
+    "url": "https://bossdb-open-data.s3.amazonaws.com/metadata/witvliet2020/vast_export_ID.zip",
+    "folder": "witvliet2021",
+    "save_as": "vast_export_ID.zip",
+    "release": "Witvliet et al. 2021, Nature 596:257, the synapse and segmentation tables deposited with the EM volumes on BossDB (project witvliet2020, dataset DOI 10.60533/BOSS-2020-FQI7); files dated 2021-09-09, archive last modified 2021-10-01",
+    "provider": "BossDB, on its public AWS Open Data bucket bossdb-open-data",
+    "documentation": "https://bossdb.org/project/witvliet2020",
+    "license": "CC BY 4.0 (the rights stated in the DataCite record of the BossDB dataset DOI 10.60533/BOSS-2020-FQI7)",
+    "content": "README.txt and, for datasets 1 to 6 and 8, a synapse table (Presynaptic, Postsynaptic as a comma-separated list of partners, Segment_ID, X-pos, Y-pos, Z-pos; one row per presynaptic site) and a segmentation key (Name, Segment_ID). Chemical synapses only. Dataset 8 is a young adult hermaphrodite (45 hours), nerve ring and ventral ganglion",
+    "bytes": 470480,
+    "sha256": "4afe743123fa2982bef33819ae6dfee3338024b2445355af4ec0201b621674ca",
+    "retrieved_utc": "2026-12-15"
   }
 ]

@@ -21,6 +21,7 @@ Every command prints a Markdown report and saves JSON (plus CSV for tables) unde
 | List the circuits (brains) on this computer | `backend/.venv/bin/python scripts/toolkit.py circuits` |
 | Drive or silence cell types and measure others, any animal, no body | `scripts/toolkit.py open-loop --set circuit=NAME --drive "TYPE=0.5" --silence TYPE --measure TYPE` |
 | Rank every cell type by its effect on a target | `scripts/toolkit.py open-loop-scan --set circuit=NAME --drive "TYPE=0.5" --target TYPE --workers 2` |
+| How much of a circuit has a sign, by super class | `scripts/toolkit.py sign-coverage NAME` |
 | Ask whether a result depends on the wiring | `scripts/toolkit.py nulls --set circuit=NAME --draws 100 --workers 2` |
 | Partners, routes and influence in a wiring diagram | `scripts/toolkit.py partners`, `route`, `influence` |
 | Closed-loop trials of the fly on its body | `scripts/toolkit.py trials --set neural_model=connectome` |
