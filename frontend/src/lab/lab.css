@@ -943,3 +943,220 @@
     translate: 280% 0;
   }
 }
+
+/* ---- Forms: numbered steps on ruled lines, the answer beside them ----------------------------- */
+.lab-split {
+  display: grid;
+  grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+  gap: 48px;
+  align-items: start;
+}
+.lab-form {
+  min-width: 0;
+}
+.lab-kind {
+  margin: 0 0 18px;
+}
+.form-step {
+  min-width: 0;
+  margin: 0;
+  padding: 14px 0 18px;
+  border: 0;
+  border-top: 1px solid var(--ink-strong);
+}
+.form-step + .form-step {
+  border-top-color: var(--line);
+}
+.form-step > legend,
+.form-more > summary {
+  float: left;
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 0;
+  font-family: var(--serif);
+  font-size: 21px;
+  line-height: 1.1;
+  color: var(--ink-strong);
+}
+.form-step > legend + * {
+  clear: both;
+}
+.step-no {
+  display: inline-block;
+  min-width: 28px;
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  letter-spacing: 0.06em;
+  vertical-align: 3px;
+  color: var(--ink-label);
+}
+.form-more > summary {
+  float: none;
+  margin: 0;
+  cursor: pointer;
+  list-style: none;
+}
+.form-more > summary::-webkit-details-marker {
+  display: none;
+}
+.form-more > summary::after {
+  content: '+';
+  float: right;
+  font-family: var(--mono);
+  font-size: 15px;
+  color: var(--ink-label);
+  transition: rotate 0.25s var(--ease);
+}
+.form-more[open] > summary::after {
+  rotate: 45deg;
+}
+.form-more[open] > summary {
+  margin-bottom: 14px;
+}
+.lab-hint {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+.form-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.form-row {
+  display: grid;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 0;
+}
+.drive-row {
+  grid-template-columns: minmax(0, 1fr) 104px 70px 32px;
+}
+.change-row {
+  grid-template-columns: minmax(0, 1fr) 96px 62px 96px 32px;
+}
+.scan-row {
+  grid-template-columns: repeat(auto-fit, minmax(96px, max-content));
+  gap: 8px 10px;
+}
+.form-row-gap {
+  display: block;
+}
+.form-row .lab-field.bare input {
+  width: 100%;
+}
+.add-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-strong);
+}
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--ink-strong);
+}
+.type-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.type-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 2px 2px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--ink-strong);
+}
+.type-chips button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--ink-muted);
+}
+.type-chips button:enabled:hover {
+  filter: none;
+  background: var(--surface-3);
+  color: var(--ink-strong);
+}
+.type-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 12px;
+  margin: 0 0 12px;
+}
+.form-grid .wide {
+  grid-column: span 3;
+}
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 0 0;
+  border-top: 1px solid var(--line);
+}
+.brain-notes {
+  margin: 12px 0 0;
+}
+.brain-notes > div {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.brain-notes dt {
+  padding-top: 2px;
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-label);
+}
+.brain-notes dd {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-green);
+}
+.lab-answer {
+  min-width: 0;
+  position: sticky;
+  top: 72px;
+}
+.lab-links {
+  margin: 16px 0 0;
+}
+.lab-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-strong);
+  text-decoration: none;
+}
+.lab-links a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

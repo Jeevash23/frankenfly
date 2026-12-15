@@ -12,6 +12,7 @@ import {RunLibrary} from './experiments/RunLibrary';
 import {ScorecardPanel} from './experiments/Scorecard';
 import {AgentsPage} from './extend/AgentsPage';
 import {ReportsPage} from './lab/ReportsPage';
+import {OpenLoopPage} from './lab/OpenLoopPage';
 import {Overview, type QuickAction} from './overview/Overview';
 import {ConnectomeCircuitView} from './connectome/CircuitView';
 import {BuildPanel} from './connectome/BuildPanel';
@@ -531,6 +532,14 @@ export default function App() {
                   reload={reload}
                   showBatch={showBatch}
                   onLoaded={() => go('workbench')}
+                />
+              ) : page === 'openloop' ? (
+                <OpenLoopPage
+                  jobs={jobs}
+                  jobsLoaded={jobsLoaded}
+                  refreshJobs={refreshJobs}
+                  cancelJob={(id) => void cancelJob(id)}
+                  focusCircuit={route.params.get('circuit')}
                 />
               ) : page === 'reports' ? (
                 <ReportsPage jobs={jobs} focus={route.params.get('id')} />

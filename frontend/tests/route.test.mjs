@@ -14,7 +14,7 @@ test('every page has a unique address in one of the sidebar groups', () => {
   const grouped = Object.fromEntries(GROUPS.map((g) => [g, ROUTES.filter((r) => r.group === g)]));
   assert.deepEqual(
     grouped.Experiments.map((r) => r.id),
-    ['protocols', 'library', 'reports', 'jobs'],
+    ['protocols', 'openloop', 'library', 'reports', 'jobs'],
   );
   assert.deepEqual(
     grouped.Connectome.map((r) => r.id),

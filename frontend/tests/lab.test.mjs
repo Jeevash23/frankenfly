@@ -329,3 +329,19 @@ test('Markdown reads as blocks of text, never HTML', () => {
   assert.deepEqual(blocks[3].items.length, 2);
   assert.deepEqual(inline('a *b* c'), [{text: 'a '}, {text: 'b', em: true}, {text: ' c'}]);
 });
+
+test('a label keeps the brackets inside its words', () => {
+  assert.deepEqual(
+    labelParts(
+      'engineered: silence, scale or activate (an uncalibrated stand-in for optogenetics)',
+    ),
+    {
+      tag: 'engineered',
+      rest: 'silence, scale or activate (an uncalibrated stand-in for optogenetics)',
+    },
+  );
+  assert.deepEqual(labelParts('data-derived (Larval connectome (Winding et al. 2023), S1)'), {
+    tag: 'data-derived',
+    rest: 'Larval connectome (Winding et al. 2023), S1',
+  });
+});

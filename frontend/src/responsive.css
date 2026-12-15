@@ -742,3 +742,29 @@
     text-align: left;
   }
 }
+@container page (max-width: 1080px) {
+  .lab-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+  .lab-answer {
+    position: static;
+  }
+}
+@container page (max-width: 480px) {
+  .drive-row {
+    grid-template-columns: minmax(0, 1fr) 70px 32px;
+  }
+  .drive-row select {
+    grid-column: 1;
+  }
+  .change-row {
+    grid-template-columns: minmax(0, 1fr) 86px 32px;
+  }
+  .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .form-grid .wide {
+    grid-column: span 2;
+  }
+}

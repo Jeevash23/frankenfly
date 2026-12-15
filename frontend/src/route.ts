@@ -6,6 +6,7 @@ export type RouteId =
   | 'overview'
   | 'workbench'
   | 'protocols'
+  | 'openloop'
   | 'library'
   | 'reports'
   | 'jobs'
@@ -62,6 +63,15 @@ export const ROUTES: readonly RouteInfo[] = [
     title: 'Protocols & comparisons',
     description: 'Design a stimulus protocol, vary one condition across seeds, compare outcomes.',
     keywords: 'experiment batch comparison seeds conditions statistics',
+  },
+  {
+    id: 'openloop',
+    path: '/experiments/open-loop',
+    group: 'Experiments',
+    label: 'Open loop',
+    title: 'Open loop',
+    description: 'Drive some cell types, silence or scale others, and measure the rest. Any brain.',
+    keywords: 'open-loop perturb silence scale activate drive measure scan rank larva',
   },
   {
     id: 'library',

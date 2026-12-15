@@ -1,0 +1,51 @@
+import {expect, openApp, test} from './helpers';
+
+// The experiment pages against the toy server: each runs a real, small toolkit job on a committed
+// fly circuit and reads its report back.
+
+test('an open-loop run on a committed fly circuit draws what changed, and Reports lists it', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await openApp(page, '#/experiments/open-loop?circuit=fafb783-dna02');
+  await expect(page.getByRole('heading', {level: 1, name: 'Open loop'})).toBeVisible();
+  const form = page.getByRole('form', {name: 'Open-loop experiment'});
+  await expect(form.getByRole('combobox').first()).toHaveValue('fafb783-dna02');
+  // The brain's assumptions are said before anything runs.
+  await expect(form.getByText(/From predicted transmitters/)).toBeVisible();
+  await form.getByRole('button', {name: 'Run the experiment'}).click();
+  const answer = page.getByRole('region', {name: 'The answer'});
+  await expect(answer.getByRole('heading', {name: 'What changed'})).toBeVisible({timeout: 60_000});
+  const row = answer.locator('.open-rows li').filter({hasText: 'DNa02'});
+  await expect(row).toHaveClass(/marked/);
+  await expect(row).toContainText('%');
+  await expect(answer.getByText('Results describe this simulation, not the animal.')).toBeVisible();
+  await expect(answer.getByRole('link', {name: 'Table (CSV)'})).toBeVisible();
+
+  await answer.getByRole('link', {name: /Open it in Reports/}).click();
+  await expect(page).toHaveURL(/#\/experiments\/reports\?id=app/);
+  const list = page.getByRole('region', {name: 'Saved reports'});
+  await expect(list.getByRole('button', {name: /Open loop\s+fafb783-dna02/}).first()).toBeVisible();
+  await expect(page.locator('.report-view h3')).toContainText('Open loop');
+  await expect(page.locator('.report-view .open-rows li').filter({hasText: 'DNa02'})).toBeVisible();
+  // Filtering by who made it.
+  await page.getByRole('button', {name: /^An agent/}).click();
+  await expect(list.getByRole('button', {name: /Open loop\s+fafb783-dna02/})).toHaveCount(0);
+  await page.getByRole('button', {name: /^This app/}).click();
+  await expect(list.getByRole('button', {name: /Open loop\s+fafb783-dna02/}).first()).toBeVisible();
+});
+
+test('the open-loop form explains what it cannot send, and the server’s refusal in a sentence', async ({
+  page,
+}) => {
+  await openApp(page, '#/experiments/open-loop?circuit=fafb783-dna02');
+  const form = page.getByRole('form', {name: 'Open-loop experiment'});
+  await form.getByRole('button', {name: 'Change a cell type'}).click();
+  await form.getByRole('button', {name: 'Run the experiment'}).click();
+  await expect(
+    form.getByText('Choose a cell type for every change, or remove the empty one.'),
+  ).toBeVisible();
+  await form.getByRole('combobox', {name: 'Changed cell type 2', exact: true}).fill('NOT_A_TYPE');
+  await form.getByRole('button', {name: 'Run the experiment'}).click();
+  await expect(form.getByRole('alert')).toContainText('NOT_A_TYPE');
+});
