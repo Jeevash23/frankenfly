@@ -54,7 +54,11 @@ test('Other animals lists the larva recipe with its licence, its files and one w
   page,
 }) => {
   await openApp(page, '#/connectome/animals');
-  const plate = page.getByRole('article', {name: 'Drosophila larva brain (Winding et al. 2023)'});
+  // Exact: the larva with published signs is a second recipe whose title starts the same way.
+  const plate = page.getByRole('article', {
+    name: 'Drosophila larva brain (Winding et al. 2023)',
+    exact: true,
+  });
   await expect(plate).toBeVisible();
   await expect(plate.getByText(/^CC BY 4\.0/)).toBeVisible();
   await expect(plate.getByText('winding2023/Supplementary_Data_S2.csv')).toBeVisible();
