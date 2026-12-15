@@ -8,6 +8,7 @@ type CircuitInfo = {
   name: string;
   species?: string | null;
   suggested_parameters?: Record<string, unknown> | null;
+  fitted?: unknown;
 };
 
 export type Side = 'both' | 'left' | 'right';
@@ -19,6 +20,8 @@ export type OpenLoopForm = {
   kind: 'one' | 'scan';
   circuit: string;
   suggested: boolean;
+  // A fitted brain run as fitted: its fitted gains and output multipliers (docs/FITTING.md).
+  fitted: boolean;
   drive: DriveRow[];
   changes: ChangeRow[];
   measure: string[];
@@ -52,6 +55,7 @@ export function startFor(circuit: CircuitInfo | undefined): Partial<OpenLoopForm
     gain: '',
     others: '',
     dynamics: '',
+    fitted: false,
   } as Partial<OpenLoopForm>;
   if (!circuit) return blank;
   const suggested = !!circuit.suggested_parameters;
@@ -79,6 +83,8 @@ export function startFor(circuit: CircuitInfo | undefined): Partial<OpenLoopForm
       measure: ['MBON / MBON-e1', 'LN'],
       target: ['MBON / MBON-e1'],
     };
+  // A fitted brain starts as fitted: its fitted gains are its suggested parameters, with its multipliers.
+  if (circuit.fitted) return {...blank, suggested: false, fitted: true};
   return {...blank, suggested};
 }
 
@@ -86,6 +92,7 @@ export const EMPTY: OpenLoopForm = {
   kind: 'one',
   circuit: '',
   suggested: false,
+  fitted: false,
   drive: [],
   changes: [],
   measure: [],
@@ -117,6 +124,7 @@ export function openLoopRequest(form: OpenLoopForm): OpenLoopRequest {
   return {
     circuit: form.circuit,
     suggested: form.suggested,
+    ...(form.fitted ? {fitted: true} : {}),
     parameters: chosenParameters(form),
     drive: form.drive.map((d) => ({cell_type: d.cell_type.trim(), side: d.side, value: d.value})),
     manipulations: form.changes.map((m) => ({
@@ -136,6 +144,7 @@ export function scanRequest(form: OpenLoopForm): OpenLoopScanRequest {
   return {
     circuit: form.circuit,
     suggested: form.suggested,
+    ...(form.fitted ? {fitted: true} : {}),
     parameters: chosenParameters(form),
     drive: form.drive.map((d) => ({cell_type: d.cell_type.trim(), side: d.side, value: d.value})),
     target: form.target,

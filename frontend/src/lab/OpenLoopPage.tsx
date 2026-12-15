@@ -37,6 +37,7 @@ export function OpenLoopPage({
   refreshJobs,
   cancelJob,
   focusCircuit,
+  focusFitted = false,
   focusParts = {},
 }: {
   jobs: Job[];
@@ -44,6 +45,8 @@ export function OpenLoopPage({
   refreshJobs: () => void;
   cancelJob: (id: string) => void;
   focusCircuit: string | null;
+  // Run the asked brain as fitted (a link from Fit a brain).
+  focusFitted?: boolean;
   // Parts to drive, silence or measure, from a link on the Parts page.
   focusParts?: FocusParts;
 }) {
@@ -67,7 +70,8 @@ export function OpenLoopPage({
       circuits[0];
     const start = {...startFor(pick)};
     const asked = pick.name === focusCircuit ? fromParts(start, focusParts) : null;
-    setForm((f) => ({...f, circuit: pick.name, ...start, ...(asked ?? {})}));
+    const fitted = pick.name === focusCircuit && focusFitted && !!pick.fitted;
+    setForm((f) => ({...f, circuit: pick.name, ...start, ...(asked ?? {}), fitted}));
     if (asked) setFilled(true);
   }, [circuits, focusCircuit, form.circuit]);
 
@@ -168,7 +172,21 @@ export function OpenLoopPage({
             {circuit && (
               <BrainNotes circuit={circuit} suggested={form.suggested} others={form.others} />
             )}
-            {circuit?.suggested_parameters && (
+            {circuit?.fitted && (
+              <label className="check-row">
+                <input
+                  type="checkbox"
+                  checked={form.fitted}
+                  onChange={(e) => set({fitted: e.target.checked})}
+                />
+                <span>
+                  <strong>Run it as fitted.</strong> Its fitted gains
+                  {circuit.fitted.standing?.length ? ' and output multipliers, in every run' : ''}.
+                  Fitted to targets, not measured.
+                </span>
+              </label>
+            )}
+            {circuit?.suggested_parameters && !(circuit.fitted && form.fitted) && (
               <label className="check-row">
                 <input
                   type="checkbox"

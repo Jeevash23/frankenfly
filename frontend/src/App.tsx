@@ -15,6 +15,7 @@ import {ReportsPage} from './lab/ReportsPage';
 import {OpenLoopPage} from './lab/OpenLoopPage';
 import {AnimalsPage} from './lab/AnimalsPage';
 import {NullsPage} from './lab/NullsPage';
+import {FitPage} from './lab/FitPage';
 import {PartsPage} from './parts/PartsPage';
 import {EditPage} from './edit/EditPage';
 import {useSets} from './parts/useHighlight';
@@ -567,11 +568,20 @@ export default function App() {
                   refreshJobs={refreshJobs}
                   cancelJob={(id) => void cancelJob(id)}
                   focusCircuit={route.params.get('circuit')}
+                  focusFitted={route.params.get('fitted') === '1'}
                   focusParts={{
                     drive: route.params.get('drive'),
                     silence: route.params.get('silence'),
                     measure: route.params.get('measure'),
                   }}
+                />
+              ) : page === 'fit' ? (
+                <FitPage
+                  jobs={jobs}
+                  jobsLoaded={jobsLoaded}
+                  refreshJobs={refreshJobs}
+                  cancelJob={(id) => void cancelJob(id)}
+                  focusCircuit={route.params.get('circuit')}
                 />
               ) : page === 'reports' ? (
                 <ReportsPage

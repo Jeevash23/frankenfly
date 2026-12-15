@@ -1,0 +1,727 @@
+/* Fit a brain: the form across the page (the targets need a table), then the answer under it.
+   Ink and grey, one red thing: the error that remains. */
+
+.fit-page {
+  --fit-cols: 64px minmax(200px, 1.25fr) minmax(170px, 1fr) minmax(190px, 1.15fr) minmax(170px, 1fr)
+    32px;
+}
+.fit-form {
+  min-width: 0;
+}
+.fit-form-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 48px;
+}
+.fit-not-fitted {
+  max-width: 64ch;
+  margin: 0 0 14px;
+  padding-left: 12px;
+  border-left: 2px solid var(--ink-strong);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-strong);
+}
+.fit-free-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+  padding: 4px 0 8px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.fit-free-row .check-row > span small {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.fit-bounds {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.fit-bounds input {
+  width: 96px;
+}
+.fit-free-row + .lab-field-label {
+  margin-top: 14px;
+}
+
+/* ---- The targets, as a table ------------------------------------------------------------------- */
+.fit-target-head,
+.fit-target {
+  display: grid;
+  grid-template-columns: var(--fit-cols);
+  gap: 14px;
+  align-items: start;
+}
+.fit-target-head {
+  padding: 0 0 6px;
+  border-bottom: 1px solid var(--ink-strong);
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-label);
+}
+.fit-target-rows {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.fit-target {
+  padding: 12px 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+.fit-target[data-held] {
+  background: linear-gradient(90deg, var(--surface-2), transparent 70%);
+}
+.fit-target-no {
+  display: grid;
+  gap: 6px;
+  font-family: var(--serif);
+  font-size: 22px;
+  line-height: 1;
+  color: var(--ink-strong);
+}
+.fit-held {
+  font-family: var(--sans, inherit);
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--ink-muted);
+}
+.fit-cell {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.fit-cell-label {
+  display: none;
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-label);
+}
+.fit-cell > .fit-cell-label:not(:first-child) {
+  display: block;
+  margin-top: 4px;
+}
+.fit-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.fit-inline > .lab-field {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.fit-inline input[type='number'] {
+  width: 76px;
+}
+.fit-inline select {
+  min-width: 0;
+}
+.fit-margin {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.fit-part {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.fit-part > .lab-field {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.fit-part .set-chooser {
+  flex-basis: 100%;
+}
+.fit-pooled {
+  display: inline-flex;
+  flex: 1 1 140px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--ink-strong);
+}
+.fit-pooled small {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+.fit-pooled button {
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+.fit-cell textarea,
+.fit-cell > input {
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  font: inherit;
+  font-size: 13px;
+}
+.fit-more-drive {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+.fit-remove {
+  margin-top: 2px;
+}
+.fit-wiring-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 24px;
+  margin: 4px 0 10px 28px;
+}
+.fit-wiring-choice .family-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+}
+.fit-wiring-choice .lab-field {
+  width: 140px;
+}
+.fit-wiring-choice .lab-hint {
+  flex-basis: 100%;
+  margin: 0;
+}
+.fit-more {
+  margin: 12px 0 8px;
+}
+.fit-more > summary {
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-label);
+}
+.fit-more[open] > summary {
+  margin-bottom: 12px;
+}
+
+/* ---- The answer -------------------------------------------------------------------------------- */
+.fit-answer {
+  margin-top: 56px;
+  padding-top: 8px;
+  max-width: 1080px;
+}
+.fit-warnings {
+  margin: 0 0 28px;
+  padding: 0;
+  list-style: none;
+}
+.fit-warnings li {
+  margin: 0 0 8px;
+  padding: 2px 0 2px 14px;
+  border-left: 2px solid var(--ink-strong);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-strong);
+}
+.fit-warnings li.first {
+  font-family: var(--serif);
+  font-size: 21px;
+  line-height: 1.25;
+  border-left-color: var(--signal);
+}
+.fit-section {
+  margin: 0 0 36px;
+}
+.fit-section > h3,
+.fit-save > h3 {
+  margin: 0 0 12px;
+  font-family: var(--serif);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1.1;
+  color: var(--ink-strong);
+}
+
+/* One target on a line of activity. */
+.fit-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--ink-strong);
+}
+.fit-rows li {
+  display: grid;
+  grid-template-columns: minmax(180px, 300px) minmax(120px, 1fr) minmax(140px, 180px);
+  align-items: center;
+  gap: 20px;
+  min-height: 48px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.fit-name {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--ink-strong);
+}
+.fit-name strong {
+  font-weight: 500;
+}
+.fit-name small {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.fit-no {
+  min-width: 18px;
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  color: var(--ink-label);
+  padding-top: 3px;
+}
+.fit-role {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 0 5px;
+  border: 1px dashed var(--ink-muted);
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  font-style: normal;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.fit-track,
+.fit-setting-track {
+  position: relative;
+  display: block;
+  height: 22px;
+}
+.fit-track > span,
+.fit-setting-track > span {
+  position: absolute;
+}
+.fit-axis {
+  left: 0;
+  right: 0;
+  top: 10px;
+  height: 1px;
+  background: var(--line-strong);
+}
+.fit-allowed {
+  top: 5px;
+  height: 11px;
+  background: repeating-linear-gradient(-45deg, var(--surface-4) 0 2px, transparent 2px 5px);
+}
+.fit-compared {
+  top: 2px;
+  width: 1.5px;
+  height: 17px;
+  margin-left: -0.75px;
+  background: var(--ink-muted);
+}
+.fit-wanted {
+  top: 4px;
+  width: 13px;
+  height: 13px;
+  margin-left: -6.5px;
+  border: 1.5px solid var(--ink-strong);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.fit-gap {
+  top: 8px;
+  height: 5px;
+  background: var(--signal);
+}
+.fit-before {
+  top: 7px;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  border-radius: 50%;
+  background: var(--ink-faint);
+}
+.fit-after {
+  top: 6px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border-radius: 50%;
+  background: var(--ink-strong);
+  transition: left 1s var(--ease) 0.2s;
+}
+.fit-numbers {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--ink-green);
+  white-space: nowrap;
+}
+.fit-numbers b {
+  font-weight: 600;
+  color: var(--ink-strong);
+}
+.fit-numbers small {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+.fit-numbers small.off {
+  color: var(--ink-error);
+}
+.fit-scale {
+  display: grid;
+  grid-template-columns: minmax(180px, 300px) minmax(120px, 1fr) minmax(140px, 180px);
+  gap: 20px;
+  margin: 4px 0 0;
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  color: var(--ink-label);
+}
+.fit-scale span:first-child {
+  grid-column: 2;
+  grid-row: 1;
+}
+.fit-scale span:nth-child(2) {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: center;
+}
+.fit-scale span:last-child {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: right;
+}
+.key-wanted {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--ink-strong);
+  border-radius: 50%;
+}
+.key-before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink-faint);
+}
+.key-after {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ink-strong);
+}
+.key-default {
+  width: 2px;
+  height: 12px;
+  background: var(--ink-faint);
+}
+.key-spread {
+  width: 18px;
+  height: 6px;
+  background: var(--surface-4);
+}
+.key-value {
+  width: 9px;
+  height: 9px;
+  rotate: 45deg;
+  background: var(--ink-strong);
+}
+
+/* The error before and after: grey with the brain's own settings, red for what remains. */
+.fit-errors ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--ink-strong);
+}
+.fit-errors li {
+  display: grid;
+  grid-template-columns: minmax(180px, 300px) minmax(120px, 1fr) minmax(140px, 180px);
+  align-items: center;
+  gap: 20px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 14px;
+  color: var(--ink-strong);
+}
+.fit-errors-bars {
+  position: relative;
+  display: grid;
+  gap: 3px;
+}
+.fit-errors-bars > span {
+  height: 9px;
+  transform-origin: left;
+}
+.fit-errors-bars .bar-before {
+  background: var(--surface-4);
+}
+.fit-errors-bars .bar-after {
+  background: var(--signal);
+}
+.fit-errors-numbers {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.fit-errors-numbers b {
+  color: var(--ink-error);
+  font-weight: 600;
+}
+
+/* The settings on their bounds. */
+.fit-setting-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--ink-strong);
+}
+.fit-setting-rows li {
+  display: grid;
+  grid-template-columns: minmax(180px, 300px) minmax(120px, 1fr) minmax(140px, 220px);
+  gap: 6px 20px;
+  align-items: center;
+  padding: 12px 0 10px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.fit-setting-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 14px;
+  color: var(--ink-strong);
+}
+.fit-setting-name strong {
+  font-weight: 500;
+}
+.fit-setting-plot {
+  display: grid;
+  gap: 2px;
+}
+.fit-setting-ends {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  color: var(--ink-label);
+}
+.fit-setting-track.unseen .fit-axis {
+  background: repeating-linear-gradient(90deg, var(--line-strong) 0 4px, transparent 4px 8px);
+}
+.fit-as-well {
+  top: 4px;
+  height: 13px;
+  background: var(--surface-2);
+  outline: 1px solid var(--line);
+}
+.fit-spread {
+  top: 7px;
+  height: 7px;
+  min-width: 2px;
+  background: var(--surface-4);
+}
+.fit-default {
+  top: 3px;
+  width: 2px;
+  height: 15px;
+  margin-left: -1px;
+  background: var(--ink-faint);
+}
+.fit-searched {
+  top: 6px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border: 1.5px solid var(--ink-strong);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.fit-value {
+  top: 5px;
+  width: 11px;
+  height: 11px;
+  margin-left: -5.5px;
+  rotate: 45deg;
+  background: var(--ink-strong);
+  transition: left 1s var(--ease) 0.2s;
+}
+.fit-setting-number {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  color: var(--ink-strong);
+}
+.fit-setting-number small {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+.fit-setting-text {
+  grid-column: 1 / -1;
+  max-width: 80ch;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-green);
+}
+[data-verdict='unseen'] .fit-setting-number b {
+  font-weight: 400;
+  font-style: italic;
+  color: var(--ink-muted);
+}
+.lab-tag[data-kind='fitted'] {
+  border-style: double;
+  border-width: 3px;
+  line-height: 14px;
+}
+
+/* The wiring test. */
+.fit-verdict {
+  max-width: 70ch;
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink-strong);
+}
+.fit-verdict.no {
+  font-family: var(--serif);
+  font-size: 21px;
+  line-height: 1.25;
+}
+.fit-wiring .strip-ends {
+  display: flex;
+  justify-content: space-between;
+}
+
+/* Saving. */
+.fit-save {
+  margin: 36px 0 8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--ink-strong);
+}
+.fit-name-input {
+  display: flex;
+  align-items: stretch;
+}
+.fit-name-input > span {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-right: 0;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink-muted);
+  background: var(--surface-2);
+}
+.fit-name-input input {
+  flex: 1;
+  min-width: 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.fit-name-field {
+  max-width: 460px;
+}
+.fit-saved {
+  margin-top: 14px;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--ink-strong);
+  font-size: 14px;
+  color: var(--ink-strong);
+}
+.fit-saved p {
+  margin: 0 0 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fit-after,
+  .fit-value {
+    transition: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fit-errors-bars > span {
+    animation: lab-grow 0.9s var(--ease) both;
+  }
+  .fit-errors-bars > .bar-after {
+    animation-delay: 0.35s;
+  }
+  .fit-gap {
+    animation: lab-ink 0.7s var(--ease) 1.1s both;
+  }
+}
+
+@media (max-width: 1100px) {
+  .fit-form-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fit-target-head {
+    display: none;
+  }
+  .fit-target {
+    grid-template-columns: 40px minmax(0, 1fr) 32px;
+  }
+  .fit-target > .fit-cell {
+    grid-column: 2;
+  }
+  .fit-target > .fit-remove {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .fit-cell-label {
+    display: block;
+  }
+}
+@media (max-width: 720px) {
+  .fit-rows li,
+  .fit-errors li,
+  .fit-setting-rows li {
+    grid-template-columns: minmax(0, 1fr) minmax(110px, auto);
+    gap: 6px 12px;
+  }
+  .fit-rows li > .fit-track,
+  .fit-errors li > .fit-errors-bars,
+  .fit-setting-rows li > .fit-setting-plot {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .fit-scale {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fit-scale span:first-child,
+  .fit-scale span:nth-child(2),
+  .fit-scale span:last-child {
+    grid-column: 1;
+  }
+  .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .form-grid .wide {
+    grid-column: span 2;
+  }
+}

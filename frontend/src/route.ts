@@ -7,6 +7,7 @@ export type RouteId =
   | 'workbench'
   | 'protocols'
   | 'openloop'
+  | 'fit'
   | 'library'
   | 'reports'
   | 'jobs'
@@ -76,6 +77,17 @@ export const ROUTES: readonly RouteInfo[] = [
     title: 'Open loop',
     description: 'Drive some cell types, silence or scale others, and measure the rest. Any brain.',
     keywords: 'open-loop perturb silence scale activate drive measure scan rank larva',
+  },
+  {
+    id: 'fit',
+    path: '/experiments/fit',
+    group: 'Experiments',
+    label: 'Fit a brain',
+    title: 'Fit a brain',
+    description:
+      'Choose the settings the data leaves free to meet your targets, and see how well that holds.',
+    keywords:
+      'fit train optimise optimize gains signs targets held out leave-one-out wiring test shuffled fitted',
   },
   {
     id: 'library',
