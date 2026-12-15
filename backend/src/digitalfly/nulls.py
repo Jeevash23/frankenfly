@@ -253,21 +253,23 @@ def _permute_within(groups: np.ndarray, values: np.ndarray, rng: np.random.Gener
     return out
 
 
-def _bad(n: int, pre, post, rng) -> np.ndarray:
-    """Self-loops, and every copy of a repeated pair but one (chosen at random)."""
+def _bad(n: int, pre, post, rng, fixed=None) -> np.ndarray:
+    """Self-loops, and every copy of a repeated pair but one (chosen at random, but a `fixed` connection first, so
+    that the copies marked are ones that may move)."""
     key = pre * n + post
-    order = np.lexsort((rng.random(key.size), key))
+    order = np.lexsort((rng.random(key.size), key) if fixed is None else (rng.random(key.size), ~fixed, key))
     repeated = np.zeros(key.size, dtype=bool)
     repeated[order[1:][key[order][1:] == key[order][:-1]]] = True
     return repeated | (pre == post)
 
 
-def _repair(n, pre, post, groups, movable, rng, rounds=REPAIR_ROUNDS) -> tuple[np.ndarray, dict]:
+def _repair(n, pre, post, groups, movable, rng, rounds=REPAIR_ROUNDS, hold_fixed=False) -> tuple[np.ndarray, dict]:
     """Remove self-loops and repeated pairs among movable connections by swapping postsynaptic ends with random
     connections of the same group; each swap keeps every degree and every group's count. Stops after `rounds` rounds,
     or after REPAIR_STALL rounds without progress, and returns the groups still bad, which the caller restores to their
-    measured wiring."""
+    measured wiring. With `hold_fixed`, a repeated pair of a fixed and a movable connection moves the movable one."""
     post = post.copy()
+    fixed = None if movable.all() or not hold_fixed else ~movable
     members = np.flatnonzero(movable)
     if not members.size:
         return post, {"swaps": 0, "rounds": 0, "unrepaired_groups": []}
@@ -275,7 +277,7 @@ def _repair(n, pre, post, groups, movable, rng, rounds=REPAIR_ROUNDS) -> tuple[n
     labels, first, counts = np.unique(groups[members], return_index=True, return_counts=True)
     swaps, fewest, since = 0, None, 0
     for round_ in range(rounds):
-        bad = np.flatnonzero(_bad(n, pre, post, rng) & movable)
+        bad = np.flatnonzero(_bad(n, pre, post, rng, fixed) & movable)
         if not bad.size:
             return post, {"swaps": swaps, "rounds": round_, "unrepaired_groups": []}
         if fewest is None or bad.size < fewest:
@@ -303,7 +305,7 @@ def _repair(n, pre, post, groups, movable, rng, rounds=REPAIR_ROUNDS) -> tuple[n
         bad, partner = bad[keep], partner[keep]
         post[bad], post[partner] = post[partner], post[bad]
         swaps += int(bad.size)
-    bad = np.flatnonzero(_bad(n, pre, post, rng) & movable)
+    bad = np.flatnonzero(_bad(n, pre, post, rng, fixed) & movable)
     return post, {"swaps": swaps, "rounds": round_ + 1, "unrepaired_groups": sorted(set(groups[bad].tolist()))}
 
 
@@ -389,8 +391,23 @@ def draw(data: CircuitData, family: str, seed: int, parameters: ConnectomeParame
         new_post, info = _repair(n, pre, new_post, groups, movable, rng)
         restored = np.isin(groups, info["unrepaired_groups"]) & movable
         new_post[restored] = post[restored]
-        repair.update(swaps=info["swaps"], rounds=info["rounds"], groups_restored=len(info["unrepaired_groups"]),
+        swaps, rounds, passes = info["swaps"], info["rounds"], 1
+        # Groups keyed by neuron labels cannot collide with each other, but groups keyed by synapse count (strength) can:
+        # a restored measured pair may repeat a pair another group moved into place. Hold the restored connections
+        # and repair the others again, restoring any group that still cannot be repaired, a few times at most.
+        while restored.any() and passes < 6:
+            held = movable & ~restored
+            new_post, info = _repair(n, pre, new_post, groups, held, rng, hold_fixed=True)
+            swaps, rounds, passes = swaps + info["swaps"], rounds + info["rounds"], passes + 1
+            more = np.isin(groups, info["unrepaired_groups"]) & held
+            if not more.any():
+                break
+            new_post[more] = post[more]
+            restored |= more
+        repair.update(swaps=swaps, rounds=rounds, groups_restored=len(np.unique(groups[restored])),
                       connections_restored=int(restored.sum()))
+        if passes > 1:
+            repair["passes"] = passes
     return Draw(**made, pre=pre.copy(), post=new_post, synapses=syn.copy(), repair=repair)
 
 

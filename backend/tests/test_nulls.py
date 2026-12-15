@@ -157,6 +157,17 @@ def test_every_family_keeps_what_it_claims_on_a_committed_circuit(family):
     assert report["checks"]["connections"]["real"] == report["checks"]["connections"]["draw"] == 78510
 
 
+def test_restored_strength_groups_cannot_leave_repeated_pairs():
+    # Strength groups are keyed by synapse count, so a group restored to its measured wiring can repeat a pair that
+    # another group moved into place; the repair then holds it and moves the other (this draw once kept a repeat).
+    p = ConnectomeParameters()
+    data = load_circuit(p.circuit)
+    d = nulls.draw(data, "strength-sign", 2, p)
+    assert d.repair["groups_restored"] >= 1 and d.repair["passes"] == 2
+    assert nulls.preservation(data, d, p)["ok"]
+    assert len(set(zip(d.pre.tolist(), d.post.tolist()))) == len(d.pre) and not (d.pre == d.post).any()
+
+
 def test_draws_reproduce_and_differ_by_seed_family_and_circuit(synth, tmp_path):
     data, p = synth
     for family in ("degree", "cell-type-sign", "erdos-renyi", "weights"):
