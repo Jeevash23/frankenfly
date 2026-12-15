@@ -117,6 +117,13 @@ def main(argv=None):
     t.add_argument("--missing-cell-type", help="Cell type for neurons without one (else they are an error)")
     t.add_argument("--missing-side", help="Side for neurons without one, such as unknown (else they are an error)")
     t.add_argument("--number-ids", action="store_true", help="Number neurons 1..n when IDs are not whole numbers")
+    t.add_argument("--relative", metavar="QUANTITY",
+                   help="Relative weights (circuit format 4), such as a region-level connectome: say what each weight "
+                        "is, for example \"streamline count\". Never rounded or read as synapse counts")
+    t.add_argument("--undirected", action="store_true", help="With --relative: each pair becomes two directed "
+                                                             "connections (a matrix must be symmetric)")
+    t.add_argument("--matrix-labels", choices=["ids", "order"], default="ids",
+                   help="A matrix with an ID row and column (ids), or without them, in the neuron table's order (order)")
     t.add_argument("--write-recipe", help="Also save the recipe these flags make")
     t.set_defaults(handler=table)
     for sub in (b, t):

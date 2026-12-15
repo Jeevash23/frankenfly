@@ -1054,8 +1054,9 @@ def recipe_from_flags(args) -> dict:
                                       "super_class": args.super_class_column, "cell_class": args.cell_class_column,
                                       "transmitter": args.transmitter_column, "sign": args.sign_column}.items() if v},
         "edges": {k: v for k, v in {"file": str(Path(args.edges).resolve()), "layout": args.edge_layout,
-                                    "pre": args.pre_column, "post": args.post_column,
-                                    "weight": args.weight_column}.items() if v},
+                                    "pre": args.pre_column, "post": args.post_column, "weight": args.weight_column,
+                                    "labels": None if getattr(args, "matrix_labels", "ids") == "ids" else "order"}.items()
+                  if v},
         "unlisted_neurons": args.unlisted_neurons, "duplicates": args.duplicates, "self_loops": args.self_loops,
         "number_ids": args.number_ids,
         "defaults": {"body": "none", **({"input": {"super_class": args.input_super_class}} if args.input_super_class else {})},
@@ -1063,6 +1064,11 @@ def recipe_from_flags(args) -> dict:
     for key in ("missing_cell_type", "missing_side"):
         if getattr(args, key):
             recipe[key] = getattr(args, key)
+    if getattr(args, "relative", None):  # format 4: relative weights
+        recipe["weights"] = {"unit": "relative", "quantity": args.relative,
+                             "direction": "undirected" if args.undirected else "directed"}
+    elif getattr(args, "undirected", False):
+        raise RecipeError("--undirected applies to relative weights (--relative); synapses are directed.")
     if args.signs:
         recipe["signs"] = json.loads(Path(args.signs).read_text()) if Path(args.signs).is_file() else json.loads(args.signs)
     return recipe

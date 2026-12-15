@@ -475,6 +475,36 @@ def test_the_app_runs_experiments_on_a_relative_circuit_and_refuses_what_counts_
         assert message in refused(client, path, request)
 
 
+def test_the_command_lines_import_and_explore_a_relative_matrix(tmp_path, local, monkeypatch, capsys):
+    import sys
+    from test_open_brain import _script
+    rows = REGIONS.splitlines()
+    (tmp_path / "regions.csv").write_text("id,name,side,lobe\n" + "".join(
+        f"{k + 1},{line.replace(',lh,', ',left,').replace(',rh,', ',right,')}\n" for k, line in enumerate(rows[1:])))
+    (tmp_path / "matrix.csv").write_text(text(MATRIX))
+    flags = ["table", "--name", "toy-cortex", "--neurons", str(tmp_path / "regions.csv"), "--edges",
+             str(tmp_path / "matrix.csv"), "--edge-layout", "matrix", "--matrix-labels", "order", "--id-column", "id",
+             "--cell-type-column", "name", "--side-column", "side", "--super-class-column", "lobe",
+             "--relative", "synthetic fibre density", "--undirected", "--species", "Synthetic animal", "--dataset",
+             "synthetic", "--release", "test", "--coverage", "six regions", "--license", "CC0 1.0", "--citation",
+             "A test fixture.", "--out-dir", str(local)]
+    _script("import_connectome").main(flags)
+    assert "circuit format 4" in capsys.readouterr().out
+    assert connectome.load_circuit("toy-cortex").weight_unit == "relative"
+    with pytest.raises(SystemExit, match="--undirected applies"):
+        _script("import_connectome").main([f for f in flags if f not in ("--relative", "synthetic fibre density")])
+    cli = _script("toolkit")
+    for argv, expected in ((["partners", "--graph", "toy-cortex", "--query", "M", "--threshold", "1"], "| Weight |"),
+                           (["route", "--graph", "toy-cortex", "--source", "V", "--target", "F", "--threshold", "1"],
+                            "relative weights"),
+                           (["sign-coverage", "toy-cortex"], "Weight signed"),
+                           (["open-loop", "--set", "circuit=toy-cortex", "--set", "synapse_threshold=1", "--set",
+                             "global_gain=0.8", "--set", "other_transmitters=excitatory", "--drive", "V=0.5"], "| F |")):
+        monkeypatch.setattr(sys, "argv", ["toolkit.py", *argv, "--out", str(tmp_path / argv[0])])
+        cli.main()
+        assert expected in capsys.readouterr().out, argv
+
+
 # ------------------------------------------------------------------------- the downloaded human connectome
 
 HUMAN = importer.CACHE / "shafiei2019" / "Consensus_Connectomes.mat"
