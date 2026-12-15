@@ -636,6 +636,87 @@ export interface ExportRequest {
   share_safe?: boolean;
 }
 
+/** One fitted brain (GET /api/fits): the edited brain's listing and its fit. */
+export interface FitItem {
+  name: string;
+  title: string | null;
+  parent: string | null;
+  parent_changed: boolean;
+  fit: Record<string, unknown>;
+}
+
+export interface FitList {
+  fits: FitItem[];
+}
+
+/**
+ * A part whose mean activity a target reads: one cell type (a region in format 4), or a set saved on the Parts
+ * page (its id), on one side or both. A set's parts are written into the report, so the fit stays readable.
+ */
+export interface FitPart {
+  type?: string | null;
+  set?: string | null;
+  side?: 'both' | 'left' | 'right';
+}
+
+/**
+ * POST /api/experiments/fit: fit free settings of a brain to targets, check the fit on held-out targets and,
+ * optionally, against shuffled wiring fitted the same way.
+ */
+export interface FitRequest {
+  ms?: number;
+  average_ms?: number;
+  seed?: number;
+  circuit: string;
+  suggested?: boolean;
+  parameters?: ConnectomeSettings | null;
+  free: FreeSetting[];
+  targets: FitTarget[];
+  holdout?: 'auto' | 'chosen' | 'leave-one-out' | 'none';
+  starts?: number;
+  fit_seed?: number;
+  evaluations?: number | null;
+  wiring?: WiringTest | null;
+  workers?: number;
+  note?: string | null;
+}
+
+/** POST /api/fits: save the fit of a saved fit report as a fitted brain. */
+export interface FitSaveRequest {
+  report: string;
+  name: string;
+  replace?: boolean;
+}
+
+/**
+ * What one open-loop condition should show. The condition is what is driven and what is manipulated (as in Open
+ * loop); the observation is the measured part's mean activity over the final window, which should equal a value, or
+ * be above or below another part, or the same part without the manipulations, by at least a margin.
+ */
+export interface FitTarget {
+  label?: string | null;
+  drive?: DriveItem[];
+  manipulations?: CellTypeInterventionInput[];
+  measure: FitPart;
+  relation: 'equals' | 'above' | 'below';
+  value?: number | null;
+  compare?: FitPart | 'unmanipulated' | null;
+  margin?: number;
+  source?: string | null;
+  held_out?: boolean;
+}
+
+/**
+ * One setting the fit may choose, with its bounds (defaults: BOUNDS, and for the gains a factor of ten either
+ * side of the brain's value).
+ */
+export interface FreeSetting {
+  kind: 'global_gain' | 'input_gain' | 'sign' | 'multiplier';
+  part?: string | null;
+  low?: number | null;
+  high?: number | null;
+}
+
 export interface GraphEdge {
   pre_id: string;
   post_id: string;
@@ -687,7 +768,15 @@ export interface JobAccepted {
 /** A background job, as GET /api/jobs lists it. */
 export interface JobInfo {
   id: string;
-  kind: 'build' | 'replay' | 'scorecard' | 'open-loop' | 'open-loop-scan' | 'nulls' | 'import';
+  kind:
+    | 'build'
+    | 'replay'
+    | 'scorecard'
+    | 'open-loop'
+    | 'open-loop-scan'
+    | 'nulls'
+    | 'import'
+    | 'fit';
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
   label: string;
   target: string | null;
@@ -817,6 +906,7 @@ export interface OpenLoopRequest {
   drive?: DriveItem[];
   manipulations?: CellTypeInterventionInput[];
   measure?: string[];
+  fitted?: boolean;
 }
 
 /**
@@ -837,6 +927,7 @@ export interface OpenLoopScanRequest {
   side?: 'both' | 'left' | 'right';
   types?: string[];
   workers?: number;
+  fitted?: boolean;
 }
 
 /**
@@ -1251,6 +1342,33 @@ export interface TrialRecord {
   partial?: boolean;
 }
 
+/** Fit the same targets on shuffled versions of the brain, by the same procedure and budget. */
+export interface WiringTest {
+  families?: (
+    | 'weights'
+    | 'weights-sign'
+    | 'degree'
+    | 'degree-sign'
+    | 'strength'
+    | 'strength-sign'
+    | 'side'
+    | 'side-sign'
+    | 'super-class'
+    | 'super-class-sign'
+    | 'cell-type'
+    | 'cell-type-sign'
+    | 'boundary'
+    | 'boundary-sign'
+    | 'erdos-renyi'
+    | 'erdos-renyi-sign'
+    | 'strength-sa'
+    | 'geometry'
+  )[];
+  draws?: number;
+  seed?: number;
+  multi_edges?: 'repair' | 'keep';
+}
+
 export interface Words {
   group: string;
   part: string;
@@ -1269,11 +1387,13 @@ export interface RequestBodies {
   'POST /api/connectome/parameters': ConnectomeParametersInput;
   'POST /api/edits': SaveRequest;
   'POST /api/edits/preview': EditRequest;
+  'POST /api/experiments/fit': FitRequest;
   'POST /api/experiments/nulls': NullsRequest;
   'POST /api/experiments/open-loop': OpenLoopRequest;
   'POST /api/experiments/open-loop-scan': OpenLoopScanRequest;
   'POST /api/explore/neuroglancer': NeuroglancerRequest;
   'POST /api/export': ExportRequest;
+  'POST /api/fits': FitSaveRequest;
   'POST /api/interventions': InterventionsInput;
   'POST /api/jobs/{job_id}/cancel': StrictModel;
   'POST /api/parameters': NeuralParametersInput;
@@ -1299,6 +1419,7 @@ export interface Responses {
   'GET /api/connectome/recipes': RecipeList;
   'GET /api/edits': EditList;
   'POST /api/edits/preview': EditReport;
+  'GET /api/fits': FitList;
   'GET /api/parts': PartsBrain;
   'GET /api/parts/matrix': PartsMatrix;
   'GET /api/parts/members': MemberPage;

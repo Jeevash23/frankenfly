@@ -13,7 +13,7 @@ TOY = {"engine": "toy", "neural_model": "connectome", "seed": 3, "speed": 2}
 READ_ONLY = {"status", "list_circuits", "list_jobs", "get_scorecards", "list_runs", "get_run", "comparison_summary",
              "list_presets", "explore_partners", "explore_route", "explore_influence", "neuroglancer_link",
              "list_plugins", "run_metrics", "list_reports", "get_report", "list_recipes", "list_cell_types",
-             "preview_edit", "list_edits"}
+             "preview_edit", "list_edits", "list_fits"}
 
 
 class AppClient(Client):

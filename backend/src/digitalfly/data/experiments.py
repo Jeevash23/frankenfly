@@ -1,5 +1,6 @@
-"""Experiments the app starts as background jobs: open-loop runs and scans, shuffled-wiring comparisons and imports of
-committed connectome recipes (POST /api/experiments/..., POST /api/connectome/import).
+"""Experiments the app starts as background jobs: open-loop runs and scans, shuffled-wiring comparisons, fits of a
+brain's free settings (digitalfly.fit) and imports of committed connectome recipes (POST /api/experiments/...,
+POST /api/connectome/import).
 
 Each request is checked in full before it is queued (the circuit exists, every cell type is in it, values are in
 range), so a refusal is a sentence a person can act on instead of a failed job. A job runs the same command line a
@@ -90,6 +91,8 @@ class OpenLoopRequest(CircuitChoice, OpenLoopTiming):
     manipulations: list[CellTypeIntervention] = Field(default_factory=list, max_length=32)
     measure: list[CellTypeName] = Field(default_factory=list, max_length=64,
                                         description="Cell types to report; empty for every type")
+    fitted: bool = Field(default=False, description="Run a fitted brain as fitted: its fitted gains (then `parameters`) "
+                                                    "and its output multipliers in every run (digitalfly.fit)")
 
 
 class OpenLoopScanRequest(CircuitChoice, OpenLoopTiming):
@@ -104,6 +107,8 @@ class OpenLoopScanRequest(CircuitChoice, OpenLoopTiming):
     types: list[CellTypeName] = Field(default_factory=list, max_length=MAX_SCAN_TYPES,
                                       description="Only scan these cell types; empty for every type but the targets")
     workers: int = Field(default=1, ge=1, le=MAX_WORKERS)
+    fitted: bool = Field(default=False, description="Run a fitted brain as fitted (its fitted gains and output "
+                                                    "multipliers), as in open-loop")
 
     @model_validator(mode="after")
     def value_fits_mode(self):
@@ -161,7 +166,7 @@ class ImportRequest(StrictModel):
 class JobInfo(StrictModel):
     """A background job, as GET /api/jobs lists it."""
     id: str
-    kind: Literal["build", "replay", "scorecard", "open-loop", "open-loop-scan", "nulls", "import"]
+    kind: Literal["build", "replay", "scorecard", "open-loop", "open-loop-scan", "nulls", "import", "fit"]
     status: Literal["queued", "running", "done", "failed", "cancelled"]
     label: str
     target: str | None
@@ -200,11 +205,17 @@ def circuit_data(name: str):
 
 def resolve_parameters(request: CircuitChoice) -> tuple[ConnectomeParameters, object, dict]:
     """(parameters, circuit data, the settings the request chose) as the command line will build them: the circuit's
-    suggested parameters when asked for, then the request's settings."""
+    suggested parameters when asked for (or a fitted brain's fitted ones, with fitted), then the request's settings."""
     data = circuit_data(request.circuit)
     chosen = request.parameters.model_dump(mode="json", exclude_unset=True) if request.parameters is not None else {}
     suggested = {}
-    if request.suggested:
+    if getattr(request, "fitted", False):
+        fit = data.provenance.get("fit")
+        if not isinstance(fit, dict):
+            raise Refused(f"The {request.circuit} circuit is not a fitted brain, so it cannot run as fitted. Turn "
+                          "fitted off.")
+        suggested = dict(fit.get("parameters") or {})
+    elif request.suggested:
         suggested = data.defaults.get("suggested_parameters") or {}
         if not suggested:
             raise Refused(f"The {request.circuit} circuit suggests no starting parameters. Turn suggested off and set "
@@ -314,6 +325,8 @@ def _parameter_arguments(request: CircuitChoice, chosen: dict) -> list[str]:
     # value can never be read as an option.
     arguments = [f"--set=circuit={request.circuit}"]
     arguments += [f"--set={key}={json.dumps(value)}" for key, value in chosen.items()]
+    if getattr(request, "fitted", False):
+        return arguments + ["--fitted"]
     return arguments + (["--suggested"] if request.suggested else [])
 
 
@@ -357,7 +370,7 @@ def report_finish(stem: Path, report_id: str):
 
 
 def _in_use(jobs: background.JobManager, circuit: str) -> bool:
-    return any(getattr(job, "circuit", None) == circuit for kind in ("open-loop", "open-loop-scan", "nulls")
+    return any(getattr(job, "circuit", None) == circuit for kind in ("open-loop", "open-loop-scan", "nulls", "fit")
                for job in jobs.active(kind))
 
 
@@ -472,6 +485,21 @@ def submit_nulls(jobs, root: Path, request: NullsRequest):
     return _submit(jobs, root, "nulls", label, arguments, request.circuit)
 
 
+def submit_fit(jobs, root: Path, request):
+    """A fit (digitalfly.fit.FitRequest), checked in full and planned before it is queued: every refusal is a
+    sentence, and a fit that could run for longer than its limit is refused before it starts."""
+    from digitalfly import fit
+    plan = fit.plan(request)  # FitRefused, a Refused, says what to change
+    _refuse_importing(jobs, request.circuit)
+    arguments = [f"--request={request.model_dump_json(exclude_unset=True)}", "--progress"]
+    wiring = request.wiring
+    label = (f"Fit: {request.circuit} ({len(request.free)} settings, {len(request.targets)} targets"
+             + (f"; wiring test {', '.join(wiring.families)} × {wiring.draws}" if wiring else "") + ")")
+    job, report = _submit(jobs, root, "fit", label, arguments, request.circuit)
+    job.planned = plan["runs_planned"]
+    return job, report
+
+
 def recipe_names() -> list[str]:
     from digitalfly.data import importer
     folder = importer.RECIPES
@@ -577,4 +605,5 @@ def _verify(path: str, mtime_ns: int, size: int, expected_bytes, sha256) -> list
 
 
 __all__ = ["OpenLoopRequest", "OpenLoopScanRequest", "NullsRequest", "ImportRequest", "submit_open_loop",
-           "submit_open_loop_scan", "submit_nulls", "submit_import", "source_status", "Refused", "Conflict"]
+           "submit_open_loop_scan", "submit_nulls", "submit_fit", "submit_import", "source_status", "Refused",
+           "Conflict"]

@@ -20,6 +20,7 @@ from digitalfly.neural.model import NAMES as ENGINEERED_UNITS, RateCircuit
 from digitalfly.data.builds import BuildManager, BuildRequest, catalog, catalog_ready
 from digitalfly.data import experiments, jobs as background, partsets, presets, reports
 from digitalfly import edits as brain_edits
+from digitalfly import fit as brain_fit
 from digitalfly import parts as brain_parts
 from digitalfly import scorecard as scorecards
 from digitalfly import explore
@@ -41,6 +42,8 @@ BODY_LIMITS = {"/api/connectivity/import": 2_000_000, "/api/explore/neuroglancer
                # Experiments name up to 64 cell types of up to 120 characters each; a scan up to 2,000.
                "/api/experiments/open-loop": 65536, "/api/experiments/nulls": 65536,
                "/api/experiments/open-loop-scan": 400_000,
+               # A fit holds up to 12 free settings and 24 targets, each naming up to 48 cell types.
+               "/api/experiments/fit": 400_000,
                # A named set holds up to 500 parts of up to 120 characters each.
                "/api/sets": 65536,
                # An edit holds up to 50 operations, each naming up to 500 parts on a side.
@@ -834,6 +837,31 @@ def create_app(config: RunConfig | None = None, render: bool = True):
     def experiment_nulls(body: experiments.NullsRequest):
         """Run a shuffled-wiring comparison in a background job (kind "nulls"); its report id is `report`."""
         return experiment(experiments.submit_nulls, body)
+
+    @app.post("/api/experiments/fit", status_code=202, responses={202: {"model": experiments.JobAccepted}})
+    def experiment_fit(body: brain_fit.FitRequest):
+        """Fit free settings of a brain to targets in a background job (kind "fit"), with its held-out check and,
+        when asked, the wiring test; its report id is `report`. Refused before it is queued when it could not run or
+        would run longer than its limit."""
+        return experiment(experiments.submit_fit, body)
+
+    # Fitted brains (digitalfly/fit.py): a fit saved as an edited copy whose free settings were fitted to targets.
+    @app.post("/api/fits", status_code=201, responses={201: {"model": brain_edits.EditSaved}})
+    def fits_save(body: brain_fit.FitSaveRequest):
+        """Save the fit of a saved fit report as the fitted brain edit-fit-NAME. Refuses a report that is not a fit,
+        a brain that changed since the fit, and any name the editor may not write."""
+        try:
+            path = reports.report_file(ROOT, body.report)
+            report = json.loads(path.read_bytes())
+        except (KeyError, OSError, ValueError) as exc:
+            raise HTTPException(404, "There is no readable fit report of that id.") from exc
+        return edits_call(brain_fit.save, report, body.name, replace=body.replace, in_use=circuits_busy(),
+                          report_id=body.report)
+
+    @app.get("/api/fits", responses={200: {"model": brain_fit.FitList}})
+    def fits_list():
+        """The fitted brains on this computer, each with what was fitted, its errors and its wiring test."""
+        return {"fits": edits_call(brain_fit.list_fits)}
 
     @app.get("/api/reports", responses={200: {"model": reports.ReportPage}})
     def report_list(response: Response, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=500),

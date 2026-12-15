@@ -597,6 +597,48 @@ class Toolbox:
         deleted; an edit in use by a run or an experiment is refused."""
         return self.client.delete_edit(name)
 
+    # ---- Fitting a brain (docs/FITTING.md): free settings chosen to meet targets, with an honesty report ----------
+
+    @tool("Fit a brain to targets", marker="starts a background job")
+    def start_fit(self, circuit: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$", description=(
+            "The brain to fit, by name from list_circuits"))],
+            free: Annotated[list[dict], Field(min_length=1, max_length=12, description=(
+                'Free settings: {"kind": "global_gain" | "input_gain"} or {"kind": "sign" | "multiplier", "part": '
+                'CELL TYPE}, each with optional "low" and "high" bounds. A sign is only for a cell type whose every '
+                "neuron has no sign. Nothing measured (connections, synapse counts, weights) can be fitted"))],
+            targets: Annotated[list[dict], Field(min_length=1, max_length=24, description=(
+                'Targets, inline: {"drive": [{"cell_type", "side", "value"}], "manipulations": [{"name", "side", '
+                '"mode", "value"}], "measure": {"type": CELL TYPE, "side"} or {"set": ID}, "relation": "equals" | '
+                '"above" | "below", "value" (equals) or "compare": PART | "unmanipulated" (above, below), "margin", '
+                '"source" (a citation or note), "held_out"}'))],
+            options: Annotated[dict, Field(description=(
+                'Optional: holdout ("auto", "chosen", "leave-one-out", "none"), starts, fit_seed, evaluations, '
+                'wiring {"families": [...], "draws", "seed"}, workers (at most 4), ms, average_ms, seed, '
+                "parameters, suggested, note"))] = {}) -> dict:  # noqa: B006
+        """Fit a brain's free settings (gains, unknown signs, output multipliers) to targets, as a background job in
+        the app (follow it with list_jobs, then read its report with get_report). The report gives the error on the
+        fitted and the held-out targets next to the defaults', which settings the targets pin down and which they do
+        not see, and (with wiring) whether the measured wiring fits better than shuffled wiring fitted the same way.
+        Fitted settings are fitted, never measured. Targets are given inline; no file paths."""
+        return self.client.fit(circuit, free, targets, **options)
+
+    @tool("Save a fitted brain", marker="writes a fitted brain (a new circuit)")
+    def save_fit(self, report: Annotated[str, Field(max_length=210, description="A fit report's id from list_reports")],
+                 name: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,53}$", description=(
+                     'Saved as the circuit "edit-fit-NAME"'))],
+                 replace: Annotated[bool, Field(description=(
+                     "Replace an earlier fitted brain of this name (never anything else)"))] = False) -> dict:
+        """Save a fit as a fitted brain: a what-if copy whose title says it is fitted and not measured, with its signs
+        set, its targets and sources, errors and wiring test in its record, and its fitted gains and multipliers, so
+        that open-loop experiments can run it as fitted (fitted: true). Report ids only: no paths."""
+        saved = self.client.save_fit(report, name, replace=replace)
+        return {k: v for k, v in saved.items() if k != "report"}
+
+    @tool("List fitted brains", read_only=True)
+    def list_fits(self) -> dict:
+        """The fitted brains on this computer: what was fitted, the errors, the held-out check and the wiring test."""
+        return self.client.fits()
+
     # ---- Background work in the app ------------------------------------------------------------------------------
 
     @tool("Build a circuit")
@@ -668,7 +710,8 @@ class Toolbox:
 
     @tool("Cancel a background job", idempotent=True)
     def cancel_job(self, job_id: str) -> dict:
-        """Cancel a queued or running background job (a build, replay check or scorecard). Saved data is not touched."""
+        """Cancel a queued or running background job (a build, replay check, scorecard, experiment or fit). Saved data
+        is not touched."""
         return self.client.cancel_job(job_id)
 
     @tool("Export a run as NWB")

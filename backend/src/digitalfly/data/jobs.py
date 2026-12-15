@@ -4,8 +4,8 @@ Each job runs one subprocess, started from an argument list (never a shell) in i
 scheduling priority. Cancelling a job terminates its whole process group. One job of each kind runs at a time;
 later ones wait in a queue. Output is kept as a bounded log tail; a line "@progress F" (0 ≤ F ≤ 1) updates the
 job's progress instead of the log. Circuit builds (builds.py), replay checks of saved runs, validation scorecards, and
-the experiments the app starts (experiments.py: open-loop runs and scans, shuffled-wiring comparisons and recipe
-imports) are the kinds.
+the experiments the app starts (experiments.py: open-loop runs and scans, shuffled-wiring comparisons, fits of a
+brain and recipe imports) are the kinds.
 """
 from collections import deque
 from datetime import datetime, timezone
@@ -24,7 +24,7 @@ import uuid
 import psutil
 
 ROOT = Path(__file__).resolve().parents[4]
-KINDS = ("build", "replay", "scorecard", "open-loop", "open-loop-scan", "nulls", "import")
+KINDS = ("build", "replay", "scorecard", "open-loop", "open-loop-scan", "nulls", "import", "fit")
 KEEP = 50  # jobs listed, newest first; waiting and running ones are never dropped
 LOG_LINES = 200
 QUEUE_LIMIT = 20  # waiting jobs per kind

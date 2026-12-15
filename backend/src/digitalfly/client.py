@@ -234,6 +234,22 @@ class Client:
         measure, manipulations, ms, average_ms, seed}, builtin, workers, suggested, parameters)."""
         return self._post("/api/experiments/nulls", {"circuit": circuit, **request})
 
+    def fit(self, circuit: str, free, targets, **request) -> dict:
+        """Start a fit of a brain's free settings to targets in a background job: {"job", "report"}. Fields as POST
+        /api/experiments/fit takes them (docs/FITTING.md): free [{kind, part, low, high}], targets [{drive,
+        manipulations, measure, relation, value | compare, margin, source, held_out}], holdout, starts, fit_seed,
+        evaluations, wiring {families, draws, seed}, workers, ms, average_ms, parameters, suggested, note."""
+        return self._post("/api/experiments/fit", {"circuit": circuit, "free": [_plain(f) for f in free],
+                                                   "targets": [_plain(t) for t in targets], **request})
+
+    def save_fit(self, report: str, name: str, replace: bool = False) -> dict:
+        """Save the fit of a fit report as the fitted brain edit-fit-NAME (a what-if: fitted, not measured)."""
+        return self._post("/api/fits", {"report": report, "name": name, "replace": replace})
+
+    def fits(self) -> dict:
+        """The fitted brains on this computer, with what was fitted, the errors and the wiring test."""
+        return self._get("/api/fits")
+
     # Edited brains: changed copies of a circuit, a what-if and never measured wiring (docs/EDITS.md)
     def preview_edit(self, parent: str, operations, name: str | None = None, note: str | None = None,
                      focus: str | None = None) -> dict:
