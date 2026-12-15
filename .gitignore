@@ -38,6 +38,7 @@ __pycache__/
 !/data/examples/
 !/data/circuits/
 !/data/recordings/
+!/data/connectomes/
 # Raw recordings belong in .cache/recordings/; only their manifest and license are tracked.
 /data/recordings/*
 !/data/recordings/downloads.json
