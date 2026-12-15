@@ -60,9 +60,9 @@ for (const theme of ['light', 'dark'])
       assert.ok(contrastRatio(t['--ink-muted'], t[background]) >= AA_SMALL_TEXT);
   });
 
-test('the light theme keeps the notes it always had', () => {
-  assert.equal(tokens['--note-warn-bg'], '#fbf6ea');
-  assert.equal(tokens['--note-error-bg'], '#f4e9df');
+test('notes sit on the grey panel, and errors on the soft red', () => {
+  assert.equal(tokens['--note-warn-bg'], '#f6f6f3');
+  assert.equal(tokens['--note-error-bg'], '#fbe3dd');
   for (const [rule, token] of [
     ['.microcopy', '--ink-micro'],
     ['.panel-footnote', '--ink-footnote'],

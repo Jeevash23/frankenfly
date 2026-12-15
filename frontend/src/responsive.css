@@ -632,3 +632,52 @@
     display: none;
   }
 }
+
+/* ---- The front page ------------------------------------------------------------------------ */
+@media (max-width: 1180px) {
+  .front-fly {
+    right: 2%;
+    width: 200px;
+  }
+  .front-poke {
+    top: 240px;
+    right: 2%;
+    width: 200px;
+  }
+  .plates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plate + .plate {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+@media (max-width: 860px) {
+  .front-title {
+    font-size: 46px;
+  }
+  .front-hero {
+    min-height: 0;
+    padding: 24px 0 210px;
+  }
+  .front-painting {
+    height: 220px;
+  }
+  .front-fly,
+  .front-poke {
+    display: none;
+  }
+  .front-heading {
+    font-size: 27px;
+  }
+}
+@media (max-width: 560px) {
+  .plate {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .plate-figure {
+    max-width: 180px;
+  }
+}

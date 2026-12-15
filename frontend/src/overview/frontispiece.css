@@ -1,0 +1,433 @@
+/* The front of the app, in the Painted Paper manner: a painting with an empty sky for the words,
+   the animals as plates from a natural history book, and one red thing (the drawings' own).
+   Width-dependent rules are in responsive.css. Motion happens once and never loops. */
+
+/* Day and night art. Gouache blends into the paper: multiply on white, lighten on near-black. */
+.art-night {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .art-day {
+    display: none;
+  }
+  :root:not([data-theme='light']) .art-night {
+    display: block;
+  }
+}
+:root[data-theme='dark'] .art-day {
+  display: none;
+}
+:root[data-theme='dark'] .art-night {
+  display: block;
+}
+
+/* On the front page the standard header shrinks to a label: the painting carries the title. */
+#page-content:has(.page-body[data-page='overview']) .page-header {
+  padding: 16px 0 0;
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+#page-content:has(.page-body[data-page='overview']) .page-heading h1 {
+  margin: 0;
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: var(--text-min);
+  line-height: 1.4;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-label);
+}
+#page-content:has(.page-body[data-page='overview']) .page-heading p {
+  display: none;
+}
+
+.front-label {
+  margin: 0 0 14px;
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: var(--text-min);
+  line-height: 1.4;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-label);
+}
+
+/* ---- The hero: words in the sky, the meadow below ------------------------------------------ */
+.front-hero {
+  position: relative;
+  /* Its own ground, so the paintings blend into the page colour and nothing behind the hero. */
+  isolation: isolate;
+  background: var(--canvas);
+  overflow: hidden;
+  min-height: 560px;
+  margin: 0 0 44px;
+  padding: 40px 0 270px;
+  border-bottom: 1px solid var(--line);
+}
+.front-sky {
+  position: relative;
+  z-index: 2;
+  max-width: 600px;
+}
+.front-title {
+  margin: 0 0 20px;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 68px;
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+  color: var(--ink-strong);
+}
+.front-lede {
+  max-width: 500px;
+  margin: 0 0 24px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--ink-green);
+}
+.front-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+  margin: 0;
+}
+.front-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  background: var(--green);
+  color: var(--on-accent);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: transform 0.2s var(--ease);
+}
+.front-primary:hover {
+  transform: translateY(-1px);
+}
+.front-primary svg {
+  transition: transform 0.2s var(--ease);
+}
+.front-primary:hover svg {
+  transform: translateX(3px);
+}
+.front-secondary {
+  color: var(--ink-strong);
+  font-size: 14px;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+}
+.front-secondary:hover {
+  text-decoration-color: var(--ink-strong);
+}
+
+.front-painting {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  height: 300px;
+  pointer-events: none;
+  /* The sky thins out upwards, so the painting has no top edge. */
+  mask-image: linear-gradient(to bottom, transparent 0, #000 34%);
+}
+.front-painting img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% 100%;
+}
+.front-painting .art-day {
+  mix-blend-mode: multiply;
+}
+.front-painting .art-night {
+  mix-blend-mode: lighten;
+}
+
+/* The fly sits in the sky and can be poked. */
+.front-fly {
+  position: absolute;
+  top: 34px;
+  right: 7%;
+  z-index: 3;
+  width: 250px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  rotate: -9deg;
+  transition:
+    translate 0.35s var(--ease),
+    rotate 0.35s var(--ease);
+}
+.front-fly img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  /* The picture's ground is a shade off the page. Its edge is faded out, and the day ground is
+     lifted to pure white, so no square shows around the fly. */
+  mask-image: radial-gradient(closest-side, #000 82%, transparent 100%);
+}
+.front-fly .art-day {
+  filter: brightness(1.035);
+}
+/* The button has transforms, so it blends as one piece: the picture's ground vanishes into the page. */
+.front-fly {
+  mix-blend-mode: multiply;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .front-fly {
+    mix-blend-mode: lighten;
+  }
+}
+:root[data-theme='dark'] .front-fly {
+  mix-blend-mode: lighten;
+}
+:root[data-theme='light'] .front-fly {
+  mix-blend-mode: multiply;
+}
+.front-fly:hover {
+  translate: 0 -4px;
+  rotate: -6deg;
+}
+.front-fly:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+.front-poke {
+  position: absolute;
+  top: 292px;
+  right: 7%;
+  z-index: 3;
+  width: 250px;
+  min-height: 1.4em;
+  margin: 0;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  letter-spacing: 0.04em;
+  color: var(--ink-label);
+}
+
+/* ---- The plates ---------------------------------------------------------------------------- */
+.front-plates {
+  margin: 0 0 46px;
+  scroll-margin-top: 80px;
+}
+.front-heading {
+  margin: 0 0 22px;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 34px;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  color: var(--ink-strong);
+}
+.plates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--ink-strong);
+  border-bottom: 1px solid var(--line);
+}
+.plate {
+  display: grid;
+  grid-template-columns: minmax(120px, 210px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  padding: 26px 28px 26px 0;
+}
+.plate + .plate {
+  padding-left: 28px;
+  border-left: 1px solid var(--line);
+}
+.plate-figure img {
+  width: 100%;
+  height: auto;
+}
+.plate.absent .plate-figure {
+  opacity: 0.35;
+}
+.plate-label {
+  margin: 4px 0 8px;
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: var(--text-min);
+  line-height: 1.5;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-label);
+}
+.plate h3 {
+  margin: 0 0 14px;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 30px;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  color: var(--ink-strong);
+}
+.plate-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 26px;
+  margin: 0 0 14px;
+}
+.plate-numbers dt {
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-label);
+}
+.plate-numbers dd {
+  margin: 2px 0 0;
+  font-family: var(--serif);
+  font-size: 27px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-strong);
+}
+.plate-note {
+  max-width: 44ch;
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-green);
+}
+.plate-missing {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-green);
+}
+.plate-missing code {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  color: var(--ink-muted);
+}
+.plate-source {
+  margin: 0 0 12px;
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  letter-spacing: 0.03em;
+  color: var(--ink-label);
+}
+.plate-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 0;
+}
+.plate-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-strong);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.plate-links a svg {
+  transition: transform 0.2s var(--ease);
+}
+.plate-links a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.plate-links a:hover svg {
+  transform: translateX(3px);
+}
+
+/* ---- Motion: once, and none at all when the reader asks for less --------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  .front-label,
+  .front-title,
+  .front-lede,
+  .front-actions {
+    animation: front-rise 0.8s var(--ease) both;
+  }
+  .front-title {
+    animation-delay: 0.08s;
+  }
+  .front-lede {
+    animation-delay: 0.18s;
+  }
+  .front-actions {
+    animation-delay: 0.28s;
+  }
+  .front-painting {
+    animation: front-paint 1.3s var(--ease) 0.1s both;
+  }
+  .front-fly {
+    animation: front-land 1.1s var(--ease) 0.45s both;
+  }
+  .front-fly[data-poked] {
+    animation: front-poked 0.6s var(--ease) both;
+  }
+  /* A plate's drawing is laid down from left to right, as ink would be, the first time it is seen. */
+  .plate-figure {
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path 1.2s var(--ease);
+  }
+  .plate.seen .plate-figure {
+    clip-path: inset(0 0 0 0);
+  }
+  .plate-text {
+    opacity: 0;
+    translate: 0 10px;
+    transition:
+      opacity 0.7s var(--ease) 0.15s,
+      translate 0.7s var(--ease) 0.15s;
+  }
+  .plate.seen .plate-text {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes front-rise {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+@keyframes front-paint {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+  }
+}
+@keyframes front-land {
+  from {
+    opacity: 0;
+    translate: 46px -38px;
+    rotate: -26deg;
+    scale: 0.9;
+  }
+}
+@keyframes front-poked {
+  0% {
+    translate: 0 0;
+    rotate: -9deg;
+  }
+  30% {
+    translate: -10px -16px;
+    rotate: -19deg;
+  }
+  60% {
+    translate: 4px -3px;
+    rotate: -5deg;
+  }
+  100% {
+    translate: 0 0;
+    rotate: -9deg;
+  }
+}

@@ -604,13 +604,11 @@ select option {
   display: flex;
   align-items: center;
   gap: 9px;
-  margin: 0 0 16px;
-  padding: 9px 14px;
-  border: 1px solid var(--note-warn-line);
-  border-radius: var(--radius);
-  background: var(--note-warn-bg);
-  color: var(--ink-warning);
-  font-size: 12px;
+  margin: 0 0 18px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-green);
+  font-size: 13px;
 }
 .caveat-mark {
   font-family: var(--serif);

@@ -19,6 +19,7 @@ import {routeHash, type RouteId} from '../route';
 import {cardLabel, STATUS_MARK, STATUS_TEXT, type ScorecardListing} from '../scorecard';
 import {ROUTE_ICONS} from '../shell/icons';
 import {MODEL_CAVEAT, otherScores, recentJobs, runTitle, scoreChips, timeAgo} from './summary';
+import {Frontispiece} from './Frontispiece';
 
 export type QuickAction = 'first-experiment' | 'build' | 'explore-dna02' | 'score';
 
@@ -108,6 +109,8 @@ export function Overview({
       : null;
   return (
     <div className="overview">
+      <Frontispiece />
+      <p className="front-label">On the bench</p>
       <p className="caveat-line">
         <span className="caveat-mark" aria-hidden>
           ⁂
