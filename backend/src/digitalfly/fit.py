@@ -41,8 +41,12 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import os
 import re
+import shutil
+import signal
 import tempfile
+import threading
 import time
 from typing import Any, Literal
 import numpy as np
@@ -72,7 +76,8 @@ LIMITS = {
     "families": 4, "draws": 50, "wirings": 100,  # the wiring test: families, draws per family, draws in all
     "neurons": 50_000,  # larger brains (the whole fly brain) are refused: a fit runs the model thousands of times
     "runs": 300_000,  # model runs one request may plan
-    "seconds": 1800,  # the time one request may plan on the reference laptop (_seconds)
+    "seconds": 1800,  # the time one request may plan, from a run of the model timed when it is planned
+    "wall_seconds": 1800,  # a running fit that passes this much time ends as an error (the hard stop)
     "ms": 2000,
 }
 BOUNDS = {"global_gain": (0., 1.), "input_gain": (0., 10.), "sign": (-1., 1.), "multiplier": (0., 2.)}
@@ -81,6 +86,9 @@ SEEN_TOLERANCE = 1e-9  # activity units: a setting no fitted target moves by mor
 NEAR_ZERO = 0.25  # a fitted sign closer to 0 than this barely prefers either sign
 AGREE = 0.05  # starts agree on a setting when their values lie within this share of its range
 PROFILE_POINTS = 7
+PROFILE_EVALUATIONS = 10  # per profile point and free setting refitted there (at most the evaluations per start)
+STALE_SECONDS = 3600  # a run folder older than this, whose process is gone, is swept away by the next fit
+RUN_PREFIX = "digitalfly-fit-run-"
 PROFILE_TOLERANCE = .02  # fits "about as well": an RMS error within 2% of the fit's (and within 1e-4)
 PINNED_SPAN = .25  # pinned: the values that fit about as well span at most this share of the bounds
 DIFF_STEP = 1e-5
@@ -213,6 +221,34 @@ class FitRequest(CircuitChoice, OpenLoopTiming):
     @classmethod
     def plain_note(cls, value):
         return _plain(value)
+
+    @model_validator(mode="after")
+    def distinct(self):
+        seen = {}
+        for k, t in enumerate(self.targets, start=1):
+            key = (observation_key(t), None if t.value is None else float(t.value))
+            if key in seen:
+                raise ValueError(f"Targets {seen[key]} and {k} are the same target: the same condition, observation "
+                                 "and wanted value. A copy adds nothing but weight and hides how few targets there "
+                                 "are. Give each target once.")
+            seen[key] = k
+        return self
+
+
+def _part_key(part):
+    if part is None or isinstance(part, str):
+        return part
+    types = tuple(sorted([part.type] if part.type is not None else part.types or []))
+    return (types, part.set, part.side)
+
+
+def observation_key(t: "FitTarget") -> tuple:
+    """A target's condition and observation, normalised (order of drive and manipulations, one type or the same type
+    pooled), without its wanted value: two targets with the same key ask about the same thing."""
+    drive = tuple(sorted((d.cell_type, d.side, float(d.value)) for d in t.drive))
+    changes = tuple(sorted((m.name, m.side, m.mode, 0. if m.mode == "silence" else float(m.value))
+                           for m in t.manipulations))
+    return (drive, changes, _part_key(t.measure), t.relation, _part_key(t.compare), float(t.margin))
 
 
 class FitSaveRequest(StrictModel):
@@ -482,34 +518,45 @@ def plan(request: FitRequest) -> dict:
     every = _conditions(targets, range(len(targets)))
     # Per fit: the starts, the polish, the seen check and the evaluations of the defaults and the result.
     per_fit = (request.starts * per_start + per_start + 2 * k) * conditions + 2 * every
-    runs = fits * per_fit + k * PROFILE_POINTS * every + 2 * every
-    # The connections a run can use: those with a sign, and those the fitted signs may switch on.
-    signs = transmitter_signs(data, p.other_transmitters) != 0
-    for setting in settings:
-        if setting["kind"] == "sign":
-            signs[setting["neurons"]] = True
-    active = max(1, int((kept(data, p.synapse_threshold) & signs[data.pre]).sum()))
-    work = runs * request.ms * active
-    if runs > LIMITS["runs"] or _seconds(runs, request.ms, active) > LIMITS["seconds"]:
+    # The profile of the measured fit: each setting at PROFILE_POINTS values, the other settings refitted at each.
+    refit = profile_budget(k, per_start)
+    runs = fits * per_fit + k * PROFILE_POINTS * max(1, refit) * conditions + 2 * every
+    per_run = time_a_run(p, data, settings, targets, train, request)
+    seconds = runs * per_run / max(1, min(request.workers, fits))
+    if runs > LIMITS["runs"] or seconds > LIMITS["seconds"]:
         raise FitRefused(
-            f"This fit could take up to {runs:,} model runs ({_minutes(runs, request.ms, active)} on a laptop like "
-            "the reference one), "
-            f"above the limit of {LIMITS['runs']:,} runs or about half an hour. Use fewer starts, fewer evaluations "
-            "per start, fewer shuffled draws, a held-out split instead of leave-one-out, or shorter runs (ms).")
+            f"This fit could take up to {runs:,} model runs, about {_minutes(seconds)} here (one run of this brain "
+            f"took {per_run * 1000:.3g} ms when the fit was planned), above the limit of {LIMITS['runs']:,} runs or "
+            f"about {LIMITS['seconds'] // 60} min. Use fewer starts, fewer evaluations per start, fewer shuffled "
+            "draws, a held-out split instead of leave-one-out, or shorter runs (ms).")
     return {"parameters": p, "chosen": chosen, "data": data, "settings": settings, "targets": targets, "mode": mode,
-            "train": train, "held": held, "per_start": per_start, "fits": fits, "runs_planned": runs,
-            "seconds_planned": _seconds(runs, request.ms, active), "circuit_path": str(data.path), "circuit_sha256": data.sha256}
+            "train": train, "held": held, "per_start": per_start, "profile_budget": refit, "fits": fits,
+            "runs_planned": runs, "seconds_per_run": per_run, "seconds_planned": seconds,
+            "observations": [observation_key(t) for t in request.targets],
+            "circuit_path": str(data.path), "circuit_sha256": data.sha256}
 
 
-def _seconds(runs: int, ms: int, active: int) -> float:
-    """Time on the reference laptop: each 1 ms step costs about 20 µs of Python plus its connections at 1.8e9 per
-    second (measured on the larva and the fly steering circuit)."""
-    return runs * ms * (2e-5 + active / 1.8e9)
+def profile_budget(k: int, per_start: int) -> int:
+    """Loss evaluations for refitting the other settings at one profile point (0 when there is no other setting)."""
+    return 0 if k <= 1 else min(per_start, PROFILE_EVALUATIONS * (k - 1) + 10)
 
 
-def _minutes(runs: int, ms: int, active: int) -> str:
-    seconds = _seconds(runs, ms, active)
-    return f"about {max(1, round(seconds / 60))} min" if seconds >= 60 else f"about {max(1, round(seconds))} s"
+def time_a_run(p, data, settings, targets, train, request) -> float:
+    """Seconds one model run of this brain takes, measured: two evaluations of the fitted targets at the defaults, the
+    faster one. An evaluation configures the model (rebuilding its weights, which dominates on large brains) and runs
+    every condition, so this is what a fit pays per run."""
+    ctx = Context(p, data.path, settings, targets, request.ms, request.average_ms, request.seed)
+    defaults = [s["default"] for s in settings]
+    best = math.inf
+    for _ in range(2):
+        before, started = ctx.runs, time.perf_counter()
+        ctx.observe(defaults, train)
+        best = min(best, (time.perf_counter() - started) / max(1, ctx.runs - before))
+    return best
+
+
+def _minutes(seconds: float) -> str:
+    return f"{max(1, round(seconds / 60))} min" if seconds >= 60 else f"{max(1, round(seconds))} s"
 
 
 # ------------------------------------------------------------------------------------------------------ the model
@@ -518,13 +565,18 @@ class _Budget(Exception):
     """A start used its evaluations."""
 
 
+class TimeLimit(Exception):
+    """A running fit passed its time limit (LIMITS["wall_seconds"]): it ends as an error, never as a result."""
+
+
 class Context:
     """One wiring (the measured brain or a shuffled draw) ready to evaluate settings on the targets. Each evaluation
     configures the open-loop model of toolkit.open_loop with the settings' gains and runs toolkit._window_activity for
     every distinct condition the targets need, with the multipliers as standing output scaling in every run."""
 
     def __init__(self, parameters: ConnectomeParameters, path: Path, settings: list[dict], targets: list[dict],
-                 ms: int, average_ms: int, seed: int):
+                 ms: int, average_ms: int, seed: int, deadline: float | None = None):
+        self.deadline = deadline  # wall-clock time (time.time()) after which any evaluation raises TimeLimit
         self.data = data = load_circuit(Path(path))
         self.base, self.settings, self.targets = parameters, settings, targets
         self.ms, self.average_ms, self.seed = ms, average_ms, seed
@@ -600,6 +652,8 @@ class Context:
 
     def observe(self, values, indices) -> list[dict]:
         """Each target's activities (a, and b when it compares) and residual under these settings."""
+        if self.deadline is not None and time.time() > self.deadline:
+            raise TimeLimit("The fit passed its time limit.")
         self._configure(values)
         standing = self.standing(values)
         wanted = {}
@@ -734,24 +788,47 @@ def fit_once(ctx: Context, indices: list[int], starts: int, seed: int, budget: i
             "runs": ctx.runs - runs_before}
 
 
-def _profile(ctx: Context, values: list[float], indices: list[int], fitted_rms: float, unseen: list[int]) -> list[dict]:
-    """For each setting, the fitted targets' RMS error at PROFILE_POINTS values across its bounds (signs on their
-    continuous range), the others held at the fitted values; and the values that fit as well as the fit."""
+def _profile(ctx: Context, values: list[float], indices: list[int], fitted_rms: float, unseen: list[int],
+             budget: int = PROFILE_EVALUATIONS + 10) -> list[dict]:
+    """For each setting seen by the targets, the fitted targets' RMS error at PROFILE_POINTS values across its bounds
+    (signs on their continuous range) with every other seen setting refitted there by a short bounded search from the
+    fit (`budget` evaluations); which values fit about as well as the fit, which fit better, and which other settings
+    had to move to make them fit (a trade-off). A setting is pinned only when no other value tried fits about as well."""
     tolerance = max(1e-4, PROFILE_TOLERANCE * fitted_rms)
+    settings = ctx.settings
+    seen = [i for i in range(len(settings)) if i not in unseen]
+    fitted_u = np.array([_to_unit(s, v) for s, v in zip(settings, values)])
+    grid = np.linspace(0., 1., PROFILE_POINTS)
     out = []
-    for i, s in enumerate(ctx.settings):
+    for i, s in enumerate(settings):
         if i in unseen:
             out.append(None)
             continue
+        others = [j for j in seen if j != i]
         points = []
-        for u in np.linspace(0., 1., PROFILE_POINTS):
-            trial = list(values)
-            trial[i] = _to_value(s, u)
-            rms = _rms(o["residual"] for o in ctx.observe(trial, indices))
-            points.append({"value": trial[i], "rms": rms})
-        good = [pt["value"] for pt in points if pt["rms"] <= fitted_rms + tolerance]
-        out.append({"points": points, "tolerance": tolerance, "as_well": [min(good + [values[i]]), max(good + [values[i]])],
-                    "all_as_well": len(good) == len(points)})
+        for g in grid:
+            u0 = fitted_u.copy()
+            u0[i] = g
+            if others and budget:
+                found = _search(ctx, indices, u0, budget, free=others)
+                u, rms, status = found["u"], math.sqrt(found["loss"]), found["status"]
+            else:
+                u, status = u0, "fixed"
+                rms = _rms(o["residual"] for o in ctx.observe(_values(settings, u0), indices))
+            moved = [settings[j]["label"] for j in others if abs(u[j] - fitted_u[j]) > AGREE]
+            points.append({"value": _to_value(s, g), "rms": rms, "status": status, "moved": moved,
+                           "others": {settings[j]["label"]: _to_value(settings[j], u[j]) for j in others}})
+        nearest = int(np.argmin(np.abs(grid - fitted_u[i])))
+        good = [n for n, pt in enumerate(points) if pt["rms"] <= fitted_rms + tolerance]
+        better = [n for n, pt in enumerate(points) if pt["rms"] < fitted_rms - tolerance]
+        elsewhere = [n for n in good if n != nearest]
+        values_good = [points[n]["value"] for n in good] + [values[i]]
+        out.append({"points": points, "tolerance": tolerance, "refitted": [settings[j]["label"] for j in others],
+                    "as_well": [min(values_good), max(values_good)], "all_as_well": len(good) == len(points),
+                    "pinned": not elsewhere,
+                    "better": [points[n]["value"] for n in better],
+                    "best_rms": min(pt["rms"] for pt in points),
+                    "trades_with": sorted({m for n in elsewhere for m in points[n]["moved"]})})
     return out
 
 
@@ -772,12 +849,13 @@ def _task(task):
         if spec["wiring"] == "shuffled":
             from digitalfly import nulls
             d = nulls.draw(data, spec["family"], spec["seed"], p, spec["multi_edges"])
-            folder = Path(tempfile.mkdtemp(prefix="digitalfly-fit-"))
+            folder = Path(tempfile.mkdtemp(prefix="draw-", dir=spec.get("folder")))
             path = nulls.write_draw(data, d, folder, overwrite=True)
             row["wiring_sha256"] = d.wiring_sha256
         settings = [{**s, "neurons": None if s["neurons"] is None else np.asarray(s["neurons"], dtype=np.int64)}
                     for s in spec["settings"]]
-        ctx = Context(p, path, settings, spec["targets"], spec["ms"], spec["average_ms"], spec["model_seed"])
+        ctx = Context(p, path, settings, spec["targets"], spec["ms"], spec["average_ms"], spec["model_seed"],
+                      spec.get("deadline"))
         done = fit_once(ctx, spec["train"], spec["starts"], spec["fit_seed"], spec["budget"])
         row.update(values=done["values"], continuous=done["continuous"], unseen=done["unseen"],
                    train_rms=done["rms"], train_residuals=done["residuals"], best_start=done["best_start"],
@@ -791,16 +869,17 @@ def _task(task):
             row["defaults_evaluated"] = ctx.observe(defaults, list(range(len(spec["targets"]))))
         if spec["profile"]:
             row["starts"] = done["starts"]
-            row["profile"] = _profile(ctx, done["values"], spec["train"], done["rms"], done["unseen"])
+            row["profile"] = _profile(ctx, done["values"], spec["train"], done["rms"], done["unseen"],
+                                      spec["profile_budget"])
         row["runs"] = ctx.runs
         row["error"] = None
+    except TimeLimit as exc:
+        row["error"], row["time_limit"] = f"TimeLimit: {exc}", True
     except Exception as exc:
         row["error"] = f"{type(exc).__name__}: {exc}"
     finally:
         if folder is not None:
-            for f in folder.iterdir():
-                f.unlink(missing_ok=True)
-            folder.rmdir()
+            shutil.rmtree(folder, ignore_errors=True)
     return index, row
 
 
@@ -821,9 +900,9 @@ def _check_saved(plan_: dict, spec: dict, values, unseen) -> dict:
     folder, path = None, data.path
     try:
         if ops:
-            edit = edits.plan(data.key, ops, name="fit-check")
+            edit = edits.plan(data.key, ops, name="saved-copy-check")
             body, suffix = edits.content(edit)
-            folder = Path(tempfile.mkdtemp(prefix="digitalfly-fit-check-"))
+            folder = Path(tempfile.mkdtemp(prefix="check-", dir=spec.get("folder")))
             path = folder / f"fit-check{suffix}"
             path.write_bytes(body)
         model = toolkit._open_model(fitted_p, path)
@@ -841,9 +920,7 @@ def _check_saved(plan_: dict, spec: dict, values, unseen) -> dict:
     finally:
         toolkit._open_models.clear()
         if folder is not None:
-            for f in folder.iterdir():
-                f.unlink(missing_ok=True)
-            folder.rmdir()
+            shutil.rmtree(folder, ignore_errors=True)
 
 
 def _tasks(request: FitRequest, plan_: dict) -> list[dict]:
@@ -851,7 +928,8 @@ def _tasks(request: FitRequest, plan_: dict) -> list[dict]:
     base = {"parameters": plan_["parameters"].model_dump(mode="json"), "circuit_path": plan_["circuit_path"],
             "circuit_sha256": plan_["circuit_sha256"], "settings": settings, "targets": plan_["targets"],
             "ms": request.ms, "average_ms": request.average_ms, "model_seed": request.seed, "starts": request.starts,
-            "fit_seed": request.fit_seed, "budget": plan_["per_start"], "profile": False, "defaults": False}
+            "fit_seed": request.fit_seed, "budget": plan_["per_start"], "profile_budget": plan_["profile_budget"],
+            "profile": False, "defaults": False}
     mode, train, held = plan_["mode"], plan_["train"], plan_["held"]
     every = list(range(len(plan_["targets"])))
 
@@ -875,12 +953,58 @@ def _tasks(request: FitRequest, plan_: dict) -> list[dict]:
     return specs
 
 
+def sweep_stale(folder: Path | None = None) -> list[str]:
+    """Remove run folders that a fit killed outright (SIGKILL, a crash) left behind: older than STALE_SECONDS and
+    written by a process that no longer runs."""
+    import psutil
+    removed = []
+    # digitalfly-fit-run-* folders, and the digitalfly-fit-* draw folders of earlier versions (which have no pid file).
+    for path in Path(folder or tempfile.gettempdir()).glob("digitalfly-fit-*"):
+        try:
+            if not path.is_dir() or path.is_symlink() or time.time() - path.stat().st_mtime < STALE_SECONDS:
+                continue
+            pid = (path / "pid").read_text().strip() if (path / "pid").is_file() else ""
+            if pid.isdigit() and psutil.pid_exists(int(pid)):
+                continue
+            shutil.rmtree(path, ignore_errors=True)
+            removed.append(path.name)
+        except OSError:
+            continue
+    return removed
+
+
+class _Stopped(SystemExit):
+    """SIGTERM (a cancelled job): unwind, so that the run folder is removed on the way out."""
+
+
 def run(request: FitRequest, workers: int | None = None, on_progress=None, plan_: dict | None = None) -> dict:
     """Plan and run a fit with its held-out check and (when asked) its wiring test, and return the honesty report.
-    `on_progress(done, total)` is called as fits finish. Rows do not depend on the number of workers."""
+    `on_progress(done, total)` is called as fits finish. Rows do not depend on the number of workers.
+
+    Shuffled draws and the saved-copy check are written in one run folder in the temporary folder, removed when the fit
+    ends, fails or is cancelled (SIGTERM unwinds the fit); folders that a killed fit left behind are swept away by the
+    next one. A fit still running after LIMITS["wall_seconds"] ends as an error (FitRefused) that says what to lower."""
     started = time.monotonic()
     plan_ = plan_ or plan(request)
-    specs = _tasks(request, plan_)
+    sweep_stale()
+    folder = Path(tempfile.mkdtemp(prefix=RUN_PREFIX))
+    (folder / "pid").write_text(str(os.getpid()))
+    previous = None
+    if threading.current_thread() is threading.main_thread():
+        def stop(number, frame):
+            raise _Stopped(128 + number)
+        previous = signal.signal(signal.SIGTERM, stop)
+    try:
+        return _run(request, workers, on_progress, plan_, folder, started)
+    finally:
+        if previous is not None:
+            signal.signal(signal.SIGTERM, previous)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def _run(request, workers, on_progress, plan_, folder: Path, started: float) -> dict:
+    deadline = time.time() + LIMITS["wall_seconds"]
+    specs = [{**spec, "folder": str(folder), "deadline": deadline} for spec in _tasks(request, plan_)]
     rows = [None] * len(specs)
     workers = request.workers if workers is None else workers
     done = {"n": 0}
@@ -901,6 +1025,12 @@ def run(request: FitRequest, workers: int | None = None, on_progress=None, plan_
                     "seed": s.get("seed"), "error": error}
         with toolkit.thread_limit(workers):
             toolkit._parallel(_task, tasks, workers, finished, failed)
+    if any(r.get("time_limit") for r in rows) or time.time() > deadline:
+        raise FitRefused(
+            f"The fit passed its time limit of about {_minutes(LIMITS['wall_seconds'])} after "
+            f"{_minutes(time.monotonic() - started)}, so it stopped and no result is given. It was planned at about "
+            f"{_minutes(plan_['seconds_planned'])}. Use fewer starts, fewer evaluations per start, fewer shuffled "
+            "draws, a held-out split instead of leave-one-out, or shorter runs (ms).")
     main = rows[0]
     if not main.get("error"):  # in this process, where the brain's name loads as it did for the request
         try:
@@ -980,13 +1110,28 @@ def assemble(request: FitRequest, plan_: dict, specs: list[dict], rows: list[dic
     best_loss = min(s["loss"] for s in starts)
     tolerance = max(1e-10, .05 * best_loss) + 1e-8
     agreeing = [s for s in starts if s["loss"] <= best_loss + tolerance]
-    rows_settings = []
+    best_start = next(s for s in starts if s["start"] == main["best_start"])
+    budget_stop = "budget" in best_start["status"] or "budget" in ((main["polish"] or {}).get("status") or "")
+    stopped = [s for s in starts if "budget" in s["status"]]
     profile = main["profile"]
+    # Trade-offs: settings that had to move for another one to fit as well elsewhere, gathered into groups.
+    groups = []
+    for i, prof in enumerate(profile):
+        if prof is None or not prof["trades_with"]:
+            continue
+        group = {settings[i]["label"], *prof["trades_with"]}
+        for other in [g for g in groups if g & group]:
+            group |= other
+            groups.remove(other)
+        groups.append(group)
+    order = [s["label"] for s in settings]
+    groups = [sorted(g, key=order.index) for g in groups]
+    rows_settings = []
     for i, s in enumerate(settings):
         spread = [st["values"][i] for st in agreeing]
         span = s["high"] - s["low"] if s["scale"] == "linear" else math.log(s["high"]) - math.log(s["low"])
         width = (max(spread) - min(spread)) if s["scale"] == "linear" else math.log(max(spread)) - math.log(min(spread))
-        agree = width <= AGREE * span
+        agree = width <= AGREE * span if len(starts) > 1 else None  # one start: agreement was not checked
         item = {"kind": s["kind"], "part": s["part"], "label": s["label"], "low": s["low"], "high": s["high"],
                 "scale": s["scale"], "default": s["default"],
                 "starts": {"reaching_best": len(agreeing), "of": len(starts), "min": min(spread), "max": max(spread),
@@ -1000,34 +1145,51 @@ def assemble(request: FitRequest, plan_: dict, specs: list[dict], rows: list[dic
             prof = profile[i]
             item["fitted"] = values[i]
             item["as_well"] = prof["as_well"]
+            item["profile"] = {"refitted": prof["refitted"], "points": prof["points"], "tolerance": prof["tolerance"],
+                               "better": prof["better"], "trades_with": prof["trades_with"]}
             if s["kind"] == "sign":
                 item.update(continuous=continuous[i], sign=1 if values[i] > 0 else -1)
-            if prof["all_as_well"]:
+            group = next((g for g in groups if s["label"] in g), None)
+            refitted = " with the other free settings refitted at each" if prof["refitted"] else ""
+            if prof["better"]:
+                item.update(verdict="unsettled",
+                            text=f"Values of the {s['label']} from {_number(min(prof['better']))} to "
+                                 f"{_number(max(prof['better']))} fit better than the fitted one{refitted} (error "
+                                 f"{_number(prof['best_rms'])} against {_number(main['train_rms'])}), so the fit did "
+                                 "not find its best value.")
+            elif budget_stop:
+                item.update(verdict="unsettled",
+                            text=f"The fit stopped at its budget before it settled, so the {s['label']} is where it "
+                                 "stopped, not a best fit.")
+            elif group:
+                item.update(verdict="unpinned",
+                            text=f"The {s['label']} trades off with {_joined(g for g in group if g != s['label'])}"
+                                 ". The targets pin only their combination, so no single value of it is pinned.")
+            elif prof["all_as_well"]:
                 item.update(verdict="unpinned",
                             text=f"The targets see the {s['label']} but do not pin it: every value tried across its "
-                                 "bounds fits them as well as the fitted one.")
-            elif settingspan(s, prof["as_well"]) > PINNED_SPAN:
+                                 f"bounds fits them as well as the fitted one{refitted}.")
+            elif not prof["pinned"]:
                 low, high = prof["as_well"]
                 item.update(verdict="unpinned",
                             text=f"The targets do not pin the {s['label']}: values from {_number(low)} to "
-                                 f"{_number(high)} fit about as well as the fitted one.")
-            elif not agree:
+                                 f"{_number(high)} fit about as well as the fitted one{refitted}.")
+            elif agree is False:
                 item.update(verdict="unpinned",
                             text=f"Starts that fit equally well disagree on the {s['label']} ({_number(min(spread))} "
                                  f"to {_number(max(spread))}), so the targets do not pin it.")
             else:
-                low, high = prof["as_well"]
-                item.update(verdict="pinned", text=f"The {s['label']} is pinned: the starts agree, and " + (
-                    f"values from {_number(low)} to {_number(high)} fit about as well."
-                    if _number(high) != _number(low) else
-                    f"no other value tried across its bounds ({PROFILE_POINTS} evenly spaced) fits as well."))
+                item.update(verdict="pinned",
+                            text=f"The {s['label']} is pinned: no other value tried across its bounds "
+                                 f"({PROFILE_POINTS} evenly spaced) fits about as well{refitted}."
+                                 + (" The starts agree." if agree else ""))
             position = _to_unit(s, values[i])
             edge = s["kind"] != "sign" and (position <= 1e-4 or position >= 1 - 1e-4)
             item["on_bound"] = bool(edge)
             if edge:
                 warnings.append(f"The fitted {s['label']} sits on its bound ({_number(values[i])}). The best value may "
                                 "lie beyond it, so widen the bounds or treat it as a limit, not an estimate.")
-            if s["kind"] == "sign" and item["verdict"] == "unpinned":
+            if s["kind"] == "sign" and item["verdict"] != "pinned":
                 warnings.append(f"The sign of {s['part']} is saved as {'+1' if values[i] > 0 else '-1'}, but the "
                                 "targets do not pin it, so that sign is a guess.")
             if s["kind"] == "sign" and abs(continuous[i]) < NEAR_ZERO:
@@ -1035,16 +1197,33 @@ def assemble(request: FitRequest, plan_: dict, specs: list[dict], rows: list[dic
                                 f"barely prefer either sign. It is saved as {'+1' if values[i] > 0 else '-1'}, which "
                                 "is close to a coin toss.")
         rows_settings.append(item)
-    if len(train) < len(settings):
-        warnings.append(f"There are fewer fitted targets ({len(train)}) than free settings ({len(settings)}), so the "
-                        "targets cannot pin every setting. Add targets or free fewer settings.")
+    if budget_stop:
+        warnings.insert(0, "The fit stopped at its budget before it settled. These settings are where it stopped, not "
+                           "a best fit. Allow more evaluations per start.")
+    elif stopped:
+        warnings.append(f"{len(stopped)} of {len(starts)} starts stopped at their budget before they settled, so "
+                        "they may not show every answer that fits.")
+    if any(r.get("profile", {}).get("better") for r in rows_settings) and not budget_stop:
+        warnings.insert(0, "Values the report tried while checking the settings fit better than the fit itself, so "
+                           "the fit did not find its best. Allow more evaluations per start, or more starts.")
+    for group in groups:
+        warnings.append(f"Within these targets, {_joined(group)} trade off. The targets pin only their combination, "
+                        "not either one.".replace("either one", "any one of them" if len(group) > 2 else "either one"))
+    distinct = len({plan_["observations"][k] for k in train})
+    if distinct < len(settings):
+        warnings.append(f"There are fewer distinct fitted observations ({distinct}) than free settings "
+                        f"({len(settings)}), so the targets cannot pin every setting. Add targets that ask about other "
+                        "conditions or parts, or free fewer settings.")
     if all(r["verdict"] != "pinned" for r in rows_settings):
         warnings.append("No setting is pinned down by these targets.")
     split = [r["label"] for r in rows_settings if r["starts"]["agree"] is False]
     if split and len(agreeing) > 1:
         warnings.append(f"Starts that fit equally well give different values of the {', '.join(split)}, so these "
                         "targets do not decide between them.")
-    if len(agreeing) == 1 and len(starts) > 1:
+    if len(starts) == 1:
+        warnings.append("The fit ran from one start, so agreement between starts was not checked. Other starts may "
+                        "find other answers.")
+    elif len(agreeing) == 1:
         warnings.append(f"Only one of {len(starts)} starts reached the best fit; the others stopped elsewhere. A "
                         "different seed or more starts may find other answers.")
     defaults_eval = {o["target"]: o for o in main["defaults_evaluated"]}
@@ -1092,6 +1271,10 @@ def assemble(request: FitRequest, plan_: dict, specs: list[dict], rows: list[dic
               "dynamics": "engineered", "result": SCOPE}
     if connectome.relative_weights(data):
         labels["weights"] = connectome.weights_label(data)
+    state = connectome.fit_state(data, p, ())  # a fit on top of a fitted brain: which of its states it started from
+    if state is not None:
+        labels["parent_fitted"] = state["label"]
+        warnings.append(f"This brain is itself fitted. {state['text']} The new fit starts from there.")
     standing = [{"name": s["part"], "side": "both", "mode": "scale", "value": v}
                 for i, (s, v) in enumerate(zip(settings, values)) if s["kind"] == "multiplier" and i not in unseen
                 and v != 1.]
@@ -1120,9 +1303,16 @@ def assemble(request: FitRequest, plan_: dict, specs: list[dict], rows: list[dic
         "operations": _sign_operations(settings, values, unseen),
         "starts": [{k: v for k, v in s.items() if k != "u"} for s in starts], "polish": main["polish"],
         "wiring_test": wiring, "check": main.get("check"), "warnings": warnings, "labels": labels,
+        **({"fitted_state": state} if state is not None else {}),
         "runs": sum(r.get("runs") or 0 for r in rows), "runs_planned": plan_["runs_planned"], "note": request.note,
         "rows": [{k: v for k, v in r.items() if k not in ("starts", "profile", "defaults_evaluated")} for r in rows],
     }
+
+
+def _joined(labels) -> str:
+    """"the global gain and the output multiplier of IN", "the a, the b and the c"."""
+    labels = [f"the {label}" for label in labels]
+    return labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + " and " + labels[-1]
 
 
 def settingspan(s: dict, interval) -> float:
@@ -1252,6 +1442,9 @@ def save(report: dict, name: str, replace: bool = False, in_use=frozenset(), rep
         raise edits.EditRefused("That fit report was written by another version of the fit, so it cannot be saved. "
                                 "Run the fit again.")
     block = fit_block(report, report_id)
+    # What the brain suggested before it was fitted, so that an edit or a draw of the fitted brain can put it back.
+    block["parent_suggested"] = {"parameters": data.defaults.get("suggested_parameters"),
+                                 "label": data.defaults.get("suggested_label")}
     return edits.save(report["circuit"], report["operations"], name, report.get("note"), replace=replace,
                       in_use=in_use, fit=block)
 

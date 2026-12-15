@@ -83,9 +83,9 @@ def test_targets_that_cannot_tell_gain_from_sign_say_the_settings_are_not_pinned
     report = fit.run(request(targets, holdout="none", starts=4))
     sign = by_label(report, "sign of U1")
     gain = by_label(report, "global gain")
-    assert "unpinned" in (sign["verdict"], gain["verdict"])
-    assert any("do not pin" in s["text"] or "disagree" in s["text"] for s in (sign, gain))
-    assert any("fewer fitted targets" in w for w in report["warnings"])
+    assert "pinned" not in (sign["verdict"], gain["verdict"])
+    assert any("trades off" in s["text"] or "do not pin" in s["text"] for s in (sign, gain))
+    assert any("fewer distinct fitted observations (2) than free settings (3)" in w for w in report["warnings"])
 
 
 def test_shuffles_that_fit_as_well_make_the_report_say_the_targets_do_not_show_the_wiring_matters(box):
@@ -114,11 +114,11 @@ def test_contradictory_targets_and_one_target_for_many_settings_are_said_in_word
     report = fit.run(request(contradict, holdout="none"))
     assert any("No fitted target is met" in w for w in report["warnings"])
     assert [t["fitted"]["a"] for t in report["targets"]] == pytest.approx([.25, .25], abs=1e-6)  # the compromise
-    assert any("fewer fitted targets (2) than free settings (3)" in w for w in report["warnings"])
+    assert any("fewer distinct fitted observations (1) than free settings (3)" in w for w in report["warnings"])
     one = fit.run(request([target("OUT", .5, .2)], holdout="none",
                           free=[{"kind": "global_gain"}, {"kind": "input_gain"}, {"kind": "sign", "part": "U1"},
                                 {"kind": "multiplier", "part": "U1"}, {"kind": "multiplier", "part": "IN"}]))
-    assert any("fewer fitted targets (1) than free settings (5)" in w for w in one["warnings"])
+    assert any("fewer distinct fitted observations (1) than free settings (5)" in w for w in one["warnings"])
     assert any(s["verdict"] != "pinned" for s in one["settings"])
 
 
