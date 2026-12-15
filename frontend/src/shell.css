@@ -596,7 +596,7 @@ select option {
   box-shadow: var(--shadow-lg);
 }
 .model-dialog::backdrop {
-  background: #0d140f73;
+  background: #0b0c0f73;
 }
 
 /* ---- Overview ----------------------------------------------------------------------------- */
@@ -932,7 +932,7 @@ select option {
   flex-direction: column;
 }
 .palette::backdrop {
-  background: #0d140f66;
+  background: #0b0c0f66;
   backdrop-filter: blur(3px);
 }
 .palette-input {

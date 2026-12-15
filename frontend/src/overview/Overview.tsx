@@ -85,6 +85,8 @@ export function Overview({
   state,
   connected,
   jobs,
+  jobsLoaded,
+  refreshJobs,
   quick,
   toggleRun,
   canToggleRun,
@@ -92,6 +94,8 @@ export function Overview({
   state: State | null;
   connected: boolean;
   jobs: Job[];
+  jobsLoaded: boolean;
+  refreshJobs: () => void;
   quick: (action: QuickAction) => void;
   toggleRun: () => void;
   canToggleRun: boolean;
@@ -109,7 +113,7 @@ export function Overview({
       : null;
   return (
     <div className="overview">
-      <Frontispiece />
+      <Frontispiece jobs={jobs} jobsLoaded={jobsLoaded} refreshJobs={refreshJobs} />
       <p className="front-label">On the bench</p>
       <p className="caveat-line">
         <span className="caveat-mark" aria-hidden>

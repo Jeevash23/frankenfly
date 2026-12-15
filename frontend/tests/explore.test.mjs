@@ -148,3 +148,24 @@ test('the explorer has its own address, and the old one redirects to it', () => 
   assert.equal(routeHash('explorer', {type: 'DNa02'}), '#/connectome/explorer?type=DNa02');
   assert.equal(parseHash('#/connectome/explorer?type=DNa02').params.get('type'), 'DNa02');
 });
+
+test('another animal’s graph starts on its own cell types at 1 synapse, the fly’s on DNa02 at 5', async () => {
+  const {graphStart} = await import('../src/connectome/explore.ts');
+  assert.deepEqual(graphStart({key: 'brain'}), {
+    query: 'DNa02',
+    source: 'LC10a',
+    target: 'DNa02',
+    threshold: 5,
+  });
+  assert.equal(graphStart({key: 'fafb783-steering'}).query, 'DNa02');
+  const larva = graphStart({key: 'larva-winding2023', dataset: 'Winding et al. 2023'});
+  assert.equal(larva.query, 'MBON / MBON-e1');
+  assert.equal(larva.threshold, 1);
+  assert.equal(graphStart({key: 'celegans-witvliet2021', dataset: 'x'}).source, 'ASH');
+  assert.deepEqual(graphStart({key: 'mouse', dataset: 'x'}, ['A', 'B']), {
+    query: 'A',
+    source: 'A',
+    target: 'B',
+    threshold: 1,
+  });
+});

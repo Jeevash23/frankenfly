@@ -6,10 +6,14 @@ export type RouteId =
   | 'overview'
   | 'workbench'
   | 'protocols'
+  | 'openloop'
   | 'library'
+  | 'reports'
   | 'jobs'
   | 'scorecard'
+  | 'nulls'
   | 'explorer'
+  | 'animals'
   | 'build'
   | 'circuit'
   | 'atlas'
@@ -63,6 +67,15 @@ export const ROUTES: readonly RouteInfo[] = [
     keywords: 'experiment batch comparison seeds conditions statistics',
   },
   {
+    id: 'openloop',
+    path: '/experiments/open-loop',
+    group: 'Experiments',
+    label: 'Open loop',
+    title: 'Open loop',
+    description: 'Drive some cell types, silence or scale others, and measure the rest. Any brain.',
+    keywords: 'open-loop perturb silence scale activate drive measure scan rank larva',
+  },
+  {
     id: 'library',
     path: '/experiments/library',
     group: 'Experiments',
@@ -73,12 +86,21 @@ export const ROUTES: readonly RouteInfo[] = [
     keywords: 'runs saved export nwb zip manifest methods replay tags',
   },
   {
+    id: 'reports',
+    path: '/experiments/reports',
+    group: 'Experiments',
+    label: 'Reports',
+    title: 'Reports',
+    description: 'Every saved toolkit report, from this app, an agent or the command line.',
+    keywords: 'reports results toolkit agent mcp markdown csv download',
+  },
+  {
     id: 'jobs',
     path: '/experiments/jobs',
     group: 'Experiments',
     label: 'Jobs',
     title: 'Background jobs',
-    description: 'Circuit builds, replay checks and scorecards running in their own processes.',
+    description: 'Builds, imports, experiments and checks, each running in its own process.',
     keywords: 'jobs queue background progress cancel',
   },
   {
@@ -92,6 +114,16 @@ export const ROUTES: readonly RouteInfo[] = [
     keywords: 'validation tests pass fail published',
   },
   {
+    id: 'nulls',
+    path: '/validate/shuffled-wiring',
+    group: 'Validate',
+    label: 'Shuffled wiring',
+    title: 'Shuffled wiring',
+    description:
+      'Ask whether a result needs this wiring, against shuffled copies that keep some of it.',
+    keywords: 'nulls null models shuffle rewire degree weights strength preservation',
+  },
+  {
     id: 'explorer',
     path: '/connectome/explorer',
     group: 'Connectome',
@@ -99,6 +131,15 @@ export const ROUTES: readonly RouteInfo[] = [
     title: 'Connectivity explorer',
     description: 'Partners, routes and influence across the FlyWire v783 brain or any circuit.',
     keywords: 'flywire partners paths influence neuroglancer cell type wiring',
+  },
+  {
+    id: 'animals',
+    path: '/connectome/animals',
+    group: 'Connectome',
+    label: 'Other animals',
+    title: 'Other animals',
+    description: 'Wiring diagrams of other animals, ready to download and import as circuits.',
+    keywords: 'import recipe larva worm species connectome download licence citation',
   },
   {
     id: 'build',

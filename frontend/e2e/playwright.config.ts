@@ -5,7 +5,8 @@ import {defineConfig, devices} from '@playwright/test';
 import {fileURLToPath} from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const PORT = 8199;
+// E2E_PORT runs a second copy of the suite beside one already on 8199.
+const PORT = Number(process.env.E2E_PORT ?? 8199);
 
 export default defineConfig({
   testDir: '.',

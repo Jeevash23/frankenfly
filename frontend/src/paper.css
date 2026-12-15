@@ -1,0 +1,483 @@
+/* Painted Paper for the older pages. Loaded after style.css, research.css, connectome.css and
+   shell.css, so these rules take over from the boxed cards those sheets were written with: a panel
+   is a section that opens on a rule with a serif heading, controls are ink and hairlines, labels
+   are small mono capitals, and one red thing marks what matters. Panels that need a ground (the
+   arena, the circuit, the anatomy views) keep one. Width-dependent rules are in responsive.css. */
+
+/* ---- Sections instead of cards --------------------------------------------------------------- */
+.panel {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--ink-strong);
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+.panel-heading {
+  height: auto;
+  min-height: 50px;
+  padding: 12px 0 10px;
+}
+.panel-heading > div:first-child > svg {
+  display: none;
+}
+.panel-heading h2 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 22px;
+  line-height: 1.1;
+  letter-spacing: -0.005em;
+  color: var(--ink-strong);
+}
+.section-no {
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  letter-spacing: 0.06em;
+  color: var(--ink-label);
+}
+.subtle-label {
+  padding-left: 0;
+  border-left: 0;
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-label);
+}
+/* A section's contents line up with its rule. */
+.panel > :not(.world-canvas, .brain-view, .circuit-stage, .eye-panel) {
+  padding-left: 0;
+  padding-right: 0;
+}
+.panel > .panel-heading {
+  padding-top: 12px;
+  padding-bottom: 10px;
+}
+.world-canvas {
+  margin: 0;
+  border-color: var(--line);
+  border-radius: var(--radius-lg);
+}
+
+/* ---- Small labels ---------------------------------------------------------------------------- */
+.eyebrow,
+.page-section,
+.nav-group-label {
+  font-family: var(--mono);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.page-section {
+  font-size: var(--text-min);
+  color: var(--ink-label);
+}
+
+/* ---- Controls -------------------------------------------------------------------------------- */
+.primary-button {
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 500;
+  transition: transform 0.2s var(--ease);
+}
+.primary-button:enabled:hover {
+  filter: none;
+  transform: translateY(-1px);
+}
+.secondary-button {
+  border-color: var(--line-strong);
+  background: transparent;
+}
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-strong);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+}
+.text-button:enabled:hover {
+  filter: none;
+  text-decoration-color: var(--ink-strong);
+}
+/* Segmented controls read as tabs on a rule: the chosen one is underlined in ink. */
+.segmented {
+  gap: 18px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+.segmented button {
+  margin-bottom: -1px;
+  padding: 7px 0 8px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 13px;
+  transition:
+    color 0.2s var(--ease),
+    border-color 0.25s var(--ease);
+}
+.segmented button:enabled:hover {
+  filter: none;
+  color: var(--ink-strong);
+}
+.segmented button.selected,
+.segmented button[aria-selected='true'],
+.segmented button[aria-pressed='true'] {
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-strong);
+  border-bottom-color: var(--ink-strong);
+}
+.chip {
+  height: 20px;
+  padding: 0 7px;
+  border-color: var(--line-strong);
+  border-radius: 3px;
+  background: transparent;
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-strong);
+}
+.mini-badge,
+.tag-chip {
+  border-radius: 3px;
+  background: transparent;
+}
+
+/* ---- Tables: a rule above, mono heads, hairlines between rows -------------------------------- */
+:is(
+    .library-table,
+    .summary-table,
+    .scorecard-table,
+    .protocol-table,
+    .circuit-table,
+    .explore-table,
+    .data-table
+  )
+  thead
+  th {
+  background: transparent;
+  border-top: 1px solid var(--ink-strong);
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: var(--text-min);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-label);
+}
+
+/* ---- Notes, alerts and empty states ---------------------------------------------------------- */
+.alert.toy-alert {
+  padding: 0 0 10px;
+  margin-bottom: 18px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-label);
+}
+.alert.toy-alert svg {
+  width: 14px;
+  height: 14px;
+}
+.alert.export-alert,
+.alert.connection-alert {
+  border: 0;
+  border-left: 2px solid var(--ink-strong);
+  border-radius: 0;
+  background: var(--surface-2);
+}
+.alert.error-alert {
+  border: 0;
+  border-left: 2px solid var(--signal);
+  border-radius: 0;
+}
+.empty-research {
+  padding: 26px 0 28px;
+  border: 0;
+  border-top: 1px solid var(--ink-strong);
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+}
+.empty-research h3 {
+  margin: 0 0 6px;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 24px;
+  color: var(--ink-strong);
+}
+.empty-research p {
+  max-width: 60ch;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+.microcopy,
+.panel-footnote {
+  font-size: var(--text-min);
+  line-height: 1.55;
+}
+
+/* ---- Lists and rows -------------------------------------------------------------------------- */
+.job-row {
+  border-radius: 0;
+}
+.jobs-panel ul {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+/* ---- Numbers in a row: ruled, with the values in the serif, as a book's table of figures ------ */
+.telemetry-strip,
+.metric-row,
+.stat-grid {
+  padding: 14px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+.telemetry-strip > div,
+.metric-row > div,
+.stat-grid > div {
+  padding: 0 16px;
+  border-right: 0;
+}
+.telemetry-strip > div:first-child,
+.metric-row > div:first-child,
+.stat-grid > div:first-child {
+  padding-left: 0;
+}
+.telemetry-strip > div + div,
+.metric-row > div + div,
+.stat-grid > div + div {
+  border-left: 1px solid var(--line-soft);
+}
+.telemetry-strip span,
+.metric-row span,
+.stat-grid dt {
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-label);
+}
+.telemetry-strip strong,
+.metric-row strong,
+.stat-grid dd {
+  font-family: var(--serif);
+  font-size: 27px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.05;
+  color: var(--ink-strong);
+}
+.telemetry-strip small,
+.metric-row small,
+.stat-grid dd small {
+  font-family: 'Instrument Sans', system-ui, sans-serif;
+}
+
+/* ---- The export: a ruled row with an arrow, not a grey slab ----------------------------------- */
+.export-button {
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--ink-strong);
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-strong);
+  transition: padding 0.25s var(--ease);
+}
+.export-button:enabled:hover {
+  filter: none;
+  padding-left: 4px;
+}
+.export-button > span {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* ---- The lower part of the Overview: sections on rules, actions as ruled rows ---------------- */
+.overview-grid {
+  gap: 36px;
+}
+.overview-col {
+  gap: 34px;
+}
+.overview-card-head {
+  padding: 12px 0 0;
+}
+.overview-card-head h2 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 22px;
+}
+.overview-card-head h2 > svg {
+  display: none;
+}
+.card-link {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-strong);
+}
+.overview-card-body {
+  padding: 12px 0 0;
+}
+.status-pill {
+  height: auto;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--mono);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--ink-label);
+}
+.status-pill.running,
+.status-pill.paused {
+  background: transparent;
+}
+.status-pill.running {
+  color: var(--ink-strong);
+}
+.status-pill.running i {
+  background: var(--signal);
+}
+.status-pill.error {
+  background: transparent;
+}
+.action-list {
+  gap: 0;
+  border-top: 1px solid var(--line);
+}
+.action-list button {
+  align-items: center;
+  padding: 11px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  font-size: 14px;
+  transition: padding 0.25s var(--ease);
+}
+.action-list button > svg {
+  color: var(--ink-label);
+}
+.action-list button:enabled:hover {
+  padding-left: 4px;
+  border-color: var(--line);
+  background: transparent;
+}
+.status-dot.active {
+  background: var(--signal);
+}
+.status-dot.done {
+  background: var(--ink-strong);
+}
+.status-dot.failed {
+  background: var(--ink-error);
+}
+.score-chip {
+  padding: 1px 7px;
+  border-radius: 3px;
+  background: transparent;
+  font-family: var(--mono);
+  letter-spacing: 0.04em;
+}
+.score-chip.pass,
+.score-chip.partial,
+.score-chip.fail {
+  background: transparent;
+}
+.score-chip.pass {
+  border-color: var(--ink-strong);
+  color: var(--ink-strong);
+}
+.score-chip.partial {
+  border-style: dashed;
+  border-color: var(--ink-muted);
+  color: var(--ink-strong);
+}
+.score-chip.fail {
+  border-color: var(--signal);
+  color: var(--ink-error);
+}
+
+/* Sections keep their contents on their own left edge: no inner gutters left over from cards. */
+.panel:not(.world-canvas, .brain-view, .eye-panel) {
+  padding-left: 0;
+  padding-right: 0;
+}
+.panel > table,
+.panel > .circuit-table,
+.panel :is(.panel-copy, .panel-footnote) {
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+.panel > table {
+  width: 100%;
+}
+.panel-footnote {
+  border-top-color: var(--line);
+}
+
+/* The anatomy's two specimens read as tabs, like every other choice of two. */
+.sex-selector {
+  padding: 0;
+  gap: 18px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+.sex-selector button {
+  margin-bottom: -1px;
+  padding: 6px 0 8px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+}
+.sex-selector button.selected {
+  border-bottom-color: var(--ink-strong);
+  background: transparent;
+  color: var(--ink-strong);
+}
+
+/* ---- Guides (Agents & MCP, Plugins): sections with serif heads ------------------------------ */
+.doc-section h2 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 22px;
+}
+.doc-section h2 > svg {
+  display: none;
+}
+.doc-section h3 {
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: var(--text-min);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-label);
+}
+.code-block {
+  border-radius: var(--radius-lg);
+}

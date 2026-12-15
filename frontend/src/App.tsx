@@ -11,6 +11,10 @@ import {PluginsPanel} from './experiments/PluginsPanel';
 import {RunLibrary} from './experiments/RunLibrary';
 import {ScorecardPanel} from './experiments/Scorecard';
 import {AgentsPage} from './extend/AgentsPage';
+import {ReportsPage} from './lab/ReportsPage';
+import {OpenLoopPage} from './lab/OpenLoopPage';
+import {AnimalsPage} from './lab/AnimalsPage';
+import {NullsPage} from './lab/NullsPage';
 import {Overview, type QuickAction} from './overview/Overview';
 import {ConnectomeCircuitView} from './connectome/CircuitView';
 import {BuildPanel} from './connectome/BuildPanel';
@@ -42,6 +46,7 @@ import {Workbench} from './workbench/Workbench';
 import type {WorldView} from './workbench/WorldPanel';
 import './research.css';
 import './shell.css';
+import './paper.css';
 
 // Below this width the sidebar becomes a drawer (responsive.css uses the same breakpoint).
 const DRAWER_QUERY = '(max-width: 820px)';
@@ -474,6 +479,8 @@ export default function App() {
                   state={state}
                   connected={connected}
                   jobs={jobs}
+                  jobsLoaded={jobsLoaded}
+                  refreshJobs={refreshJobs}
                   quick={quick}
                   toggleRun={toggleRun}
                   canToggleRun={canToggleRun}
@@ -531,6 +538,20 @@ export default function App() {
                   showBatch={showBatch}
                   onLoaded={() => go('workbench')}
                 />
+              ) : page === 'openloop' ? (
+                <OpenLoopPage
+                  jobs={jobs}
+                  jobsLoaded={jobsLoaded}
+                  refreshJobs={refreshJobs}
+                  cancelJob={(id) => void cancelJob(id)}
+                  focusCircuit={route.params.get('circuit')}
+                />
+              ) : page === 'reports' ? (
+                <ReportsPage
+                  jobs={jobs}
+                  focus={route.params.get('id')}
+                  source={route.params.get('source')}
+                />
               ) : page === 'jobs' ? (
                 <>
                   <PageActions>
@@ -549,6 +570,14 @@ export default function App() {
                   autoScore={intent === 'score'}
                   autoScoreDone={clearIntent}
                 />
+              ) : page === 'nulls' ? (
+                <NullsPage
+                  jobs={jobs}
+                  jobsLoaded={jobsLoaded}
+                  refreshJobs={refreshJobs}
+                  cancelJob={(id) => void cancelJob(id)}
+                  focusCircuit={route.params.get('circuit')}
+                />
               ) : page === 'explorer' ? (
                 <ExplorePanel
                   state={state}
@@ -557,7 +586,14 @@ export default function App() {
                   openBuild={() => go('build')}
                   openWorkbench={() => go('workbench')}
                   focus={route.params.get('type')}
+                  focusGraph={route.params.get('graph')}
                   focusDone={() => replace('explorer')}
+                />
+              ) : page === 'animals' ? (
+                <AnimalsPage
+                  jobs={jobs}
+                  refreshJobs={refreshJobs}
+                  cancelJob={(id) => void cancelJob(id)}
                 />
               ) : page === 'build' ? (
                 <BuildPanel

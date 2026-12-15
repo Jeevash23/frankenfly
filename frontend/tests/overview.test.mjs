@@ -54,3 +54,131 @@ test('times read as how long ago they were', () => {
 test('the model caveat says results belong to the models', () => {
   assert.match(MODEL_CAVEAT, /properties of these models, not fly biology/);
 });
+
+test('plates follow the circuit list by species, so a new animal appears by itself', async () => {
+  const {plates, platesHeading, sourceLine} = await import('../src/overview/plates.ts');
+  const fly = (name, neurons) => ({name, neurons, connections: neurons * 10, cell_types: 9});
+  const larva = (name) => ({
+    name,
+    neurons: 2956,
+    connections: 110677,
+    cell_types: 303,
+    species: 'Drosophila melanogaster (first-instar larva)',
+    body: 'none',
+    sign_rule: name.endsWith('-signed') ? 'transmitter' : 'none',
+    dataset: 'Larval Drosophila brain connectome (Winding et al. 2023)',
+    license: 'CC BY 4.0',
+  });
+  const worm = {
+    name: 'celegans-witvliet2021',
+    neurons: 180,
+    connections: 1939,
+    cell_types: 80,
+    species: 'Caenorhabditis elegans (hermaphrodite, young adult)',
+    body: 'none',
+    sign_rule: 'transmitter',
+    dataset: 'Developmental connectomes of the C. elegans brain (Witvliet et al. 2021), dataset 8',
+    license: 'CC BY 4.0',
+  };
+  const mouse = {
+    name: 'mouse-v1',
+    neurons: 50,
+    connections: 90,
+    cell_types: 4,
+    species: 'Mus musculus (adult)',
+    body: 'none',
+  };
+  // Only the fly: the larva still shows, as not here yet, with its recipe.
+  const only = plates([fly('fafb783-dna02', 3000), fly('fafb783-whole-brain', 134180)]);
+  assert.deepEqual(
+    only.map((p) => [p.key, p.present, p.numeral]),
+    [
+      ['fly', true, 'I'],
+      ['larva', false, 'II'],
+    ],
+  );
+  assert.equal(only[0].neurons, 134180);
+  assert.equal(only[0].circuits, 2);
+  assert.equal(only[1].recipe, 'larva-winding2023');
+  assert.equal(platesHeading(only), 'One animal, two wiring diagrams.');
+  // Every animal on the computer, fly first, then larva, worm and any other.
+  const all = plates([
+    fly('fafb783-dna02', 3000),
+    larva('larva-winding2023-signed'),
+    larva('larva-winding2023'),
+    worm,
+    mouse,
+    {name: 'broken', error: 'x'},
+  ]);
+  assert.deepEqual(
+    all.map((p) => p.key),
+    ['fly', 'larva', 'worm', 'mus-musculus'],
+  );
+  // Of equal circuits, the plain one speaks for the animal: the larva's has no signs.
+  assert.equal(all[1].circuit, 'larva-winding2023');
+  assert.match(all[1].note, /every synapse is assumed to excite/);
+  assert.equal(all[2].name, 'The worm');
+  assert.match(all[2].note, /assumed from each neuron’s transmitter/);
+  assert.equal(all[2].source, 'Witvliet et al. 2021 · CC BY 4.0');
+  assert.equal(all[3].name, 'Mus musculus');
+  assert.equal(all[3].detail, 'adult');
+  assert.equal(all[0].body, true);
+  assert.equal(all[3].body, false);
+  assert.equal(platesHeading(all), 'Four animals, five wiring diagrams.');
+  // A committed recipe that is not imported shows as still to come.
+  const withRecipe = plates(
+    [fly('fafb783-dna02', 3000)],
+    [
+      {
+        name: 'celegans-witvliet2021',
+        circuit: 'celegans-witvliet2021',
+        species: 'Caenorhabditis elegans',
+        imported: false,
+      },
+    ],
+  );
+  assert.deepEqual(
+    withRecipe.map((p) => [p.key, p.present]),
+    [
+      ['fly', true],
+      ['larva', false],
+      ['worm', false],
+    ],
+  );
+  assert.equal(
+    sourceLine('FlyWire', 'CC BY-NC 4.0 (FlyWire terms): non-commercial'),
+    'FlyWire · CC BY-NC 4.0',
+  );
+});
+
+test('the front-page poke asks the real model and says the answer in a sentence', async () => {
+  const {PATHWAYS, availablePathways, pokeRequest, pokeSentence, edgeWidth} =
+    await import('../src/overview/poke.ts');
+  assert.deepEqual(
+    availablePathways(['fafb783-dna02']).map((p) => p.key),
+    ['fly'],
+  );
+  assert.deepEqual(
+    availablePathways(['larva-winding2023', 'fafb783-dna02']).map((p) => p.key),
+    ['fly', 'larva'],
+  );
+  assert.deepEqual(availablePathways([]), []);
+  for (const p of PATHWAYS) {
+    assert.equal(p.choices.length, 4);
+    assert.ok(p.assumptions.some((a) => a.kind === 'assumed'));
+  }
+  const [fly, larva] = PATHWAYS;
+  const body = pokeRequest(fly, 'AOTU025');
+  assert.equal(body.circuit, 'fafb783-dna02');
+  assert.deepEqual(body.manipulations, [{name: 'AOTU025', mode: 'silence'}]);
+  assert.deepEqual(body.measure, ['DNa02', 'AOTU025']);
+  assert.equal(body.drive.length, 6);
+  assert.equal('parameters' in body, false);
+  assert.deepEqual(pokeRequest(larva, 'KC').parameters, {synapse_threshold: 1, global_gain: 0.002});
+  const f = (v) => v.toFixed(3);
+  assert.equal(pokeSentence('DNa02', 0.178, 0.042, f), 'DNa02 fell by 76%, from 0.178 to 0.042.');
+  assert.equal(pokeSentence('DNa02', 0.178, 0.246, f), 'DNa02 rose by 38%, from 0.178 to 0.246.');
+  assert.equal(pokeSentence('X', 0.2, 0.2, f), 'X hardly moved, 0.200 to 0.200.');
+  assert.equal(pokeSentence('X', 0, 0, f), 'X stayed silent.');
+  assert.ok(edgeWidth(5555) <= 5 && edgeWidth(5555) > edgeWidth(5));
+});
