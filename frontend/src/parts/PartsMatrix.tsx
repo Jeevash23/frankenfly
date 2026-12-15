@@ -70,8 +70,9 @@ export function PartsMatrix({
   // Geometry: a margin for group names, the row names, then the cells; column names above.
   const groupW = types ? 20 : 0;
   const labelW = Math.round(Math.min(types ? 200 : 210, Math.max(118, width * 0.17)));
+  // At least 14 px a cell, so the 12 px names never overlap. A wide matrix scrolls sideways.
   const cell = Math.max(
-    10,
+    14,
     Math.min(types ? 30 : 44, Math.floor((width - groupW - labelW - 16) / Math.max(1, m))),
   );
   const top = types ? 132 : 150;
