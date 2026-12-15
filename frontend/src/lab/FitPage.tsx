@@ -16,6 +16,7 @@ import {
   fitRequest,
   fitStart,
   fittable,
+  hasFittedMultipliers,
   holdoutMode,
   isFit,
   noChange,
@@ -142,7 +143,13 @@ export function FitPage({
             {circuit && (
               <BrainNotes circuit={circuit} suggested={form.suggested} others={form.others} />
             )}
-            {circuit?.suggested_parameters && (
+            {hasFittedMultipliers(circuit) && (
+              <p className="lab-note">
+                This brain is fitted with output multipliers, which a new fit cannot start from. A
+                fit here starts from its fitted signs only, and the report says so.
+              </p>
+            )}
+            {circuit?.suggested_parameters && !hasFittedMultipliers(circuit) && (
               <label className="check-row">
                 <input
                   type="checkbox"

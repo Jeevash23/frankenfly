@@ -81,6 +81,9 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
         </h3>
       )}
       {detail.error && <p className="lab-note error">{detail.error}</p>}
+      {typeof (summary?.fitted_state as {text?: unknown} | undefined)?.text === 'string' && (
+        <p className="lab-note fit-state">{(summary!.fitted_state as {text: string}).text}</p>
+      )}
       {summary && kind === 'open-loop' && Array.isArray(summary.rows) && (
         <OpenLoopFigure result={summary as unknown as OpenLoopResult} />
       )}

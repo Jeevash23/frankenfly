@@ -593,6 +593,10 @@
   font-style: italic;
   color: var(--ink-muted);
 }
+[data-verdict='unsettled'] .fit-setting-name .lab-tag {
+  border-color: var(--ink-error);
+  color: var(--ink-error);
+}
 .lab-tag[data-kind='fitted'] {
   border-style: double;
   border-width: 3px;

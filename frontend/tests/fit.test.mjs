@@ -201,3 +201,22 @@ test('a fitted brain starts as fitted, on its parent’s example', async () => {
   assert.equal(start.threshold, '');
   assert.equal(startFor({name: 'larva-winding2023-signed'}).fitted, false);
 });
+
+test('a fitted brain with multipliers is never offered a half-fitted start', async () => {
+  const {hasFittedMultipliers, VERDICT_WORDS} = await import('../src/lab/fit.ts');
+  const {halfFitted, nullsStart} = await import('../src/lab/nulls.ts');
+  const half = {
+    name: 'edit-fit-x',
+    suggested_parameters: {global_gain: 0.02},
+    fitted: {standing: [{name: 'OUT', value: 1.2}]},
+  };
+  const whole = {...half, fitted: {standing: []}};
+  assert.equal(hasFittedMultipliers(half), true);
+  assert.equal(hasFittedMultipliers(whole), false);
+  assert.equal(fitStart(half).suggested, false);
+  assert.equal(fitStart(whole).suggested, true);
+  assert.equal(halfFitted(half), true);
+  assert.equal(nullsStart(half).suggested, false);
+  assert.equal(nullsStart(whole).suggested, true);
+  assert.equal(VERDICT_WORDS.unsettled, 'not settled');
+});

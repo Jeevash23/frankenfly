@@ -116,7 +116,12 @@ type CircuitInfo = {
   edited?: unknown;
   null_draw?: unknown;
   neurons?: number | null;
+  fitted?: {standing?: unknown[]} | null;
 };
+
+// A fitted brain with fitted output multipliers: its suggested parameters carry the gains and not the multipliers,
+// so starting from them would run it half fitted, which the server refuses.
+export const hasFittedMultipliers = (c: CircuitInfo | undefined) => !!c?.fitted?.standing?.length;
 
 // Brains a fit may run on: not shuffled draws, and at most 50,000 neurons (the server's limit).
 export const NEURON_LIMIT = 50_000;
@@ -206,7 +211,7 @@ export function fitStart(circuit: CircuitInfo | undefined): Partial<FitForm> {
         },
       ],
     };
-  return {...blank, suggested};
+  return {...blank, suggested: suggested && !hasFittedMultipliers(circuit)};
 }
 
 // ---- The request --------------------------------------------------------------------------------
@@ -390,7 +395,7 @@ export type FitSettingResult = {
   fitted: number | null;
   continuous?: number;
   sign?: number;
-  verdict: 'pinned' | 'unpinned' | 'unseen';
+  verdict: 'pinned' | 'unpinned' | 'unseen' | 'unsettled';
   text: string;
   as_well?: [number, number] | null;
   on_bound?: boolean;
@@ -524,6 +529,7 @@ export function settingPosition(
 }
 
 export const VERDICT_WORDS: Record<FitSettingResult['verdict'], string> = {
+  unsettled: 'not settled',
   pinned: 'pinned',
   unpinned: 'not pinned',
   unseen: 'not seen',

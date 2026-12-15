@@ -9,6 +9,7 @@ import {
   MAX_WIRINGS,
   NULLS_EMPTY,
   allowedFamilies,
+  halfFitted,
   hasBody,
   isUndirected,
   regionFamilies,
@@ -124,7 +125,13 @@ export function NullsPage({
                 bodyNote="A fly body exists. The turn scores read its steering readout, held open loop."
               />
             )}
-            {circuit?.suggested_parameters && (
+            {halfFitted(circuit) && (
+              <p className="lab-note">
+                This brain is fitted with output multipliers, which shuffled wiring cannot apply.
+                Its wirings here run with its fitted signs only, and the report says so.
+              </p>
+            )}
+            {circuit?.suggested_parameters && !halfFitted(circuit) && (
               <label className="check-row">
                 <input
                   type="checkbox"

@@ -90,7 +90,12 @@ type CircuitInfo = {
   weights?: {unit?: string; direction?: string} | null;
   positions?: {unit?: string; space?: string} | null;
   neurons?: number | null;
+  fitted?: {standing?: unknown[]} | null;
 };
+
+// A fitted brain with output multipliers cannot start from its suggested parameters here: they carry the fitted
+// gains and not the multipliers, which shuffled wiring cannot apply, and the server refuses that half state.
+export const halfFitted = (c: CircuitInfo | undefined) => !!c?.fitted?.standing?.length;
 
 // The region-level shuffles this brain can use.
 export function regionFamilies(c: CircuitInfo | undefined): string[] {
@@ -130,7 +135,7 @@ export function nullsStart(circuit: CircuitInfo | undefined): Partial<NullsForm>
   const body = hasBody(circuit);
   const base = {
     ...blank,
-    suggested: !!circuit.suggested_parameters,
+    suggested: !!circuit.suggested_parameters && !halfFitted(circuit),
     builtin: body,
     openScore: !body,
   };

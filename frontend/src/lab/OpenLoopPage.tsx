@@ -186,7 +186,13 @@ export function OpenLoopPage({
                 </span>
               </label>
             )}
-            {circuit?.suggested_parameters && !(circuit.fitted && form.fitted) && (
+            {circuit?.fitted && !form.fitted && (
+              <p className="lab-note">
+                Not as fitted. The run uses its fitted signs only, with the gains you set, and the
+                report says so.
+              </p>
+            )}
+            {circuit?.suggested_parameters && !circuit.fitted && (
               <label className="check-row">
                 <input
                   type="checkbox"
@@ -584,6 +590,12 @@ export function OpenLoopPage({
               />
               {run.job?.result && (run.job.result as {complete?: boolean}).complete === false && (
                 <p className="lab-note">Some runs failed. The report lists them.</p>
+              )}
+              {typeof (summary as {fitted_state?: {text?: string}}).fitted_state?.text ===
+                'string' && (
+                <p className="lab-note fit-state">
+                  {(summary as {fitted_state: {text: string}}).fitted_state.text}
+                </p>
               )}
               {form.kind === 'one' && isOpenLoop(summary) && <OpenLoopFigure result={summary} />}
               {form.kind === 'scan' && Array.isArray(summary.rows) && (
