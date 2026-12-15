@@ -175,7 +175,7 @@ def test_metrics_and_the_api_listing(tmp_path, example, monkeypatch):
         monkeypatch.setattr(f"{module}.ROOT", tmp_path)
     with TestClient(create_app(RunConfig(engine="toy"), render=False), base_url="http://127.0.0.1:8000") as client:
         listing = client.get("/api/plugins").json()
-        assert [p["name"] for p in listing["plugins"]] == ["example"]
+        assert "example" in [p["name"] for p in listing["plugins"]]  # other installed plugins are listed too
         response = client.get(f"/api/runs/{run.name}/metrics", params={"metric": "example:straightness"})
         assert response.status_code == 200 and response.json()["metrics"][0]["value"] == metric["value"]
         assert client.get(f"/api/runs/{run.name}/metrics", params={"metric": "x:y"}).status_code == 422
@@ -201,7 +201,7 @@ def test_toolkit_lists_plugins_and_runs_their_commands(tmp_path, example):
     done = subprocess.run([python, "scripts/toolkit.py", "plugins", "--json"], cwd=ROOT, capture_output=True, text=True,
                           timeout=120)
     assert done.returncode == 0, done.stderr
-    assert [p["name"] for p in json.loads(done.stdout)["plugins"]] == ["example"]
+    assert "example" in [p["name"] for p in json.loads(done.stdout)["plugins"]]  # as are any others installed
     done = subprocess.run([python, "scripts/toolkit.py", "example:straightness", str(run)], cwd=ROOT,
                           capture_output=True, text=True, timeout=120)
     assert done.returncode == 0 and "straightness" in done.stdout, done.stderr
