@@ -1218,7 +1218,7 @@ def assemble(request: FitRequest, plan_: dict, specs: list[dict], rows: list[dic
         warnings.append("No setting is pinned down by these targets.")
     split = [r["label"] for r in rows_settings if r["starts"]["agree"] is False]
     if split and len(agreeing) > 1:
-        warnings.append(f"Starts that fit equally well give different values of the {', '.join(split)}, so these "
+        warnings.append(f"Starts that fit equally well give different values of {_joined(split)}, so these "
                         "targets do not decide between them.")
     if len(starts) == 1:
         warnings.append("The fit ran from one start, so agreement between starts was not checked. Other starts may "
