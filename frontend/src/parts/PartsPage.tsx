@@ -1,0 +1,466 @@
+import {useEffect, useMemo, useRef, useState} from 'react';
+import type {PartDetail, PartsBrain, PartsMatrix as MatrixData} from '../api.gen';
+import {animalKey, labelParts} from '../lab/lab';
+import {circuitTitle, useCircuits, type Circuit} from '../lab/parts';
+import {PlateFigure} from '../overview/PlateFigure';
+import {plates} from '../overview/plates';
+import {HighlightPanel} from './HighlightPanel';
+import {PartCloseUp} from './PartCloseUp';
+import {PartsMatrix} from './PartsMatrix';
+import {PartsTree} from './PartsTree';
+import {groupLabel, matrixQuery, readView, viewParams, type PartsView} from './parts';
+import {useJson} from './useJson';
+import '../lab/lab.css';
+import './parts.css';
+
+// A brain opened by its parts: its own hierarchy on the left, one part close up and the
+// connections between parts on the right, with what the brain is and what is assumed said first.
+// The address holds the brain, the part and the matrix's groups, so every view can be linked to.
+
+const LIMITS = [24, 40, 80, 150];
+const SMALL_BRAIN = 48;
+
+const reducedMotion = () =>
+  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// A number that counts up once when its brain is first shown.
+function CountUp({value}: {value: number}) {
+  const [shown, setShown] = useState(value);
+  const last = useRef<number | null>(null);
+  useEffect(() => {
+    if (last.current === value) return;
+    last.current = value;
+    if (reducedMotion()) return setShown(value);
+    const start = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / 800);
+      setShown(Math.round(value * (1 - Math.pow(1 - t, 3))));
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return <>{shown.toLocaleString('en-GB')}</>;
+}
+
+function defaultCircuit(circuits: Circuit[] | null, running: string | null): string | null {
+  if (!circuits?.length) return null;
+  return (
+    circuits.find((c) => c.name === running)?.name ??
+    circuits.find((c) => c.name === 'fafb783-dna02')?.name ??
+    circuits[0].name
+  );
+}
+
+function BrainPlate({
+  brain,
+  circuits,
+  circuit,
+  choose,
+}: {
+  brain: PartsBrain | null;
+  circuits: Circuit[];
+  circuit: string;
+  choose: (name: string) => void;
+}) {
+  const shelf = useMemo(() => plates(circuits).filter((p) => p.present), [circuits]);
+  const current = circuits.find((c) => c.name === circuit);
+  const animal = animalKey(current?.species);
+  const plate = shelf.find((p) => p.key === animal);
+  const same = circuits
+    .filter((c) => animalKey(c.species) === animal)
+    .sort((a, b) => (b.neurons ?? 0) - (a.neurons ?? 0));
+  const words = brain?.words;
+  return (
+    <section className="pp-plate" aria-label="The brain">
+      <div className="pp-plate-figure">
+        <PlateFigure animal={animal} latin={plate?.latin ?? animal} />
+      </div>
+      <div className="pp-plate-text">
+        {shelf.length > 1 && (
+          <div className="segmented pp-animals" role="group" aria-label="Animal">
+            {shelf.map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                aria-pressed={p.key === animal}
+                onClick={() => p.circuit && choose(p.circuit)}
+              >
+                {p.name.replace(/^The /, '').replace(/^./, (c) => c.toUpperCase())}
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="lab-kicker pp-plate-kicker">
+          {plate ? `Plate ${plate.numeral} · ` : ''}
+          <em>{plate?.latin ?? current?.species ?? 'Drosophila melanogaster'}</em>
+          {plate?.detail ? `, ${plate.detail}` : ''}
+        </p>
+        <h2 className="pp-plate-title">
+          {plate?.name ?? circuitTitle(current ?? {name: circuit})}
+        </h2>
+        <label className="lab-field pp-circuit">
+          <span className="lab-field-label">Wiring diagram</span>
+          <select value={circuit} onChange={(e) => choose(e.target.value)}>
+            {(same.length ? same : circuits).map((c) => (
+              <option key={c.name} value={c.name}>
+                {c.name} · {(c.neurons ?? 0).toLocaleString('en-GB')}{' '}
+                {c.species === 'Homo sapiens' ? 'regions' : 'neurons'}
+              </option>
+            ))}
+          </select>
+        </label>
+        {brain && words && (
+          <dl className="pp-numbers">
+            <div>
+              <dt>{words.member === 'node' ? 'Nodes' : 'Neurons'}</dt>
+              <dd>
+                <CountUp value={brain.neurons} />
+              </dd>
+            </div>
+            <div>
+              <dt>Connections</dt>
+              <dd>
+                <CountUp value={brain.connections} />
+              </dd>
+            </div>
+            <div>
+              <dt>{words.part === 'region' ? 'Regions' : 'Cell types'}</dt>
+              <dd>
+                <CountUp value={brain.cell_types} />
+              </dd>
+            </div>
+            {brain.classes.length > 1 && (
+              <div>
+                <dt>{words.group === 'group' ? 'Groups' : 'Super classes'}</dt>
+                <dd>
+                  <CountUp value={brain.classes.length} />
+                </dd>
+              </div>
+            )}
+          </dl>
+        )}
+      </div>
+      {brain && <BrainLabels brain={brain} />}
+    </section>
+  );
+}
+
+// Where the wiring and signs come from, in the app's label style, never behind a toggle.
+function BrainLabels({brain}: {brain: PartsBrain}) {
+  const rows: [string, string][] = [
+    ['Wiring', brain.labels.structure],
+    ['Weights', brain.labels.weights],
+    ['Parts', brain.labels.parts],
+    ['Transmitters', brain.labels.transmitters],
+    ['Signs', brain.labels.signs],
+  ];
+  const cut =
+    brain.build_threshold === null
+      ? 'Every connection of the source is kept. Its weights are relative, so there is no threshold.'
+      : `The file keeps connections of at least ${brain.build_threshold} ${brain.build_threshold === 1 ? 'synapse' : 'synapses'}, and every one of them counts here.`;
+  return (
+    <div className="pp-labels lab-labels">
+      <dl>
+        {rows.map(([key, value]) => {
+          const {tag, rest} = labelParts(value);
+          return (
+            <div key={key}>
+              <dt>{key}</dt>
+              <dd>
+                {tag && (
+                  <span className="lab-tag" data-kind={tag}>
+                    {tag}
+                  </span>
+                )}
+                {rest && <span>{rest}</span>}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+      <p className="pp-rule">
+        {brain.sign_rule} {cut}
+        {brain.relative && brain.weight_quantity
+          ? ` Each weight is ${brain.weight_quantity}, not a synapse count.`
+          : ''}
+      </p>
+      <p className="pp-source">
+        {brain.dataset}
+        {brain.license ? ` · ${brain.license}` : ''}
+      </p>
+    </div>
+  );
+}
+
+function MatrixSection({
+  brain,
+  view,
+  chosen,
+  go,
+}: {
+  brain: PartsBrain;
+  view: PartsView;
+  // The part shown close up, when it exists in this brain.
+  chosen: string | null;
+  go: (change: Partial<PartsView>) => void;
+}) {
+  // A small brain shows every part at once; a larger one its strongest forty.
+  const [limit, setLimit] = useState(brain.cell_types <= 80 ? 80 : 40);
+  const words = brain.words;
+  const single = brain.classes.length <= 1;
+  const focused = {...view, part: view.level === 'cell_type' ? chosen : null};
+  const {data, error, loading} = useJson<MatrixData>(
+    `/api/parts/matrix?${matrixQuery(brain.circuit, focused, limit)}`,
+  );
+  const groupWords = words.group === 'group' ? 'groups' : 'super classes';
+  const name = (g: string) => groupLabel(g, words.group);
+  // Within a sentence a group keeps the case it has in the data ("visual projection").
+  const inline = (g: string) => (g ? g.replace(/_/g, ' ') : `no ${words.group}`);
+  const side = (list: string[]) =>
+    !list.length
+      ? `every ${words.group}`
+      : list.length === 1
+        ? inline(list[0])
+        : `${list.length} ${groupWords}`;
+  const title =
+    view.level === 'super_class'
+      ? `Between ${groupWords}`
+      : !view.rows.length && !view.columns.length
+        ? `Between every ${words.part}`
+        : view.rows.join('|') === view.columns.join('|')
+          ? `Within ${side(view.rows)}`
+          : `From ${side(view.rows)} onto ${side(view.columns)}`;
+  const options = brain.classes.map((c) => c.name);
+  return (
+    <section className="pm" aria-labelledby="pm-title">
+      <header className="pm-head">
+        <p className="lab-kicker">Who connects to whom</p>
+        <h2 className="lab-title" id="pm-title">
+          {title}
+        </h2>
+      </header>
+      <div className="pm-controls">
+        {!single && (
+          <div className="segmented" role="group" aria-label="Level">
+            <button
+              type="button"
+              aria-pressed={view.level === 'super_class'}
+              onClick={() => go({level: 'super_class', explicit: true, rows: [], columns: []})}
+            >
+              {words.group === 'group' ? 'Groups' : 'Super classes'}
+            </button>
+            <button
+              type="button"
+              aria-pressed={view.level === 'cell_type'}
+              onClick={() => go({level: 'cell_type', explicit: true})}
+            >
+              {words.part === 'region' ? 'Regions' : 'Cell types'}
+            </button>
+          </div>
+        )}
+        {view.level === 'cell_type' && !single && (
+          <>
+            <label className="lab-field inline">
+              <span className="lab-field-label">From</span>
+              <select
+                value={view.rows.length === 1 ? view.rows[0] : '*'}
+                onChange={(e) =>
+                  go({rows: e.target.value === '*' ? [] : [e.target.value], explicit: true})
+                }
+              >
+                <option value="*">Every {words.group}</option>
+                {options.map((o) => (
+                  <option key={o} value={o}>
+                    {name(o)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="lab-field inline">
+              <span className="lab-field-label">Onto</span>
+              <select
+                value={view.columns.length === 1 ? view.columns[0] : '*'}
+                onChange={(e) =>
+                  go({columns: e.target.value === '*' ? [] : [e.target.value], explicit: true})
+                }
+              >
+                <option value="*">Every {words.group}</option>
+                {options.map((o) => (
+                  <option key={o} value={o}>
+                    {name(o)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
+        )}
+        {(view.level === 'cell_type' || brain.classes.length > 24) && (
+          <label className="lab-field inline">
+            <span className="lab-field-label">Show at most</span>
+            <select value={limit} onChange={(e) => setLimit(Number(e.target.value))}>
+              {LIMITS.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {loading && (
+          <span className="pm-loading" role="status">
+            Drawing…
+          </span>
+        )}
+      </div>
+      {error && <p className="lab-note error">{error}</p>}
+      {data && (
+        <PartsMatrix
+          data={data}
+          circuit={brain.circuit}
+          relative={brain.relative}
+          words={words}
+          chosen={chosen}
+          onChooseRow={(key) =>
+            data.level === 'cell_type'
+              ? go({part: key})
+              : go({level: 'cell_type', explicit: true, rows: [key], columns: [key]})
+          }
+          onChooseColumn={(key) =>
+            data.level === 'cell_type'
+              ? go({part: key})
+              : go({level: 'cell_type', explicit: true, rows: [key], columns: [key]})
+          }
+          onChooseCell={(row, column) =>
+            data.level === 'cell_type'
+              ? go({part: row})
+              : go({level: 'cell_type', explicit: true, rows: [row], columns: [column]})
+          }
+        />
+      )}
+    </section>
+  );
+}
+
+export function PartsPage({
+  params,
+  navigate,
+  running,
+}: {
+  params: URLSearchParams;
+  navigate: (params: Record<string, string>) => void;
+  // The circuit the Live circuit runs now, if any.
+  running: string | null;
+}) {
+  const {circuits, error: circuitsError} = useCircuits();
+  const asked = readView(params);
+  const circuit = asked.circuit ?? defaultCircuit(circuits, running);
+  const brainAnswer = useJson<PartsBrain>(
+    circuit ? `/api/parts?${new URLSearchParams({circuit})}` : null,
+  );
+  const brain = brainAnswer.data?.circuit === circuit ? brainAnswer.data : null;
+  // A small brain opens on its parts, a large one on its classes, unless the address says.
+  const small = !!brain && (brain.classes.length <= 1 || brain.cell_types <= SMALL_BRAIN);
+  const view: PartsView = {
+    ...asked,
+    circuit,
+    level: asked.explicit ? asked.level : small ? 'cell_type' : 'super_class',
+  };
+  const detailAnswer = useJson<PartDetail>(
+    circuit && view.part
+      ? `/api/parts/type?${new URLSearchParams({circuit, cell_type: view.part})}`
+      : null,
+  );
+  const detail =
+    detailAnswer.data && detailAnswer.data.circuit === circuit ? detailAnswer.data : null;
+  const go = (change: Partial<PartsView>) => navigate(viewParams({...view, ...change}));
+  const choose = (part: string) => go({part});
+  // Choosing a part from far down the page brings its close-up into view.
+  const closeUp = useRef<HTMLDivElement>(null);
+  const wanted = useRef(false);
+  useEffect(() => {
+    if (!wanted.current || !detail) return;
+    wanted.current = false;
+    closeUp.current?.scrollIntoView({
+      behavior: reducedMotion() ? 'auto' : 'smooth',
+      block: 'nearest',
+    });
+  }, [detail]);
+  const chooseAndShow = (part: string) => {
+    wanted.current = true;
+    choose(part);
+  };
+  const runningHere = !!running && running === circuit;
+
+  if (circuitsError) return <p className="lab-note error">{circuitsError}</p>;
+  if (!circuits || !circuit) return <p className="pp-reading">Reading the brains…</p>;
+  if (!circuits.some((c) => c.name === circuit))
+    return (
+      <p className="lab-note error">
+        There is no brain named {circuit} on this computer.{' '}
+        <a href="#/connectome/parts">Open the first one</a>.
+      </p>
+    );
+  return (
+    <div className="parts-page">
+      <BrainPlate
+        brain={brain}
+        circuits={circuits}
+        circuit={circuit}
+        choose={(name) => navigate({circuit: name})}
+      />
+      {brainAnswer.error && <p className="lab-note error">{brainAnswer.error}</p>}
+      {!brain && !brainAnswer.error && (
+        <p className="pp-reading" role="status">
+          Reading {circuit}. The largest brain takes a moment the first time.
+        </p>
+      )}
+      {brain && (
+        <div className="pp-split">
+          <aside className="pp-side">
+            <HighlightPanel brain={brain} onChoose={chooseAndShow} />
+            <PartsTree
+              brain={brain}
+              chosen={detail?.cell_type ?? null}
+              chosenGroup={detail?.super_class ?? null}
+              onChoose={chooseAndShow}
+            />
+          </aside>
+          <div className="pp-main">
+            <div ref={closeUp} className="pp-closeup">
+              {view.part && detailAnswer.error && (
+                <p className="lab-note error">{detailAnswer.error}</p>
+              )}
+              {detail ? (
+                <PartCloseUp
+                  key={detail.cell_type}
+                  detail={detail}
+                  brain={brain}
+                  running={runningHere}
+                  onChoose={chooseAndShow}
+                  onShowGroup={(g) =>
+                    go({level: 'cell_type', explicit: true, rows: [g], columns: [g]})
+                  }
+                />
+              ) : (
+                !view.part && (
+                  <div className="lab-empty quiet pp-intro">
+                    <p className="lab-empty-title">Choose a {brain.words.part}.</p>
+                    <p>
+                      Open a {brain.classes.length > 1 ? brain.words.group : 'list'} on the left, or
+                      a row of the matrix below, to see one {brain.words.part} close up with its
+                      strongest inputs and outputs. The diamond beside a name highlights it across
+                      the app.
+                    </p>
+                  </div>
+                )
+              )}
+            </div>
+            <MatrixSection brain={brain} view={view} chosen={detail?.cell_type ?? null} go={go} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

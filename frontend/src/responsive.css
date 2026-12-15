@@ -793,3 +793,67 @@
     gap: 24px;
   }
 }
+/* The Parts page: the plate's labels move under it, then the columns stack, then the close-up's
+   text goes above its drawing. */
+@container page (max-width: 1100px) {
+  .pp-plate {
+    grid-template-columns: 150px minmax(0, 1fr);
+    gap: 28px;
+  }
+  .pp-plate-figure .plate-figure {
+    width: 150px;
+  }
+  .pp-labels {
+    grid-column: 1 / -1;
+  }
+}
+@container page (max-width: 1240px) {
+  .pc {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+}
+@container page (max-width: 960px) {
+  /* One column: the part and the matrix first, the list of parts after them. */
+  .pp-split {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+  }
+  .pp-main {
+    order: -1;
+  }
+  .pp-side {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+}
+@container page (max-width: 600px) {
+  .pp-plate {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .pp-plate-figure {
+    padding-top: 0;
+  }
+  .pp-plate-figure .plate-figure {
+    width: 120px;
+  }
+  .pp-plate-title,
+  .pc-title {
+    font-size: 36px;
+  }
+  .pp-numbers dd {
+    font-size: 26px;
+  }
+  .pp-labels dl > div,
+  .pc-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .pm-controls .lab-field.inline {
+    flex-wrap: wrap;
+  }
+}

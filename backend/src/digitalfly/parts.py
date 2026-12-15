@@ -329,13 +329,16 @@ def labels(ix: Index) -> dict:
 
 
 def sign_rule_text(ix: Index) -> str:
+    """The circuit's sign rule in plain sentences."""
     rule = ix.data.sign_rule
     if rule is None:
-        return ("Signs are assumed from the predicted transmitter of the presynaptic neuron: acetylcholine +1, GABA "
-                "and glutamate −1, dopamine, serotonin, octopamine and unknown unsigned.")
-    named = ", ".join(f"{name} {'unsigned' if s is None else {1: '+1', -1: '−1', 0: '0'}[s]}"
-                      for name, s in rule["signs"].items())
-    return f"Signs {SIGN_BASES[rule['basis']]}: {named}."
+        return ("Signs are assumed from the predicted transmitter of the presynaptic neuron. Acetylcholine is +1, GABA "
+                "and glutamate are −1, and dopamine, serotonin, octopamine and unknown have no sign.")
+    if rule["basis"] == "none":
+        return "The data gives no transmitter or sign, so no connection has a sign here."
+    words = {1: "+1", -1: "−1", 0: "0"}
+    named = ", ".join(f"{name} {'no sign' if s is None else words[s]}" for name, s in rule["signs"].items())
+    return f"Signs are {SIGN_BASES[rule['basis']]}. By transmitter, {named}."
 
 
 def brain(circuit: str) -> dict:

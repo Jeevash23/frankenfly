@@ -15,6 +15,7 @@ import {ReportsPage} from './lab/ReportsPage';
 import {OpenLoopPage} from './lab/OpenLoopPage';
 import {AnimalsPage} from './lab/AnimalsPage';
 import {NullsPage} from './lab/NullsPage';
+import {PartsPage} from './parts/PartsPage';
 import {Overview, type QuickAction} from './overview/Overview';
 import {ConnectomeCircuitView} from './connectome/CircuitView';
 import {BuildPanel} from './connectome/BuildPanel';
@@ -545,6 +546,11 @@ export default function App() {
                   refreshJobs={refreshJobs}
                   cancelJob={(id) => void cancelJob(id)}
                   focusCircuit={route.params.get('circuit')}
+                  focusParts={{
+                    drive: route.params.get('drive'),
+                    silence: route.params.get('silence'),
+                    measure: route.params.get('measure'),
+                  }}
                 />
               ) : page === 'reports' ? (
                 <ReportsPage
@@ -577,6 +583,16 @@ export default function App() {
                   refreshJobs={refreshJobs}
                   cancelJob={(id) => void cancelJob(id)}
                   focusCircuit={route.params.get('circuit')}
+                />
+              ) : page === 'parts' ? (
+                <PartsPage
+                  params={route.params}
+                  navigate={(params) => go('parts', params)}
+                  running={
+                    state?.config.neural_model === 'connectome'
+                      ? state.config.connectome_parameters.circuit
+                      : null
+                  }
                 />
               ) : page === 'explorer' ? (
                 <ExplorePanel
@@ -611,6 +627,7 @@ export default function App() {
                     intervene={intervene}
                     reset={reset}
                     disabled={disabled}
+                    focusType={route.params.get('type')}
                   />
                 ) : (
                   <CircuitPanel

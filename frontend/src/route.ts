@@ -12,6 +12,7 @@ export type RouteId =
   | 'jobs'
   | 'scorecard'
   | 'nulls'
+  | 'parts'
   | 'explorer'
   | 'animals'
   | 'build'
@@ -122,6 +123,17 @@ export const ROUTES: readonly RouteInfo[] = [
     description:
       'Ask whether a result needs this wiring, against shuffled copies that keep some of it.',
     keywords: 'nulls null models shuffle rewire degree weights strength preservation',
+  },
+  {
+    id: 'parts',
+    path: '/connectome/parts',
+    group: 'Connectome',
+    label: 'Parts',
+    title: 'A brain in parts',
+    description:
+      'Open any brain by its parts, see who connects to whom, and highlight what matters.',
+    keywords:
+      'parts hierarchy super class cell type region neuron matrix highlight sets mark pick group',
   },
   {
     id: 'explorer',
