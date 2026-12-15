@@ -7,8 +7,8 @@ import {routeHash} from '../route';
 const SETUP = `./scripts/setup.sh --with mcp
 ./scripts/start.sh
 backend/.venv/bin/python scripts/mcp.py --list-tools`;
-const CLAUDE = `claude mcp add digitalfly -- /path/to/frankenfly/backend/.venv/bin/python /path/to/frankenfly/scripts/mcp.py`;
-const JSON_ENTRY = `{"mcpServers": {"digitalfly": {
+const CLAUDE = `claude mcp add connectarium -- /path/to/frankenfly/backend/.venv/bin/python /path/to/frankenfly/scripts/mcp.py`;
+const JSON_ENTRY = `{"mcpServers": {"connectarium": {
   "command": "/path/to/frankenfly/backend/.venv/bin/python",
   "args": ["/path/to/frankenfly/scripts/mcp.py", "--url", "http://127.0.0.1:8000"]}}}`;
 const VFB = `claude mcp add --transport http virtual-fly-brain https://vfb3-mcp.virtualflybrain.org`;
@@ -81,7 +81,9 @@ export function AgentsPage() {
           Add <code>--scope project</code> to share it through <code>.mcp.json</code>; append{' '}
           <code>--url http://127.0.0.1:8001</code> for an app on another port.{' '}
           <code>claude mcp list</code> shows whether it connects; the tools appear as{' '}
-          <code>mcp__digitalfly__status</code> and so on.
+          <code>mcp__connectarium__status</code> and so on. A server added earlier under the name{' '}
+          <code>digitalfly</code> keeps working, and its tools keep the{' '}
+          <code>mcp__digitalfly__</code> prefix.
         </p>
         <h3>Other MCP clients</h3>
         <p>Claude Desktop, Cursor and VS Code start the same stdio command:</p>
