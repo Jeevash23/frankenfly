@@ -512,10 +512,11 @@ export function LiveBrainPage({
           <button
             type="button"
             className="secondary-button"
+            aria-label="Step"
             onClick={() => void run.step()}
             disabled={running || run.status === 'limit'}
           >
-            <StepForward size={14} aria-hidden /> Step
+            <StepForward size={14} aria-hidden /> <span className="live-step-word">Step</span>
           </button>
           <Restart run={run} />
         </div>
@@ -1075,10 +1076,11 @@ function Restart({run}: {run: LiveRun}) {
       <button
         type="button"
         className="secondary-button"
+        aria-label="Start again"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        <RotateCcw size={14} aria-hidden /> Start again
+        <RotateCcw size={14} aria-hidden /> <span className="live-restart-word">Start again</span>
       </button>
       {open && (
         <div className="live-restart-menu" role="group" aria-label="Start again from rest">
