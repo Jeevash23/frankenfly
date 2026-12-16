@@ -464,7 +464,10 @@ def test_a_saved_null_draw_keeps_every_relative_weight_exactly(tmp_path, local, 
 FLY_DRAWS = {"weights": "3df5c5eb64b11465", "strength": "789ec1dbacc98f49", "degree": "e391452eb5f11ff7"}
 
 
-def test_draw_files_of_synapse_count_circuits_are_byte_identical_to_mains(tmp_path):
+def test_draw_files_of_synapse_count_circuits_are_byte_identical_to_mains(tmp_path, monkeypatch):
+    # A draw file names the version that wrote it, so the bytes are compared at the version those hashes were made by.
+    import digitalfly
+    monkeypatch.setattr(digitalfly, "__version__", "0.7.0")
     data = connectome.load_circuit("fafb783-dna02")
     for family, expected in FLY_DRAWS.items():
         path = nulls.write_draw(data, nulls.draw(data, family, 3, ConnectomeParameters(circuit=data.key)), tmp_path)
