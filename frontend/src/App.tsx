@@ -16,6 +16,7 @@ import {OpenLoopPage} from './lab/OpenLoopPage';
 import {AnimalsPage} from './lab/AnimalsPage';
 import {NullsPage} from './lab/NullsPage';
 import {FitPage} from './lab/FitPage';
+import {LiveBrainPage} from './live/LiveBrainPage';
 import {PartsPage} from './parts/PartsPage';
 import {EditPage} from './edit/EditPage';
 import {useSets} from './parts/useHighlight';
@@ -532,6 +533,14 @@ export default function App() {
                   exportRun={exportRun}
                   openModelNotes={() => setModelNotes(true)}
                   openExperiments={() => go('protocols')}
+                />
+              ) : page === 'live' ? (
+                <LiveBrainPage
+                  jobs={jobs}
+                  jobsLoaded={jobsLoaded}
+                  refreshJobs={refreshJobs}
+                  cancelJob={(id) => void cancelJob(id)}
+                  focusCircuit={route.params.get('circuit')}
                 />
               ) : page === 'protocols' ? (
                 <Experiments

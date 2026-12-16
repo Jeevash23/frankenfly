@@ -14,6 +14,7 @@ import {
   MonitorPlay,
   Network,
   PawPrint,
+  Power,
   Puzzle,
   Scissors,
   Shuffle,
@@ -27,6 +28,7 @@ import type {RouteId} from '../route';
 export const ROUTE_ICONS: Record<RouteId, LucideIcon> = {
   overview: LayoutDashboard,
   workbench: MonitorPlay,
+  live: Power,
   protocols: FlaskConical,
   openloop: Crosshair,
   fit: Target,

@@ -5,6 +5,7 @@
 export type RouteId =
   | 'overview'
   | 'workbench'
+  | 'live'
   | 'protocols'
   | 'openloop'
   | 'fit'
@@ -59,6 +60,17 @@ export const ROUTES: readonly RouteInfo[] = [
     title: 'Workbench',
     description: 'Change the world, observe the response, follow the sensorimotor loop.',
     keywords: 'simulation live fly arena stimulus interventions signals run pause',
+  },
+  {
+    id: 'live',
+    path: '/simulate/live-brain',
+    group: 'Simulate',
+    label: 'Live brain',
+    title: 'Live brain',
+    description:
+      'Switch parts of any brain off and on as it runs, and watch the rest react. No body.',
+    keywords:
+      'live run any brain larva worm human cortex switch silence activate toggle watch react pace real time',
   },
   {
     id: 'protocols',
