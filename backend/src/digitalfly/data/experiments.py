@@ -1,4 +1,5 @@
-"""Experiments the app starts as background jobs: open-loop runs and scans, shuffled-wiring comparisons, fits of a
+"""Experiments the app starts as background jobs: open-loop runs, traces over time and scans, shuffled-wiring
+comparisons, fits of a
 brain's free settings (digitalfly.fit) and imports of committed connectome recipes (POST /api/experiments/...,
 POST /api/connectome/import).
 
@@ -95,6 +96,35 @@ class OpenLoopRequest(CircuitChoice, OpenLoopTiming):
                                                     "and its output multipliers in every run (digitalfly.fit)")
 
 
+class TraceEvent(StrictModel):
+    """One switch of a trace's timetable, from `at_ms` on (engineered): silence, scale or activate a cell type (with
+    its value), release one (ending its manipulation), drive one at a value or stop driving it."""
+    at_ms: int = Field(ge=0, le=9_999, description="The switch applies from the step that starts at this time")
+    action: Literal["silence", "scale", "activate", "release", "drive", "stop-drive"]
+    cell_type: CellTypeName
+    side: Side = "both"
+    value: float | None = Field(default=None, ge=0, le=500, description="scale: factor 0-2; activate: clamped rate up "
+                                                                       "to 1 (rate) or Hz (spiking); drive: 0-1")
+
+    @model_validator(mode="after")
+    def value_fits_action(self):
+        if (self.value is None) == (self.action in ("scale", "activate", "drive")):
+            raise ValueError("Scale, activate and drive need a value. Silence, release and stop-drive take none.")
+        if self.action == "drive" and self.value > 1:
+            raise ValueError("A drive value is a sensor-style input from 0 to 1.")
+        if self.action in ("scale", "activate"):
+            CellTypeIntervention(name=self.cell_type, side=self.side, mode=self.action, value=self.value)
+        return self
+
+
+class OpenLoopTraceRequest(OpenLoopRequest):
+    """POST /api/experiments/open-loop-trace: open loop over time. Each measured part's mean activity through the run,
+    with and without the manipulations, and switches at chosen times."""
+    events: list[TraceEvent] = Field(default_factory=list, max_length=64)
+    record_every_ms: int | None = Field(default=None, ge=1, le=10_000, description="Record every this many ms; none "
+                                                                                   "for about 250 samples a run")
+
+
 class OpenLoopScanRequest(CircuitChoice, OpenLoopTiming):
     """POST /api/experiments/open-loop-scan: manipulate each cell type in turn and rank them by the change in the
     target types' pooled mean activity."""
@@ -166,7 +196,8 @@ class ImportRequest(StrictModel):
 class JobInfo(StrictModel):
     """A background job, as GET /api/jobs lists it."""
     id: str
-    kind: Literal["build", "replay", "scorecard", "open-loop", "open-loop-scan", "nulls", "import", "fit"]
+    kind: Literal["build", "replay", "scorecard", "open-loop", "open-loop-scan", "nulls", "import", "fit",
+                  "open-loop-trace"]
     status: Literal["queued", "running", "done", "failed", "cancelled"]
     label: str
     target: str | None
@@ -376,7 +407,8 @@ def report_finish(stem: Path, report_id: str):
 
 
 def _in_use(jobs: background.JobManager, circuit: str) -> bool:
-    return any(getattr(job, "circuit", None) == circuit for kind in ("open-loop", "open-loop-scan", "nulls", "fit")
+    return any(getattr(job, "circuit", None) == circuit
+               for kind in ("open-loop", "open-loop-scan", "open-loop-trace", "nulls", "fit")
                for job in jobs.active(kind))
 
 
@@ -410,6 +442,39 @@ def submit_open_loop(jobs, root: Path, request: OpenLoopRequest):
         + _manipulation_arguments(request.manipulations) + [f"--measure={m}" for m in request.measure] \
         + _timing(request) + ["--top=40"]
     return _submit(jobs, root, "open-loop", f"Open loop: {request.circuit}", arguments, request.circuit)
+
+
+def _event_argument(e: TraceEvent) -> str:
+    """--at=TIME:ACTION TYPE@side[=VALUE], which the command line splits at the first colon and space and the last @
+    and =, so names with spaces, @ or = survive."""
+    value = f"={_number(e.value)}" if e.value is not None else ""
+    return f"--at={e.at_ms}:{e.action} {_sided(e.cell_type, e.side)}{value}"
+
+
+def submit_open_loop_trace(jobs, root: Path, request: OpenLoopTraceRequest):
+    from digitalfly import toolkit
+    p, data, chosen = resolve_parameters(request)
+    _check_drive(data, request.drive)
+    _check_manipulations(p, data, request.manipulations)
+    _check_types(data, request.measure, "measure")
+    _check_plain([e.cell_type for e in request.events], "events")
+    _check_spreads(p, data)
+    try:  # the timetable and the size cap, as the command will check them
+        toolkit.trace_plan(request.ms, len(request.measure) or len(data.type_names), request.record_every_ms)
+        toolkit.open_loop_timetable(p, data, Interventions(cell_types=request.manipulations),
+                                    [(d.cell_type, d.side, d.value) for d in request.drive],
+                                    [e.model_dump() for e in request.events], request.ms)
+    except ValueError as exc:
+        raise Refused(str(exc)) from exc
+    _refuse_importing(jobs, request.circuit)
+    arguments = _parameter_arguments(request, chosen) + _drive_arguments(request.drive) \
+        + _manipulation_arguments(request.manipulations) + [f"--measure={m}" for m in request.measure] \
+        + [_event_argument(e) for e in request.events] + _timing(request) + ["--top=40"] \
+        + ([f"--record-every={request.record_every_ms}"] if request.record_every_ms is not None else [])
+    switches = len(request.events)
+    label = f"Open loop over time: {request.circuit}" + (
+        f" ({switches} {'switch' if switches == 1 else 'switches'})" if switches else "")
+    return _submit(jobs, root, "open-loop-trace", label, arguments, request.circuit)
 
 
 def submit_open_loop_scan(jobs, root: Path, request: OpenLoopScanRequest):
@@ -610,6 +675,6 @@ def _verify(path: str, mtime_ns: int, size: int, expected_bytes, sha256) -> list
     return _verify_cache[key]
 
 
-__all__ = ["OpenLoopRequest", "OpenLoopScanRequest", "NullsRequest", "ImportRequest", "submit_open_loop",
-           "submit_open_loop_scan", "submit_nulls", "submit_fit", "submit_import", "source_status", "Refused",
+__all__ = ["OpenLoopRequest", "OpenLoopTraceRequest", "OpenLoopScanRequest", "NullsRequest", "ImportRequest",
+           "submit_open_loop", "submit_open_loop_trace", "submit_open_loop_scan", "submit_nulls", "submit_fit", "submit_import", "source_status", "Refused",
            "Conflict"]

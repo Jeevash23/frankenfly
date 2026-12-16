@@ -42,6 +42,8 @@ BODY_LIMITS = {"/api/connectivity/import": 2_000_000, "/api/explore/neuroglancer
                # Experiments name up to 64 cell types of up to 120 characters each; a scan up to 2,000.
                "/api/experiments/open-loop": 65536, "/api/experiments/nulls": 65536,
                "/api/experiments/open-loop-scan": 400_000,
+               # A trace adds up to 64 switches, each naming one cell type.
+               "/api/experiments/open-loop-trace": 131072,
                # A fit holds up to 12 free settings and 24 targets, each naming up to 48 cell types.
                "/api/experiments/fit": 400_000,
                # A named set holds up to 500 parts of up to 120 characters each.
@@ -828,6 +830,13 @@ def create_app(config: RunConfig | None = None, render: bool = True):
     def experiment_open_loop(body: experiments.OpenLoopRequest):
         """Run an open-loop experiment in a background job (kind "open-loop"); its report id is `report`."""
         return experiment(experiments.submit_open_loop, body)
+
+    @app.post("/api/experiments/open-loop-trace", status_code=202, responses={202: {"model": experiments.JobAccepted}})
+    def experiment_open_loop_trace(body: experiments.OpenLoopTraceRequest):
+        """Run an open-loop experiment over time, with switches at chosen times, in a background job (kind
+        "open-loop-trace"); its report id is `report`. Refused before it is queued when the timetable or its size does
+        not fit."""
+        return experiment(experiments.submit_open_loop_trace, body)
 
     @app.post("/api/experiments/open-loop-scan", status_code=202, responses={202: {"model": experiments.JobAccepted}})
     def experiment_open_loop_scan(body: experiments.OpenLoopScanRequest):

@@ -225,6 +225,12 @@ class Client:
         seed, suggested, parameters. Follow it with wait_for_job(), then read report(result["report"])."""
         return self._post("/api/experiments/open-loop", {"circuit": circuit, **request})
 
+    def open_loop_trace(self, circuit: str, **request) -> dict:
+        """Start an open-loop experiment over time in a background job: {"job", "report"}. Fields as open_loop, plus
+        events [{at_ms, action, cell_type, side, value}] (silence, scale, activate, release, drive or stop-drive) and
+        record_every_ms. The report's `trace` holds each measured part's series."""
+        return self._post("/api/experiments/open-loop-trace", {"circuit": circuit, **request})
+
     def open_loop_scan(self, circuit: str, target, **request) -> dict:
         """Start an open-loop scan in a background job (target cell types; mode, value, side, types, drive, workers)."""
         return self._post("/api/experiments/open-loop-scan", {"circuit": circuit, "target": list(target), **request})

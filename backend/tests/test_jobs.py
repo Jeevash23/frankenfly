@@ -281,7 +281,7 @@ def test_capabilities_report_the_eye_renderer_jobs_and_presets(client, monkeypat
     capabilities = client.get("/api/capabilities").json()
     assert capabilities["compound_eye_sensor"] is False
     assert capabilities["jobs"] == {"available": True, "kinds": ["build", "replay", "scorecard", "open-loop", "open-loop-scan",
-                                                                "nulls", "import", "fit"]} and capabilities["presets"]["available"]
+                                                                "nulls", "import", "fit", "open-loop-trace"]} and capabilities["presets"]["available"]
     monkeypatch.setattr("digitalfly.main.select_gl", lambda: "glfw")
     assert client.get("/api/capabilities").json()["compound_eye_sensor"] is True
 

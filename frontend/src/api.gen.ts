@@ -772,7 +772,15 @@ export interface JobAccepted {
 export interface JobInfo {
   id: string;
   kind:
-    'build' | 'replay' | 'scorecard' | 'open-loop' | 'open-loop-scan' | 'nulls' | 'import' | 'fit';
+    | 'build'
+    | 'replay'
+    | 'scorecard'
+    | 'open-loop'
+    | 'open-loop-scan'
+    | 'nulls'
+    | 'import'
+    | 'fit'
+    | 'open-loop-trace';
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
   label: string;
   target: string | null;
@@ -937,6 +945,25 @@ export interface OpenLoopScore {
   drive?: DriveItem[];
   manipulations?: CellTypeInterventionInput[];
   measure: string[];
+}
+
+/**
+ * POST /api/experiments/open-loop-trace: open loop over time. Each measured part's mean activity through the run,
+ * with and without the manipulations, and switches at chosen times.
+ */
+export interface OpenLoopTraceRequest {
+  ms?: number;
+  average_ms?: number;
+  seed?: number;
+  circuit: string;
+  suggested?: boolean;
+  parameters?: ConnectomeSettings | null;
+  drive?: DriveItem[];
+  manipulations?: CellTypeInterventionInput[];
+  measure?: string[];
+  fitted?: boolean;
+  events?: TraceEvent[];
+  record_every_ms?: number | null;
 }
 
 export interface PairedDifference {
@@ -1320,6 +1347,18 @@ export interface StimulusInput {
 
 export type StrictModel = Record<string, never>;
 
+/**
+ * One switch of a trace's timetable, from `at_ms` on (engineered): silence, scale or activate a cell type (with
+ * its value), release one (ending its manipulation), drive one at a value or stop driving it.
+ */
+export interface TraceEvent {
+  at_ms: number;
+  action: 'silence' | 'scale' | 'activate' | 'release' | 'drive' | 'stop-drive';
+  cell_type: string;
+  side?: 'both' | 'left' | 'right';
+  value?: number | null;
+}
+
 export interface Transmitter {
   name: string;
   neurons: number;
@@ -1387,6 +1426,7 @@ export interface RequestBodies {
   'POST /api/experiments/nulls': NullsRequest;
   'POST /api/experiments/open-loop': OpenLoopRequest;
   'POST /api/experiments/open-loop-scan': OpenLoopScanRequest;
+  'POST /api/experiments/open-loop-trace': OpenLoopTraceRequest;
   'POST /api/explore/neuroglancer': NeuroglancerRequest;
   'POST /api/export': ExportRequest;
   'POST /api/fits': FitSaveRequest;
