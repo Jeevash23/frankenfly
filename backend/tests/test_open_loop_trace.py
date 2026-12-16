@@ -282,6 +282,7 @@ def test_standing_multipliers_hold_in_both_runs(mini):
     (dict(events=[{"at_ms": 1.5, "action": "silence", "cell_type": "InhC"}]), "whole number of milliseconds"),
     (dict(events=[{"at_ms": 10, "action": "silence"}]), "names a cell type"),
     (dict(events=["silence InhC"]), "is not an event"),
+    (dict(events="silence InhC"), "as a list of switches"),
     (dict(events=[{"at_ms": 10, "action": "silence", "cell_type": "InhC", "colour": "red"}]), "colour"),
     (dict(record_every_ms=0), "record_every_ms"), (dict(record_every_ms=301), "record_every_ms"),
     (dict(events=[{"at_ms": k, "action": "drive" if k % 2 else "stop-drive", "cell_type": "SensA", "value": .5}

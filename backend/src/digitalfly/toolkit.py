@@ -1008,6 +1008,8 @@ def open_loop_timetable(parameters: ConnectomeParameters, data, manipulations, d
     drive items in force. Manipulations and drive items given without a time hold from 0 ms. A later switch of the
     same part replaces the earlier one (a manipulation of a cell type replaces any of the same type that it overlaps:
     "both" covers left and right); a release ends the manipulation of exactly that part and side."""
+    if events is not None and not isinstance(events, (list, tuple)):
+        raise ValueError(f"Give the events as a list of switches, not {type(events).__name__}.")
     events = list(events or [])
     if len(events) > TRACE_LIMITS["events"]:
         raise ValueError(f"At most {TRACE_LIMITS['events']} events in one run, not {len(events)}.")
