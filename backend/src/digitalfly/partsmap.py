@@ -451,7 +451,7 @@ def _drawing(nodes: _Nodes, part_row: np.ndarray, rows: list[dict], level: str, 
         widths = np.where(used, np.ceil(count.max(axis=0) / q), 0).astype(np.int64)
         widths[used] = np.maximum(widths[used], 1)
         mid = int(math.ceil(centre_count.max() / q)) if centre_count.any() else 0
-        lines = np.ones(n_rows, dtype=np.int64)
+        lines = np.full(n_rows, 2 if n_rows > 1 else 1, dtype=np.int64)  # room for a row's name
         for r in range(n_rows):
             for g in np.flatnonzero(used):
                 lines[r] = max(lines[r], int(math.ceil(count[r, g] / widths[g])))
@@ -760,8 +760,10 @@ def brain_map(circuit: str, level: str = "auto", edges: int = EDGES_DEFAULT) -> 
                      "axes": axes, "axes_text": axes_text, "low": low.tolist(), "high": high.tolist(),
                      "spread": float((high - low).max())}
     if measured:
-        layout_text = (f"Each node sits at the mean position of its {words['member']}s on its side, as the file "
-                       f"records them, in {data.position_info['unit']} in {data.position_info['space']}.")
+        where = (f"Each {words['member']} sits at the position the file records for it" if chosen == "neuron" else
+                 f"Each node sits at the mean position of its {words['member']}s on its side, as the file records "
+                 "them")
+        layout_text = f"{where}, in the file's unit ({data.position_info['unit']}) and coordinate space."
     else:
         halves = ("The brain's left is drawn on the left and its right on the right, as mirror halves"
                   if base.drawing["mirrored"] else "Nothing in the file has a side, so there are no halves")
