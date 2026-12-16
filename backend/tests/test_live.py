@@ -238,7 +238,7 @@ def test_a_session_holds_the_traces_limits_so_it_can_always_be_saved(mini):
     flips = [{"action": "silence", "cell_type": "InterB"}, {"action": "release", "cell_type": "InterB"}]
     for k in range(64):
         session.advance(live.LiveAdvanceRequest(seq=session.seq, steps=1, switches=[flips[k % 2]]))
-    with pytest.raises(live.LiveRefused, match="used 64 of its 64 switches"):
+    with pytest.raises(live.LiveRefused, match="used 64 of its 64 switches, so 1 more does not fit"):
         session.advance(live.LiveAdvanceRequest(seq=session.seq, steps=1, switches=[flips[0]]))
     request = session.trace_request(live.LiveSaveRequest(seq=session.seq))
     assert len(request.events) == 64 and request.ms == 64
@@ -274,6 +274,25 @@ def test_malformed_or_impossible_switches_are_refused_and_nothing_steps(mini, sw
     with pytest.raises(live.LiveRefused, match=words):
         session.advance(live.LiveAdvanceRequest(seq=1, steps=3, switches=[switch]))
     assert session.now == 3 and session.seq == 1
+
+
+def test_two_switches_of_one_part_in_one_step_are_refused_in_a_live_sentence(mini):
+    session = start("mini-brain", MINI, [{"cell_type": "SensA", "value": .5}])
+    for at in (0, 4):
+        with pytest.raises(live.LiveRefused, match="Two switches change InterB at once"):
+            session.advance(live.LiveAdvanceRequest(seq=session.seq, steps=4, switches=[
+                {"action": "silence", "cell_type": "InterB"},
+                {"action": "scale", "cell_type": "InterB", "side": "left", "value": .5}]))
+        session.advance(live.LiveAdvanceRequest(seq=session.seq, steps=4))
+    # A drive and a change of one part are two things, and go together.
+    session.advance(live.LiveAdvanceRequest(seq=session.seq, steps=4, switches=[
+        {"action": "silence", "cell_type": "SensA", "side": "left"},
+        {"action": "drive", "cell_type": "SensA", "side": "left", "value": .9}]))
+    assert len(session.events) == 2
+    session.events = session.events * 31  # 62 used
+    with pytest.raises(live.LiveRefused, match="so 3 more do not fit"):
+        session.advance(live.LiveAdvanceRequest(seq=session.seq, steps=4, switches=[
+            {"action": "silence", "cell_type": x} for x in ("InterB", "InhC", "OutD")]))
 
 
 @pytest.mark.parametrize("body", [

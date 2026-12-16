@@ -520,8 +520,16 @@ class Session:
             raise LiveRefused(f"This brain steps at most {self.max_chunk:,} ms at a time here, not {request.steps:,}.")
         used, new = len(self.events), len(request.switches)
         if used + new > LIMITS["switches"]:
-            raise LiveRefused(f"This run has used {used} of its {LIMITS['switches']} switches, so {new} more do not "
-                              "fit. Save it, or start again from rest with the switches kept.")
+            raise LiveRefused(f"This run has used {used} of its {LIMITS['switches']} switches, so {new} more "
+                              f"{'does' if new == 1 else 'do'} not fit. Save it, or start again from rest with the "
+                              "switches kept.")
+        for k, s in enumerate(request.switches):  # one step, one switch of a part: say so of this request
+            drives = s.action in ("drive", "stop-drive")
+            for o in request.switches[:k]:
+                if o.cell_type == s.cell_type and (o.action in ("drive", "stop-drive")) == drives and \
+                        (o.side == s.side or "both" in (o.side, s.side)):
+                    raise LiveRefused(f"Two switches change {s.cell_type} at once. Send "
+                                      "one, and the other with a later step.")
         events = self.events + [{"at_ms": self.now, **s.model_dump()} for s in request.switches]
         end = self.now + request.steps
         try:
