@@ -459,6 +459,9 @@ export type MapScale = {
   floor?: number;
   // The values are whole numbers (synapse counts), said without decimals.
   whole?: boolean;
+  // Below the centre: grey (the default), or the blue that means "less active" (a live run's
+  // difference from the run without the changes).
+  below?: 'grey' | 'blue';
 };
 
 // A source of numbers to paint on the map, by node key or part name. BrainMap subscribes to it and
@@ -568,21 +571,26 @@ const css = (c: [number, number, number]) => `rgb(${c[0]},${c[1]},${c[2]})`;
 // The colour of a tone: ochre, from a pale wash to a deep brown on paper (and the other way round on
 // the dark theme), so that it cannot be read as a sign (ink and blue) or as the chosen part (red).
 // Lightness changes the same way all along, so colour-blind readers see the order. Negative tones
-// run in grey.
+// run in grey, or in blue for "less active" when asked.
 const OCHRE = {
   light: ['#ecdcb4', '#c18a2c', '#4a2f07'],
   dark: ['#4d3c1c', '#c99436', '#f6e6bd'],
 };
 export function toneColor(
   tone: number,
-  colors: {surface: string; muted: string; canvas?: string},
+  colors: {surface: string; muted: string; canvas?: string; cobalt?: string},
+  below: 'grey' | 'blue' = 'grey',
 ): string {
   if (tone < 0) {
     const t = Math.min(1, -tone);
-    return css(mixRgb(colors.surface, colors.muted, t));
+    return css(
+      mixRgb(colors.surface, below === 'blue' && colors.cobalt ? colors.cobalt : colors.muted, t),
+    );
   }
   const dark = colors.canvas ? rgb(colors.canvas).reduce((a, b) => a + b, 0) < 240 : false;
-  const [lo, mid, hi] = OCHRE[dark ? 'dark' : 'light'];
+  const [ochreLo, mid, hi] = OCHRE[dark ? 'dark' : 'light'];
+  // With blue below the centre, the centre itself is the plain ground, so no change reads as none.
+  const lo = below === 'blue' ? colors.surface : ochreLo;
   const t = Math.min(1, Math.max(0, tone));
   return css(t <= 0.5 ? mixRgb(lo, mid, t / 0.5) : mixRgb(mid, hi, (t - 0.5) / 0.5));
 }

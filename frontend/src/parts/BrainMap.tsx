@@ -6,6 +6,7 @@ import {
   useState,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
 } from 'react';
 import {Minus, Plus, RotateCcw, X} from 'lucide-react';
 import type {MapNode, PartsMap} from '../api.gen';
@@ -72,6 +73,17 @@ export type BrainMapProps = {
   height?: number;
   // The drawing's accessible name.
   label?: string;
+  // Parts with something in force by hand (a live run): what and on which sides. Changes are ringed
+  // in the signal red (a slash for silenced, dashes for scaled, a second ring for activated) and a
+  // driven part gets an ink wedge, on the nodes of its sides.
+  marks?: ReadonlyMap<string, readonly {mode: string; side: string}[]> | null;
+  // How the chosen part is drawn: filled in the signal red (the Parts page), or ringed in ink so its
+  // painted value still shows (a live run, where red is kept for what is switched).
+  chosenAs?: 'signal' | 'ink';
+  // Switches as they land (a live run): a ring that widens once from the part, read at paint time.
+  pulses?: {current: readonly {part: string; at: number}[]} | null;
+  // The key's line about marks, when the page draws its own.
+  marksNote?: ReactNode;
 };
 
 type Transform = {k: number; x: number; y: number};
@@ -109,6 +121,10 @@ export function BrainMap({
   onHover,
   height,
   label,
+  marks = null,
+  chosenAs = 'signal',
+  pulses = null,
+  marksNote,
 }: BrainMapProps) {
   const uid = useId().replace(/:/g, '');
   const colors = useThemeColors();
@@ -242,6 +258,8 @@ export function BrainMap({
     H,
     view,
     dragging,
+    marks,
+    chosenAs,
   });
   live.current = {
     map,
@@ -260,6 +278,8 @@ export function BrainMap({
     H,
     view,
     dragging,
+    marks,
+    chosenAs,
   };
   useEffect(() => () => cancelAnimationFrame(frameRequest.current), []);
 
@@ -524,9 +544,10 @@ export function BrainMap({
           ? 0.5 + (0.5 * (geometry.depth[k] - dLo)) / (dHi - dLo)
           : 1;
       // Faded nodes stay readable when they carry painted values.
-      ctx.globalAlpha = shown * near * (faded(k) ? (v ? 0.55 : 0.2) : 1);
+      ctx.globalAlpha =
+        shown * near * (faded(k) ? (v ? (s.chosenAs === 'ink' ? 0.85 : 0.55) : 0.2) : 1);
       const y = p.y + (1 - shown) * 6;
-      if (chosenSet.has(k)) {
+      if (chosenSet.has(k) && s.chosenAs === 'signal') {
         ctx.fillStyle = c.signal;
         disc(ctx, p.x, y, r);
       } else if (v) {
@@ -537,7 +558,7 @@ export function BrainMap({
           ctx.lineWidth = 1.2;
           ring(ctx, p.x, y, Math.max(1, r - 0.6));
         } else {
-          ctx.fillStyle = toneColor(valueTone(value, v.scale), c);
+          ctx.fillStyle = toneColor(valueTone(value, v.scale), c, v.scale.below);
           disc(ctx, p.x, y, r);
           if (r > 3) {
             ctx.strokeStyle = withAlpha(c.ink, 0.25);
@@ -564,12 +585,16 @@ export function BrainMap({
         const a = at[e.from];
         const b = at[e.to];
         const q = bend(a, b);
-        const width = 1 + 3.6 * Math.sqrt(e.amount / largest);
+        // Lighter on a live map, where the painted values are what matters.
+        const width =
+          s.chosenAs === 'ink'
+            ? 0.8 + 1.8 * Math.sqrt(e.amount / largest)
+            : 1 + 3.6 * Math.sqrt(e.amount / largest);
         const inhibits = e.sign === 'inhibitory';
         ctx.strokeStyle = inhibits ? c.cobalt : out ? c.ink : c.muted;
         ctx.lineWidth = width;
         ctx.setLineDash(inhibits ? [6, 4] : e.sign === 'mixed' ? [2, 3] : []);
-        ctx.globalAlpha = 0.9;
+        ctx.globalAlpha = s.chosenAs === 'ink' ? 0.5 : 0.9;
         // The part of the curve drawn so far, stopping short of the receiving node.
         const end = Math.max(0, 1 - (b.r + 3) / Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)));
         const u = t * end;
@@ -588,14 +613,84 @@ export function BrainMap({
       ctx.globalAlpha = 1;
     }
 
-    // Rings and marks: the chosen part in red, the pointed and focused ones in ink, the highlight's
-    // diamonds.
+    // Rings and marks: the chosen part in red (or, where red is kept for switches, a double ink
+    // ring), the pointed and focused ones in ink, the highlight's diamonds, and what is switched.
     ctx.lineWidth = 1.5;
     for (const k of s.chosenNodes) {
       const p = at[k];
       if (!p) continue;
-      ctx.strokeStyle = c.signal;
+      ctx.strokeStyle = s.chosenAs === 'signal' ? c.signal : c.ink;
       ring(ctx, p.x, p.y, p.r + 3.5);
+      if (s.chosenAs === 'ink') {
+        ctx.lineWidth = 0.8;
+        ring(ctx, p.x, p.y, p.r + 6);
+        ctx.lineWidth = 1.5;
+      }
+    }
+    if (s.marks && s.marks.size) {
+      for (const [part, list] of s.marks) {
+        for (const k of parts.get(part) ?? []) {
+          const p = at[k];
+          if (!p || appear(k) < 1) continue;
+          const node = m.nodes[k];
+          const here = list.filter(
+            (x) => x.side === 'both' || node.side === 'other' || x.side === node.side,
+          );
+          if (!here.length) continue;
+          const whole = !!node.part; // a class node holds this part among others: a lighter mark
+          const change = here.find((x) => x.mode !== 'drive');
+          if (change) {
+            ctx.strokeStyle = c.signal;
+            ctx.lineWidth = whole ? 1.8 : 1.1;
+            ctx.setLineDash(change.mode === 'scale' || !whole ? [3, 2] : []);
+            ring(ctx, p.x, p.y, p.r + 4.5);
+            ctx.setLineDash([]);
+            if (change.mode === 'activate' && whole) {
+              ctx.lineWidth = 1;
+              ring(ctx, p.x, p.y, p.r + 8);
+            }
+            if (change.mode === 'silence' && whole) {
+              // A slash through the ring: off.
+              const d = (p.r + 4.5) * Math.SQRT1_2;
+              ctx.lineWidth = 1.8;
+              ctx.beginPath();
+              ctx.moveTo(p.x - d, p.y + d);
+              ctx.lineTo(p.x + d, p.y - d);
+              ctx.stroke();
+            }
+          }
+          if (here.some((x) => x.mode === 'drive')) {
+            // An ink wedge pointing in from the left: input.
+            const x0 = p.x - p.r - (change ? 9 : 5);
+            ctx.fillStyle = c.ink;
+            ctx.beginPath();
+            ctx.moveTo(x0, p.y);
+            ctx.lineTo(x0 - 6, p.y - 4);
+            ctx.lineTo(x0 - 6, p.y + 4);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+      }
+      ctx.lineWidth = 1.5;
+    }
+    // A switch as it lands: one ring that widens from the part and fades, once.
+    const landing = pulses?.current ?? [];
+    if (landing.length && !reducedMotion()) {
+      for (const pulse of landing) {
+        const e = (now - pulse.at) / 1100;
+        if (e < 0 || e >= 1) continue;
+        again = true;
+        for (const k of parts.get(pulse.part) ?? []) {
+          const p = at[k];
+          if (!p) continue;
+          ctx.globalAlpha = 0.7 * (1 - e) * (1 - e);
+          ctx.strokeStyle = c.signal;
+          ctx.lineWidth = 1.4;
+          ring(ctx, p.x, p.y, p.r + 5 + 30 * ease(e));
+        }
+      }
+      ctx.globalAlpha = 1;
     }
     if (s.opened !== null && at[s.opened]) {
       ctx.strokeStyle = c.ink;
@@ -658,6 +753,7 @@ export function BrainMap({
         }
       }
       const boxes: [number, number, number, number][] = [...reserved];
+      const strongBoxes: [number, number, number, number][] = [];
       const named: {text: string; x: number; y: number}[] = [];
       // A name never covers another node, the margin or the column names.
       const left = !measured && geometry.gutter > 40 ? geometry.gutter : 2;
@@ -702,9 +798,10 @@ export function BrainMap({
           const clash = (o: number[], pad: number) =>
             bx[0] < o[2] + pad && bx[2] > o[0] - pad && bx[1] < o[3] + 1 && bx[3] > o[1] - 1;
           if (!strong && boxes.some((o) => clash(o, 4))) continue;
-          if (strong && reserved.some((o) => clash(o, 0))) continue;
+          if (strong && [...reserved, ...strongBoxes].some((o) => clash(o, 2))) continue;
           if (!strong && covers(bx, k)) continue;
           boxes.push(bx);
+          if (strong) strongBoxes.push(bx);
           named.push({text, x: p.x, y: p.y});
           ctx.textAlign = align;
           ctx.lineWidth = 3;
@@ -1071,6 +1168,7 @@ export function BrainMap({
         sized={sized}
         emphasis={emphasis}
         setEmphasis={setEmphasis}
+        marksNote={marksNote}
       />
       <p className="bm-hint">
         Drag to move the map. Hold Ctrl and scroll, or pinch, to zoom. With the map focused, the
@@ -1207,6 +1305,7 @@ function Legend({
   sized,
   emphasis,
   setEmphasis,
+  marksNote,
 }: {
   map: PartsMap;
   values: MapValues | null;
@@ -1221,6 +1320,7 @@ function Legend({
   sized: 'neurons' | 'amount';
   emphasis: string | null;
   setEmphasis: (g: string | null) => void;
+  marksNote?: ReactNode;
 }) {
   const words = map.words;
   const groups = map.groups.filter((g) => map.nodes.some((n) => n.group === g));
@@ -1248,7 +1348,9 @@ function Legend({
             {values ? (
               <span className="bm-ramp-row">
                 <span className="bm-ramp" aria-hidden>
-                  {diverging && <i style={{background: toneColor(-1, colors)}} />}
+                  {diverging && (
+                    <i style={{background: toneColor(-1, colors, values.scale.below)}} />
+                  )}
                   {ramp.map((r) => (
                     <i key={r} style={{background: r}} />
                   ))}
@@ -1258,7 +1360,7 @@ function Legend({
                   {amountText(values.scale.high, !values.scale.whole)} {values.scale.label}
                   {values.scale.log ? ', on a log scale' : ''}
                   {diverging
-                    ? `, grey below ${amountText(values.scale.centre!, !values.scale.whole)}`
+                    ? `, ${values.scale.below === 'blue' ? 'blue' : 'grey'} below ${amountText(values.scale.centre!, !values.scale.whole)}`
                     : ''}
                   . An open ring has no value.
                 </span>
@@ -1304,8 +1406,12 @@ function Legend({
         <div>
           <dt>Marks</dt>
           <dd>
-            <span className="bm-chosen-dot" aria-hidden /> the {words.part} shown close up.{' '}
-            <span className="bm-diamond" aria-hidden /> highlighted.
+            {marksNote ?? (
+              <>
+                <span className="bm-chosen-dot" aria-hidden /> the {words.part} shown close up.{' '}
+                <span className="bm-diamond" aria-hidden /> highlighted.
+              </>
+            )}
             {map.layout === 'measured positions'
               ? ' The grey ground is drawn around each side’s nodes. It is not the outline of a brain. Paler nodes lie further from you in this view.'
               : ''}
