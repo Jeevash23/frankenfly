@@ -943,7 +943,7 @@ export function OpenLoopPage({
                 <p className="lab-empty-title">The answer appears here.</p>
                 <p>
                   {watching
-                    ? 'Each run is made twice from rest, with and without the changes, under the same drive, switches of drive and seed. Every part is recorded as it runs. The parts that matter are drawn against time, and a film shows them all.'
+                    ? 'Each run is made twice from rest, with and without the changes, under the same drive, switches of drive and seed. Every measured part is recorded as it runs. The parts that moved are drawn against time, and a film shows them all.'
                     : form.kind === 'one'
                       ? 'Each run is made twice from rest, with and without the change, under the same drive and seed. The difference is drawn with the numbers beside it.'
                       : 'The scan changes each cell type alone and ranks them by how much the targets move. On a large brain it takes a minute or two.'}
@@ -988,13 +988,23 @@ function Timetable({form}: {form: OpenLoopForm}) {
           </span>
         </div>
       ))}
-      <figcaption className="timetable-axis">
+      <div className="timetable-axis" aria-hidden>
         <span>0</span>
-        <span className="timetable-key">
-          <i data-mode="silence" /> silenced <i data-mode="scale" /> scaled{' '}
-          <i data-mode="activate" /> activated <i data-mode="drive" /> driven
-        </span>
         <span>{form.ms} ms</span>
+      </div>
+      <figcaption className="timetable-key">
+        <span>
+          <i data-mode="silence" /> silenced
+        </span>
+        <span>
+          <i data-mode="scale" /> scaled
+        </span>
+        <span>
+          <i data-mode="activate" /> activated
+        </span>
+        <span>
+          <i data-mode="drive" /> driven
+        </span>
       </figcaption>
     </figure>
   );

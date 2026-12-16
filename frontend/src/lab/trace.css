@@ -160,9 +160,7 @@
 }
 .timetable-axis {
   display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 4px 12px;
   margin: 4px 0 0;
   padding-left: calc(min(120px, 30%) + 10px);
   font-family: var(--mono);
@@ -170,16 +168,25 @@
   color: var(--ink-label);
 }
 .timetable-key {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 8px 0 0;
+  padding-left: calc(min(120px, 30%) + 10px);
+  font-family: var(--mono);
+  font-size: var(--text-deco);
+  color: var(--ink-label);
+}
+.timetable-key span {
+  display: inline-flex;
   align-items: center;
-  gap: 2px 6px;
+  gap: 5px;
+  white-space: nowrap;
 }
 .timetable-key i {
   display: inline-block;
   width: 12px;
   height: 6px;
-  margin-left: 4px;
   background: var(--ink-strong);
 }
 .timetable-key i[data-mode='drive'] {

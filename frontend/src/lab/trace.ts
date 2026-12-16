@@ -717,10 +717,10 @@ export function filmLayout(groups: FilmGroup[], width: number, size: number): Fi
   const longest = Math.max(8, ...groups.map((g) => (g.group === MERGED ? 14 : g.group.length)));
   const margin = narrow
     ? 0
-    : Math.round(Math.min(200, width * 0.3, Math.max(100, longest * 7.4 + 16)));
+    : Math.round(Math.min(200, width * 0.3, Math.max(100, longest * 8.4 + 18)));
   const gap = Math.max(2, Math.round(size / 6));
   // A name may take two lines and its count a third, so a short group keeps that much height.
-  const labelHeight = narrow ? 0 : 46;
+  const labelHeight = narrow ? 0 : 42;
   const step = size + gap;
   const room = Math.max(step, width - margin);
   const perRow = Math.max(1, Math.floor((room + gap) / step));

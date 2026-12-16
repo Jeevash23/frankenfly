@@ -55,7 +55,7 @@ def test_without_events_it_gives_open_loops_numbers(dynamics, manipulation):
     for key in ("circuit", "species", "body", "dynamics", "ms", "average_ms", "seed", "drive", "interventions",
                 "counts", "signs", "units"):
         assert trace[key] == plain[key], key
-    assert {k: v for k, v in trace["labels"].items() if k != "events"} == plain["labels"]
+    assert {k: v for k, v in trace["labels"].items() if k != "switches"} == plain["labels"]
     # The mean of the recorded samples over the final window is open_loop's mean, to 1e-12.
     series = trace["trace"]
     order = [p_["cell_type"] for p_ in series["parts"]]
@@ -426,7 +426,7 @@ def test_the_report_is_plain_json_and_labelled(mini):
                                 events=[{"at_ms": 60, "action": "release", "cell_type": "InhC"}], significant=9)
     text = json.dumps(r, allow_nan=False)  # no NaN: a part without a side has null side series
     assert r["labels"]["result"] == "describes this simulation, not the animal"
-    assert r["labels"]["events"].startswith("engineered")
+    assert r["labels"]["switches"].startswith("engineered")
     assert r["trace"]["rounded_significant"] == 9 and r["record_every_ms"] == 1
     assert {p["cell_type"]: p["super_class"] for p in r["trace"]["parts"]}["SensA"] == "sensory"
     assert all(v == float(f"{v:.9g}") for row in r["trace"]["manipulated"] for v in row)

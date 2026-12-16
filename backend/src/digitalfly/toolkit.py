@@ -1305,7 +1305,7 @@ def open_loop_trace(parameters: ConnectomeParameters, manipulations=None, drive=
     trace["rounded_significant"] = significant
     p = parameters
     labels = {**_open_labels(data, p.dynamics),
-              "events": "engineered: switches at chosen times, applied between steps without resetting the state"}
+              "switches": "engineered: switches at chosen times, applied between steps without resetting the state"}
     fitted = _fit_fields(data, p, standing, labels)
     return {"circuit": data.key, "species": data.species, "body": data.body, "dynamics": p.dynamics, "ms": ms,
             "average_ms": window, "seed": seed, "record_every_ms": every,

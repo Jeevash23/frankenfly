@@ -362,7 +362,7 @@ test('the film groups as the Parts page does, and small groups share a row', () 
     900,
     26,
   );
-  assert.ok(long.margin >= 16 * 7.4);
+  assert.ok(long.margin >= 16 * 8.4);
   const narrow = filmLayout(groups, 360, cellSize(5));
   assert.ok(narrow.cells.every((c) => c.x + narrow.size <= 360));
   assert.ok(cellSize(1650) < cellSize(300) && cellSize(300) < cellSize(30));
