@@ -4,8 +4,8 @@ import {sampleAt} from './trace';
 import type {TraceEventMark} from './TraceFigure';
 
 // The film's time: play and pause, a track to drag with the switches marked on it, and "now" as a
-// red playhead. Space plays, the arrow keys step a sample (with Shift, ten). Under reduced motion
-// nothing plays by itself, and playing moves in calm steps instead of gliding.
+// red playhead. Space plays, the arrow keys step a sample (with Shift, ten). Nothing plays by itself.
+// Under reduced motion playing moves in steps instead of gliding, the speed setting their pace.
 
 export const reducedMotion = () =>
   typeof window !== 'undefined' &&
@@ -50,7 +50,7 @@ export function TimeScrubber({t, time, onTime, events = [], label = 'Time'}: Tim
       onTime(t0);
     }
     if (calm) {
-      // One step at a time, a quarter of a second apart.
+      // One step at a time, the chosen speed setting how far apart.
       timer = window.setInterval(() => {
         const at = sampleAt(t, clock.current.time);
         if (at >= t.length - 1) {
@@ -58,7 +58,7 @@ export function TimeScrubber({t, time, onTime, events = [], label = 'Time'}: Tim
           return;
         }
         onTime(t[Math.min(t.length - 1, at + Math.max(1, Math.round(t.length / 40)))]);
-      }, 250);
+      }, SPEEDS[speed].seconds * 32); // slow, steady or quick: half a second down to an eighth
       return () => window.clearInterval(timer);
     }
     clock.current.last = performance.now();
@@ -131,7 +131,10 @@ export function TimeScrubber({t, time, onTime, events = [], label = 'Time'}: Tim
           {events.map((e, i) => (
             <i key={i} className="scrubber-switch" style={{left: `${share(e.at_ms)}%`}} />
           ))}
-          <span className="scrubber-head" style={{left: `${share(t[k] ?? t0)}%`}} />
+          <span
+            className="scrubber-head"
+            style={{left: `clamp(1px, ${share(t[k] ?? t0)}%, calc(100% - 1px))`}}
+          />
         </div>
         <input
           type="range"

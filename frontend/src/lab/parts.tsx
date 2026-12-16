@@ -34,16 +34,30 @@ export function SectionHead({
 
 // A job's progress: a line that fills as it goes (and breathes slowly while it cannot say how far
 // it is), its state in a word, its last line of output, and a way to cancel it.
+// Minutes and seconds since a time: "0:42", "12:05".
+export function elapsed(since: string | null | undefined, now: number): string | null {
+  const start = since ? Date.parse(since) : NaN;
+  if (!Number.isFinite(start)) return null;
+  const s = Math.max(0, Math.floor((now - start) / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 export function JobProgress({job, cancel}: {job: Job; cancel?: (id: string) => void}) {
   const active = jobActive(job);
   const share = job.progress ?? null;
+  // A running job says how long it has run, every second, so a long one never looks stuck.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (job.status !== 'running') return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [job.status]);
+  const ran = job.status === 'running' ? elapsed(job.started, now) : null;
   const words =
     job.status === 'queued'
       ? 'Waiting for the job before it'
       : job.status === 'running'
-        ? share !== null && share > 0
-          ? `Running · ${Math.round(share * 100)}%`
-          : 'Running'
+        ? `Running${share !== null && share > 0 ? ` · ${Math.round(share * 100)}%` : ''}${ran ? ` · ${ran}` : ''}`
         : job.status === 'done'
           ? 'Done'
           : job.status === 'cancelled'

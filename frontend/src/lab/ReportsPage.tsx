@@ -49,6 +49,10 @@ export function ReportsPage({
   }));
   const [shown, setShown] = useState(PAGE);
   const [selected, setSelected] = useState<string | null>(focus);
+  // Another report named in the address (typed, or a link followed) opens that report.
+  useEffect(() => {
+    if (focus) setSelected(focus);
+  }, [focus]);
   const [detail, setDetail] = useState<ReportDetail | null>(null);
   const [detailError, setDetailError] = useState('');
   const finished = jobs.filter((j) => REPORTING.has(j.kind) && j.status === 'done').length;

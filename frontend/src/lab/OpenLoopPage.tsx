@@ -1,12 +1,20 @@
-import {useEffect, useMemo, useState, type FormEvent} from 'react';
+import {useEffect, useMemo, useState, type ChangeEvent, type FormEvent} from 'react';
 import {ArrowRight, Plus, X} from 'lucide-react';
+import type {CellTypePage} from '../api.gen';
 import type {Job} from '../types';
+import {request} from '../api';
 import {routeHash} from '../route';
+import {loadDraft} from '../localDrafts';
+import {useLocalDraft} from '../useLocalDraft';
 import {isOpenLoop, roman, type ScanResult} from './lab';
 import {
   EMPTY,
+  OPEN_LOOP_DRAFT,
+  exampleNames,
   formProblem,
+  keepKnown,
   openLoopRequest,
+  readOpenLoopDraft,
   scanRequest,
   startFor,
   type Mode,
@@ -32,8 +40,9 @@ import {
   VALUED,
   aboutTime,
   blankSwitch,
+  checkTimetable,
+  exampleSwitches,
   isTrace,
-  startWatching,
   timetableLanes,
   tracePlan,
   traceRequest,
@@ -44,6 +53,11 @@ import {
 import {TraceView} from './TraceView';
 import './lab.css';
 import './trace.css';
+
+// A number field's value: NaN when it is empty or not a number, never 0, so the form can say so.
+const numberOf = (e: ChangeEvent<HTMLInputElement>) =>
+  e.target.value.trim() === '' ? NaN : Number(e.target.value);
+const shown = (v: number) => (Number.isFinite(v) ? v : '');
 
 const SIDES: Side[] = ['both', 'left', 'right'];
 const ACTIONS: TraceAction[] = ['silence', 'scale', 'activate', 'release', 'drive', 'stop-drive'];
@@ -68,7 +82,19 @@ export function OpenLoopPage({
   focusParts?: FocusParts;
 }) {
   const {circuits, error: circuitsError} = useCircuits();
-  const [form, setForm] = useState<OpenLoopForm>(EMPTY);
+  // The form is kept as a draft in this browser, so a reload or a visit to Reports keeps it,
+  // switches and all. A link that names a brain starts from that brain instead.
+  const [form, setForm] = useState<OpenLoopForm>(() => {
+    const draft = loadDraft(OPEN_LOOP_DRAFT, readOpenLoopDraft);
+    return draft &&
+      (!focusCircuit || draft.circuit === focusCircuit) &&
+      !focusParts.drive &&
+      !focusParts.silence &&
+      !focusParts.measure
+      ? draft
+      : EMPTY;
+  });
+  useLocalDraft(OPEN_LOOP_DRAFT, form);
   const [touched, setTouched] = useState(false);
   // The form was filled in from a link (the Parts page), and says so until it is changed.
   const [filled, setFilled] = useState(false);
@@ -80,9 +106,29 @@ export function OpenLoopPage({
   const circuit = circuits?.find((c) => c.name === form.circuit);
   const set = (change: Partial<OpenLoopForm>) => setForm((f) => ({...f, ...change}));
 
-  // The first brain: the one asked for, else the larva when present, else the fly's DNa02 circuit.
+  // A brain's starting example, keeping only the parts the brain has, so its first run is never
+  // refused for a name it lacks. The names are looked up once the example is shown.
+  const begin = (name: string, start: Partial<OpenLoopForm>) => {
+    const names = exampleNames(start);
+    if (!names.length) return;
+    void Promise.all(
+      names.map((n) =>
+        request<CellTypePage>(
+          'GET',
+          `/api/connectome/cell-types?${new URLSearchParams({circuit: name, q: n, limit: '20'})}`,
+        ).then((r) => (r.ok && r.data.cell_types.some((t) => t.cell_type === n) ? n : null)),
+      ),
+    ).then((found) => {
+      const known = new Set(found.filter((n): n is string => n !== null));
+      if (known.size === names.length) return;
+      setForm((f) => (f.circuit === name ? {...f, ...keepKnown(start, known)} : f));
+    });
+  };
+
+  // The first brain: the draft's, else the one asked for, else the fly's DNa02 circuit.
   useEffect(() => {
-    if (!circuits?.length || form.circuit) return;
+    if (!circuits?.length) return;
+    if (form.circuit && circuits.some((c) => c.name === form.circuit)) return;
     const pick =
       circuits.find((c) => c.name === focusCircuit) ??
       circuits.find((c) => c.name === 'fafb783-dna02') ??
@@ -90,15 +136,21 @@ export function OpenLoopPage({
     const start = {...startFor(pick)};
     const asked = pick.name === focusCircuit ? fromParts(start, focusParts) : null;
     const fitted = pick.name === focusCircuit && focusFitted && !!pick.fitted;
-    setForm((f) => ({...f, circuit: pick.name, ...start, ...(asked ?? {}), fitted}));
+    setForm((f) => ({...EMPTY, ...f, circuit: pick.name, ...start, ...(asked ?? {}), fitted}));
     if (asked) setFilled(true);
+    else begin(pick.name, start);
   }, [circuits, focusCircuit, form.circuit]);
 
   const chooseCircuit = (name: string) => {
     const next = circuits?.find((c) => c.name === name);
-    setForm((f) => ({...f, circuit: name, ...startFor(next)}));
+    const start = startFor(next);
+    setForm((f) => ({...f, circuit: name, ...start}));
+    begin(name, start);
     setTouched(false);
     setFilled(false);
+    one.clearError();
+    scan.clearError();
+    watched.clearError();
   };
   // A set (or the highlight) adds a row for each of its parts, as far as the form has room.
   const room = (taken: number) => Math.max(0, 32 - taken);
@@ -141,30 +193,30 @@ export function OpenLoopPage({
       await one.submit('/api/experiments/open-loop', openLoopRequest(form));
     else await scan.submit('/api/experiments/open-loop-scan', scanRequest(form));
   };
-  // Watching a run: a change already in the form becomes a switch on and a switch off, so the
-  // first run shows the part going quiet and coming back.
-  const watch = (on: boolean) => {
-    if (!on || form.switches.length) return set({watch: on});
-    const started = startWatching(form.changes, form.ms);
-    // A switched part is drawn too, when the reader chose what to measure.
-    const named = started.switches.map((r) => r.name).filter((n) => !form.measure.includes(n));
-    set({
-      watch: true,
-      ...started,
-      ...(form.measure.length && named.length
-        ? {measure: [...form.measure, ...new Set(named)].slice(0, 64)}
-        : {}),
-    });
-  };
+  // Watching changes nothing the reader entered: the changes still hold from the start, and the
+  // switches are kept while it is off, ready for when it is on again.
+  const watch = (on: boolean) => set({watch: on});
+  const timetable = watching
+    ? checkTimetable(form.changes, form.drive, form.switches, form.ms)
+    : {problems: [] as (string | null)[], bars: new Map()};
+  // Parts switched but not measured have no trace, which the step says, with a way to add them.
+  const unmeasured =
+    watching && form.measure.length
+      ? [...new Set(form.switches.map((r) => r.name.trim()))].filter(
+          (n) => n && !form.measure.includes(n),
+        )
+      : [];
+  const example = watching && !form.switches.length ? exampleSwitches(form.changes, form.ms) : null;
   const setSwitch = (i: number, change: Partial<SwitchRow>) =>
     set({switches: form.switches.map((x, k) => (k === i ? {...x, ...change} : x))});
-  const plan = watching
-    ? tracePlan(
-        form.ms,
-        form.measure.length || circuit?.cell_types || 1,
-        form.recordEvery.trim() ? Number(form.recordEvery) : null,
-      )
-    : null;
+  const plan =
+    watching && Number.isInteger(form.ms) && form.ms > 0
+      ? tracePlan(
+          form.ms,
+          form.measure.length || circuit?.cell_types || 1,
+          form.recordEvery.trim() ? Number(form.recordEvery) : null,
+        )
+      : null;
   const seconds = traceSeconds(circuit, form.ms, form.dynamics || 'rate');
   // Steps are numbered as they appear: watching adds one.
   let steps = 0;
@@ -299,12 +351,11 @@ export function OpenLoopPage({
                     min={0}
                     max={1}
                     step={0.05}
-                    value={d.value}
+                    value={shown(d.value)}
+                    aria-invalid={!(d.value >= 0 && d.value <= 1) || undefined}
                     onChange={(e) =>
                       set({
-                        drive: form.drive.map((x, k) =>
-                          k === i ? {...x, value: Number(e.target.value)} : x,
-                        ),
+                        drive: form.drive.map((x, k) => (k === i ? {...x, value: numberOf(e)} : x)),
                       })
                     }
                   />
@@ -387,11 +438,12 @@ export function OpenLoopPage({
                         }
                         min={0}
                         step={0.1}
-                        value={m.value}
+                        value={shown(m.value)}
+                        aria-invalid={!Number.isFinite(m.value) || undefined}
                         onChange={(e) =>
                           set({
                             changes: form.changes.map((x, k) =>
-                              k === i ? {...x, value: Number(e.target.value)} : x,
+                              k === i ? {...x, value: numberOf(e)} : x,
                             ),
                           })
                         }
@@ -470,8 +522,8 @@ export function OpenLoopPage({
                     aria-label={form.scanMode === 'scale' ? 'Scale factor' : 'Activation'}
                     min={0}
                     step={0.1}
-                    value={form.scanValue}
-                    onChange={(e) => set({scanValue: Number(e.target.value)})}
+                    value={shown(form.scanValue)}
+                    onChange={(e) => set({scanValue: numberOf(e)})}
                   />
                 )}
                 <select
@@ -521,107 +573,157 @@ export function OpenLoopPage({
               {form.watch && (
                 <>
                   <p className="lab-hint">
-                    A switch holds from its time until a later one for the same part. Changes above
-                    hold from the start. The run without the changes keeps every drive and drive
-                    switch, so the difference is what the changes did.
+                    The changes above hold from the start. A switch holds from its time until a
+                    later switch of the same part. A switch for one side leaves the other side as it
+                    was. The run without the changes keeps every drive and every drive switch, so
+                    the difference between the two runs is what the changes did.
                   </p>
+                  {example && (
+                    <div className="switch-example">
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        onClick={() => set({...example})}
+                      >
+                        Switch {example.switches[0].name} off part-way, then let go
+                      </button>
+                      <p className="lab-hint">
+                        This moves the change of {example.switches[0].name} from the start to{' '}
+                        {example.switches[0].at} ms and ends it at {example.switches[1].at} ms. You
+                        can change both times.
+                      </p>
+                    </div>
+                  )}
                   <ol className="form-rows switch-rows">
-                    {form.switches.map((r, i) => (
-                      <li key={i} className="form-row switch-row">
-                        <span className="switch-at">
-                          <span aria-hidden>At</span>
-                          <input
-                            type="number"
-                            aria-label={`Time of switch ${i + 1}, ms`}
-                            min={0}
-                            step={10}
-                            value={r.at}
-                            onChange={(e) => setSwitch(i, {at: Math.round(Number(e.target.value))})}
-                          />
-                          <span aria-hidden>ms</span>
-                        </span>
-                        <select
-                          aria-label={`What switch ${i + 1} does`}
-                          value={r.action}
-                          onChange={(e) => {
-                            const action = e.target.value as TraceAction;
-                            setSwitch(i, {
-                              action,
-                              value:
-                                action === 'scale' ? 0.5 : action === 'activate' ? 0.8 : r.value,
-                            });
-                          }}
+                    {form.switches.map((r, i) => {
+                      const trouble = timetable.problems[i];
+                      const valued = VALUED.includes(r.action);
+                      return (
+                        <li
+                          key={i}
+                          className="form-row switch-row"
+                          data-valued={valued ? '' : undefined}
+                          data-invalid={trouble ? '' : undefined}
                         >
-                          {ACTIONS.map((a) => (
-                            <option key={a} value={a}>
-                              {ACTION_WORDS[a]}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          className="icon-button switch-remove"
-                          aria-label={`Remove switch ${i + 1}`}
-                          onClick={() => set({switches: form.switches.filter((_, k) => k !== i)})}
-                        >
-                          <X size={14} aria-hidden />
-                        </button>
-                        <span className="switch-type">
-                          <CellTypeField
-                            circuit={form.circuit}
-                            value={r.name}
-                            label={`Cell type of switch ${i + 1}`}
-                            hideLabel
-                            onChange={(v) => setSwitch(i, {name: v})}
-                          />
-                        </span>
-                        {VALUED.includes(r.action) ? (
-                          <input
-                            type="number"
-                            className="switch-value"
-                            aria-label={`Value of switch ${i + 1}`}
-                            min={0}
-                            step={0.05}
-                            value={r.value}
-                            onChange={(e) => setSwitch(i, {value: Number(e.target.value)})}
-                          />
-                        ) : (
-                          <span className="switch-value" />
-                        )}
-                        <select
-                          className="switch-side"
-                          aria-label={`Side of switch ${i + 1}`}
-                          value={r.side}
-                          onChange={(e) => setSwitch(i, {side: e.target.value as Side})}
-                        >
-                          {SIDES.map((x) => (
-                            <option key={x} value={x}>
-                              {SIDE_WORDS[x]}
-                            </option>
-                          ))}
-                        </select>
-                      </li>
-                    ))}
+                          <span className="switch-at">
+                            <span aria-hidden>At</span>
+                            <input
+                              type="number"
+                              aria-label={`Time of switch ${i + 1}, ms`}
+                              aria-invalid={!Number.isInteger(r.at) || undefined}
+                              min={0}
+                              step={10}
+                              value={shown(r.at)}
+                              onChange={(e) => setSwitch(i, {at: numberOf(e)})}
+                            />
+                            <span aria-hidden>ms</span>
+                          </span>
+                          <select
+                            className="switch-action"
+                            aria-label={`What switch ${i + 1} does`}
+                            value={r.action}
+                            onChange={(e) => {
+                              const action = e.target.value as TraceAction;
+                              setSwitch(i, {
+                                action,
+                                value:
+                                  action === 'scale' ? 0.5 : action === 'activate' ? 0.8 : r.value,
+                              });
+                            }}
+                          >
+                            {ACTIONS.map((a) => (
+                              <option key={a} value={a}>
+                                {ACTION_WORDS[a]}
+                              </option>
+                            ))}
+                          </select>
+                          <span className="switch-type">
+                            <CellTypeField
+                              circuit={form.circuit}
+                              value={r.name}
+                              label={`Cell type of switch ${i + 1}`}
+                              hideLabel
+                              onChange={(v) => setSwitch(i, {name: v})}
+                            />
+                          </span>
+                          {valued && (
+                            <input
+                              type="number"
+                              className="switch-value"
+                              aria-label={`Value of switch ${i + 1}`}
+                              aria-invalid={!Number.isFinite(r.value) || undefined}
+                              min={0}
+                              step={0.05}
+                              value={shown(r.value)}
+                              onChange={(e) => setSwitch(i, {value: numberOf(e)})}
+                            />
+                          )}
+                          <select
+                            className="switch-side"
+                            aria-label={`Side of switch ${i + 1}`}
+                            value={r.side}
+                            onChange={(e) => setSwitch(i, {side: e.target.value as Side})}
+                          >
+                            {SIDES.map((x) => (
+                              <option key={x} value={x}>
+                                {SIDE_WORDS[x]}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            className="icon-button switch-remove"
+                            aria-label={`Remove switch ${i + 1}`}
+                            onClick={() => set({switches: form.switches.filter((_, k) => k !== i)})}
+                          >
+                            <X size={14} aria-hidden />
+                          </button>
+                          {trouble && <p className="switch-problem">{trouble}</p>}
+                        </li>
+                      );
+                    })}
                   </ol>
                   <button
                     type="button"
                     className="text-button add-row"
                     disabled={form.switches.length >= 64}
                     onClick={() =>
-                      set({switches: [...form.switches, blankSwitch(form.switches, form.ms)]})
+                      set({
+                        switches: [
+                          ...form.switches,
+                          blankSwitch(form.switches, form.ms, form.changes, form.drive),
+                        ],
+                      })
                     }
                   >
                     <Plus size={13} aria-hidden /> Add a switch
                   </button>
                   <Timetable form={form} />
+                  {unmeasured.length > 0 && (
+                    <p className="lab-hint">
+                      {unmeasured.join(', ')} {unmeasured.length === 1 ? 'is' : 'are'} switched but
+                      not measured, so {unmeasured.length === 1 ? 'it has' : 'they have'} no trace.{' '}
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={() =>
+                          set({measure: [...form.measure, ...unmeasured].slice(0, 64)})
+                        }
+                      >
+                        Measure {unmeasured.length === 1 ? 'it' : 'them'} too
+                      </button>
+                    </p>
+                  )}
                   <p className="lab-hint trace-estimate">
                     {plan?.problem ? (
                       <span className="over">{plan.problem}</span>
                     ) : (
                       <>
-                        {aboutTime(seconds)[0].toUpperCase() + aboutTime(seconds).slice(1)} here.{' '}
+                        {aboutTime(seconds)
+                          ? `Expected to take ${aboutTime(seconds)} on this computer, for two runs of ${Number.isFinite(form.ms) ? form.ms : '?'} ms.`
+                          : 'Two runs of the brain.'}{' '}
                         {plan
-                          ? `${plan.samples.toLocaleString('en-GB')} samples of ${(form.measure.length || circuit?.cell_types || 0).toLocaleString('en-GB')} parts, every ${plan.every} ms.`
+                          ? `It keeps ${plan.samples.toLocaleString('en-GB')} samples of ${(form.measure.length || circuit?.cell_types || 0).toLocaleString('en-GB')} parts, one every ${plan.every} ms.`
                           : ''}
                       </>
                     )}
@@ -669,8 +771,9 @@ export function OpenLoopPage({
                   type="number"
                   min={1}
                   max={10000}
-                  value={form.ms}
-                  onChange={(e) => set({ms: Number(e.target.value)})}
+                  value={shown(form.ms)}
+                  aria-invalid={!Number.isInteger(form.ms) || undefined}
+                  onChange={(e) => set({ms: numberOf(e)})}
                 />
               </label>
               <label className="lab-field">
@@ -679,8 +782,8 @@ export function OpenLoopPage({
                   type="number"
                   min={0}
                   max={10000}
-                  value={form.averageMs}
-                  onChange={(e) => set({averageMs: Number(e.target.value)})}
+                  value={shown(form.averageMs)}
+                  onChange={(e) => set({averageMs: numberOf(e)})}
                 />
               </label>
               <label className="lab-field">
@@ -688,8 +791,8 @@ export function OpenLoopPage({
                 <input
                   type="number"
                   min={0}
-                  value={form.seed}
-                  onChange={(e) => set({seed: Number(e.target.value)})}
+                  value={shown(form.seed)}
+                  onChange={(e) => set({seed: numberOf(e)})}
                 />
               </label>
               <label className="lab-field">
@@ -785,7 +888,15 @@ export function OpenLoopPage({
         <section className="lab-answer" aria-label="The answer" aria-live="polite">
           {run.job && run.job.status !== 'done' && <JobProgress job={run.job} cancel={cancelJob} />}
           {run.readError && <p className="lab-note error">{run.readError}</p>}
-          {run.detail && summary ? (
+          {run.detail && summary && run.detail.circuit && run.detail.circuit !== form.circuit ? (
+            <div className="lab-empty quiet">
+              <p className="lab-empty-title">The answer appears here.</p>
+              <p>
+                The last {watching ? 'run over time' : form.kind === 'one' ? 'run' : 'scan'} was on{' '}
+                {run.detail.circuit}, not on this brain. It is kept in Reports.
+              </p>
+            </div>
+          ) : run.detail && summary ? (
             <>
               <SectionHead
                 label={`${run.detail.circuit ?? ''} · ${run.detail.command === 'open-loop' ? 'open loop' : run.detail.command === 'open-loop-trace' ? 'over time' : 'scan'}`}
@@ -847,12 +958,14 @@ export function OpenLoopPage({
 }
 
 // The run's switches drawn small, before it runs: a lane for each part, a bar while it is changed
-// (ink silenced, grey scaled, blue activated) and a tick where its drive is set or stopped.
+// (ink silenced, grey scaled, blue activated) and a thin rule while it is driven, a bar for each
+// side when the sides differ. The same rules as the server decide what holds when.
 function Timetable({form}: {form: OpenLoopForm}) {
-  const lanes = timetableLanes(form.changes, form.switches, form.ms);
+  if (!Number.isInteger(form.ms) || form.ms < 1) return null;
+  const lanes = timetableLanes(form.changes, form.drive, form.switches, form.ms);
   if (!lanes.length) return null;
   return (
-    <figure className="timetable" aria-label="The switches over the run">
+    <figure className="timetable" aria-label="What is changed and driven when">
       {lanes.map((lane) => (
         <div className="timetable-lane" key={lane.name}>
           <span className="timetable-name" title={lane.name}>
@@ -864,27 +977,23 @@ function Timetable({form}: {form: OpenLoopForm}) {
                 key={i}
                 className="timetable-bar"
                 data-mode={b.mode}
+                data-side={b.side}
                 style={{
                   left: `${b.from * 100}%`,
                   width: `${Math.max(0.6, (b.to - b.from) * 100)}%`,
                 }}
-                title={`${b.mode} from ${Math.round(b.from * form.ms)} to ${Math.round(b.to * form.ms)} ms`}
-              />
-            ))}
-            {lane.ticks.map((tick, i) => (
-              <i
-                key={`t${i}`}
-                className="timetable-tick"
-                data-action={tick.action}
-                style={{left: `${tick.at * 100}%`}}
-                title={`${tick.action === 'drive' ? 'drive set' : 'drive stopped'} at ${Math.round(tick.at * form.ms)} ms`}
+                title={`${b.mode === 'drive' ? 'driven' : b.mode}${b.side === 'both' ? '' : ` (${b.side})`}${b.value === null ? '' : ` at ${b.value}`} from ${Math.round(b.from * form.ms)} to ${Math.round(b.to * form.ms)} ms`}
               />
             ))}
           </span>
         </div>
       ))}
-      <figcaption className="timetable-axis" aria-hidden>
+      <figcaption className="timetable-axis">
         <span>0</span>
+        <span className="timetable-key">
+          <i data-mode="silence" /> silenced <i data-mode="scale" /> scaled{' '}
+          <i data-mode="activate" /> activated <i data-mode="drive" /> driven
+        </span>
         <span>{form.ms} ms</span>
       </figcaption>
     </figure>

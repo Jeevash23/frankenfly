@@ -34,7 +34,9 @@ export type TraceData = {
 
 export type TraceAction = TraceEvent['action'];
 
-// An event as the report gives it back: checked, in time order, with what it ended or replaced.
+// An event as the report gives it back: checked, in time order, with what it ended, replaced and
+// left in force, side by side, and the same in words (effect).
+type Item = {cell_type: string; side: string; mode?: string; value: number | null};
 export type ResolvedEvent = {
   event: number;
   at_ms: number;
@@ -44,8 +46,24 @@ export type ResolvedEvent = {
   value: number | null;
   text: string;
   neurons: number;
-  ends?: {cell_type: string; side: string; mode?: string; value: number | null};
-  replaces?: {cell_type: string; side: string; mode?: string; value: number | null}[];
+  effect?: string;
+  ends?: Item[] | Item;
+  replaces?: Item[];
+  keeps?: Item[];
+};
+
+export type TraceRow = {
+  cell_type: string;
+  neurons: number;
+  left: number;
+  right: number;
+  baseline: number;
+  manipulated: number;
+  change: number;
+  change_left: number | null;
+  change_right: number | null;
+  driven: boolean;
+  manipulated_type: boolean;
 };
 
 export type TraceResult = {
@@ -58,23 +76,12 @@ export type TraceResult = {
   seed: number;
   record_every_ms: number;
   samples: number;
+  measured?: 'named' | 'every';
   drive: {cell_type: string; side: string; value: number}[];
   interventions: {cell_type: string; side: string; mode: string; value: number | null}[];
   events: ResolvedEvent[];
   trace: TraceData;
-  rows: {
-    cell_type: string;
-    neurons: number;
-    left: number;
-    right: number;
-    baseline: number;
-    manipulated: number;
-    change: number;
-    change_left: number | null;
-    change_right: number | null;
-    driven: boolean;
-    manipulated_type: boolean;
-  }[];
+  rows: TraceRow[];
   types_measured: number;
   units: string;
   labels: Record<string, string>;
@@ -83,16 +90,63 @@ export type TraceResult = {
 };
 
 export const isTrace = (s: unknown): s is TraceResult =>
-  !!s &&
-  typeof s === 'object' &&
-  (s as {command?: string}).command === 'open-loop-trace' &&
-  !!(s as TraceResult).trace &&
-  Array.isArray((s as TraceResult).trace.t_ms) &&
-  Array.isArray((s as TraceResult).trace.parts);
+  !!s && typeof s === 'object' && (s as {command?: string}).command === 'open-loop-trace';
+
+const isList = Array.isArray;
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+// What is wrong with a saved trace, in a sentence, or null when it can be drawn. A damaged report
+// (a missing list, a short or null series, times out of order) is said, never drawn as NaN.
+export function traceProblem(s: unknown): string | null {
+  if (!isTrace(s)) return 'This is not an open-loop trace.';
+  const r = s as Partial<TraceResult> & {trace?: Partial<TraceData>};
+  const t = r.trace;
+  if (!t || typeof t !== 'object') return 'This report has no series over time.';
+  if (!isList(t.t_ms) || t.t_ms.length < 2 || !t.t_ms.every(finite))
+    return 'Its time axis is missing or too short to draw.';
+  for (let k = 1; k < t.t_ms.length; k++)
+    if (!(t.t_ms[k] > t.t_ms[k - 1])) return 'Its sample times are not in order.';
+  if (!isList(t.parts) || !t.parts.length) return 'It lists no measured parts.';
+  if (!t.parts.every((p) => p && typeof p === 'object' && typeof p.cell_type === 'string'))
+    return 'One of its parts has no name.';
+  const n = t.parts.length;
+  const samples = t.t_ms.length;
+  const rowOk = (row: unknown) =>
+    isList(row) && row.length === samples && row.every((v) => v === null || finite(v));
+  for (const key of ['baseline', 'manipulated'] as const) {
+    const rows = t[key];
+    if (!isList(rows) || rows.length !== n || !rows.every(rowOk))
+      return `Its series ${key === 'baseline' ? 'without' : 'with'} the changes are missing or damaged.`;
+  }
+  for (const key of [
+    'baseline_left',
+    'baseline_right',
+    'manipulated_left',
+    'manipulated_right',
+  ] as const) {
+    const rows = t[key];
+    if (rows === undefined) continue;
+    if (!isList(rows) || rows.length !== n || !rows.every((row) => row === null || rowOk(row)))
+      return 'Its series by side are damaged.';
+  }
+  for (const key of ['events', 'rows', 'drive', 'interventions'] as const)
+    if (!isList(r[key])) return `Its list of ${key === 'events' ? 'switches' : key} is missing.`;
+  if (!r.events!.every((e) => e && finite(e.at_ms) && typeof e.text === 'string'))
+    return 'One of its switches is damaged.';
+  if (!r.rows!.every((row) => row && typeof row.cell_type === 'string'))
+    return 'Its table of end values is damaged.';
+  if (!finite(r.ms) || !finite(r.average_ms) || !finite(r.record_every_ms))
+    return 'Its timing is missing.';
+  return null;
+}
 
 // ---- The form's timetable -------------------------------------------------------------------------
 
+// A switch as the form keeps it. A number field left empty or not a number is NaN, never 0, and the
+// form says so before anything is sent.
 export type SwitchRow = {at: number; action: TraceAction; name: string; side: Side; value: number};
+type ChangeLike = {name: string; side: Side; mode: string; value: number};
+type DriveLike = {cell_type: string; side?: Side; value: number};
 
 export const ACTION_WORDS: Record<TraceAction, string> = {
   silence: 'Silence',
@@ -104,41 +158,220 @@ export const ACTION_WORDS: Record<TraceAction, string> = {
 };
 export const VALUED: TraceAction[] = ['scale', 'activate', 'drive'];
 
-// The switch a new row starts as, after the last one.
-export function blankSwitch(rows: SwitchRow[], ms: number): SwitchRow {
-  const last = rows[rows.length - 1];
-  const at = last
-    ? Math.min(ms - 1, last.at + Math.max(1, Math.round(ms / 5)))
-    : Math.round(ms * 0.4);
-  return {
-    at,
-    action: last ? 'release' : 'silence',
-    name: last?.name ?? '',
-    side: last?.side ?? 'both',
-    value: 0.5,
+const PAST: Record<string, string> = {
+  silence: 'silenced',
+  scale: 'scaled',
+  activate: 'activated',
+  drive: 'driven',
+};
+const target = (name: string, side: string) => (side === 'both' ? name : `${name} (${side})`);
+const covers = (a: string, b: string) => a === b || a === 'both' || b === 'both';
+
+type Held = {name: string; side: string; mode: string; value: number | null; since: number};
+export type TimetableBar = {
+  from: number;
+  to: number;
+  mode: string;
+  side: string;
+  value: number | null;
+};
+
+// The timetable as the server will read it: a sentence for each switch it would refuse (null for
+// the ones it takes), and the bars of what is held when. Sides work as on the server. A switch for
+// one side leaves the other side of a both-sides change as it was, and a both-sides switch replaces
+// both. Changes and drives given in the form hold from 0 ms.
+export function checkTimetable(
+  changes: ChangeLike[],
+  drive: DriveLike[],
+  rows: SwitchRow[],
+  ms: number,
+): {problems: (string | null)[]; bars: Map<string, TimetableBar[]>} {
+  const problems: (string | null)[] = rows.map(() => null);
+  const bars = new Map<string, TimetableBar[]>();
+  const close = (h: Held, side: string, at: number) => {
+    if (at <= h.since) return;
+    if (!bars.has(h.name)) bars.set(h.name, []);
+    bars.get(h.name)!.push({from: h.since, to: at, mode: h.mode, side, value: h.value});
   };
+  const manip: Held[] = changes
+    .filter((c) => c.name.trim())
+    .map((c) => ({
+      name: c.name.trim(),
+      side: c.side,
+      mode: c.mode,
+      value: c.mode === 'silence' ? null : c.value,
+      since: 0,
+    }));
+  const drives: Held[] = drive
+    .filter((d) => d.cell_type.trim())
+    .map((d) => ({
+      name: d.cell_type.trim(),
+      side: d.side ?? 'both',
+      mode: 'drive',
+      value: d.value,
+      since: 0,
+    }));
+  for (const h of [...manip, ...drives]) if (!bars.has(h.name)) bars.set(h.name, []);
+  const order = rows
+    .map((r, i) => ({r, i}))
+    .sort(
+      (a, b) =>
+        (Number.isFinite(a.r.at) ? a.r.at : 0) - (Number.isFinite(b.r.at) ? b.r.at : 0) ||
+        a.i - b.i,
+    );
+  for (const {r, i} of order) {
+    const n = i + 1;
+    const name = r.name.trim();
+    if (!name) {
+      problems[i] = `Choose a cell type for switch ${n}, or remove it.`;
+      continue;
+    }
+    if (!Number.isFinite(r.at)) {
+      problems[i] = `Give switch ${n} a time in ms.`;
+      continue;
+    }
+    if (!Number.isInteger(r.at)) {
+      problems[i] = `Switch ${n} is at ${r.at} ms. Times are whole milliseconds.`;
+      continue;
+    }
+    if (r.at < 0 || r.at >= ms) {
+      problems[i] =
+        `Switch ${n} is at ${r.at} ms, outside the ${ms} ms run. Switches happen from 0 to ${ms - 1} ms.`;
+      continue;
+    }
+    if (VALUED.includes(r.action)) {
+      if (!Number.isFinite(r.value)) {
+        problems[i] = `Give switch ${n} a value.`;
+        continue;
+      }
+      const v = r.value;
+      if (r.action === 'scale' && !(v >= 0 && v <= 2)) {
+        problems[i] = `Switch ${n} scales by ${v}. Scaling takes a factor from 0 to 2.`;
+        continue;
+      }
+      if (r.action === 'drive' && !(v >= 0 && v <= 1)) {
+        problems[i] = `Switch ${n} drives at ${v}. A drive is from 0 to 1.`;
+        continue;
+      }
+      if (r.action === 'activate' && !(v > 0)) {
+        problems[i] = `Switch ${n} activates at ${v}. Activation needs a value above 0.`;
+        continue;
+      }
+    }
+    const isDrive = r.action === 'drive' || r.action === 'stop-drive';
+    const items = isDrive ? drives : manip;
+    const on = items.filter((h) => h.name === name && covers(h.side, r.side));
+    if (on.some((h) => h.since === r.at)) {
+      problems[i] =
+        `Switch ${n} changes ${target(name, r.side)} at ${r.at} ms, and so does ` +
+        (r.at === 0 ? 'what the form holds from the start' : 'another switch') +
+        '. Keep one, or move one to another time.';
+      continue;
+    }
+    // Take one side (or both) out of what is held: a both-sides item keeps its other side.
+    const take = () => {
+      for (const h of on) {
+        if (r.side === 'both' || h.side === r.side) {
+          close(h, h.side, r.at);
+          items.splice(items.indexOf(h), 1);
+        } else {
+          close(h, r.side, r.at);
+          h.side = r.side === 'left' ? 'right' : 'left';
+        }
+      }
+    };
+    if (r.action === 'release' || r.action === 'stop-drive') {
+      if (!on.length) {
+        const what = isDrive ? 'driven' : 'changed';
+        const others = items.filter((h) => h.name === name);
+        problems[i] = others.length
+          ? `Switch ${n} lets go of ${target(name, r.side)} at ${r.at} ms, but at that time only ${others.map((h) => target(h.name, h.side)).join(' and ')} is ${what}. Choose that side.`
+          : `Switch ${n} lets go of ${name} at ${r.at} ms, but ${name} is not ${what} then.`;
+        continue;
+      }
+      take();
+    } else {
+      const mode = isDrive ? 'drive' : r.action;
+      const value = r.action === 'silence' ? null : r.value;
+      const same = on.filter((h) => h.mode === mode && h.value === value);
+      const sides = new Set(
+        same.flatMap((h) => (h.side === 'both' ? ['left', 'right'] : [h.side])),
+      );
+      const need = r.side === 'both' ? ['left', 'right'] : [r.side];
+      if (same.length && same.length === on.length && need.every((s) => sides.has(s))) {
+        problems[i] =
+          `Switch ${n} would make ${target(name, r.side)} ${PAST[mode]}${value === null ? '' : ` at ${value}`} from ${r.at} ms, and it already is. Remove the switch.`;
+        continue;
+      }
+      take();
+      items.push({name, side: r.side, mode, value, since: r.at});
+    }
+  }
+  for (const h of [...manip, ...drives]) close(h, h.side, ms);
+  return {problems, bars};
 }
 
-// Watching a run that already has a change: the change starts part-way and ends later, so the
-// first run shows the part going off and coming back.
-export function startWatching(
-  changes: {name: string; side: Side; mode: 'silence' | 'scale' | 'activate'; value: number}[],
+// The first sentence that stops a timetable from being sent, or null.
+export function switchProblem(
+  rows: SwitchRow[],
   ms: number,
-): {switches: SwitchRow[]; changes: typeof changes} {
+  changes: ChangeLike[] = [],
+  drive: DriveLike[] = [],
+): string | null {
+  if (rows.length > 64) return 'A run holds at most 64 switches.';
+  return checkTimetable(changes, drive, rows, ms).problems.find((p) => p !== null) ?? null;
+}
+
+// A new switch row the server will take as it is: for a part already named, release it when it is
+// changed then and silence it otherwise (or scale it, where neither fits), at the first free time
+// after the last switch, and never one that makes an earlier row wrong. Without a
+// part to name, a row with an empty name, which the form asks to fill in.
+export function blankSwitch(
+  rows: SwitchRow[],
+  ms: number,
+  changes: ChangeLike[] = [],
+  drive: DriveLike[] = [],
+): SwitchRow {
+  const names = [
+    ...[...rows].reverse().map((r) => r.name.trim()),
+    ...changes.map((c) => c.name.trim()),
+    ...drive.map((d) => d.cell_type.trim()),
+  ].filter((n, i, all) => n && all.indexOf(n) === i);
+  const valid = rows.filter((r) => Number.isFinite(r.at));
+  const last = valid.length ? Math.max(...valid.map((r) => r.at)) : Math.round(ms * 0.4) - 1;
+  const stepBy = Math.max(1, Math.round(ms / 10));
+  const times: number[] = [];
+  for (let t = Math.min(ms - 1, last + stepBy); t < ms && times.length < 40; t++) times.push(t);
+  for (let t = Math.min(ms - 1, last); t >= 0 && times.length < 80; t--) times.push(t);
+  // A row is acceptable when it is taken and no row that was taken before stops being taken.
+  const before = checkTimetable(changes, drive, rows, ms).problems;
+  const ok = (row: SwitchRow) => {
+    const after = checkTimetable(changes, drive, [...rows, row], ms).problems;
+    return after[rows.length] === null && before.every((b, i) => b !== null || after[i] === null);
+  };
+  for (const name of names)
+    for (const at of times)
+      for (const action of ['release', 'silence', 'scale'] as TraceAction[]) {
+        const row = {at, action, name, side: 'both' as Side, value: 0.5};
+        if (ok(row)) return row;
+      }
+  return {at: times[0] ?? 0, action: 'silence', name: '', side: 'both', value: 0.5};
+}
+
+// The labelled example: the first change starts part-way and ends later, so the first run shows a
+// part going quiet and coming back. Used only when the reader presses its button.
+export function exampleSwitches(
+  changes: (ChangeLike & {mode: 'silence' | 'scale' | 'activate'})[],
+  ms: number,
+): {switches: SwitchRow[]; changes: typeof changes} | null {
   const first = changes.find((c) => c.name.trim());
-  if (!first) return {switches: [], changes};
+  if (!first) return null;
   const on = Math.round(ms * 0.4);
-  const off = Math.max(on + 1, Math.round(ms * 0.7));
+  const off = Math.min(ms - 1, Math.max(on + 1, Math.round(ms * 0.7)));
   return {
     switches: [
       {at: on, action: first.mode, name: first.name, side: first.side, value: first.value},
-      {
-        at: Math.min(ms - 1, off),
-        action: 'release',
-        name: first.name,
-        side: first.side,
-        value: 0.5,
-      },
+      {at: off, action: 'release', name: first.name, side: first.side, value: 0.5},
     ],
     changes: changes.filter((c) => c !== first),
   };
@@ -146,7 +379,7 @@ export function startWatching(
 
 export function eventsOf(rows: SwitchRow[]): TraceEvent[] {
   return rows.map((r) => ({
-    at_ms: Math.round(r.at),
+    at_ms: r.at,
     action: r.action,
     cell_type: r.name.trim(),
     side: r.side,
@@ -154,74 +387,20 @@ export function eventsOf(rows: SwitchRow[]): TraceEvent[] {
   }));
 }
 
-// What stops a timetable from being sent, in a sentence. The server checks it all again, with the
-// brain's own cell types.
-export function switchProblem(rows: SwitchRow[], ms: number): string | null {
-  if (rows.length > 64) return 'A run holds at most 64 switches.';
-  for (const [i, r] of rows.entries()) {
-    const n = i + 1;
-    if (!r.name.trim()) return `Choose a cell type for switch ${n}, or remove it.`;
-    if (!Number.isInteger(r.at) || r.at < 0 || r.at >= ms)
-      return `Switch ${n} is at ${r.at} ms. A switch happens from 0 to ${ms - 1} ms, within the run.`;
-    if (r.action === 'scale' && !(r.value >= 0 && r.value <= 2))
-      return `Switch ${n} scales by ${r.value}. Scaling takes a factor from 0 to 2.`;
-    if (r.action === 'drive' && !(r.value >= 0 && r.value <= 1))
-      return `Switch ${n} drives at ${r.value}. A drive is from 0 to 1.`;
-    if (r.action === 'activate' && !(r.value > 0))
-      return `Switch ${n} activates at ${r.value}. Activation needs a value above 0.`;
-  }
-  return null;
-}
-
-// The timetable drawn small in the form: for each part, when it is changed (bars) and when its
-// drive is set (ticks), as shares of the run. Changes given without a time hold from 0.
-export type TimetableLane = {
-  name: string;
-  bars: {from: number; to: number; mode: string}[];
-  ticks: {at: number; action: TraceAction}[];
-};
+// The timetable drawn small in the form: a lane for each part, its bars while it is changed or
+// driven, as shares of the run.
+export type TimetableLane = {name: string; bars: TimetableBar[]};
 export function timetableLanes(
-  changes: {name: string; side: Side; mode: string}[],
+  changes: ChangeLike[],
+  drive: DriveLike[],
   rows: SwitchRow[],
   ms: number,
 ): TimetableLane[] {
-  const lanes = new Map<string, TimetableLane>();
-  const lane = (name: string) => {
-    if (!lanes.has(name)) lanes.set(name, {name, bars: [], ticks: []});
-    return lanes.get(name)!;
-  };
-  const open = new Map<string, {from: number; mode: string}>();
-  for (const c of changes)
-    if (c.name.trim()) open.set(`${c.name.trim()}|${c.side}`, {from: 0, mode: c.mode});
-  for (const c of changes) if (c.name.trim()) lane(c.name.trim());
-  const sorted = rows
-    .map((r, i) => ({...r, i}))
-    .filter((r) => r.name.trim())
-    .sort((a, b) => a.at - b.at || a.i - b.i);
-  for (const r of sorted) {
-    const name = r.name.trim();
-    const key = `${name}|${r.side}`;
-    const at = Math.max(0, Math.min(ms, r.at));
-    if (r.action === 'drive' || r.action === 'stop-drive') {
-      lane(name).ticks.push({at: at / ms, action: r.action});
-      continue;
-    }
-    // A switch of a part ends whatever was on for it: the same side, or both sides.
-    for (const [k, on] of [...open]) {
-      const [n, s] = k.split('|');
-      if (n === name && (s === r.side || s === 'both' || r.side === 'both')) {
-        if (at > on.from) lane(name).bars.push({from: on.from / ms, to: at / ms, mode: on.mode});
-        open.delete(k);
-      }
-    }
-    if (r.action !== 'release') open.set(key, {from: at, mode: r.action});
-    else lane(name);
-  }
-  for (const [k, on] of open) {
-    const name = k.split('|')[0];
-    if (ms > on.from) lane(name).bars.push({from: on.from / ms, to: 1, mode: on.mode});
-  }
-  return [...lanes.values()];
+  const {bars} = checkTimetable(changes, drive, rows, ms);
+  return [...bars].map(([name, list]) => ({
+    name,
+    bars: list.map((b) => ({...b, from: b.from / ms, to: b.to / ms})),
+  }));
 }
 
 // ---- Size and time, before it runs ----------------------------------------------------------------
@@ -240,22 +419,29 @@ export function tracePlan(
   const cap = TRACE_LIMITS.cells;
   if (every === null) {
     const least = Math.min(TRACE_LIMITS.minSamples, ms + 1);
-    const pick = INTERVALS.find(
-      (r) =>
-        r <= Math.max(ms, 1) &&
-        Math.floor(ms / r) <= TRACE_LIMITS.defaultSamples &&
-        samplesOf(ms, r) * parts <= cap,
+    const usable = INTERVALS.filter(
+      (r) => r <= Math.max(ms, 1) && Math.floor(ms / r) <= TRACE_LIMITS.defaultSamples,
     );
-    if (pick === undefined || samplesOf(ms, pick) < least)
+    const pick = usable.find((r) => samplesOf(ms, r) * parts <= cap);
+    if (pick === undefined || samplesOf(ms, pick) < least) {
+      // The most parts that still get `least` samples, counting the ones at 0 ms and at the end.
+      const most = Math.max(
+        0,
+        ...usable
+          .filter((r) => samplesOf(ms, r) >= least)
+          .map((r) => Math.floor(cap / samplesOf(ms, r))),
+      );
       return {
         every: pick ?? ms,
         samples: samplesOf(ms, pick ?? ms),
-        problem: `Measure fewer parts. ${parts.toLocaleString('en-GB')} parts is too many to watch over time, and at most ${Math.floor(cap / least).toLocaleString('en-GB')} fit.`,
+        problem: `Measure fewer parts. A ${ms} ms run watched over time takes at most ${most.toLocaleString('en-GB')} parts, and this one has ${parts.toLocaleString('en-GB')}.`,
       };
+    }
     return {every: pick, samples: samplesOf(ms, pick), problem: null};
   }
   const samples = samplesOf(ms, every);
-  if (!(every >= 1 && every <= ms)) return {every, samples, problem: `Record every 1 to ${ms} ms.`};
+  if (!(Number.isInteger(every) && every >= 1 && every <= ms))
+    return {every, samples, problem: `Record every whole number of ms from 1 to ${ms}.`};
   if (samples * parts > cap)
     return {
       every,
@@ -285,9 +471,10 @@ export function traceSeconds(
   return load + (2 * ms * perStep) / 1000;
 }
 
-export function aboutTime(seconds: number | null): string {
-  if (seconds === null) return 'a moment';
-  if (seconds < 5) return 'a few seconds';
+// How long, in words: "under 5 seconds", "about 25 seconds", "about 3 minutes".
+export function aboutTime(seconds: number | null): string | null {
+  if (seconds === null) return null;
+  if (seconds < 5) return 'under 5 seconds';
   if (seconds < 50) return `about ${Math.round(seconds / 5) * 5} seconds`;
   const minutes = Math.round(seconds / 60);
   return minutes <= 1 ? 'about a minute' : `about ${minutes} minutes`;
@@ -301,7 +488,7 @@ export function traceRequest(
   return {
     ...base,
     events: eventsOf(rows),
-    ...(every.trim() ? {record_every_ms: Math.round(Number(every))} : {}),
+    ...(every.trim() ? {record_every_ms: Number(every)} : {}),
   };
 }
 
@@ -336,26 +523,91 @@ export function peakChange(baseline: Series, manipulated: Series): number[] {
   });
 }
 
-// The parts drawn first: the driven, the changed by hand, then those that moved most, never more
-// than `limit`. A short measure list is drawn whole.
-export function defaultShown(trace: TraceData, limit = 8): string[] {
-  const parts = trace.parts;
-  if (parts.length <= limit) return parts.map((p) => p.cell_type);
+// Which parts moved at all: a peak change above a millionth of the largest value in the run, so
+// rounding never counts as movement.
+export function movedParts(trace: TraceData): boolean[] {
   const peaks = peakChange(trace.baseline, trace.manipulated);
-  const order = parts
-    .map((p, i) => ({p, peak: peaks[i]}))
-    .sort((a, b) => b.peak - a.peak || a.p.cell_type.localeCompare(b.p.cell_type));
+  const floor = seriesMax([...trace.baseline, ...trace.manipulated]) * 1e-6;
+  return peaks.map((p) => p > floor);
+}
+
+// The parts drawn first, and how many others stay quiet. Only parts that are driven, changed by
+// hand, named in the measure list or that moved are drawn. The driven and the changed take at most
+// half the room, and what moved most fills the rest. Parts named in a short measure list are all
+// drawn.
+export function defaultShown(
+  trace: TraceData,
+  measured: 'named' | 'every' = 'every',
+  limit = 8,
+): {shown: string[]; quiet: number} {
+  const parts = trace.parts;
+  const peaks = peakChange(trace.baseline, trace.manipulated);
+  const moved = movedParts(trace);
+  const named = measured === 'named' && parts.length <= MAX_ROWS;
+  const room = named ? parts.length : limit;
   const picked: string[] = [];
-  const add = (name: string, room: number) => {
-    if (picked.length < room && !picked.includes(name)) picked.push(name);
+  const add = (name: string, most: number) => {
+    if (picked.length < most && !picked.includes(name)) picked.push(name);
   };
-  // The driven and the changed take at most half the room; what moved most fills the rest.
-  const half = Math.ceil(limit / 2);
+  const half = named ? room : Math.ceil(room / 2);
   for (const p of parts) if (p.driven) add(p.cell_type, half);
   for (const p of parts) if (p.manipulated_type) add(p.cell_type, half);
-  for (const o of order) if (o.peak > 0) add(o.p.cell_type, limit);
-  for (const o of order) add(o.p.cell_type, limit);
-  return picked;
+  const order = parts
+    .map((p, i) => ({p, i}))
+    .sort((a, b) => peaks[b.i] - peaks[a.i] || a.p.cell_type.localeCompare(b.p.cell_type));
+  for (const {p, i} of order) if (moved[i]) add(p.cell_type, room);
+  if (named) for (const p of parts) add(p.cell_type, room);
+  const quiet = parts.filter((p, i) => !moved[i] && !picked.includes(p.cell_type)).length;
+  return {shown: picked, quiet};
+}
+
+// The most rows the traces draw at once.
+export const MAX_ROWS = 40;
+
+// Where "now" starts: the moment the parts that were not driven or changed by hand differ most from
+// the run without the changes, or the first switch when nothing differs, or the end.
+export function startTime(trace: TraceData, events: {at_ms: number}[]): number {
+  const t = trace.t_ms;
+  let best = -1;
+  let bestK = -1;
+  trace.parts.forEach((p, i) => {
+    if (p.driven || p.manipulated_type) return;
+    const a = trace.baseline[i];
+    const b = trace.manipulated[i];
+    for (let k = 0; k < t.length; k++) {
+      if (a[k] === null || b[k] === null) continue;
+      const d = Math.abs((b[k] as number) - (a[k] as number));
+      if (d > best) {
+        best = d;
+        bestK = k;
+      }
+    }
+  });
+  const floor = seriesMax([...trace.baseline, ...trace.manipulated]) * 1e-6;
+  if (best > floor && bestK >= 0) return t[bestK];
+  const first = [...events].sort((x, y) => x.at_ms - y.at_ms)[0];
+  return first ? first.at_ms : t[t.length - 1];
+}
+
+// Two numbers shown side by side with enough digits that they differ when they do: "0.0044 →
+// 0.0040" rather than "0.0044 → 0.0044" beside a change of −9%.
+export function numberPair(
+  a: number | null,
+  b: number | null,
+  num: (v: number | null) => string,
+): [string, string] {
+  let x = num(a);
+  let y = num(b);
+  if (a === null || b === null || a === b || x !== y) return [x, y];
+  const show = (v: number, p: number) => {
+    const text = Math.abs(v) < 1e-4 && v !== 0 ? v.toExponential(p - 1) : v.toPrecision(p);
+    return text.replace('-', '−');
+  };
+  for (let p = 3; p <= 12 && x === y; p++) {
+    x = show(a, p);
+    y = show(b, p);
+  }
+  return [x, y];
 }
 
 // The largest value a set of rows reaches, for a shared scale; never 0.
@@ -427,23 +679,48 @@ export function cellSize(parts: number): number {
   return 8;
 }
 
-// Where each cell sits: groups one after another, each with its name in a margin (or above it on a
-// narrow screen), its cells wrapped in rows, a small gap between classes.
+// Groups of at most two parts share one row when there are many groups, so a film of a fly circuit
+// is not half empty rows. The shared row's label says how many groups it holds, and each cell's own
+// group is in its readout.
+export const MERGED = '\u0000smaller';
+export function shareSmallGroups(groups: FilmGroup[]): FilmGroup[] {
+  if (groups.length <= 4) return groups;
+  const small = groups.filter((g) => g.parts.length <= 2);
+  if (small.length < 2) return groups;
+  return [
+    ...groups.filter((g) => g.parts.length > 2),
+    {
+      group: MERGED,
+      parts: small.flatMap((g) => g.parts),
+      runs: small.map((g) => ({subgroup: g.group, count: g.parts.length})),
+      merged: small.length,
+    } as FilmGroup,
+  ];
+}
+
+// Where each cell sits: groups one after another, each with its name and count in a margin wide
+// enough for the longest name (or above it on a narrow screen), its cells wrapped in rows, a small
+// gap between classes.
 export type FilmLayout = {
   cells: {part: number; x: number; y: number}[];
-  labels: {group: string; x: number; y: number; count: number}[];
+  labels: {group: string; x: number; y: number; count: number; merged?: number}[];
   size: number;
   width: number;
   height: number;
+  margin: number;
+  perRow: number;
 };
 export function filmLayout(groups: FilmGroup[], width: number, size: number): FilmLayout {
   // One group says nothing the title does not, so it has no name and no margin.
   const single = groups.length <= 1;
   const narrow = width < 520 || single;
-  const margin = narrow ? 0 : Math.min(170, Math.max(110, width * 0.18));
+  const longest = Math.max(8, ...groups.map((g) => (g.group === MERGED ? 14 : g.group.length)));
+  const margin = narrow
+    ? 0
+    : Math.round(Math.min(200, width * 0.3, Math.max(100, longest * 7.4 + 16)));
   const gap = Math.max(2, Math.round(size / 6));
-  // A group's name takes up to two lines beside it, so a short group keeps that much height.
-  const labelHeight = narrow ? 0 : 30;
+  // A name may take two lines and its count a third, so a short group keeps that much height.
+  const labelHeight = narrow ? 0 : 46;
   const step = size + gap;
   const room = Math.max(step, width - margin);
   const perRow = Math.max(1, Math.floor((room + gap) / step));
@@ -451,12 +728,11 @@ export function filmLayout(groups: FilmGroup[], width: number, size: number): Fi
   const labels: FilmLayout['labels'] = [];
   let y = 0;
   for (const g of groups) {
-    if (single) {
-      // no label
-    } else if (narrow) {
-      labels.push({group: g.group, x: 0, y, count: g.parts.length});
-      y += 18;
-    } else labels.push({group: g.group, x: 0, y, count: g.parts.length});
+    const merged = (g as FilmGroup & {merged?: number}).merged;
+    if (!single) {
+      labels.push({group: g.group, x: 0, y, count: g.parts.length, ...(merged ? {merged} : {})});
+      if (narrow) y += 20;
+    }
     let col = 0;
     let row = 0;
     let k = 0;
@@ -475,8 +751,19 @@ export function filmLayout(groups: FilmGroup[], width: number, size: number): Fi
     }
     y += Math.max((row + 1) * step, labelHeight) + Math.max(10, size);
   }
-  return {cells, labels, size, width, height: Math.max(step, y - Math.max(10, size))};
+  return {
+    cells,
+    labels,
+    size,
+    width,
+    height: Math.max(step, y - Math.max(10, size)),
+    margin,
+    perRow,
+  };
 }
+
+// The film draws a few parts as named tiles instead of cells.
+export const TILE_PARTS = 24;
 
 // ---- Colour, read by every eye -------------------------------------------------------------------
 

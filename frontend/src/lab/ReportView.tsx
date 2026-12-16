@@ -18,6 +18,7 @@ import {FitDrawing} from './FitFigures';
 import {isFit} from './fit';
 import {isTrace} from './trace';
 import {TraceView} from './TraceView';
+import {ErrorBoundary} from '../shell/ErrorBoundary';
 import './fit.css';
 import './trace.css';
 
@@ -93,7 +94,11 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
       {summary && kind === 'open-loop-scan' && Array.isArray(summary.rows) && (
         <ScanFigure result={summary as unknown as ScanResult} />
       )}
-      {summary && kind === 'open-loop-trace' && isTrace(summary) && <TraceView result={summary} />}
+      {summary && kind === 'open-loop-trace' && isTrace(summary) && (
+        <ErrorBoundary name="trace drawing">
+          <TraceView result={summary} />
+        </ErrorBoundary>
+      )}
       {summary && kind === 'nulls' && isNulls(summary) && (
         <NullsFigure result={summary} csv={csv} circuit={detail.circuit} />
       )}

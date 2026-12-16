@@ -3,10 +3,18 @@ import {count, num, signed} from './lab';
 import {MarkedName} from '../parts/Mark';
 import {ActivityFilm} from './ActivityFilm';
 import {TraceFigure} from './TraceFigure';
-import {defaultShown, peakChange, type TraceResult} from './trace';
+import {
+  MAX_ROWS,
+  defaultShown,
+  peakChange,
+  startTime,
+  traceProblem,
+  type TraceResult,
+} from './trace';
 
-// A saved open-loop trace, read: what was driven and switched, the traces of the parts that matter,
+// A saved open-loop trace, read: what was driven and switched, the traces of the parts that moved,
 // the film of every part, and the end-of-run numbers. The page and Reports both show it this way.
+// A damaged report is said in a sentence instead of drawn.
 
 function driveWords(drive: TraceResult['drive']): string {
   if (!drive.length) return 'nothing driven from the start';
@@ -20,11 +28,23 @@ function driveWords(drive: TraceResult['drive']): string {
 }
 
 export function TraceView({result}: {result: TraceResult}) {
+  const problem = useMemo(() => traceProblem(result), [result]);
+  if (problem)
+    return (
+      <p className="lab-note error trace-damaged" role="alert">
+        This trace cannot be drawn. {problem} Its files may still be read below.
+      </p>
+    );
+  return <TraceDrawing result={result} />;
+}
+
+function TraceDrawing({result}: {result: TraceResult}) {
   const trace = result.trace;
   const t = trace.t_ms;
   const names = useMemo(() => trace.parts.map((p) => p.cell_type), [trace]);
-  const [time, setTime] = useState(() => t[t.length - 1] ?? 0);
-  const [shown, setShown] = useState(() => defaultShown(trace));
+  const [time, setTime] = useState(() => startTime(trace, result.events));
+  const start = useMemo(() => defaultShown(trace, result.measured ?? 'every'), [trace]);
+  const [shown, setShown] = useState(start.shown);
   const peaks = useMemo(() => peakChange(trace.baseline, trace.manipulated), [trace]);
   // The part that moved most, among those not driven or changed by hand: their change is set by it.
   const marked = useMemo(() => {
@@ -44,13 +64,17 @@ export function TraceView({result}: {result: TraceResult}) {
       ),
     [trace],
   );
+  const byHand = useMemo(
+    () => trace.parts.filter((p) => p.manipulated_type).map((p) => p.cell_type),
+    [trace],
+  );
   const events = result.events.map((e) => ({at_ms: e.at_ms, text: e.text}));
   const filmParts = useMemo(
     () =>
       trace.parts.map((p) => ({
         key: p.cell_type,
-        group: p.super_class,
-        subgroup: p.cell_class,
+        group: p.super_class ?? '',
+        subgroup: p.cell_class ?? '',
         neurons: p.neurons,
       })),
     [trace],
@@ -60,6 +84,7 @@ export function TraceView({result}: {result: TraceResult}) {
     (m) =>
       `${m.cell_type}${m.side !== 'both' ? ` (${m.side})` : ''} ${m.mode === 'silence' ? 'silenced' : m.mode === 'scale' ? `scaled ×${m.value}` : `activated at ${m.value}`}`,
   );
+  const drawn = shown.slice(0, MAX_ROWS);
   return (
     <div className="trace-view">
       <p className="lab-sentence">
@@ -82,7 +107,7 @@ export function TraceView({result}: {result: TraceResult}) {
       {result.events.length > 0 && (
         <ol className="trace-timetable" aria-label="The switches">
           {result.events.map((e) => (
-            <li key={e.event}>
+            <li key={`${e.event}-${e.at_ms}`}>
               <button
                 type="button"
                 onClick={() => setTime(e.at_ms)}
@@ -91,6 +116,7 @@ export function TraceView({result}: {result: TraceResult}) {
                 <span className="trace-at">{e.at_ms} ms</span>
                 <span className="trace-what">
                   {e.text.charAt(0).toUpperCase() + e.text.slice(1)}
+                  {e.effect && <small>{e.effect}</small>}
                 </span>
                 <span className="trace-more">
                   {count(e.neurons)}{' '}
@@ -101,11 +127,6 @@ export function TraceView({result}: {result: TraceResult}) {
                     : e.neurons === 1
                       ? 'neuron'
                       : 'neurons'}
-                  {e.ends
-                    ? ', ends what began earlier'
-                    : e.replaces
-                      ? ', replaces what was on'
-                      : ''}
                 </span>
               </button>
             </li>
@@ -113,7 +134,7 @@ export function TraceView({result}: {result: TraceResult}) {
         </ol>
       )}
       <section className="trace-section" aria-label="Traces">
-        <h4 className="trace-subhead">The parts that matter, over time</h4>
+        <h4 className="trace-subhead">Parts over time</h4>
         <TraceFigure
           t={t}
           names={names}
@@ -127,7 +148,7 @@ export function TraceView({result}: {result: TraceResult}) {
           flags={flags}
           marked={marked}
           units={result.units}
-          words={{ink: 'with the changes', quiet: 'without them'}}
+          quiet={start.quiet}
         />
       </section>
       <section className="trace-section" aria-label="The film">
@@ -140,7 +161,8 @@ export function TraceView({result}: {result: TraceResult}) {
           events={events}
           time={time}
           onTime={setTime}
-          chosen={shown}
+          chosen={drawn}
+          apart={byHand}
           onPick={(key) => setShown((s) => (s.includes(key) ? s : [...s, key]))}
           units={result.units}
           groupWord={relative ? 'group' : 'super class'}
@@ -163,9 +185,9 @@ export function TraceView({result}: {result: TraceResult}) {
               <tr>
                 <th>Part</th>
                 <th style={{textAlign: 'right'}}>Neurons (L/R)</th>
-                <th style={{textAlign: 'right'}}>Without</th>
-                <th style={{textAlign: 'right'}}>With</th>
-                <th style={{textAlign: 'right'}}>Change</th>
+                <th style={{textAlign: 'right'}}>Without the changes</th>
+                <th style={{textAlign: 'right'}}>With them</th>
+                <th style={{textAlign: 'right'}}>Difference</th>
                 <th style={{textAlign: 'right'}}>Left</th>
                 <th style={{textAlign: 'right'}}>Right</th>
               </tr>

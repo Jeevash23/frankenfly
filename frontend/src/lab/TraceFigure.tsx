@@ -2,13 +2,13 @@ import {memo, useId, useMemo, useState, type KeyboardEvent, type PointerEvent} f
 import {Plus, X} from 'lucide-react';
 import {num, percent, relative} from './lab';
 import {useWidth} from './parts';
-import {sampleAt, seriesMax, type Series} from './trace';
+import {MAX_ROWS, numberPair, sampleAt, seriesMax, type Series} from './trace';
 
-// Activity against time, one ruled row per part: the run without the change as a quiet grey line,
-// the run with it in ink, the switches as marked moments on the time axis and "now" as one red
-// hairline through every row. Plain props, so a report, the page and a live view can all use it.
-// Click or drag a row to move "now"; hover shows a value; with the rows focused, the arrow keys
-// step through time and up and down move between parts.
+// Activity against time, one ruled row per part: the run without the changes as a quiet grey line,
+// the run with them in ink, the switches as dashed lines with a diamond above, and "now" as one red
+// hairline through the whole stack. Plain props, so a report, the page and a live view can all use
+// it. Click or drag a row to move "now", hover a row for its value. With the rows focused, the
+// arrow keys step through time and up and down move between parts.
 
 export type TraceEventMark = {at_ms: number; text: string};
 
@@ -19,7 +19,7 @@ export type TraceFigureProps = {
   names: string[];
   // The run drawn in ink, per part (one value per sample, null where there is none).
   series: Series;
-  // The run drawn as the quiet line (the baseline), when there is one.
+  // The run drawn as the quiet line (without the changes), when there is one.
   baseline?: Series | null;
   events?: TraceEventMark[];
   // "Now", in ms; null draws no cursor.
@@ -35,11 +35,12 @@ export type TraceFigureProps = {
   units?: string;
   // What the two lines are called in the legend.
   words?: {ink: string; quiet: string};
+  // How many measured parts are not drawn because they did not move.
+  quiet?: number;
 };
 
 const ROW_H = 46;
 const PAD = 6;
-const MAX_ROWS = 40;
 
 function pathOf(
   row: (number | null)[] | null | undefined,
@@ -61,7 +62,7 @@ function pathOf(
   return d;
 }
 
-// One part's row: its two lines never change with "now", so they are kept while the cursor moves.
+// One part's lines never change with "now", so they are kept while the cursor moves.
 const RowLines = memo(function RowLines({
   t,
   base,
@@ -101,7 +102,8 @@ export function TraceFigure({
   flags = {},
   marked = null,
   units,
-  words = {ink: 'with the change', quiet: 'without it'},
+  words = {ink: 'with the changes', quiet: 'without the changes'},
+  quiet = 0,
 }: TraceFigureProps) {
   const uid = useId().replace(/:/g, '');
   const [box, measured] = useWidth<HTMLDivElement>(560);
@@ -139,6 +141,7 @@ export function TraceFigure({
     onTime(t[k]);
   };
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return;
     const moves: Record<string, () => void> = {
       ArrowLeft: () => step(e.shiftKey ? -10 : -1),
       ArrowRight: () => step(e.shiftKey ? 10 : 1),
@@ -156,10 +159,13 @@ export function TraceFigure({
   const said = (name: string | undefined, k: number | null) => {
     if (!name || k === null) return '';
     const i = index.get(name)!;
-    const v = series[i]?.[k];
-    const b = baseline?.[i]?.[k];
-    return `${name} at ${t[k]} ms: ${num(v)}${baseline ? ` ${words.ink}, ${num(b)} ${words.quiet}` : ''}.`;
+    const v = series[i]?.[k] ?? null;
+    const b = baseline?.[i]?.[k] ?? null;
+    const [bt, vt] = numberPair(b, v, num);
+    return `${name} at ${t[k]} ms: ${vt} ${words.ink}${baseline ? `, ${bt} ${words.quiet}` : ''}.`;
   };
+  // "Now" as one hairline, kept a pixel inside the edges so it is never cut in half.
+  const nowX = now === null ? null : Math.min(width - 1, Math.max(1, xOf(t[now])));
 
   return (
     <figure className="lab-figure trace-figure">
@@ -207,22 +213,24 @@ export function TraceFigure({
           <span>One scale for every row</span>
         </label>
       </div>
-      <p className="lab-legend" aria-hidden>
+      <p className="lab-legend tf-legend" aria-hidden>
         {baseline && (
-          <>
+          <span className="legend-item">
             <span className="key-quiet" /> {words.quiet}
-          </>
+          </span>
         )}
-        <span className="key-ink" /> {words.ink}
+        <span className="legend-item">
+          <span className="key-ink" /> {words.ink}
+        </span>
         {events.length > 0 && (
-          <>
+          <span className="legend-item">
             <span className="key-switch" /> a switch
-          </>
+          </span>
         )}
         {time !== null && (
-          <>
+          <span className="legend-item">
             <span className="key-now" /> now
-          </>
+          </span>
         )}
       </p>
       <div
@@ -234,24 +242,20 @@ export function TraceFigure({
         aria-describedby={`${uid}-said`}
         onKeyDown={keys}
       >
-        <div className="tf-row tf-axis-top" aria-hidden>
-          <span />
-          <div className="tf-events">
-            {events.map((e, i) => (
-              <button
-                type="button"
-                key={`${e.at_ms}-${i}`}
-                className="tf-event"
-                style={{left: `${(xOf(e.at_ms) / width) * 100}%`}}
-                title={`${e.at_ms} ms, ${e.text}`}
-                tabIndex={-1}
-                onClick={() => onTime?.(e.at_ms)}
-              >
-                <span>{e.at_ms} ms</span>
-              </button>
-            ))}
-          </div>
-          <span />
+        <div className="tf-events" aria-hidden ref={box}>
+          {events.map((e, i) => (
+            <button
+              type="button"
+              key={`${e.at_ms}-${i}`}
+              className="tf-event"
+              style={{left: `${(xOf(e.at_ms) / width) * 100}%`}}
+              title={`${e.at_ms} ms, ${e.text}`}
+              tabIndex={-1}
+              onClick={() => onTime?.(e.at_ms)}
+            >
+              <span>{e.at_ms} ms</span>
+            </button>
+          ))}
         </div>
         <ol className="tf-rows">
           {rows.map((name, r) => {
@@ -261,6 +265,7 @@ export function TraceFigure({
             const v = k === null ? null : (series[i]?.[k] ?? null);
             const b = k === null || !baseline ? null : (baseline[i]?.[k] ?? null);
             const share = v !== null && b !== null ? relative(b, v) : null;
+            const [bt, vt] = numberPair(b, v, num);
             return (
               <li
                 key={name}
@@ -272,22 +277,47 @@ export function TraceFigure({
                   {flags[name] && <small>{flags[name]}</small>}
                   {name === marked && !flags[name] && <small>moved most</small>}
                 </span>
-                <div className="tf-plot" ref={r === 0 ? box : undefined}>
+                <span className="tf-numbers">
+                  {k !== null && hover?.row === r && <em>{t[k]} ms</em>}
+                  {baseline ? (
+                    <>
+                      <span>
+                        {bt} → {vt}
+                      </span>
+                      <strong>{percent(share)}</strong>
+                    </>
+                  ) : (
+                    <strong>{vt}</strong>
+                  )}
+                </span>
+                {onShown ? (
+                  <button
+                    type="button"
+                    className="icon-button tf-remove"
+                    aria-label={`Stop drawing ${name}`}
+                    onClick={() => onShown(shown.filter((n) => n !== name))}
+                  >
+                    <X size={13} aria-hidden />
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <div className="tf-plot">
                   <svg
                     width={width}
                     height={ROW_H}
                     role="img"
                     aria-label={said(name, now)}
-                    onPointerMove={(e) => setHover({row: r, ...at(e)})}
+                    onPointerMove={(e) => {
+                      setHover({row: r, ...at(e)});
+                      if (e.buttons === 1) onTime?.(t[at(e).k]);
+                    }}
                     onPointerLeave={() => setHover(null)}
                     onPointerDown={(e) => {
                       e.currentTarget.setPointerCapture?.(e.pointerId);
                       onTime?.(t[at(e).k]);
                     }}
                     onPointerUp={(e) => e.currentTarget.releasePointerCapture?.(e.pointerId)}
-                    onPointerMoveCapture={(e) => {
-                      if (e.buttons === 1) onTime?.(t[at(e).k]);
-                    }}
                   >
                     {events.map((e, n) => (
                       <line
@@ -309,58 +339,25 @@ export function TraceFigure({
                     {hover?.row === r && (
                       <line className="tf-hover" x1={hover.x} x2={hover.x} y1={0} y2={ROW_H} />
                     )}
-                    {now !== null && (
-                      <line
-                        className="tf-now"
-                        x1={xOf(t[now])}
-                        x2={xOf(t[now])}
-                        y1={0}
-                        y2={ROW_H}
-                      />
-                    )}
                     <text className="tf-max" x={4} y={10}>
                       {num(max)}
                     </text>
                   </svg>
                 </div>
-                <span className="tf-numbers">
-                  {k !== null && hover?.row === r && <em>{t[k]} ms</em>}
-                  {baseline ? (
-                    <>
-                      <span>
-                        {num(b)} → {num(v)}
-                      </span>
-                      <strong>{percent(share)}</strong>
-                    </>
-                  ) : (
-                    <strong>{num(v)}</strong>
-                  )}
-                </span>
-                {onShown && (
-                  <button
-                    type="button"
-                    className="icon-button tf-remove"
-                    aria-label={`Stop drawing ${name}`}
-                    onClick={() => onShown(shown.filter((n) => n !== name))}
-                  >
-                    <X size={13} aria-hidden />
-                  </button>
-                )}
               </li>
             );
           })}
         </ol>
-        <div className="tf-row tf-axis" aria-hidden>
-          <span />
-          <div className="tf-ticks">
-            {[0, 0.25, 0.5, 0.75, 1].map((f) => (
-              <span key={f} style={{left: `${f * 100}%`}}>
-                {Math.round(t0 + f * span)} ms
-              </span>
-            ))}
-          </div>
-          <span />
+        <div className="tf-ticks" aria-hidden>
+          {[0, 0.25, 0.5, 0.75, 1].map((f) => (
+            <span key={f} style={{left: `${f * 100}%`}}>
+              {Math.round(t0 + f * span)} ms
+            </span>
+          ))}
         </div>
+        {nowX !== null && (
+          <span className="tf-nowline" aria-hidden style={{left: `${(nowX / width) * 100}%`}} />
+        )}
       </div>
       <p className="visually-hidden" id={`${uid}-said`} aria-live="polite">
         {said(focused, now)}
@@ -368,18 +365,23 @@ export function TraceFigure({
       {!rows.length && (
         <p className="lab-empty-line">No part is drawn. Add one above, or pick one in the film.</p>
       )}
+      {quiet > 0 && (
+        <p className="lab-hint">
+          {quiet.toLocaleString('en-GB')} more measured {quiet === 1 ? 'part' : 'parts'} did not
+          move and {quiet === 1 ? 'is' : 'are'} not drawn. Add one by name to see it.
+        </p>
+      )}
       {shown.length > MAX_ROWS && (
         <p className="lab-hint">
           The first {MAX_ROWS} of {shown.length} chosen parts are drawn.
         </p>
       )}
       <figcaption>
-        Mean activity of each part{units ? `, ${units}` : ''}, sampled every{' '}
-        {t.length > 1 ? `${t[1] - t[0]} ms` : 'step'}. Each row has its own scale, its top value at
-        its left, unless one scale is chosen.{' '}
-        {events.length
-          ? 'The ticks are the switches. Click or drag a row to move the red line, or step with the arrow keys.'
-          : 'Click or drag a row to move the red line, or step with the arrow keys.'}
+        Mean activity of each part{units ? `, ${units}` : ''}, one sample every{' '}
+        {t.length > 1 ? `${t[1] - t[0]} ms` : 'step'}. Each row has its own scale, with its top
+        value at its left, unless one scale is chosen.{' '}
+        {events.length ? 'The dashed lines, and the diamonds above them, mark the switches. ' : ''}
+        Click or drag a row to move the red line, or step with the arrow keys.
       </figcaption>
     </figure>
   );
