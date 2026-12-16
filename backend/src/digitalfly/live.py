@@ -46,6 +46,7 @@ LIMITS = {
     "drive_items": 32,  # drive items at the start, as a request's
     "sessions": 4,  # sessions at once in this app
     "idle_s": 120,  # a session nobody asked about for this long ends
+    "evict_idle_s": 15,  # a full app ends its oldest run for a new one only when that run has been idle this long
     "chunk_ms": 1000,  # the most milliseconds one advance may step
     "chunk_seconds": 4.,  # and the most it may take, by the brain's measured or estimated speed
     "numbers_per_ms": 2_500,  # what the recording interval keeps to: parts × 6 numbers per simulated ms
@@ -57,7 +58,12 @@ PACES = (10, 25, 50, 100, 200)  # simulated ms per second of wall time the page 
 
 
 class LiveRefused(Refused):
-    """A request that cannot be carried out as it is (422)."""
+    """A request that cannot be carried out as it is (422). `switch` is the index, in the request, of the switch
+    refused, when one switch is the reason, so the page can keep the others."""
+
+    def __init__(self, message: str, switch: int | None = None):
+        super().__init__(message)
+        self.switch = switch
 
 
 class LiveConflict(RuntimeError):
@@ -77,9 +83,10 @@ class LiveUnknown(KeyError):
 class LiveStartRequest(CircuitChoice):
     """POST /api/live: start a live run of a brain from rest. The parameters are chosen as for an open-loop
     experiment (the circuit's suggested ones, or a fitted brain as fitted, then `parameters`)."""
-    fitted: bool = Field(default=False, description="Run a fitted brain as fitted: its fitted gains (then "
-                                                    "`parameters`) and its output multipliers in both runs")
-    seed: int = Field(default=0, ge=0, le=2**31 - 1)
+    fitted: bool = Field(default=False, strict=True, description="Run a fitted brain as fitted: its fitted gains "
+                                                                 "(then `parameters`) and its output multipliers in "
+                                                                 "both runs")
+    seed: int = Field(default=0, ge=0, le=2**31 - 1, strict=True)
     drive: list[DriveItem] = Field(default_factory=list, max_length=32,
                                    description="Drive from 0 ms (engineered sensor-style input, 0 to 1)")
     manipulations: list[CellTypeIntervention] = Field(default_factory=list, max_length=32,
@@ -102,22 +109,23 @@ class LiveSwitch(StrictModel):
 
 class LiveAdvanceRequest(StrictModel):
     """POST /api/live/{id}/advance: apply the switches from now, then step `steps` milliseconds."""
-    seq: int = Field(ge=0, description="The session's sequence number this request follows (from its last answer)")
-    steps: int = Field(ge=1, le=LIMITS["chunk_ms"], description="Milliseconds to step, a whole number of the "
-                                                                "session's recording interval")
+    seq: int = Field(ge=0, strict=True, description="The session's sequence number this request follows (from its "
+                                                     "last answer)")
+    steps: int = Field(ge=1, le=LIMITS["chunk_ms"], strict=True, description="Milliseconds to step, a whole number of "
+                                                                             "the session's recording interval")
     switches: list[LiveSwitch] = Field(default_factory=list, max_length=LIMITS["switches"])
 
 
 class LiveRestartRequest(StrictModel):
     """POST /api/live/{id}/restart: back to rest at 0 ms, the switches in force now kept from the start or cleared."""
-    seq: int = Field(ge=0)
-    keep: bool = Field(default=True, description="Keep what is in force now (changes and drive) from 0 ms; else "
+    seq: int = Field(ge=0, strict=True)
+    keep: bool = Field(default=True, strict=True, description="Keep what is in force now (changes and drive) from 0 ms; else "
                                                  "go back to the drive the session started with and no changes")
 
 
 class LiveSaveRequest(StrictModel):
     """POST /api/live/{id}/save: save the run so far as an ordinary open-loop-trace report, through the trace job."""
-    seq: int = Field(ge=0)
+    seq: int = Field(ge=0, strict=True)
     measure: list[CellTypeName] = Field(default_factory=list, max_length=64,
                                         description="Parts the report keeps; empty for every part, when they fit")
 
@@ -175,6 +183,8 @@ class LiveEvent(StrictModel):
     replaces: list[dict] | None = None
     ends: list[dict] | None = None
     keeps: list[dict] | None = None
+    start: bool = Field(default=False, description="Made before the first step, so it changed what holds from 0 ms "
+                                                   "and is not a timed switch of the saved run")
 
 
 class LiveSpeed(StrictModel):
@@ -265,9 +275,12 @@ def estimate_ms_per_step(neurons: int, connections: int, dynamics: str, every: i
 
 def estimate_memory_mb(neurons: int, connections: int, dynamics: str) -> float:
     """Both models of a session, by estimate: the weights (24 bytes a connection, with room for a scaled copy) and
-    some forty vectors per neuron (rates, spiking state, the spike queue of 19 slots, drives, samples)."""
+    some forty vectors per neuron (rates, spiking state, the spike queue of 19 slots, drives, samples). Measured on
+    the reference laptop, a whole-brain session took 60 to 156 MB with rate dynamics and 100 to 125 MB with
+    spiking, and four started at once from threads about 245 MB each. The brain's file itself (about 90 MB for the
+    whole brain) is shared and not counted."""
     per_model = connections * 24 + neurons * 8 * (40 if dynamics == "spiking" else 12)
-    return 2 * per_model / 2**20 + 2.
+    return 1.2 * 2 * per_model / 2**20 + 2.  # a fifth more: what threaded starts took here (December 2026)
 
 
 def _available_mb() -> float | None:
@@ -279,6 +292,15 @@ def _available_mb() -> float | None:
     except OSError:
         return None
     return None
+
+
+def _give_back():
+    """Return memory the allocator keeps after a session's models are freed (glibc only, else nothing)."""
+    try:
+        import ctypes
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
 
 
 def encode(arrays: list[np.ndarray]) -> str:
@@ -304,6 +326,7 @@ def _clean_event(e: dict) -> dict:
     for key in ("replaces", "ends", "keeps"):
         if key in e:
             out[key] = e[key] if isinstance(e[key], list) else [e[key]]
+    out["start"] = bool(e.get("start"))
     return out
 
 
@@ -357,12 +380,18 @@ class Session:
         connections = int(len(data.synapses))
         self.memory_mb = estimate_memory_mb(len(data.ids), connections, p.dynamics)
         self.estimate = estimate_ms_per_step(len(data.ids), connections, p.dynamics, self.every)
-        try:
-            self.models = [toolkit.open_model(p, data.path), toolkit.open_model(p, data.path)]
-        except ValueError as exc:
-            raise LiveRefused(str(exc)) from exc
+        self.counter = 0  # numbers the switches in the log, those folded into the start among them
         self.initial = Interventions(cell_types=list(request.manipulations))
         self.initial_drive = [(d.cell_type, d.side, d.value) for d in request.drive]
+        self.models = []
+
+    def build(self):
+        """The two models, from rest. Sessions.start calls it once the memory is reserved."""
+        try:
+            self.models = [toolkit.open_model(self.parameters, self.path), toolkit.open_model(self.parameters,
+                                                                                               self.path)]
+        except ValueError as exc:
+            raise LiveRefused(str(exc)) from exc
         self._reset(self.initial, self.initial_drive)
 
     # The run from rest under these initial changes and drive.
@@ -376,6 +405,7 @@ class Session:
         self.initial, self.initial_drive = checked, list(drive_items)
         self.events: list[dict] = []
         self.resolved: list[dict] = []
+        self.counter = 0
         self.now = 0
         self.segment = table["segments"][-1]
         for model in self.models:
@@ -400,7 +430,11 @@ class Session:
             raise LiveGone(f"The {name} brain was deleted, so this run ended. Choose another brain to start again.")
         stat = self._stat()
         if current != self.path or stat != self.stat:
-            changed = connectome.load_circuit(current).sha256 != self.sha256 if current.exists() else True
+            try:
+                changed = connectome.load_circuit(current).sha256 != self.sha256
+            except Exception as exc:  # a damaged JSON or archive, or a file half written: the run cannot go on
+                raise LiveGone(f"The {name} brain's file can no longer be read, so this run ended "
+                               f"({type(exc).__name__}). Start again once the brain is whole.") from exc
             if changed:
                 raise LiveGone(f"The {name} brain was rebuilt or edited on disk since this run started, so this run "
                                "ended. Start again to run the brain as it is now.")
@@ -502,13 +536,51 @@ class Session:
 
     # ---- advancing
 
+    def _fold(self, switches: list[LiveSwitch]):
+        """Switches made before the first step change what holds from 0 ms: the run has not begun, so this is the
+        run started with the new changes and drive, and a saved run lists them as such. They are resolved as the
+        timetable resolves a switch (toolkit._apply_switch), are not timed switches and use none of the 64."""
+        dynamics = self.parameters.dynamics
+        manip = [{"cell_type": c.name, "side": c.side, "mode": c.mode,
+                  "value": None if c.mode == "silence" else c.value, "since": 0} for c in self.initial.cell_types]
+        drive = [{"cell_type": n, "side": s, "value": v, "since": 0} for n, s, v in self.initial_drive]
+        m_keys, d_keys = ("cell_type", "side", "mode", "value"), ("cell_type", "side", "value")
+        resolved = []
+        for k, sw in enumerate(switches):
+            try:
+                e = toolkit._check_event(k + 1, {"at_ms": 0, **sw.model_dump()}, 1, self.data, dynamics)
+                out = {**e, "event": 0, "text": toolkit._event_text(e, dynamics)}
+                drives = e["action"] in ("drive", "stop-drive")
+                toolkit._apply_switch(e, k + 1, out, drive if drives else manip, d_keys if drives else m_keys,
+                                      self.data, dynamics)
+            except ValueError as exc:
+                raise LiveRefused(_live_words(str(exc), 0)[0], switch=k) from exc
+            if len(manip) > LIMITS["at_once"]:
+                raise LiveRefused(f"This makes {len(manip)} changes at once, and a run holds at most "
+                                  f"{LIMITS['at_once']}. Release one first.", switch=k)
+            if len(drive) > LIMITS["drive_items"]:
+                raise LiveRefused(f"At most {LIMITS['drive_items']} parts (or sides of parts) are driven at once. "
+                                  "Stop driving one first.", switch=k)
+            out["neurons"] = int(len(self.data.members(e["cell_type"], None if e["side"] == "both" else e["side"])))
+            out["start"] = True
+            resolved.append(out)
+        items = [CellTypeIntervention(name=m["cell_type"], side=m["side"], mode=m["mode"],
+                                      **({} if m["mode"] == "silence" else {"value": m["value"]})) for m in manip]
+        before, counter = self.resolved, self.counter
+        self._reset(Interventions(cell_types=items), [(d["cell_type"], d["side"], d["value"]) for d in drive])
+        for out in resolved:
+            counter += 1
+            out["event"] = counter
+        self.resolved, self.counter = before + resolved, counter
+        self.folded = resolved
+
     def advance(self, request: LiveAdvanceRequest) -> dict:
         key = request.model_dump_json()
+        self.folded = []
         if request.seq != self.seq:
             if self.last is not None and request.seq == self.last[0] and key == self.last[1]:
                 return self.last[2]  # the same request again (a retry after a lost answer): its answer, not a step
-            raise LiveConflict(f"This run is at step {self.seq} and the request follows step {request.seq}. Another "
-                               "tab may be playing it. Reload it here, or start a new run.")
+            raise LiveConflict(_out_of_order(self.seq, request.seq))
         if request.steps % self.every:
             raise LiveRefused(f"Step a whole number of {self.every} ms (this run records every {self.every} ms), "
                               f"not {request.steps}.")
@@ -518,6 +590,9 @@ class Session:
                               + (f", so {left:,} ms are left." if left else ". Save it, or start again from rest."))
         if request.steps > self.max_chunk:
             raise LiveRefused(f"This brain steps at most {self.max_chunk:,} ms at a time here, not {request.steps:,}.")
+        if self.now == 0 and request.switches:
+            self._fold(request.switches)  # before the first step: what holds from 0 ms changes
+            request = request.model_copy(update={"switches": []})
         used, new = len(self.events), len(request.switches)
         if used + new > LIMITS["switches"]:
             raise LiveRefused(f"This run has used {used} of its {LIMITS['switches']} switches, so {new} more "
@@ -529,14 +604,15 @@ class Session:
                 if o.cell_type == s.cell_type and (o.action in ("drive", "stop-drive")) == drives and \
                         (o.side == s.side or "both" in (o.side, s.side)):
                     raise LiveRefused(f"Two switches change {s.cell_type} at once. Send "
-                                      "one, and the other with a later step.")
+                                      "one, and the other with a later step.", switch=k)
         events = self.events + [{"at_ms": self.now, **s.model_dump()} for s in request.switches]
         end = self.now + request.steps
         try:
             table = toolkit.open_loop_timetable(self.parameters, self.data, self.initial, self.initial_drive, events,
                                                 end)
         except ValueError as exc:
-            raise LiveRefused(_live_words(str(exc), used)) from exc
+            words, index = _live_words(str(exc), used)
+            raise LiveRefused(words, switch=index) from exc
         segment = table["segments"][-1]
         if len(segment["drive"]) > LIMITS["drive_items"]:
             raise LiveRefused(f"At most {LIMITS['drive_items']} parts (or sides of parts) are driven at once, so a "
@@ -559,19 +635,21 @@ class Session:
         self.raw = {"t_ms": times, "columns": columns}  # the chunk's samples in float64, as computed (tests)
         self.events, self.now, self.segment = events, end, segment
         fresh = [e for e in table["events"] if e["event"] > used]
+        for e in fresh:
+            self.counter += 1
+            e["event"] = self.counter
         self.resolved += fresh
         self.seq += 1
         answer = {"seq": self.seq, "now_ms": self.now, "remaining_ms": LIMITS["ms"] - self.now,
                   "switches_used": len(self.events), "samples": self._samples(times, columns),
-                  "events": [_clean_event(e) for e in fresh], "in_force": self.in_force(),
+                  "events": [_clean_event(e) for e in [*self.folded, *fresh]], "in_force": self.in_force(),
                   "compute_ms": round(compute, 2), "speed": self.speed()}
         self.last = (request.seq, key, answer)
         return answer
 
     def restart(self, request: LiveRestartRequest) -> dict:
         if request.seq != self.seq:
-            raise LiveConflict(f"This run is at step {self.seq} and the request follows step {request.seq}. Another "
-                               "tab may be playing it. Reload it here, or start a new run.")
+            raise LiveConflict(_out_of_order(self.seq, request.seq))
         if request.keep:
             items = [CellTypeIntervention(name=i["cell_type"], side=i["side"], mode=i["mode"],
                                           **({} if i["mode"] == "silence" else {"value": i["value"]}))
@@ -591,11 +669,12 @@ class Session:
         if request.seq != self.seq:
             raise LiveConflict("This run moved on while it was being saved. Save it again.")
         if self.now == 0:
-            raise LiveRefused("Run it for a moment before saving: nothing has happened yet.")
+            raise LiveRefused("Run it for a moment before saving. Nothing has happened yet.")
         names = list(dict.fromkeys(request.measure))
         unknown = [n for n in names if n not in self.data.type_members]
         if unknown:
-            raise LiveRefused(f"Not a part of the {self.data.key} brain: {', '.join(unknown[:5])}.")
+            raise LiveRefused(f"{' and '.join(unknown[:3])} {'is' if len(unknown) == 1 else 'are'} not part of the "
+                              f"{self.data.key} brain, so a report cannot keep {'it' if len(unknown) == 1 else 'them'}.")
         try:
             every = save_interval(self.now, self.every, len(names) or self.parts_n)
         except ValueError as exc:
@@ -613,10 +692,59 @@ class Session:
                        | ({"value": e["value"]} if e.get("value") is not None else {}) for e in self.events]})
 
 
-def _live_words(message: str, used: int) -> str:
-    """A timetable refusal, said of the switch being made now rather than by its number in the run."""
-    return re.sub(r"Switch (\d+)", lambda m: "This switch" if int(m.group(1)) > used else f"Switch {m.group(1)}",
+def _out_of_order(seq: int, follows: int) -> str:
+    return (f"This request is out of order. The run has answered {seq} requests and this one follows request "
+            f"{follows}. Another tab may be playing it. Reload it here, or start a new run.")
+
+
+def _live_words(message: str, used: int) -> tuple[str, int | None]:
+    """A timetable refusal, said of the switch being made now rather than by its number in the run, without a
+    colon, and the index in the request of the switch it is about (None when it is about an earlier one)."""
+    found = re.search(r"Switch (\d+)", message)
+    index = int(found.group(1)) - used - 1 if found and int(found.group(1)) > used else None
+    text = re.sub(r"Switch (\d+)", lambda m: "This switch" if int(m.group(1)) > used else f"Switch {m.group(1)}",
                   message, count=1)
+    clamp = re.search(r"With rate dynamics, activation clamps .*\(spiking dynamics take 0–500 Hz\): (.*)\.$", text)
+    if clamp:
+        return (f"Activating {clamp.group(1)} needs a value from 0 to 1 with rate dynamics, which clamp a rate. "
+                "Spiking dynamics take 0 to 500 Hz."), index
+    text = re.sub(r"^(This switch|Switch \d+): (.)", lambda m: m.group(2).upper(), text)
+    return text, index
+
+
+def request_sentence(errors: list[dict]) -> str:
+    """A live request the models refused, in sentences rather than field messages (main.py's handler for /api/live)."""
+    out = []
+    for e in errors:
+        loc = [x for x in e.get("loc", ()) if x != "body"]
+        field = loc[-1] if loc else ""
+        message = str(e.get("msg", "")).removeprefix("Value error, ")
+        where = f"Switch {loc[1] + 1}" if len(loc) >= 2 and loc[0] == "switches" and isinstance(loc[1], int) else ""
+        if field == "steps":
+            said = f"Step 1 to {LIMITS['chunk_ms']:,} ms at a time, given as a whole number."
+        elif field == "seq":
+            said = "The sequence number is a whole number of 0 or more, from the run's last answer."
+        elif field == "switches":
+            said = f"A request carries at most {LIMITS['switches']} switches."
+        elif field == "action":
+            said = f"{where} does something a switch cannot. A switch can silence, scale, activate, release, drive " \
+                   "or stop-drive."
+        elif field == "side":
+            said = f"{where} is for a side that does not exist. The side is both, left or right."
+        elif field == "value":
+            said = f"{where} has a value that is not a number from 0 to 500."
+        elif field == "cell_type":
+            said = f"{where} names no part."
+        elif field in ("keep", "fitted"):
+            said = f"{field.capitalize()} is true or false."
+        elif field == "seed":
+            said = "The seed is a whole number from 0 to 2,147,483,647."
+        elif e.get("type") == "extra_forbidden":
+            said = f"{(where + ' has') if where else 'The request has'} a field it does not take ({field})."
+        else:
+            said = (f"{where} is refused. " if where else "") + message.rstrip(".") + "."
+        out.append(said.replace(": ", ", ").replace(";", ","))
+    return " ".join(dict.fromkeys(out))
 
 
 class Sessions:
@@ -625,15 +753,20 @@ class Sessions:
     def __init__(self, instance_id: str = ""):
         self.instance_id = instance_id
         self.lock = threading.Lock()
+        self.building = threading.Lock()  # one session's models are built at a time
+        self.reserved = 0.  # MB held for a session being built
+        self.pending: set[str] = set()  # the brains of sessions being built
         self.live: dict[str, Session] = {}
         self.gone: dict[str, str] = {}  # ended sessions' reasons, the last 200
 
     def _end(self, session: Session, reason: str):
         session.ended = reason
         self.live.pop(session.id, None)
+        session.models = []  # its memory goes now, not when the last reference to the session does
         self.gone[session.id] = reason
         while len(self.gone) > 200:
             self.gone.pop(next(iter(self.gone)))
+        _give_back()
 
     def sweep(self):
         now = time.monotonic()
@@ -647,28 +780,45 @@ class Sessions:
         """The brains live sessions use, which no edit may replace or delete meanwhile."""
         self.sweep()
         with self.lock:
-            return {s.data.key for s in self.live.values()}
+            return {s.data.key for s in self.live.values()} | set(self.pending)
 
     def start(self, request: LiveStartRequest) -> Session:
+        """A new session: its request and brain checked, its memory checked and reserved before anything is built,
+        then its models built, one session at a time. Only a start that goes ahead ends the oldest idle run, when
+        the cap is reached."""
         self.sweep()
-        session = Session(request, self.instance_id)  # every check of the request, the brain and the models
-        with self.lock:
-            if len(self.live) >= LIMITS["sessions"]:
-                idle = [s for s in self.live.values() if not s.lock.locked()]
-                if not idle:
-                    raise LiveConflict(f"{LIMITS['sessions']} live runs are going in this app, the most at once. End "
-                                       "one, or wait for one to finish.")
-                oldest = min(idle, key=lambda s: s.touched)
-                self._end(oldest, "This run ended to make room for a newer one. At most "
-                                  f"{LIMITS['sessions']} live runs go at once.")
-            total = sum(s.memory_mb for s in self.live.values()) + session.memory_mb
-            available = _available_mb()
-            if total > LIMITS["memory_mb"] or (available is not None and session.memory_mb > available / 2):
-                raise LiveRefused(f"A live run of the {session.data.key} brain needs about "
-                                  f"{session.memory_mb:,.0f} MB, and the live runs here would then hold "
-                                  f"{total:,.0f} MB" + (f" with {available:,.0f} MB free" if available else "")
-                                  + f". End another live run first, or choose a smaller brain.")
-            self.live[session.id] = session
+        session = Session(request, self.instance_id)  # every check of the request and the brain, nothing built
+        with self.building:
+            with self.lock:
+                evict = None
+                if len(self.live) >= LIMITS["sessions"]:
+                    quiet = time.monotonic() - LIMITS["evict_idle_s"]
+                    idle = [s for s in self.live.values() if not s.lock.locked() and s.touched < quiet]
+                    if not idle:
+                        raise LiveConflict(f"{LIMITS['sessions']} live runs are going in this app, the most at once. "
+                                           "End one, or wait a moment and try again.")
+                    evict = min(idle, key=lambda s: s.touched)
+                held = sum(s.memory_mb for s in self.live.values() if s is not evict) + self.reserved
+                total = held + session.memory_mb
+                available = _available_mb()
+                if total > LIMITS["memory_mb"] or (available is not None and session.memory_mb > available / 2):
+                    raise LiveRefused(f"A live run of the {session.data.key} brain needs about "
+                                      f"{session.memory_mb:,.0f} MB, and the live runs here would then hold "
+                                      f"{total:,.0f} MB" + (f" with {available:,.0f} MB free" if available else "")
+                                      + ". End another live run first, or choose a smaller brain.")
+                if evict is not None:
+                    self._end(evict, "This run ended to make room for a newer one. At most "
+                                     f"{LIMITS['sessions']} live runs go at once.")
+                self.reserved += session.memory_mb
+                self.pending.add(session.data.key)
+            try:
+                session.build()
+            finally:
+                with self.lock:
+                    self.reserved -= session.memory_mb
+                    self.pending.discard(session.data.key)
+            with self.lock:
+                self.live[session.id] = session
         return session
 
     def get(self, session_id: str) -> Session:
@@ -701,7 +851,8 @@ class Sessions:
             session.touched = time.monotonic()
             session.lock.release()
 
-    def end(self, session_id: str, reason: str = "This run was ended from its page.") -> None:
+    def end(self, session_id: str, reason: str = "This run was ended on a Live brain page, here or in another tab.") \
+            -> None:
         with self.lock:
             session = self.live.get(session_id)
             if session is None:

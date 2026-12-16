@@ -835,6 +835,7 @@ export interface LiveEvent {
   replaces?: Record<string, unknown>[] | null;
   ends?: Record<string, unknown>[] | null;
   keeps?: Record<string, unknown>[] | null;
+  start?: boolean;
 }
 
 export interface LiveInForce {

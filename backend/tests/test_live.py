@@ -36,9 +36,11 @@ def mini(tmp_path, monkeypatch):
 
 
 def start(circuit, parameters=None, drive=(), manipulations=(), seed=0, **more) -> live.Session:
-    return live.Session(live.LiveStartRequest.model_validate({
+    session = live.Session(live.LiveStartRequest.model_validate({
         "circuit": circuit, "parameters": parameters, "seed": seed, "drive": list(drive),
         "manipulations": list(manipulations), **more}), "test")
+    session.build()
+    return session
 
 
 def play(session: live.Session, plan) -> dict:
@@ -202,18 +204,109 @@ def _local(name):
     return connectome.load_circuit(name)
 
 
-def test_the_worm_and_the_human_cortex_when_present():
+def test_the_worm_when_present():
     data = _local("celegans-witvliet2021")
     types = list(data.type_names)
     session = start("celegans-witvliet2021", None, [{"cell_type": types[0], "value": .5}], suggested=False)
     got = play(session, [(30, []), (20, [{"action": "silence", "cell_type": types[1]}]), (40, [])])
     same_series(session, got, trace_of(session))
+
+
+def test_the_human_cortex_when_present():
     data = _local("human-shafiei2019-dk68")
     regions = list(data.type_names)
     session = start("human-shafiei2019-dk68", None, [{"cell_type": regions[0], "value": .5}], suggested=True)
     got = play(session, [(10, []), (30, [{"action": "silence", "cell_type": regions[3], "side": "left"}])])
     same_series(session, got, trace_of(session))
     assert session.state()["weights"]
+
+
+def trace_from_save(session: live.Session):
+    """The trace a save starts, rebuilt only from the request it sends, as the command line reads it."""
+    from digitalfly.data.experiments import resolve_parameters
+    request = session.trace_request(live.LiveSaveRequest(seq=session.seq))
+    p, _, _ = resolve_parameters(request)
+    standing = None
+    if request.fitted:
+        from digitalfly import fit
+        standing = fit.as_fitted(request.circuit)[1] or None
+    return request, toolkit.open_loop_trace(
+        p, [m.model_dump() for m in request.manipulations], [(d.cell_type, d.side, d.value) for d in request.drive],
+        request.measure or None, request.ms, request.average_ms, request.seed,
+        events=[e.model_dump() for e in request.events], record_every_ms=request.record_every_ms, standing=standing)
+
+
+def same_at_saved_times(session, got, request, trace):
+    """The session's series at the saved report's sample times, bit for bit."""
+    names = request.measure or list(session.data.type_names)
+    index = [session.data.type_names.index(n) for n in names]
+    rows = [got["t_ms"].index(t) for t in trace["trace"]["t_ms"]]
+    for label in ("baseline", "manipulated"):
+        mine = np.asarray(got[label][0])[np.ix_(rows, index)].T
+        assert np.array_equal(mine, np.array(trace["trace"][label], dtype=float)), label
+
+
+def test_what_a_save_sends_reruns_the_session(mini):
+    session = start("mini-brain", {**MINI, "dynamics": "spiking"}, [{"cell_type": "SensA", "value": .5}], seed=4,
+                    manipulations=[{"name": "InhC", "mode": "scale", "value": .5}])
+    got = play(session, [(10, [{"action": "drive", "cell_type": "SensA", "side": "left", "value": .9}]),
+                         (12, [{"action": "silence", "cell_type": "InterB"}]), (9, [{"action": "release",
+                                                                                      "cell_type": "InhC"}]), (20, [])])
+    request, trace = trace_from_save(session)
+    # The drive moved at 0 ms went into what holds from the start, and is not a timed switch.
+    assert [e.at_ms for e in request.events] == [10, 22]
+    assert [(d.cell_type, d.side, d.value) for d in request.drive] == [("SensA", "right", .5), ("SensA", "left", .9)]
+    same_at_saved_times(session, got, request, trace)
+
+
+# ------------------------------------------------------------------------------------------------------ 0 ms
+
+def test_switches_at_0_ms_fold_into_what_holds_from_the_start(mini):
+    session = start("mini-brain", MINI, [{"cell_type": "SensA", "value": .5}],
+                    manipulations=[{"name": "InterB", "mode": "silence"}])
+    answer = session.advance(live.LiveAdvanceRequest(seq=0, steps=6, switches=[
+        {"action": "drive", "cell_type": "SensA", "value": .8}, {"action": "release", "cell_type": "InterB"},
+        {"action": "silence", "cell_type": "InhC", "side": "left"}]))
+    assert [e["start"] for e in answer["events"]] == [True, True, True]
+    assert answer["switches_used"] == 0 and session.events == []
+    assert [(c.name, c.side, c.mode) for c in session.initial.cell_types] == [("InhC", "left", "silence")]
+    assert session.initial_drive == [("SensA", "both", .8)]
+    assert "Replaces SensA driven at 0.5." in answer["events"][0]["effect"]
+    # The whole run from 0, rebuilt from the save request alone, gives the page's numbers.
+    session2 = start("mini-brain", MINI, [{"cell_type": "SensA", "value": .5}],
+                     manipulations=[{"name": "InterB", "mode": "silence"}])
+    got = play(session2, [(6, [{"action": "drive", "cell_type": "SensA", "value": .8},
+                                {"action": "release", "cell_type": "InterB"},
+                                {"action": "silence", "cell_type": "InhC", "side": "left"}]),
+                          (7, [{"action": "stop-drive", "cell_type": "SensA"}]), (11, [])])
+    request, trace = trace_from_save(session2)
+    assert len(request.events) == 1 and request.manipulations[0].name == "InhC"
+    same_at_saved_times(session2, got, request, trace)
+
+
+def test_a_switch_at_0_ms_after_a_restart_that_kept_the_switches(mini):
+    session = start("mini-brain", MINI, [{"cell_type": "SensA", "value": .5}])
+    play(session, [(5, []), (5, [{"action": "silence", "cell_type": "InterB"}])])
+    session.restart(live.LiveRestartRequest(seq=session.seq, keep=True))
+    session.advance(live.LiveAdvanceRequest(seq=session.seq, steps=4, switches=[
+        {"action": "release", "cell_type": "InterB"}, {"action": "stop-drive", "cell_type": "SensA"}]))
+    assert session.initial.cell_types == [] and session.initial_drive == [] and session.now == 4
+
+
+def test_a_refused_switch_at_0_ms_names_itself_and_changes_nothing(mini):
+    session = start("mini-brain", MINI, [{"cell_type": "SensA", "value": .5}])
+    with pytest.raises(live.LiveRefused) as caught:
+        session.advance(live.LiveAdvanceRequest(seq=0, steps=4, switches=[
+            {"action": "silence", "cell_type": "InhC"}, {"action": "release", "cell_type": "OutD"}]))
+    assert caught.value.switch == 1 and "OutD is not changed" in str(caught.value)
+    assert "move one to another time" not in str(caught.value)
+    assert session.now == 0 and session.initial.cell_types == [] and session.seq == 0
+    with pytest.raises(live.LiveRefused) as caught:  # later on, the same: the index of the one refused
+        session.advance(live.LiveAdvanceRequest(seq=0, steps=4))
+        session.advance(live.LiveAdvanceRequest(seq=1, steps=4, switches=[
+            {"action": "silence", "cell_type": "InhC"}, {"action": "activate", "cell_type": "OutD", "value": 3}]))
+    assert caught.value.switch == 1
+    assert ":" not in str(caught.value) and "Activating OutD" in str(caught.value)
 
 
 # ------------------------------------------------------------------------------------------------------ limits
@@ -236,12 +329,13 @@ def test_a_session_holds_the_traces_limits_so_it_can_always_be_saved(mini):
     assert all(live.LIMITS["ms"] % r == 0 for r in live.INTERVALS)
     session = start("mini-brain", MINI, [{"cell_type": "SensA", "value": .5}])
     flips = [{"action": "silence", "cell_type": "InterB"}, {"action": "release", "cell_type": "InterB"}]
+    session.advance(live.LiveAdvanceRequest(seq=0, steps=1))  # a switch at 0 ms changes the start instead
     for k in range(64):
         session.advance(live.LiveAdvanceRequest(seq=session.seq, steps=1, switches=[flips[k % 2]]))
     with pytest.raises(live.LiveRefused, match="used 64 of its 64 switches, so 1 more does not fit"):
         session.advance(live.LiveAdvanceRequest(seq=session.seq, steps=1, switches=[flips[0]]))
     request = session.trace_request(live.LiveSaveRequest(seq=session.seq))
-    assert len(request.events) == 64 and request.ms == 64
+    assert len(request.events) == 64 and request.ms == 65
 
 
 def test_more_than_32_manipulations_at_once_are_refused_in_a_sentence(tmp_path, monkeypatch):
@@ -252,9 +346,13 @@ def test_more_than_32_manipulations_at_once_are_refused_in_a_sentence(tmp_path, 
     importer.build(recipe(tmp_path, neurons=NEURONS + extra, edges=EDGES), out_dir=folder)
     session = start("mini-brain", MINI, [{"cell_type": "SensA", "value": .5}])
     switches = [{"action": "silence", "cell_type": f"X{k}"} for k in range(33)]
+    with pytest.raises(live.LiveRefused, match="33 changes at once, and a run holds at most 32"):
+        session.advance(live.LiveAdvanceRequest(seq=0, steps=1, switches=switches))  # before the start
+    assert session.now == 0 and session.seq == 0 and session.initial.cell_types == []  # nothing stepped or kept
+    session.advance(live.LiveAdvanceRequest(seq=0, steps=1))
     with pytest.raises(live.LiveRefused, match="33 manipulations at once, and a run holds at most 32"):
-        session.advance(live.LiveAdvanceRequest(seq=0, steps=1, switches=switches))
-    assert session.now == 0 and session.seq == 0  # nothing stepped
+        session.advance(live.LiveAdvanceRequest(seq=1, steps=1, switches=switches))  # later
+    assert session.now == 1 and session.seq == 1
 
 
 @pytest.mark.parametrize("switch, words", [
@@ -278,12 +376,12 @@ def test_malformed_or_impossible_switches_are_refused_and_nothing_steps(mini, sw
 
 def test_two_switches_of_one_part_in_one_step_are_refused_in_a_live_sentence(mini):
     session = start("mini-brain", MINI, [{"cell_type": "SensA", "value": .5}])
-    for at in (0, 4):
-        with pytest.raises(live.LiveRefused, match="Two switches change InterB at once"):
-            session.advance(live.LiveAdvanceRequest(seq=session.seq, steps=4, switches=[
-                {"action": "silence", "cell_type": "InterB"},
-                {"action": "scale", "cell_type": "InterB", "side": "left", "value": .5}]))
-        session.advance(live.LiveAdvanceRequest(seq=session.seq, steps=4))
+    session.advance(live.LiveAdvanceRequest(seq=session.seq, steps=4))  # at 0 ms they fold into the start, in order
+    with pytest.raises(live.LiveRefused, match="Two switches change InterB at once") as caught:
+        session.advance(live.LiveAdvanceRequest(seq=session.seq, steps=4, switches=[
+            {"action": "silence", "cell_type": "InterB"},
+            {"action": "scale", "cell_type": "InterB", "side": "left", "value": .5}]))
+    assert caught.value.switch == 1
     # A drive and a change of one part are two things, and go together.
     session.advance(live.LiveAdvanceRequest(seq=session.seq, steps=4, switches=[
         {"action": "silence", "cell_type": "SensA", "side": "left"},
@@ -309,15 +407,17 @@ def test_the_switch_model_is_the_traces(body):
 
 def test_a_repeated_advance_answers_again_without_stepping_and_others_are_refused(mini):
     session = start("mini-brain", MINI, [{"cell_type": "SensA", "value": .5}])
-    request = live.LiveAdvanceRequest(seq=0, steps=4, switches=[{"action": "silence", "cell_type": "InterB"}])
+    session.advance(live.LiveAdvanceRequest(seq=0, steps=2))
+    request = live.LiveAdvanceRequest(seq=1, steps=4, switches=[{"action": "silence", "cell_type": "InterB"}])
     first = session.advance(request)
     again = session.advance(request)
-    assert again is first and session.now == 4 and session.seq == 1 and len(session.events) == 1
-    with pytest.raises(live.LiveConflict, match="Another tab"):
-        session.advance(live.LiveAdvanceRequest(seq=0, steps=8))  # an old seq with another body
+    assert again is first and session.now == 6 and session.seq == 2 and len(session.events) == 1
+    with pytest.raises(live.LiveConflict, match="Another tab") as caught:
+        session.advance(live.LiveAdvanceRequest(seq=1, steps=8))  # an old seq with another body
+    assert "step" not in str(caught.value) and "request 1" in str(caught.value)
     with pytest.raises(live.LiveConflict):
         session.advance(live.LiveAdvanceRequest(seq=7, steps=4))
-    assert session.now == 4
+    assert session.now == 6
 
 
 def test_two_threads_advancing_one_session_never_interleave(mini):
@@ -397,7 +497,12 @@ def test_the_cap_drops_the_oldest_idle_session_and_memory_is_refused(mini, monke
     made = []
     for k in range(live.LIMITS["sessions"]):
         made.append(sessions.start(live.LiveStartRequest.model_validate({"circuit": "mini-brain", "parameters": MINI})))
-        made[-1].touched -= 100 - k
+    # Runs touched a moment ago are not ended for a newer one: a burst of starts is refused at the cap.
+    with pytest.raises(live.LiveConflict, match="the most at once"):
+        sessions.start(live.LiveStartRequest.model_validate({"circuit": "mini-brain", "parameters": MINI}))
+    assert len(sessions.live) == live.LIMITS["sessions"] and not sessions.gone
+    for k, s in enumerate(made):
+        s.touched -= 100 - k
     newer = sessions.start(live.LiveStartRequest.model_validate({"circuit": "mini-brain", "parameters": MINI}))
     assert len(sessions.live) == live.LIMITS["sessions"] and newer.id in sessions.live
     with pytest.raises(live.LiveGone, match="make room for a newer one"):
@@ -405,6 +510,79 @@ def test_the_cap_drops_the_oldest_idle_session_and_memory_is_refused(mini, monke
     monkeypatch.setitem(live.LIMITS, "memory_mb", 1)
     with pytest.raises(live.LiveRefused, match="needs about"):
         sessions.start(live.LiveStartRequest.model_validate({"circuit": "mini-brain", "parameters": MINI}))
+
+
+def test_a_start_refused_for_memory_never_ends_another_run(mini, monkeypatch):
+    sessions = live.Sessions("t")
+    made = [sessions.start(live.LiveStartRequest.model_validate({"circuit": "mini-brain", "parameters": MINI}))
+            for _ in range(live.LIMITS["sessions"])]
+    for s in made:
+        s.touched -= 100
+    monkeypatch.setattr(live, "_available_mb", lambda: 1.)
+    with pytest.raises(live.LiveRefused, match="needs about"):
+        sessions.start(live.LiveStartRequest.model_validate({"circuit": "mini-brain", "parameters": MINI}))
+    assert len(sessions.live) == live.LIMITS["sessions"] and not sessions.gone
+
+
+def test_starts_at_once_are_held_to_the_memory_limit(mini, monkeypatch):
+    sessions = live.Sessions("t")
+    one = live.Session(live.LiveStartRequest.model_validate({"circuit": "mini-brain", "parameters": MINI}), "t")
+    monkeypatch.setitem(live.LIMITS, "memory_mb", one.memory_mb * 2.5)  # room for two
+    monkeypatch.setitem(live.LIMITS, "sessions", 10)
+    built = []
+    real = live.Session.build
+
+    def slow(self):  # building takes a while, so the starts overlap
+        built.append(self)
+        time.sleep(.05)
+        return real(self)
+    monkeypatch.setattr(live.Session, "build", slow)
+    outcomes = []
+
+    def go():
+        try:
+            outcomes.append(sessions.start(live.LiveStartRequest.model_validate({"circuit": "mini-brain",
+                                                                                 "parameters": MINI})))
+        except live.LiveRefused as exc:
+            outcomes.append(exc)
+    threads = [threading.Thread(target=go) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(sessions.live) == 2 and len(built) == 2
+    assert sum(isinstance(o, live.LiveRefused) for o in outcomes) == 6 and sessions.reserved == 0
+
+
+def test_a_failed_build_gives_its_memory_back(mini, monkeypatch):
+    sessions = live.Sessions("t")
+
+    def broken(self):
+        raise live.LiveRefused("broken on purpose")
+    monkeypatch.setattr(live.Session, "build", broken)
+    with pytest.raises(live.LiveRefused, match="on purpose"):
+        sessions.start(live.LiveStartRequest.model_validate({"circuit": "mini-brain", "parameters": MINI}))
+    assert sessions.reserved == 0 and not sessions.live
+
+
+@pytest.mark.parametrize("garbage", [b'{"format": "digitalfly-circuit", "trunc', b"PK\x03\x04garbage"])
+def test_a_brain_file_that_cannot_be_read_ends_the_run(mini, garbage):
+    sessions = live.Sessions("t")
+    s = sessions.start(live.LiveStartRequest.model_validate({"circuit": "mini-brain", "parameters": MINI}))
+    s.path.write_bytes(garbage)
+    with pytest.raises(live.LiveGone, match="can no longer be read, so this run ended"):
+        sessions.run(s.id, lambda x: x.advance(live.LiveAdvanceRequest(seq=0, steps=5)))
+    assert s.id in sessions.gone
+
+
+@pytest.mark.parametrize("model, body", [
+    (live.LiveAdvanceRequest, {"seq": 0, "steps": "10"}), (live.LiveAdvanceRequest, {"seq": "0", "steps": 10}),
+    (live.LiveRestartRequest, {"seq": 0, "keep": "yes"}), (live.LiveStartRequest, {"circuit": "mini-brain", "seed": "3"}),
+    (live.LiveStartRequest, {"circuit": "mini-brain", "fitted": 1}), (live.LiveSaveRequest, {"seq": True}),
+])
+def test_requests_take_numbers_and_booleans_as_themselves(model, body):
+    with pytest.raises(ValueError):
+        model.model_validate(body)
 
 
 def test_sessions_leave_the_per_process_model_cache_alone(mini):
@@ -476,7 +654,7 @@ def test_the_endpoints_run_switch_restart_and_end_a_session(client):
     assert [s["id"] for s in client.get("/api/live").json()["sessions"]] == [sid]
     assert client.delete(f"/api/live/{sid}").json()["ended"]
     gone = client.post(f"/api/live/{sid}/advance", json={"seq": 2, "steps": 5})
-    assert gone.status_code == 410 and "ended from its page" in gone.json()["detail"]
+    assert gone.status_code == 410 and "ended on a Live brain page" in gone.json()["detail"]
     assert client.get("/api/live/0123456789abcdef").status_code == 404
 
 
@@ -495,7 +673,8 @@ def test_an_edited_brain_in_a_live_run_cannot_be_deleted_until_the_run_ends(clie
     state = _start(client, circuit="edit-busy")
     assert "edit-busy" in client.get("/api/edits/busy").json()["busy"]
     refused = client.delete("/api/edits/edit-busy")
-    assert refused.status_code == 409 and "in use" in refused.json()["detail"]
+    assert refused.status_code == 409 and "Live brain page" in refused.json()["detail"]
+    assert "Let it finish" not in refused.json()["detail"]
     client.delete(f"/api/live/{state['id']}")
     assert client.delete("/api/edits/edit-busy").status_code == 200
 
@@ -533,3 +712,32 @@ def test_saving_runs_the_trace_job_and_its_report_holds_the_sessions_series(clie
         assert report["trace"][label] == expected
     # A run of nothing cannot be saved, and an out-of-date seq is refused.
     assert client.post(f"/api/live/{sid}/save", json={"seq": 0}).status_code == 409
+
+
+def test_refused_live_requests_answer_in_sentences(client):
+    state = _start(client)
+    sid = state["id"]
+    for body, words in (({"seq": 0, "steps": 0}, "Step 1 to 1,000 ms"),
+                        ({"seq": 0, "steps": "10"}, "Step 1 to 1,000 ms"),
+                        ({"seq": -1, "steps": 5}, "sequence number"),
+                        ({"seq": 0, "steps": 5, "switches": [{"action": "explode", "cell_type": "InterB"}]},
+                         "silence, scale, activate, release, drive or stop-drive"),
+                        ({"seq": 0, "steps": 5, "switches": [{"action": "scale", "cell_type": "InterB"}]},
+                         "need a value")):
+        response = client.post(f"/api/live/{sid}/advance", json=body)
+        detail = response.json()["detail"]
+        assert response.status_code == 422 and isinstance(detail, str) and words in detail, (body, detail)
+        assert ":" not in detail and ";" not in detail
+    refused = client.post(f"/api/live/{sid}/advance", json={"seq": 0, "steps": 5, "switches": [
+        {"action": "silence", "cell_type": "InhC"}, {"action": "release", "cell_type": "OutD"}]})
+    assert refused.status_code == 422 and refused.json()["switch"] == 1
+    assert client.post(f"/api/live/{sid}/save", json={"seq": 0, "measure": ["Nope"]}).status_code == 422
+    words = client.post(f"/api/live/{sid}/save", json={"seq": 0, "measure": ["Nope"]}).json()["detail"]
+    assert ":" not in words
+
+
+def test_a_brain_in_a_live_run_is_not_imported_over(client):
+    state = _start(client)
+    refused = client.post("/api/connectome/import", json={"recipe": "mini-brain"})
+    assert refused.status_code == 409 and "Live brain page" in refused.json()["detail"]
+    client.delete(f"/api/live/{state['id']}")

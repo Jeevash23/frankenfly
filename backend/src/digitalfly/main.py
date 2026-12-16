@@ -127,6 +127,8 @@ def create_app(config: RunConfig | None = None, render: bool = True):
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request, exc):
+        if request.url.path.startswith("/api/live"):  # the Live brain page shows a sentence, not field messages
+            return JSONResponse({"detail": brain_live.request_sentence(exc.errors())}, status_code=422)
         return JSONResponse({"detail": validation_details(exc.errors())}, status_code=422)
 
     @app.middleware("http")
@@ -453,6 +455,13 @@ def create_app(config: RunConfig | None = None, render: bool = True):
         building = builds.building()
         return {name for name in busy | ({building} if building else set()) if isinstance(name, str)}
 
+    def refuse_live(name: str | None, what: str):
+        """A brain a live run uses is never replaced or deleted under it: end the run on the Live brain page first."""
+        if name and name in sessions.circuits():
+            raise HTTPException(409, f"A live run on the Live brain page uses the {name} brain, so it cannot be "
+                                     f"{what} now. End that run there first (Start again with another brain, or "
+                                     "close its page and wait two minutes).")
+
     def edits_call(function, *arguments, **options):
         try:
             return function(*arguments, **options)
@@ -474,6 +483,8 @@ def create_app(config: RunConfig | None = None, render: bool = True):
     def edits_save(body: brain_edits.SaveRequest):
         """Save an edit as a circuit named edit-NAME. Refuses any name the editor did not write, and with replace
         an earlier edit only while no run or experiment uses it."""
+        if body.replace:
+            refuse_live(f"edit-{body.name}", "replaced")
         return edits_call(brain_edits.save, body.parent, body.operations, body.name, body.note,
                           replace=body.replace, in_use=circuits_busy())
 
@@ -493,6 +504,7 @@ def create_app(config: RunConfig | None = None, render: bool = True):
         """Delete an edited brain. Only circuits the editor wrote can be deleted here, never a measured one."""
         if not re.fullmatch(r"edit-[a-z0-9][a-z0-9_-]{0,57}", name):
             raise HTTPException(422, f"{name[:80]!r} is not an edited brain's name: those start with edit-.")
+        refuse_live(name, "deleted")
         return edits_call(brain_edits.delete, name, in_use=circuits_busy())
 
     @app.get("/api/connectome/recipes", responses={200: {"model": reports.RecipeList}})
@@ -506,7 +518,8 @@ def create_app(config: RunConfig | None = None, render: bool = True):
         """Import a committed recipe by name in a background job (kind "import"), downloading its sources first with
         fetch. The job's result is the import summary."""
         try:
-            job = experiments.submit_import(jobs, body, worker.circuits_in_use(), builds.building())
+            job = experiments.submit_import(jobs, body, worker.circuits_in_use(), builds.building(),
+                                            live=sessions.circuits())
         except experiments.Refused as exc:
             raise HTTPException(422, str(exc)) from exc
         except experiments.Conflict as exc:
@@ -538,6 +551,7 @@ def create_app(config: RunConfig | None = None, render: bool = True):
 
     @app.post("/api/connectome/build")
     def build_start(body: BuildRequest):
+        refuse_live(body.name, "rebuilt")
         try:
             return builds.start(body, worker.circuits_in_use())
         except FileNotFoundError as exc:
@@ -887,6 +901,8 @@ def create_app(config: RunConfig | None = None, render: bool = True):
             report = json.loads(path.read_bytes())
         except (KeyError, OSError, ValueError) as exc:
             raise HTTPException(404, "There is no readable fit report of that id.") from exc
+        if body.replace:
+            refuse_live(f"edit-fit-{body.name}", "replaced")
         return edits_call(brain_fit.save, report, body.name, replace=body.replace, in_use=circuits_busy(),
                           report_id=body.report)
 
@@ -907,6 +923,8 @@ def create_app(config: RunConfig | None = None, render: bool = True):
             raise HTTPException(410, str(exc)) from exc
         except brain_live.LiveConflict as exc:
             raise HTTPException(409, str(exc)) from exc
+        except brain_live.LiveRefused as exc:  # with the refused switch's place in the request, when one is
+            return JSONResponse({"detail": str(exc), "switch": exc.switch}, status_code=422)
         except experiments.Conflict as exc:
             raise HTTPException(409, str(exc)) from exc
         except (experiments.Refused, ValueError) as exc:

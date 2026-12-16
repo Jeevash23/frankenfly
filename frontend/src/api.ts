@@ -6,7 +6,9 @@ export async function request<T = any>(
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body?: unknown,
-): Promise<{ok: true; status: number; data: T} | {ok: false; status: number; error: string}> {
+): Promise<
+  {ok: true; status: number; data: T} | {ok: false; status: number; error: string; data?: unknown}
+> {
   try {
     const response = await fetch(path, {
       method,
@@ -20,6 +22,7 @@ export async function request<T = any>(
         ok: false,
         status: response.status,
         error: describeError(data.detail, response.status),
+        data,
       };
     return {ok: true, status: response.status, data};
   } catch {

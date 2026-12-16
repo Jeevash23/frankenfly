@@ -580,7 +580,8 @@ def recipe_names() -> list[str]:
                   and importer.NAME.fullmatch(p.stem))
 
 
-def submit_import(jobs, request: ImportRequest, in_use: set[str] = frozenset(), building: str | None = None):
+def submit_import(jobs, request: ImportRequest, in_use: set[str] = frozenset(), building: str | None = None,
+                  live: set[str] = frozenset()):
     from digitalfly.data import importer
     names = recipe_names()
     if request.recipe not in names:
@@ -595,6 +596,10 @@ def submit_import(jobs, request: ImportRequest, in_use: set[str] = frozenset(), 
         importer.check_target(name, importer.OUT_DIR)
     except importer.RecipeError as exc:
         raise Conflict(str(exc)) from exc
+    if name in live:
+        raise Conflict(f"A live run on the Live brain page uses the {name} brain, so it cannot be imported over now. "
+                       "End that run there first (Start again with another brain, or close its page and wait two "
+                       "minutes).")
     if name in in_use:
         raise Conflict(f"The running experiment uses the {name} circuit, so it cannot be replaced now. Reset onto "
                        "another circuit or model first.")
