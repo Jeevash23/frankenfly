@@ -22,6 +22,7 @@ from digitalfly.data import experiments, jobs as background, partsets, presets, 
 from digitalfly import edits as brain_edits
 from digitalfly import fit as brain_fit
 from digitalfly import parts as brain_parts, partsmap
+from digitalfly import live as brain_live
 from digitalfly import scorecard as scorecards
 from digitalfly import explore
 from digitalfly import nwb as nwb_export, provenance
@@ -49,9 +50,11 @@ BODY_LIMITS = {"/api/connectivity/import": 2_000_000, "/api/explore/neuroglancer
                # A named set holds up to 500 parts of up to 120 characters each.
                "/api/sets": 65536,
                # An edit holds up to 50 operations, each naming up to 500 parts on a side.
-               "/api/edits": 2_000_000, "/api/edits/preview": 2_000_000}
-# The same limit for every address under these (a set's id follows /api/sets/).
-BODY_PREFIX_LIMITS = {"/api/sets/": 65536}
+               "/api/edits": 2_000_000, "/api/edits/preview": 2_000_000,
+               # A live run starts with up to 32 drive items and 32 changes; an advance carries up to 64 switches.
+               "/api/live": 65536}
+# The same limit for every address under these (a set's id follows /api/sets/, a live run's /api/live/).
+BODY_PREFIX_LIMITS = {"/api/sets/": 65536, "/api/live/": 65536}
 
 
 @lru_cache(maxsize=8)
@@ -83,6 +86,7 @@ def create_app(config: RunConfig | None = None, render: bool = True):
     worker = SimulationWorker(config, render)
     jobs = background.JobManager()
     builds = BuildManager(jobs)
+    sessions = brain_live.Sessions(worker.instance_id)  # live runs of any brain, no body (digitalfly/live.py)
     port = int(os.environ.get("DIGITALFLY_PORT", "8000"))
     allowed_origins = {f"http://{host}:{p}" for host in ["127.0.0.1", "localhost"] for p in [port, 5173]} | set(extra)
     allowed_hosts = list(dict.fromkeys(["127.0.0.1", "localhost", *(o.split("://")[1].split(":")[0] for o in extra)]))
@@ -97,9 +101,16 @@ def create_app(config: RunConfig | None = None, render: bool = True):
             registered = brain_edits.register_app(ROOT / ".cache" / "apps", worker.instance_id, f"http://127.0.0.1:{port}")
         except OSError:
             registered = None
+        async def sweep():  # live runs nobody asks about end, so a closed tab frees its brain's memory
+            while True:
+                await asyncio.sleep(10)
+                sessions.sweep()
+        sweeper = asyncio.create_task(sweep())
         try:
             yield
         finally:
+            sweeper.cancel()
+            sessions.close()
             if registered is not None:
                 registered.unlink(missing_ok=True)
             await asyncio.to_thread(jobs.close)
@@ -110,6 +121,7 @@ def create_app(config: RunConfig | None = None, render: bool = True):
                   openapi_url="/api/openapi.json")
     app.state.worker = worker
     app.state.jobs = jobs
+    app.state.live = sessions
     app.state.shutdown_callback = None
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
 
@@ -432,7 +444,7 @@ def create_app(config: RunConfig | None = None, render: bool = True):
     # Edited brains (digitalfly/edits.py): changed copies of a circuit, a what-if and never measured wiring. Even a
     # whole-brain edit takes a few seconds, so it runs in the request (in FastAPI's thread pool), not as a job.
     def circuits_busy() -> set[str]:
-        busy = set(worker.circuits_in_use())
+        busy = set(worker.circuits_in_use()) | sessions.circuits()
         for kind in background.KINDS:  # every kind of job: experiments, scorecards, replays, builds and imports
             for job in jobs.active(kind):
                 busy.add(getattr(job, "circuit", None))
@@ -882,6 +894,76 @@ def create_app(config: RunConfig | None = None, render: bool = True):
     def fits_list():
         """The fitted brains on this computer, each with what was fitted, its errors and its wiring test."""
         return {"fits": edits_call(brain_fit.list_fits)}
+
+    # Live runs of any brain, no body (digitalfly/live.py): the Live brain page drives the clock, a chunk at a time.
+    # Every call runs in FastAPI's thread pool, so stepping never holds up the event loop or the Workbench.
+    def live_call(function, *arguments):
+        try:
+            return function(*arguments)
+        except brain_live.LiveUnknown as exc:
+            raise HTTPException(404, "There is no live run of that id here. The app may have restarted since it "
+                                     "started. Start again.") from exc
+        except brain_live.LiveGone as exc:
+            raise HTTPException(410, str(exc)) from exc
+        except brain_live.LiveConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except experiments.Conflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except (experiments.Refused, ValueError) as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(503, str(exc)) from exc
+
+    @app.get("/api/live", responses={200: {"model": brain_live.LiveList}})
+    def live_list():
+        """The live runs going in this app, and the limits every live run keeps to."""
+        return {"limits": brain_live.LIMITS, "paces": list(brain_live.PACES), "sessions": sessions.listing()}
+
+    @app.post("/api/live", status_code=201, responses={201: {"model": brain_live.LiveState}})
+    def live_start(body: brain_live.LiveStartRequest):
+        """Start a live run of a brain from rest: two runs, with and without the changes, stepped a chunk at a time
+        by POST /api/live/{id}/advance. Ends when idle for two minutes. Agents use open-loop-trace instead."""
+        refuse_building({body.circuit})
+        return live_call(lambda: sessions.start(body).state())
+
+    @app.get("/api/live/{session_id}", responses={200: {"model": brain_live.LiveState}})
+    def live_get(session_id: str):
+        """A live run's state now: its parts, what is in force and every switch so far. Keeps it from expiring."""
+        return live_call(lambda: sessions.run(session_id, lambda s: s.state()))
+
+    @app.post("/api/live/{session_id}/keep", responses={200: {"model": brain_live.LiveEnded}})
+    def live_keep(session_id: str, body: brain_live.LiveKeep):
+        """Keep a paused live run from expiring."""
+        live_call(sessions.get, session_id)
+        return {"ended": False, "reason": ""}
+
+    @app.post("/api/live/{session_id}/advance", responses={200: {"model": brain_live.LiveAdvance}})
+    def live_advance(session_id: str, body: brain_live.LiveAdvanceRequest):
+        """Apply the switches from the run's time now, then step both runs `steps` ms. A repeated request (the same
+        seq and body) answers again without stepping; any other out-of-order one is refused."""
+        return live_call(lambda: sessions.run(session_id, lambda s: s.advance(body)))
+
+    @app.post("/api/live/{session_id}/restart", responses={200: {"model": brain_live.LiveState}})
+    def live_restart(session_id: str, body: brain_live.LiveRestartRequest):
+        """Back to rest at 0 ms, keeping what is in force now from the start, or clearing it."""
+        return live_call(lambda: sessions.run(session_id, lambda s: s.restart(body)))
+
+    @app.post("/api/live/{session_id}/save", status_code=202, responses={202: {"model": experiments.JobAccepted}})
+    def live_save(session_id: str, body: brain_live.LiveSaveRequest):
+        """Save the run so far as an ordinary open-loop-trace report: the trace job reruns it from rest with the same
+        seed, parameters, drive and timetable (kind "open-loop-trace"); its report id is `report`."""
+        def save(s):
+            request = s.trace_request(body)
+            refuse_building({request.circuit})
+            job, report = experiments.submit_open_loop_trace(jobs, ROOT, request)
+            return {"job": jobs.describe(job), "report": report}
+        return live_call(lambda: sessions.run(session_id, save))
+
+    @app.delete("/api/live/{session_id}", responses={200: {"model": brain_live.LiveEnded}})
+    def live_end(session_id: str):
+        """End a live run and free its models."""
+        live_call(sessions.end, session_id)
+        return {"ended": True, "reason": "This run was ended from its page."}
 
     @app.get("/api/reports", responses={200: {"model": reports.ReportPage}})
     def report_list(response: Response, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=500),

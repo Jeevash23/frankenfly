@@ -48,6 +48,7 @@ A circuit imported without a body runs in `open-loop`, `open-loop-scan`, `nulls`
 - An edited brain is a what-if. Report results on it with its `edited` label and its parent, never as measured wiring.
 - `run_toolkit` runs the toolkit commands above in a separate process. A trace takes its switches with `--at`, and its `--events` file option is refused. The server chooses where results go (`runs/toolkit/mcp/`), caps workers at 4, and runs one command at a time.
 - `import_recipe` imports a committed connectome recipe by name. It takes no file paths.
+- Agents do not need a live session (the **Live brain** page and `/api/live`, made for a person at the screen). Run `open-loop-trace` with its switches as `--at` instead, which gives the same numbers, and the MCP server has no live tools.
 - A `nulls` score file is code, so `--score` and `--save` are refused through the server. Run those from the command line. The open-loop score (`--open-measure` and the other `--open-` options) is not code and is allowed.
 - `list_reports` and `get_report` read saved toolkit reports, including those of experiments started in the app. `list_recipes` and `list_cell_types` list the committed recipes and a circuit's cell types.
 - The running app also starts these experiments itself, as background jobs (`POST /api/experiments/...`, [docs/USAGE.md](docs/USAGE.md#experiments-and-reports-through-the-api)).

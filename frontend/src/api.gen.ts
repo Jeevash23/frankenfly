@@ -793,6 +793,176 @@ export interface JobInfo {
   error: string | null;
 }
 
+/**
+ * One chunk: its samples (every recording time after the time before it, up to the time now), the switches it
+ * applied as resolved, what is in force now, and how long it took.
+ */
+export interface LiveAdvance {
+  seq: number;
+  now_ms: number;
+  remaining_ms: number;
+  switches_used: number;
+  samples: LiveSamples;
+  events: LiveEvent[];
+  in_force: LiveInForce;
+  compute_ms: number;
+  speed: LiveSpeed;
+}
+
+/** POST /api/live/{id}/advance: apply the switches from now, then step `steps` milliseconds. */
+export interface LiveAdvanceRequest {
+  seq: number;
+  steps: number;
+  switches?: LiveSwitch[];
+}
+
+export interface LiveEnded {
+  ended: boolean;
+  reason: string;
+}
+
+/** A switch as the timetable resolved it (toolkit.open_loop_timetable). */
+export interface LiveEvent {
+  event: number;
+  at_ms: number;
+  action: string;
+  cell_type: string;
+  side: string;
+  value: number | null;
+  text: string;
+  neurons: number;
+  effect: string;
+  replaces?: Record<string, unknown>[] | null;
+  ends?: Record<string, unknown>[] | null;
+  keeps?: Record<string, unknown>[] | null;
+}
+
+export interface LiveInForce {
+  interventions: LiveItem[];
+  drive: LiveItem[];
+}
+
+export interface LiveItem {
+  cell_type: string;
+  side: string;
+  mode: string | null;
+  value: number | null;
+}
+
+/** POST /api/live/{id}/keep: keep a paused session from expiring. */
+export type LiveKeep = Record<string, never>;
+
+export interface LiveList {
+  limits: Record<string, unknown>;
+  paces: number[];
+  sessions: Record<string, unknown>[];
+}
+
+export interface LivePart {
+  cell_type: string;
+  super_class: string;
+  cell_class: string;
+  neurons: number;
+  left: number;
+  right: number;
+  sided: boolean;
+}
+
+/**
+ * POST /api/live/{id}/restart: back to rest at 0 ms, the switches in force now kept from the start or cleared.
+ */
+export interface LiveRestartRequest {
+  seq: number;
+  keep?: boolean;
+}
+
+/**
+ * Every part's mean activity (and its left and right means where it has both sides) at each sample time, in
+ * both runs: one float32 array, little-endian, base64, of shape [2 runs (without, with the changes), 3 (mean,
+ * left, right), samples, parts], NaN where a part has no side. The session itself keeps float64; a saved report
+ * keeps nine significant digits.
+ */
+export interface LiveSamples {
+  t_ms: number[];
+  encoding: 'float32-le-base64';
+  shape: number[];
+  data: string;
+}
+
+/**
+ * POST /api/live/{id}/save: save the run so far as an ordinary open-loop-trace report, through the trace job.
+ */
+export interface LiveSaveRequest {
+  seq: number;
+  measure?: string[];
+}
+
+export interface LiveSpeed {
+  ms_per_step: number;
+  measured: boolean;
+  pace_max: number;
+}
+
+/**
+ * POST /api/live: start a live run of a brain from rest. The parameters are chosen as for an open-loop
+ * experiment (the circuit's suggested ones, or a fitted brain as fitted, then `parameters`).
+ */
+export interface LiveStartRequest {
+  circuit: string;
+  suggested?: boolean;
+  parameters?: ConnectomeSettings | null;
+  fitted?: boolean;
+  seed?: number;
+  drive?: DriveItem[];
+  manipulations?: CellTypeInterventionInput[];
+}
+
+/**
+ * A session: what it runs, its parts, its limits, the time now, what is in force and every switch so far.
+ */
+export interface LiveState {
+  id: string;
+  instance_id: string;
+  seq: number;
+  circuit: string;
+  title: string;
+  species: string | null;
+  dynamics: string;
+  seed: number;
+  fitted: boolean;
+  record_every_ms: number;
+  now_ms: number;
+  limit_ms: number;
+  max_chunk_ms: number;
+  switches_used: number;
+  limits: Record<string, unknown>;
+  paces: number[];
+  parts: LivePart[];
+  in_force: LiveInForce;
+  events: LiveEvent[];
+  samples: LiveSamples | null;
+  speed: LiveSpeed;
+  memory_mb: number;
+  labels: Record<string, string>;
+  units: string;
+  counts: Record<string, unknown>;
+  signs: Record<string, unknown>;
+  weights?: Record<string, unknown> | null;
+  standing?: Record<string, unknown>[] | null;
+  fitted_state?: Record<string, unknown> | null;
+  note: string;
+}
+
+/**
+ * A switch to apply from the session's time now: a trace's switch (TraceEvent) without its time.
+ */
+export interface LiveSwitch {
+  action: 'silence' | 'scale' | 'activate' | 'release' | 'drive' | 'stop-drive';
+  cell_type: string;
+  side?: 'both' | 'left' | 'right';
+  value?: number | null;
+}
+
 export interface MapDrawing {
   rank: string;
   text: string;
@@ -1545,6 +1715,11 @@ export interface RequestBodies {
   'POST /api/fits': FitSaveRequest;
   'POST /api/interventions': InterventionsInput;
   'POST /api/jobs/{job_id}/cancel': StrictModel;
+  'POST /api/live': LiveStartRequest;
+  'POST /api/live/{session_id}/advance': LiveAdvanceRequest;
+  'POST /api/live/{session_id}/keep': LiveKeep;
+  'POST /api/live/{session_id}/restart': LiveRestartRequest;
+  'POST /api/live/{session_id}/save': LiveSaveRequest;
   'POST /api/parameters': NeuralParametersInput;
   'POST /api/pause': StrictModel;
   'POST /api/reset': RunConfigInput;
@@ -1569,6 +1744,12 @@ export interface Responses {
   'GET /api/edits': EditList;
   'POST /api/edits/preview': EditReport;
   'GET /api/fits': FitList;
+  'GET /api/live': LiveList;
+  'GET /api/live/{session_id}': LiveState;
+  'DELETE /api/live/{session_id}': LiveEnded;
+  'POST /api/live/{session_id}/advance': LiveAdvance;
+  'POST /api/live/{session_id}/keep': LiveEnded;
+  'POST /api/live/{session_id}/restart': LiveState;
   'GET /api/parts': PartsBrain;
   'GET /api/parts/map': PartsMap;
   'GET /api/parts/matrix': PartsMatrix;
