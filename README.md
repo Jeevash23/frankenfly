@@ -9,6 +9,11 @@
 Any of these brains can run in open-loop experiments, be tested against shuffled versions of its own wiring, and be edited or fitted.<br>
 DigitalFly is the fly inside it, the only animal here with a body, and most of this page is about it.</p>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/front-dark.jpg">
+  <img src="docs/images/front.jpg" alt="The front page of Connectarium, with the words Brains you can poke, a painted fly and a meadow" width="100%">
+</picture>
+
 <p align="center"><b>DigitalFly, a virtual fruit fly you can poke.</b><br>
 A physics-simulated fly walks toward what it sees, steered by a brain you can inspect, silence and tune:<br>six hand-built units, or circuits wired from the FlyWire connectome, with rate or spiking neurons.<br>
 Build your own circuit around any cell type, manipulate any cell type on either side, run batch experiments,<br>test which modelling assumptions a result depends on, and compare with recorded flies.<br>
@@ -35,9 +40,19 @@ Everything runs on your own computer, in your browser.</p>
 - **Compare with a real fly.** Import a published recording of both DNa02 neurons in a walking fly and fit how its turning follows them, side by side with the model, leaving out the epochs when the fly was stimulated.
 - **Score a model against published experiments.** A validation scorecard activates or silences the cell types that published experiments did (DNa02, DNp09, MDN and others), measures the fly's behavior and gives pass, partial or fail by rules fixed in advance, with each source cited; tests the model or the body cannot express yet are listed as not testable or blocked.
 - **Analyze at scale.** A research toolkit (Python and command line) runs batches of trials and parameter sweeps in parallel, survives failed trials and resumes interrupted ones, reports intervals, measures a circuit's left/right bias, manipulates every cell type in turn to find what drives it, traces pathways, and fits turning against readout activity in runs or recorded flies. A small Python client drives the running app from scripts and notebooks ([examples](examples/README.md)).
+- **Open a brain by its parts.** The Parts page shows any brain by its own hierarchy, from the 68 regions of the human cortex to the whole fly brain, with one part close up and the connections between parts as a matrix. Mark parts, save them as named sets, and use a set wherever an experiment asks for cell types ([a brain in parts](docs/USAGE.md#a-brain-in-parts)).
 - **Bring other animals' brains.** Import any wiring table (neurons and synapse counts, from CSV, TSV or Parquet) as a circuit with a small recipe file. The file carries its own species, licence and sign rule, so a mammal-style rule where glutamate excites works too. Brains without a body run in open-loop experiments (drive and manipulate cell types, measure others) and in the explorer. Two come with recipes. The *Drosophila* larva of Winding et al. 2023 comes unsigned and with signs from a cited table of published transmitters for the cell types that have them. *C. elegans* comes from Witvliet et al. 2021, as a recipe alone, with transmitters from Wang et al. 2024. Region-level connectomes with real-valued weights, such as fibre densities between brain regions, import as circuit format 4 and run with rate dynamics scaled by their spectral radius. A 68-region human consensus connectome (Shafiei et al. 2020) comes with a recipe ([connectomes guide](docs/CONNECTOMES.md)).
 - **Explore real anatomy.** Rotate male and female fly brains with twelve published neuron reconstructions, or import your own small wiring diagram to inspect.
 - **Find everything in one place.** An Overview of the live run, recent runs, the latest scorecards and background jobs; a sidebar that groups every page; a Ctrl+K command palette for pages, actions and cell types; light and dark themes ([navigation](docs/USAGE.md#pages-navigation-and-themes)).
+
+**The brains on one computer**, after the whole fly brain was built and the larva, the worm and the human cortex were imported from their recipes. A fresh copy starts with the fly's four circuits.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/plates-dark.jpg">
+  <img src="docs/images/plates.jpg" alt="Four plates on the front page, each an ink drawing with its counts: the adult fly, the larva, the worm and the human cortex" width="100%">
+</picture>
+
+**The Workbench**, where DigitalFly walks.
 
 <img src="docs/images/workbench.jpg" alt="The Workbench, with the arena and the fly's path to its target, the stimulus controls, interventions and activity traces">
 
