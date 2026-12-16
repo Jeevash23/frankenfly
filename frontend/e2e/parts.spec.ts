@@ -35,6 +35,16 @@ test('the Parts page opens a brain by its parts, one part close up and its matri
     '#/experiments/open-loop?circuit=fafb783-dna02&silence=DNa02',
   );
 
+  // The whole brain opens as a map; the grid is beside it.
+  await expect(
+    page.getByRole('region', {name: 'Its cell types, drawn by their wiring'}),
+  ).toBeVisible();
+  await page
+    .getByRole('group', {name: 'View of the whole brain'})
+    .getByRole('button', {name: 'Grid'})
+    .click();
+  await expect(page).toHaveURL(/view=grid/);
+
   // The matrix between super classes, its numbers in a table, and a cell read by keyboard.
   const matrix = page.getByRole('region', {name: 'Between super classes'});
   const grid = matrix.getByRole('group', {name: /Connection matrix/});
@@ -170,13 +180,24 @@ test('a highlight picked on the Parts page is silenced in an Open loop run and m
 test('a region-level brain speaks of regions and weights', async ({page, request}) => {
   const circuits = (await (await request.get('/api/connectome/circuits')).json()).circuits;
   const human = circuits.find(
-    (c: {name: string; weights?: {unit: string}}) => c.weights?.unit === 'relative',
+    (c: {name: string; weights?: {unit: string}; positions?: object}) =>
+      c.weights?.unit === 'relative',
   );
   test.skip(!human, 'No region-level circuit is imported on this computer.');
   await openApp(page, `#/connectome/parts?circuit=${human.name}`);
   await expect(
     page.getByRole('region', {name: 'The brain'}).getByText('Regions', {exact: true}),
   ).toBeVisible();
+  // Its map, at the positions the file records, says so.
+  const map = page.locator('.pmap');
+  await expect(map.locator('.pmap-honest')).toContainText(
+    human.positions ? 'Measured positions.' : 'A drawing of the wiring, not anatomy.',
+  );
+  await expect(map.locator('.bm-legend')).toContainText('weight');
+  await page
+    .getByRole('group', {name: 'View of the whole brain'})
+    .getByRole('button', {name: 'Grid'})
+    .click();
   await expect(page.getByRole('heading', {level: 2, name: 'Between every region'})).toBeVisible();
   await expect(page.locator('.pm-key')).toContainText('Weight');
   await expect(page.locator('.pm-key')).not.toContainText('Synapses');
