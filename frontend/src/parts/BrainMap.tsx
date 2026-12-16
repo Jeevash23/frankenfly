@@ -1044,6 +1044,12 @@ export function BrainMap({
           {label ?? map.title}
         </span>
         {measured && view && <span className="bm-view-said">{view.caption} </span>}
+        {measured && map.positions?.spread === 0 && (
+          <span className="bm-view-said">
+            Every node sits at one point in the file, so the map cannot tell them apart. The list
+            below names them all.{' '}
+          </span>
+        )}
         {leftOutText(map)}
       </figcaption>
       <Legend
