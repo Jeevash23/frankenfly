@@ -178,6 +178,29 @@ def test_agents_reach_open_loop_and_nulls_but_never_a_score_file_or_another_fold
     assert "--seed" in seen[-1][0]  # --seed and --set are not abbreviations of a refused option
 
 
+def test_agents_run_an_open_loop_trace_with_switches_but_no_events_file(toolbox, monkeypatch, tmp_path):
+    """A trace takes its switches inline (--at). Its --events reads a file, so it is refused like --out, and the
+    returned report leaves the series in the saved files."""
+    seen, real = [], toolbox._run_process
+    monkeypatch.setattr(toolbox, "_run_process", lambda line, timeout, stem: seen.append((line, stem)) or {})
+    toolbox.call("run_toolkit", {"command": "open-loop-trace",
+                                 "arguments": ["--set", "circuit=fafb783-dna02", "--at", "100:silence AOTU025"]})
+    line, stem = seen[-1]
+    assert line[2] == "open-loop-trace" and "--at" in line and line[-2] == "--out" and stem.parent.name == "mcp"
+    for arguments in (["--events", "/etc/passwd"], ["--even=x.json"], ["--out", "/tmp/x"]):
+        with pytest.raises(server.ToolFailure, match="is not available to agents|chosen by the server"):
+            toolbox.call("run_toolkit", {"command": "open-loop-trace", "arguments": arguments})
+    assert len(seen) == 1
+    monkeypatch.setattr(toolbox, "_run_process", real)
+    monkeypatch.setattr(server, "ROOT", tmp_path)
+    result = toolbox.call("run_toolkit", {"command": "open-loop-trace", "timeout_s": 300, "arguments": [
+        "--set", "circuit=fafb783-dna02", "--drive", "LC10a=0.5", "--measure", "DNa02", "--ms", "120",
+        "--at", "40:silence AOTU025", "--at", "80:release AOTU025"]})
+    assert result["returncode"] == 0, result["output"]
+    assert result["report"]["trace"] == {"samples": 121, "parts": 1, "series": result["report"]["trace"]["series"]}
+    assert [e["text"] for e in result["report"]["events"]] == ["silence AOTU025", "release AOTU025"]
+
+
 def test_agents_import_committed_recipes_by_name_only(toolbox, monkeypatch):
     seen = []
     monkeypatch.setattr(toolbox, "_run_process", lambda line, timeout, stem: seen.append(line) or {"returncode": 0})

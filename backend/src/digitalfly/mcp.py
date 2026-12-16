@@ -50,13 +50,16 @@ MAX_OUTPUT_CHARS = 20000
 # write; these options would let a caller write elsewhere, so they are refused.
 TOOLKIT_COMMANDS = {"trials", "bias", "ablation", "paths", "robustness", "readouts", "scorecard", "compare", "metrics",
                     "partners", "route", "influence", "neuroglancer", "circuits", "plugins",
-                    "open-loop", "open-loop-scan", "nulls"}
+                    "open-loop", "open-loop-scan", "open-loop-trace", "nulls"}
 WRITES_OUT = TOOLKIT_COMMANDS - {"circuits", "plugins", "neuroglancer"}
 REFUSED_OPTIONS = ("--out", "--export-dir", "--publish-dir", "--save-recording", "--resume")
 # Refused for one command only: a nulls score is a file of code that would run, and --save writes circuit files.
-# The declarative open-loop score (--open-measure, --open-drive, ...) is not code and stays allowed.
+# The declarative open-loop score (--open-measure, --open-drive, ...) is not code and stays allowed. A trace's
+# --events reads a file named by the caller; its switches go in --at instead.
 REFUSED_FOR = {"nulls": {"--score": "a score file is code that would run on this computer",
-                         "--save": "it writes circuit files into data/circuits/local/"}}
+                         "--save": "it writes circuit files into data/circuits/local/"},
+               "open-loop-trace": {"--events": "it reads a file on this computer. Give each switch with --at, such as "
+                                               '--at "200:silence TYPE"'}}
 RECIPES = ROOT / "data/connectomes/recipes"
 
 
@@ -75,7 +78,8 @@ driven by an engineered six-unit brain or a FlyWire v783 connectome circuit. The
 app. There is one live experiment, shared with the browser: commands change what the user sees.
 
 Brains without a body (list_circuits, list_recipes, import_recipe for a committed recipe such as the larva) run in \
-open-loop experiments and shuffled-wiring comparisons through run_toolkit (open-loop, open-loop-scan, nulls). \
+open-loop experiments and shuffled-wiring comparisons through run_toolkit (open-loop, open-loop-scan, \
+open-loop-trace, nulls). \
 preview_edit and save_edit make an edited brain, a what-if that is never measured wiring. start_fit and save_fit \
 fit a brain's free settings, which are fitted and never measured.
 
@@ -767,7 +771,8 @@ class Toolbox:
     @tool("Research toolkit command")
     def run_toolkit(self, command: Annotated[str, Field(description=(
             "trials, bias, ablation, paths, robustness, readouts, scorecard, compare, metrics, partners, route, "
-            "influence, neuroglancer, circuits, plugins, open-loop, open-loop-scan, nulls, or a plugin command "
+            "influence, neuroglancer, circuits, plugins, open-loop, open-loop-scan, open-loop-trace, nulls, or a "
+            "plugin command "
             "plugin:name"))],
             arguments: Annotated[list[str], Field(max_length=200, description=(
                 'Command-line arguments as a list, e.g. ["--set", "circuit=fafb783-steering"]; see '
@@ -776,7 +781,8 @@ class Toolbox:
         """Run one research-toolkit command (scripts/toolkit.py) in a separate process, without the app: sweeps, bias
         curves, ablation scans, assumption robustness, scorecards (not published to the app), fits to recordings,
         plugin metrics or plugin commands; open-loop experiments on any circuit, with or without a body (open-loop,
-        open-loop-scan); and shuffled-wiring comparisons (nulls, with the built-in scores and the open-loop score of
+        open-loop-scan, and open-loop-trace for activity over time with switches at chosen times, --at "200:silence
+        TYPE" and --at "350:release TYPE"); and shuffled-wiring comparisons (nulls, with the built-in scores and the open-loop score of
         --open-measure, --open-drive and --open-silence, --open-scale or --open-activate, which needs no code and works
         without a body). Returns its printed report and, when it saves one, the JSON results."""
         if command not in TOOLKIT_COMMANDS and not (":" in command and command.count(":") == 1):
@@ -835,6 +841,10 @@ class Toolbox:
                 for bulky in ("trials", "rows", "results"):
                     if isinstance(report.get(bulky), list) and len(report[bulky]) > 50:
                         report[bulky] = f"{len(report[bulky])} rows; see {saved.relative_to(ROOT)}"
+                trace = report.get("trace")
+                if isinstance(trace, dict) and isinstance(trace.get("t_ms"), list):  # the series stay in the files
+                    report["trace"] = {"samples": len(trace["t_ms"]), "parts": len(trace.get("parts") or []),
+                                       "series": f"in {saved.relative_to(ROOT)} (trace) and the CSV beside it"}
                 text = json.dumps(report, default=str)
                 result["report"] = report if len(text) <= 200_000 else f"{len(text)} characters; see the saved file"
                 result["saved"] = [str(p.relative_to(ROOT)) for p in sorted(stem.parent.glob(stem.name + ".*"))]

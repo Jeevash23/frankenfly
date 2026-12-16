@@ -369,3 +369,54 @@ def test_the_worm():
                                 events=[{"at_ms": 100, "action": "silence", "cell_type": types[1]},
                                         {"at_ms": 200, "action": "release", "cell_type": types[1]}])
     assert len(r["trace"]["parts"]) == len(types) and r["record_every_ms"] == 2
+
+
+# ---------------------------------------------------------------------------------------------- the command line
+
+def toolkit_command(*arguments):
+    return subprocess.run([sys.executable, str(ROOT / "scripts/toolkit.py"), *arguments], cwd=ROOT,
+                          capture_output=True, text=True)
+
+
+def test_the_command_writes_markdown_json_and_csv(tmp_path):
+    events = tmp_path / "events.json"
+    events.write_text(json.dumps([{"at_ms": 50, "action": "scale", "cell_type": "AOTU019", "value": .5}]))
+    out = tmp_path / "trace"
+    done = toolkit_command("open-loop-trace", "--set", "circuit=fafb783-dna02", "--drive", "LC10a=0.5",
+                           "--drive", "LC10b@left=0.3", "--measure", "DNa02", "--measure", "AOTU019",
+                           "--events", str(events), "--at", "100:silence AOTU025", "--at", "150:release AOTU025",
+                           "--at", "120:drive LC10b@left=0.6", "--ms", "200", "--average-ms", "50", "--out", str(out))
+    assert done.returncode == 0, done.stdout + done.stderr
+    report = json.loads((tmp_path / "trace.json").read_text())
+    assert report["command"] == "open-loop-trace" and report["provenance"]["circuits"]
+    assert [e["text"] for e in report["events"]] == ["scale AOTU019 ×0.5", "silence AOTU025",
+                                                      "drive LC10b (left) at 0.6", "release AOTU025"]
+    assert report["record_every_ms"] == 1 and report["trace"]["rounded_decimals"] == 9
+    direct = toolkit.open_loop_trace(FLY, [], [("LC10a", "both", .5), ("LC10b", "left", .3)], ["DNa02", "AOTU019"],
+                                     200, 50, events=[*json.loads(events.read_text()),
+                                                      {"at_ms": 100, "action": "silence", "cell_type": "AOTU025"},
+                                                      {"at_ms": 150, "action": "release", "cell_type": "AOTU025"},
+                                                      {"at_ms": 120, "action": "drive", "cell_type": "LC10b",
+                                                       "side": "left", "value": .6}])
+    assert report["rows"] == json.loads(json.dumps(direct["rows"]))
+    lines = (tmp_path / "trace.csv").read_text().splitlines()
+    assert lines[0] == "t_ms,cell_type,side,baseline,manipulated,change" and len(lines) == 1 + 201 * 2 * 3
+    markdown = (tmp_path / "trace.md").read_text()
+    assert "| 100 ms | silence AOTU025 |" in markdown and "| 150 ms | release AOTU025 |" in markdown
+    done = toolkit_command("open-loop-trace", "--set", "circuit=fafb783-dna02", "--drive", "LC10a=0.5",
+                           "--measure", "DNa02", "--ms", "100", "--csv", "wide", "--record-every", "10",
+                           "--out", str(tmp_path / "wide"))
+    assert done.returncode == 0, done.stderr
+    lines = (tmp_path / "wide.csv").read_text().splitlines()
+    assert lines[0] == "t_ms,DNa02 baseline,DNa02 manipulated" and len(lines) == 12
+
+
+@pytest.mark.parametrize("at, message", [("silence AOTU025", "TIME:ACTION TYPE"), ("x:silence AOTU025", "whole number"),
+                                         ("100:scale AOTU025", "TYPE=VALUE"), ("100:silence", "TIME:ACTION TYPE"),
+                                         ("900:silence AOTU025", "outside the 200 ms run"),
+                                         ("100:wobble AOTU025", "release, drive or stop-drive")])
+def test_the_command_refuses_a_malformed_switch(tmp_path, at, message):
+    done = toolkit_command("open-loop-trace", "--set", "circuit=fafb783-dna02", "--measure", "DNa02", "--ms", "200",
+                           "--at", at, "--out", str(tmp_path / "x"))
+    assert done.returncode != 0 and message in done.stderr, done.stderr
+    assert not (tmp_path / "x.json").exists()

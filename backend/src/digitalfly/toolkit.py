@@ -1223,10 +1223,46 @@ def open_loop_trace(parameters: ConnectomeParameters, manipulations=None, drive=
                     "the run with the manipulations and events and in the baseline run. The baseline keeps every drive "
                     "item and drive events and drops only the manipulations and their events, so change = what the "
                     "manipulations did under the same drive and seed. A switch at t ms applies from the step that "
-                    "starts at t and never resets the state: a released part goes on from where it was. Rows give the "
+                    "starts at t and never resets the state, so a released part goes on from where it was. Rows give the "
                     "mean over the last average_ms, as open_loop does. Spiking runs share their noise until a "
                     "manipulation changes which random numbers are drawn. Results describe this simulation, not the "
                     "animal."}
+
+
+def trace_csv_rows(result: dict, form: str = "long") -> list[dict]:
+    """A trace's series as CSV rows. Long: one row per time, part and side (both, then left and right for parts with
+    both sides), with baseline, manipulated and change. Wide: one row per time, two columns per part (its mean
+    without and with the manipulations)."""
+    trace = result["trace"]
+    parts, times = trace["parts"], trace["t_ms"]
+
+    digits = trace.get("rounded_decimals")
+
+    def change(a, b):
+        if a is None or b is None:
+            return None
+        return b - a if digits is None else round(b - a, digits)
+    if form == "wide":
+        rows = []
+        for k, t in enumerate(times):
+            row = {"t_ms": t}
+            for i, part in enumerate(parts):
+                row[f"{part['cell_type']} baseline"] = trace["baseline"][i][k]
+                row[f"{part['cell_type']} manipulated"] = trace["manipulated"][i][k]
+            rows.append(row)
+        return rows
+    if form != "long":
+        raise ValueError("The CSV form is long or wide.")
+    rows = []
+    for k, t in enumerate(times):
+        for i, part in enumerate(parts):
+            for side, suffix in (("both", ""), ("left", "_left"), ("right", "_right")):
+                base, manipulated = trace[f"baseline{suffix}"][i], trace[f"manipulated{suffix}"][i]
+                if base is None:
+                    continue
+                rows.append({"t_ms": t, "cell_type": part["cell_type"], "side": side, "baseline": base[k],
+                             "manipulated": manipulated[k], "change": change(base[k], manipulated[k])})
+    return rows
 
 
 def check_open_interventions(parameters: ConnectomeParameters, interventions: Interventions,
