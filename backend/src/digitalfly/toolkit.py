@@ -1080,6 +1080,60 @@ def _in_force(items: list, name: str, side: str) -> list:
     return [m for m in items if _overlaps(m["cell_type"], m["side"], name, side)]
 
 
+def _compact(items, keys):
+    return [{k: i[k] for k in keys} for i in items]
+
+
+def _apply_switch(e: dict, n: int, out: dict, items: list, keys: tuple, data, dynamics: str):
+    """One checked switch applied to the items in force (manipulations or drive items, in place): what it ends,
+    replaces and keeps, and its effect in words, into `out`. ValueError when it releases what is not on, or switches
+    on what already is. open_loop_timetable applies every switch through it, and a live run its switches made before
+    its first step (digitalfly.live), which change what holds from 0 ms."""
+    name, side, at, action = e["cell_type"], e["side"], e["at_ms"], e["action"]
+    drives = action in ("drive", "stop-drive")
+    on = _in_force(items, name, side)
+
+    def said(item):
+        return f"{_target(item['cell_type'], item['side'])} {_state_words(item, dynamics)}"
+    effect = []
+    if action in ("release", "stop-drive"):
+        if not on:
+            elsewhere = [m for m in items if m["cell_type"] == name]
+            verb = "stops driving" if drives else "releases"
+            what = "driven" if drives else "changed"
+            if elsewhere:
+                now = " and ".join(f"{_target(m['cell_type'], m['side'])} is {_state_words(m, dynamics)}"
+                                   for m in elsewhere)
+                raise ValueError(f"Switch {n} {verb} {_target(name, side)} at {at} ms, but at that time only "
+                                 f"{now}. Choose that side, or remove the switch.")
+            raise ValueError(f"Switch {n} {verb} {name} at {at} ms, but {name} is not {what} then. Remove the "
+                             "switch, or switch it on first.")
+        taken, kept = _switch_part(items, name, side, data)
+        out["ends"] = _compact(taken, keys)
+        out["keeps"] = _compact(kept, keys)
+        effect += [f"Ends {said(m)}." for m in taken] + \
+            [f"{_target(m['cell_type'], m['side'])} stays {_state_words(m, dynamics)}." for m in kept]
+    else:
+        new = {"cell_type": name, "side": side, "since": at,
+               **({"value": e["value"]} if drives else
+                  {"mode": action, "value": None if action == "silence" else e["value"]})}
+        same = [m for m in on if m.get("mode") == new.get("mode") and m["value"] == new["value"]]
+        covered = {s for m in same for s in (("left", "right") if m["side"] == "both" else (m["side"],))}
+        needed = {"left", "right"} if side == "both" else {side}
+        needed = {s for s in needed if len(data.members(name, s))} or needed
+        if same and needed <= covered and len(same) == len(on):
+            raise ValueError(f"Switch {n} {out['text'].split(' ', 1)[0]}s {_target(name, side)} from {at} ms, and "
+                             f"it is already {_state_words(new, dynamics)} then. Remove the switch.")
+        taken, kept = _switch_part(items, name, side, data)
+        items.append(new)
+        if taken:
+            out["replaces"] = _compact(taken, keys)
+        out["keeps"] = _compact(kept, keys)
+        effect += [f"Replaces {said(m)}." for m in taken] + \
+            [f"{_target(m['cell_type'], m['side'])} stays {_state_words(m, dynamics)}." for m in kept]
+    out["effect"] = " ".join(effect)
+
+
 def open_loop_timetable(parameters: ConnectomeParameters, data, manipulations, drive_items, events, ms: int) -> dict:
     """The run's switches, checked in full before anything runs: the switches in time order (as given for equal
     times), each resolved (what it replaces, ends and leaves in force), and the segments between switch times, each
@@ -1115,9 +1169,6 @@ def open_loop_timetable(parameters: ConnectomeParameters, data, manipulations, d
         if until > start:
             segments.append({"from_ms": start, "to_ms": until, "interventions": compact(manip, m_keys),
                              "drive": compact(drive, d_keys)})
-
-    def said(item):
-        return f"{_target(item['cell_type'], item['side'])} {_state_words(item, dynamics)}"
     for k in order:
         e = checked[k]
         n, name, side, at, action = k + 1, e["cell_type"], e["side"], e["at_ms"], e["action"]
@@ -1133,45 +1184,9 @@ def open_loop_timetable(parameters: ConnectomeParameters, data, manipulations, d
                 "a change given from the start" if at == 0 else "another switch"
             raise ValueError(f"Switch {n} changes {_target(name, side)} at {at} ms, and so does {other}. Keep one, "
                              "or move one to another time.")
-        effect = []
-        if action in ("release", "stop-drive"):
-            if not on:
-                elsewhere = [m for m in items if m["cell_type"] == name]
-                verb = "stops driving" if drives else "releases"
-                what = "driven" if drives else "changed"
-                if elsewhere:
-                    now = " and ".join(f"{_target(m['cell_type'], m['side'])} is {_state_words(m, dynamics)}"
-                                       for m in elsewhere)
-                    raise ValueError(f"Switch {n} {verb} {_target(name, side)} at {at} ms, but at that time only "
-                                     f"{now}. Choose that side, or remove the switch.")
-                raise ValueError(f"Switch {n} {verb} {name} at {at} ms, but {name} is not {what} then. Remove the "
-                                 "switch, or switch it on first.")
-            taken, kept = _switch_part(items, name, side, data)
-            out["ends"] = compact(taken, keys)
-            out["keeps"] = compact(kept, keys)
-            effect += [f"Ends {said(m)}." for m in taken] + \
-                [f"{_target(m['cell_type'], m['side'])} stays {_state_words(m, dynamics)}." for m in kept]
-        else:
-            new = {"cell_type": name, "side": side, "since": at,
-                   **({"value": e["value"]} if drives else
-                      {"mode": action, "value": None if action == "silence" else e["value"]})}
-            same = [m for m in on if m.get("mode") == new.get("mode") and m["value"] == new["value"]]
-            covered = {s for m in same for s in (("left", "right") if m["side"] == "both" else (m["side"],))}
-            needed = {"left", "right"} if side == "both" else {side}
-            needed = {s for s in needed if len(data.members(name, s))} or needed
-            if same and needed <= covered and len(same) == len(on):
-                raise ValueError(f"Switch {n} {out['text'].split(' ', 1)[0]}s {_target(name, side)} from {at} ms, and "
-                                 f"it is already {_state_words(new, dynamics)} then. Remove the switch.")
-            taken, kept = _switch_part(items, name, side, data)
-            items.append(new)
-            if taken:
-                out["replaces"] = compact(taken, keys)
-            out["keeps"] = compact(kept, keys)
-            effect += [f"Replaces {said(m)}." for m in taken] + \
-                [f"{_target(m['cell_type'], m['side'])} stays {_state_words(m, dynamics)}." for m in kept]
-            if not drives and len(manip) > 32:
-                raise ValueError(f"Switch {n} makes {len(manip)} manipulations at once, and a run holds at most 32.")
-        out["effect"] = " ".join(effect)
+        _apply_switch(e, n, out, items, keys, data, dynamics)
+        if action not in ("release", "stop-drive") and not drives and len(manip) > 32:
+            raise ValueError(f"Switch {n} makes {len(manip)} manipulations at once, and a run holds at most 32.")
         out["neurons"] = int(len(data.members(name, None if side == "both" else side)))
         resolved.append(out)
     close(ms)
