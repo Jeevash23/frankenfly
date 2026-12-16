@@ -441,7 +441,9 @@ export function filmLayout(groups: FilmGroup[], width: number, size: number): Fi
   const single = groups.length <= 1;
   const narrow = width < 520 || single;
   const margin = narrow ? 0 : Math.min(170, Math.max(110, width * 0.18));
-  const gap = Math.max(1, Math.round(size / 8));
+  const gap = Math.max(2, Math.round(size / 6));
+  // A group's name takes up to two lines beside it, so a short group keeps that much height.
+  const labelHeight = narrow ? 0 : 30;
   const step = size + gap;
   const room = Math.max(step, width - margin);
   const perRow = Math.max(1, Math.floor((room + gap) / step));
@@ -471,7 +473,7 @@ export function filmLayout(groups: FilmGroup[], width: number, size: number): Fi
         k++;
       }
     }
-    y += (row + 1) * step + Math.max(10, size);
+    y += Math.max((row + 1) * step, labelHeight) + Math.max(10, size);
   }
   return {cells, labels, size, width, height: Math.max(step, y - Math.max(10, size))};
 }

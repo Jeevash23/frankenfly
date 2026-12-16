@@ -134,9 +134,13 @@ export function ActivityFilm({
         g.restore();
       }
       if (chosenSet.has(parts[i].key)) {
-        g.strokeStyle = colors.ink;
-        g.lineWidth = 1;
-        g.strokeRect(cell.x - 2.5, cell.y - 2.5, s + 5, s + 5);
+        // Drawn in the traces: an outline round a large cell, a rule under a small one.
+        g.fillStyle = colors.ink;
+        if (s >= 14) {
+          g.strokeStyle = colors.ink;
+          g.lineWidth = 1;
+          g.strokeRect(cell.x - 2.5, cell.y - 2.5, s + 5, s + 5);
+        } else g.fillRect(cell.x, cell.y + s + 0.5, s, 1.5);
       }
     }
     if (hover !== null) {
@@ -247,7 +251,7 @@ export function ActivityFilm({
               <strong>{shown.label ?? shown.key}</strong>
               <span>
                 {groupLabel(shown.group, groupWord)}
-                {shown.subgroup ? ` · ${shown.subgroup}` : ''}
+                {shown.subgroup ? ` · ${shown.subgroup.replace(/_/g, ' ')}` : ''}
               </span>
               <span>
                 {t[k]} ms · {num(value)}
