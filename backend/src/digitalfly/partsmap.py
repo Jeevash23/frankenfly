@@ -10,11 +10,14 @@ gives the type no cell class. A cell type belongs to the super class and the cel
 Where the nodes sit. A circuit that carries node positions (formats 3 and 4) is drawn at them, and a node sits at the
 mean position of its neurons on its side. Every other circuit is drawn from its wiring, which is not anatomy (an
 engineered layout rule, the same for the same file):
-- Rows run from the input to the far end. A part's rank is the mean, over its neurons, of the fewest connections from
-  the circuit's default input to the neuron (every connection in the file counts, in its direction). A circuit with no
-  declared input ranks its parts by trophic level instead (MacKay, Johnson and Sansom 2020), which needs no input, and
-  a circuit whose wiring gives every part one level is ranked by its hierarchy (one row per super class). Ranks are
-  rounded to half steps, and rows past ROWS_LIMIT are merged into the last.
+- Rows run from the input to the far end. A neuron's count is the fewest connections from the circuit's default input
+  to it (every connection in the file counts, in its direction). Drawn neuron by neuron, each neuron takes its own
+  count. Above that, a node takes its part's mean count over the part's neurons that are reached, and a node none of
+  whose neurons is reached sits on the unreached row (a node with some unreached neurons says how many). A circuit with
+  no declared input ranks its parts by trophic level instead (MacKay, Johnson and Sansom 2020), which needs no input,
+  and a circuit whose wiring gives every part one level is ranked by its hierarchy (one row per super class). Ranks are
+  rounded to half steps, halves up, and only the input's own parts sit on the input's row. Rows past ROWS_LIMIT are
+  merged into the last.
 - The brain's left is drawn on the reader's left and its right on the right, as mirror halves: both sides of a part
   share one place, mirrored. Neurons on neither side sit in a middle column.
 - Each super class keeps a column of its own on each half, so the members of a class stay together. Within a row and
@@ -25,8 +28,10 @@ count or on anything random.
 Connections. The amount between two nodes is the sum of the synapses (or relative weights) from the neurons of the
 first onto the neurons of the second, split by the sign of the presynaptic neuron as in digitalfly.parts. A node's
 connections onto itself are its self amount, not an edge. An undirected region-level brain draws each pair once with
-its weight. The map keeps every node's PER_NODE strongest inputs and outputs, then the strongest of the rest, up to the
-cap, and says how many connections and how much weight it left out.
+its weight. Under the cap the map draws every node's PER_NODE strongest connections out and in (for an undirected brain,
+its strongest links counted at either end), or each node's single strongest when those do not fit, then the strongest
+of the rest. When not even each node's strongest fits, it draws the strongest overall. The answer says which rule
+applied (per_node, per_node_kept), and how many connections and how much weight it left out.
 
 Labels: structure, positions, transmitters and super classes are data-derived; signs are assumed (or data-derived where
 the source gives sign classes); a drawing of the wiring is engineered. Nothing here runs a model or writes a file.
@@ -72,12 +77,17 @@ class MapNode(StrictModel):
     amount_in: float
     amount_out: float
     self_amount: float = Field(description="The amount from its neurons onto its own neurons")
-    rank: float | None = Field(description="Its part's rank in a drawing (see drawing.rank); null when measured or "
-                                           "not reached")
+    rank: float | None = Field(description="Its rank in a drawing (see drawing.rank): a neuron's own count of "
+                                           "connections from the input, or its part's mean over the neurons that are "
+                                           "reached; null when measured or when none of its neurons is reached")
+    unreached: int = Field(description="Its neurons that no connection from the input reaches (0 unless ranked by hops)")
     row: int | None
-    x: float = Field(description="Measured: millimetres. Drawn: −1 (the brain's left) to 1")
-    y: float = Field(description="Measured: millimetres. Drawn: 0 (top) to 1")
-    z: float | None = Field(description="Measured: millimetres; null when drawn")
+    x: float = Field(description="Measured: in the file's unit, recorded or assumed as positions says. Drawn: −1 "
+                                 "(the brain's left) to 1")
+    y: float = Field(description="Measured: in the file's unit, recorded or assumed as positions says. Drawn: 0 "
+                                 "(top) to 1")
+    z: float | None = Field(description="Measured: in the file's unit, recorded or assumed as positions says; null "
+                                        "when drawn")
 
 
 class MapRow(StrictModel):
@@ -97,7 +107,8 @@ class MapDrawing(StrictModel):
     rank: str = Field(description='"hops" (from the input), "trophic" (trophic level) or "hierarchy" (super class)')
     text: str
     input: str | None = Field(description="The input the hops are counted from")
-    unreached: int = Field(description="Parts that no connection from the input reaches (the last row)")
+    unreached: int = Field(description="Nodes none of whose neurons a connection from the input reaches (the last row)")
+    partly_reached: int = Field(description="Nodes some but not all of whose neurons are reached")
     mirrored: bool = Field(description="Left and right are mirror halves")
     rows: list[MapRow]
     stripes: list[MapStripe]
@@ -111,6 +122,8 @@ class MapPositions(StrictModel):
     space: str
     text: str | None = Field(description="What the file says about its positions, word for word")
     label: str | None
+    unit_assumed: bool = Field(description="The file's own words say the unit is assumed")
+    unit_text: str | None = Field(description="The file's own sentences about the unit, word for word")
     axes: dict[str, str] | None = Field(description='How the file names its axes ("front to back", ...), when it '
                                                     "names all three and its sides agree; else null")
     axes_text: str
@@ -153,7 +166,12 @@ class PartsMap(StrictModel):
                                                  "strongest first")
     direction: str = Field(description='"directed", or "undirected" when each pair is drawn once with its weight')
     edge_cap: int
-    per_node: int
+    per_node: int = Field(description="Each node's this many strongest connections out and in (either way when "
+                                      "undirected) are drawn first: 2, or 1 when 2 do not fit under the cap, or 0 when "
+                                      "1 does not, and then the strongest overall are drawn")
+    per_node_kept: int = Field(description="How many connections that rule drew")
+    asked_level: str
+    fell_back: bool = Field(description="The level asked for was too large, and the automatic one is drawn")
     edges_total: int = Field(description="Connections between different nodes")
     edges_shown: int
     amount_total: float = Field(description="The amount between different nodes (each undirected pair once)")
@@ -213,34 +231,43 @@ def _levels(ix) -> list[dict]:
                                                                    f", drawn only up to {TYPE_LIMIT:,} "
                                                                    f"{ix.words()['part']}s")},
         {"level": "class", "nodes": class_nodes, "available": True,
-         "text": f"one node per class and side ({len(pairs):,} classes: a cell class within its "
-                 f"{ix.words()['group']}, or the {ix.words()['group']} alone where the data gives no class)"}]
+         "text": f"one node per class and side, {_plural(len(pairs), 'class', 'classes')}. A class is a cell class "
+                 f"within its {ix.words()['group']}, or the {ix.words()['group']} alone where the data gives none"}]
 
 
-def _choose_level(ix, asked: str) -> tuple[str, list[dict], str]:
+def _plural(n: int, one: str, many: str | None = None) -> str:
+    return f"{n:,} {one if n == 1 else (many or one + 's')}"
+
+
+def _choose_level(ix, asked: str, fallback: bool = False) -> tuple[str, list[dict], str]:
+    """The level to draw, its levels and a sentence on why. A level too large for the brain is refused, or with
+    `fallback` replaced by the automatic one, which the sentence says."""
     levels = _levels(ix)
     by = {lv["level"]: lv for lv in levels}
     data = ix.data
     words = ix.words()
+    n, types = len(data.ids), len(ix.type_names)
+    auto = next(lv["level"] for lv in levels if lv["available"])
+    why = {"neuron": f"The brain has {_plural(n, words['member'])}, at most {MEMBER_LIMIT:,}, so each is drawn.",
+           "cell_type": f"The brain has {_plural(n, words['member'])}, more than {MEMBER_LIMIT:,}, and "
+                        f"{_plural(types, words['part'])}, at most {TYPE_LIMIT:,}, so each {words['part']} is drawn "
+                        "on each side.",
+           "class": f"The brain has {_plural(types, words['part'])}, more than {TYPE_LIMIT:,}, so its classes are "
+                    "drawn on each side."}
     if asked == "auto":
-        level = next(lv["level"] for lv in levels if lv["available"])
-        why = {"neuron": f"The brain has {len(data.ids):,} {words['member']}s, at most {MEMBER_LIMIT:,}, so each is "
-                         f"drawn.",
-               "cell_type": f"The brain has {len(data.ids):,} {words['member']}s, more than {MEMBER_LIMIT:,}, and "
-                            f"{len(ix.type_names):,} {words['part']}s, at most {TYPE_LIMIT:,}, so each "
-                            f"{words['part']} is drawn on each side.",
-               "class": f"The brain has {len(ix.type_names):,} {words['part']}s, more than {TYPE_LIMIT:,}, so its "
-                        f"classes are drawn on each side."}[level]
-        return level, levels, why
+        return auto, levels, why[auto]
     if asked not in by:
         raise PartsRefused("The map's level is auto, neuron, cell_type or class.")
     if not by[asked]["available"]:
+        too_many = _plural(n, words["member"]) if asked == "neuron" else _plural(types, words["part"])
+        if fallback:
+            return auto, levels, f"This brain has {too_many}, too many to draw one by one, so {why[auto].split(', so ')[-1]}"
         if asked == "neuron":
-            raise PartsRefused(f"The {ix.key} circuit has {len(data.ids):,} {words['member']}s, more than the "
-                               f"{MEMBER_LIMIT:,} a map draws one by one. Ask for the cell_type or class level.")
-        raise PartsRefused(f"The {ix.key} circuit has {len(ix.type_names):,} {words['part']}s, more than the "
-                           f"{TYPE_LIMIT:,} a map draws one by one. Ask for the class level.")
-    return asked, levels, f"Asked for: {by[asked]['text']}."
+            raise PartsRefused(f"The {ix.key} circuit has {too_many}, more than the {MEMBER_LIMIT:,} a map draws one "
+                               "by one. Ask for the cell_type or class level.")
+        raise PartsRefused(f"The {ix.key} circuit has {too_many}, more than the {TYPE_LIMIT:,} a map draws one by "
+                           "one. Ask for the class level.")
+    return asked, levels, f"You asked for {by[asked]['text']}."
 
 
 # ------------------------------------------------------------------------------------------------------ nodes
@@ -308,13 +335,14 @@ def _breadth_first(data) -> tuple[np.ndarray | None, str]:
     if not mask.any():
         return None, text
     n = len(data.ids)
-    forward = sparse.csr_matrix((np.ones(len(data.pre), dtype=np.int8), (data.post, data.pre)), shape=(n, n))
+    # Wide integers: a neuron may receive from millions of frontier neurons, and a narrow sum would wrap round.
+    forward = sparse.csr_matrix((np.ones(len(data.pre), dtype=np.int64), (data.post, data.pre)), shape=(n, n))
     distance = np.full(n, np.inf)
     frontier = mask.copy()
     step = 0
     while frontier.any():
         distance[frontier] = step
-        reached = (forward @ frontier.astype(np.int8)) > 0
+        reached = (forward @ frontier.astype(np.int64)) > 0
         frontier = reached & ~np.isfinite(distance)
         step += 1
     return distance, text
@@ -366,9 +394,18 @@ def _ranks(ix, nodes: _Nodes) -> tuple[np.ndarray, dict]:
     return nodes.part_group.astype(np.float64), {"rank": "hierarchy", "input": None, "input_text": text}
 
 
-def _rows(rank: np.ndarray, how: dict, group_names: list[str], words: dict) -> tuple[np.ndarray, list[dict]]:
-    """Each part's row, and the rows' labels. Ranks are rounded to half steps; rows past ROWS_LIMIT are merged into
-    the last, and parts no connection reaches take a row of their own at the end."""
+def _half_steps(rank: np.ndarray) -> np.ndarray:
+    """Ranks in half steps, halves rounded up (0.25 → 0.5, 0.75 → 1, 1.25 → 1.5), and never 0 for a rank above 0, so
+    that only the input's own parts sit on the input's row."""
+    steps = np.floor(rank * 2 + 0.5 + 1e-9).astype(np.int64)
+    return np.where(rank > 0, np.maximum(steps, 1), steps)
+
+
+def _rows(rank: np.ndarray, how: dict, group_names: list[str], words: dict, mean: bool = False
+          ) -> tuple[np.ndarray, list[dict]]:
+    """Each node's row, and the rows' labels. Ranks are in half steps (_half_steps); rows past ROWS_LIMIT are merged
+    into the last, and nodes no connection reaches take a row of their own at the end. `mean`: the ranks are means
+    over several neurons, and the labels say so."""
     if how["rank"] == "hierarchy":
         values = sorted(set(rank.astype(int).tolist()))
         row = np.array([values.index(int(r)) for r in rank], dtype=np.int64)
@@ -376,7 +413,7 @@ def _rows(rank: np.ndarray, how: dict, group_names: list[str], words: dict) -> t
                      for v in values]
     finite = np.isfinite(rank)
     steps = np.full(len(rank), -1, dtype=np.int64)
-    steps[finite] = np.round(rank[finite] * 2).astype(np.int64)
+    steps[finite] = _half_steps(rank[finite])
     values = sorted(set(steps[finite].tolist()))
     merged = values[ROWS_LIMIT - 2] if len(values) > ROWS_LIMIT - 1 else None
     kept = values if merged is None else values[:ROWS_LIMIT - 2] + [merged]
@@ -396,6 +433,7 @@ def _rows(rank: np.ndarray, how: dict, group_names: list[str], words: dict) -> t
             if v == 0:
                 return "the input"
             text = f"{number} {'connection' if r == 1 else 'connections'}"
+            text = f"a mean of {text}" if mean else text
             return f"{text} or more from the input" if last else f"{text} from the input"
         return f"level {number} or more" if last else f"level {number}"
 
@@ -407,43 +445,39 @@ def _rows(rank: np.ndarray, how: dict, group_names: list[str], words: dict) -> t
 
 # ------------------------------------------------------------------------------------------------------ the drawing
 
-def _drawing(nodes: _Nodes, part_row: np.ndarray, rows: list[dict], level: str, group_names: list[str],
+def _drawing(nodes: _Nodes, node_row: np.ndarray, rows: list[dict], level: str, group_names: list[str],
              sizes: np.ndarray) -> tuple[np.ndarray, np.ndarray, dict]:
-    """Places for every node: mirror halves by side, a column per super class on each half, a row per rank."""
+    """Places for every node: mirror halves by side, a column per super class on each half, a row per rank. Both
+    sides of a part share a place when they share a row."""
     n_parts = len(nodes.part_names)
     side = nodes.node_side
     mirrored = bool((side < 2).any())
-    # Places each part needs on a half and in the middle: one, or at the neuron level one per neuron on a side.
-    on_side = np.zeros((n_parts, 3), dtype=np.int64)
-    np.add.at(on_side, (nodes.node_part, side), 1)
-    if mirrored:
-        half = np.maximum(on_side[:, 0], on_side[:, 1])
-        middle = on_side[:, 2]
-    else:
-        half = on_side[:, 2]
-        middle = np.zeros(n_parts, dtype=np.int64)
-    if level != "neuron":
-        half, middle = (half > 0).astype(np.int64), (middle > 0).astype(np.int64)
+    # The nodes of each part in each row on each side, in node order. Without sides, every node is placed as if left.
+    sided = {}
+    for k in range(nodes.count):
+        s = int(side[k]) if mirrored else 0
+        sided.setdefault((int(nodes.node_part[k]), int(node_row[k]), s), []).append(k)
     part_size = np.bincount(nodes.node_part, weights=sizes, minlength=n_parts)
     n_rows, n_groups = len(rows), len(group_names)
+    half, middle = {}, {}
+    for (p, r, s), ks in sided.items():
+        if s < 2:
+            half[(p, r)] = max(half.get((p, r), 0), len(ks))
+        else:
+            middle[(p, r)] = len(ks)
     # Within a row and column, the largest part first (nearest the middle), then by name.
-    order = sorted(range(n_parts), key=lambda p: (-part_size[p], nodes.part_names[p]))
-    cells = {}
-    centre = {}
-    for p in order:
-        r, g = int(part_row[p]), int(nodes.part_group[p])
-        if half[p]:
-            cells.setdefault((r, g), []).append(p)
-        if middle[p]:
-            centre.setdefault(r, []).append(p)
+    rank_of = {p: i for i, p in enumerate(sorted(range(n_parts), key=lambda p: (-part_size[p], nodes.part_names[p])))}
+    cells, centre = {}, {}
+    for (p, r) in sorted(half, key=lambda pr: (pr[1], rank_of[pr[0]])):
+        cells.setdefault((r, int(nodes.part_group[p])), []).append(p)
+    for (p, r) in sorted(middle, key=lambda pr: (pr[1], nodes.part_group[pr[0]], rank_of[pr[0]])):
+        centre.setdefault(r, []).append(p)  # the middle column holds every super class, in the brain's order
     count = np.zeros((n_rows, n_groups), dtype=np.int64)
     for (r, g), ps in cells.items():
-        count[r, g] = half[ps].sum()
+        count[r, g] = sum(half[(p, r)] for p in ps)
     centre_count = np.zeros(n_rows, dtype=np.int64)
     for r, ps in centre.items():
-        # the middle column holds every super class, in the brain's order
-        ps.sort(key=lambda p: (nodes.part_group[p], -part_size[p], nodes.part_names[p]))
-        centre_count[r] = middle[ps].sum()
+        centre_count[r] = sum(middle[(p, r)] for p in ps)
     used = count.max(axis=0) > 0
     gap, row_gap = 1.0, 1.0
 
@@ -480,13 +514,9 @@ def _drawing(nodes: _Nodes, part_row: np.ndarray, rows: list[dict], level: str, 
     top = np.concatenate([[0], np.cumsum(lines + row_gap)])[:n_rows]
     x = np.zeros(nodes.count)
     y = np.zeros(nodes.count)
-    # Which node fills which place: a part's places hold its nodes on a side in order of their first neuron.
-    sided = {}
-    for k in range(nodes.count):
-        sided.setdefault((int(nodes.node_part[k]), int(side[k])), []).append(k)
 
-    def place(slots: list[tuple[int, int]], r: int, columns: int, x0: float, flip_left: bool):
-        """slots: (part, index within the part's places), in order; fills lines of `columns` places."""
+    def place(slots: list[tuple[int, int]], r: int, columns: int, x0: float, sides: tuple, flip_left: bool):
+        """slots: (part, index within the part's places in the row), in order; fills lines of `columns` places."""
         total = len(slots)
         n_lines = int(math.ceil(total / columns)) if total else 0
         shift_down = (lines[r] - n_lines) / 2
@@ -495,19 +525,19 @@ def _drawing(nodes: _Nodes, part_row: np.ndarray, rows: list[dict], level: str, 
             in_line = min(columns, total - line * columns)
             px = x0 + (columns - in_line) / 2 + column + 0.5
             py = top[r] + shift_down + line + 0.5
-            for s in ((0, 1) if flip_left else (2,)):
-                members = sided.get((p, s), [])
+            for s in sides:
+                members = sided.get((p, r, s), [])
                 if i < len(members):
                     k = members[i]
                     x[k] = -px if (flip_left and s == 0) else px
                     y[k] = py
 
     for (r, g), ps in sorted(cells.items()):
-        slots = [(p, i) for p in ps for i in range(int(half[p]))]
-        place(slots, r, int(widths[g]), start[g], mirrored)
+        slots = [(p, i) for p in ps for i in range(half[(p, r)])]
+        place(slots, r, int(widths[g]), start[g], (0, 1) if mirrored else (0,), mirrored)
     for r, ps in sorted(centre.items()):
-        slots = [(p, i) for p in ps for i in range(int(middle[p]))]
-        place(slots, r, mid, -mid / 2, False)
+        slots = [(p, i) for p in ps for i in range(middle[(p, r)])]
+        place(slots, r, mid, -mid / 2, (2,), False)
     # From places to the map's frame: x from −1 to 1 (the brain's left is negative), y from 0 to 1.
     if mirrored:
         xs = x / extent
@@ -542,14 +572,14 @@ def _axes(info: dict, positions: np.ndarray, side: np.ndarray) -> tuple[dict | N
     axes = {name: f"{a} to {b}" for name, (a, b) in zip("xyz", found)}
     k = next(i for i, (a, _) in enumerate(found) if _AXIS_WORDS[a] == "LR")
     left, right = side == "left", side == "right"
-    if left.any() and right.any():
-        towards_left = positions[left, k].mean() - positions[right, k].mean()
-        expected = 1 if found[k][1] == "left" else -1
-        if towards_left * expected <= 0:
-            return None, (f"The file says its {'xyz'[k]} axis runs from {found[k][0]} to {found[k][1]}, but its left "
-                          "and right nodes do not lie that way, so the views are the planes of its coordinates.")
-    return axes, (f"The file names its axes: x from {axes['x']}, y from {axes['y']} and z from {axes['z']}. Its left "
-                  "and right nodes lie as it says.")
+    named = f"The file names its axes, x from {axes['x']}, y from {axes['y']} and z from {axes['z']}."
+    if not (left.any() and right.any()):
+        return axes, f"{named} Its sides could not be checked against them, as it has no left and right nodes."
+    towards_left = positions[left, k].mean() - positions[right, k].mean()
+    if towards_left * (1 if found[k][1] == "left" else -1) <= 0:
+        return None, (f"The file says its {'xyz'[k]} axis runs from {found[k][0]} to {found[k][1]}, but its left "
+                      "and right nodes do not lie that way, so the views are the planes of its coordinates.")
+    return axes, f"{named} Its left and right nodes lie as it says."
 
 
 # ------------------------------------------------------------------------------------------------------ the map
@@ -586,17 +616,32 @@ class _Base:
             self.rank = np.full(n, np.nan)
             self.row = None
             self.drawing = None
-        else:
+        self.unreached = np.zeros(n, dtype=np.int64)
+        if data.positions is None:
             part_rank, how = _ranks(ix, nodes)
-            part_row, rows = _rows(part_rank, how, ix.class_names, ix.words())
+            node_rank = part_rank[nodes.node_part].astype(np.float64)
+            if how["rank"] == "hops":
+                # A neuron's own count at the neuron level; above it, the part's mean over the neurons that are
+                # reached, and the unreached row for a node none of whose neurons is reached.
+                distance, _ = _hops(ix)
+                self.unreached = np.bincount(nodes.node_of, weights=~np.isfinite(distance), minlength=n).astype(np.int64)
+                if level == "neuron":
+                    node_rank = distance[nodes.node_neuron].astype(np.float64)
+                    node_rank[~np.isfinite(node_rank)] = np.nan
+                else:
+                    node_rank[self.unreached == nodes.size] = np.nan
+            node_row, rows = _rows(node_rank, how, ix.class_names, ix.words(),
+                                   mean=how["rank"] == "hops" and level != "neuron")
             sizes = nodes.size.astype(np.float64)
-            x, y, frame = _drawing(nodes, part_row, rows, level, ix.class_names, sizes)
+            x, y, frame = _drawing(nodes, node_row, rows, level, ix.class_names, sizes)
             self.xy = (x, y)
-            self.rank = part_rank[nodes.node_part]
-            self.row = part_row[nodes.node_part]
-            unreached = int((~np.isfinite(part_rank)).sum()) if how["rank"] == "hops" else 0
+            self.rank = node_rank
+            self.row = node_row
+            hops = how["rank"] == "hops"
             self.drawing = {"rank": how["rank"], "text": _rank_text(how, ix.words(), level), "input": how["input"],
-                            "unreached": unreached, **frame}
+                            "unreached": int(np.isnan(node_rank).sum()) if hops else 0,
+                            "partly_reached": int(((self.unreached > 0) & (self.unreached < nodes.size)).sum()),
+                            **frame}
         # Each node's facts that do not change with the cap.
         class_of, pairs = _type_classes(ix)
         strongest = sorted(range(len(ix.type_names)), key=lambda t: (-(ix.type_in[t] + ix.type_out[t]),
@@ -604,13 +649,17 @@ class _Base:
         types_of = {}
         for t in strongest:
             types_of.setdefault(int(class_of[t]), []).append(ix.type_names[t])
+        repeated = {c for c in {c for _, c in pairs if c} if sum(1 for _, d in pairs if d == c) > 1}
         self.node_rows = []
         for k in range(n):
             p, s = int(nodes.node_part[k]), int(nodes.node_side[k])
             side = SIDES[s]
             if level == "class":
                 group, cell_class = pairs[p]
-                part, name, part_list = None, (cell_class or f"{group}, no class").replace("_", " "), types_of[p]
+                name = cell_class or f"{group}, no class"
+                if cell_class in repeated:
+                    name = f"{cell_class} ({group})"
+                part, name, part_list = None, name.replace("_", " "), types_of[p]
             else:
                 part, group, cell_class = nodes.part_names[p], str(ix.type_class[p]), pairs[int(class_of[p])][1]
                 name, part_list = part, None
@@ -625,7 +674,7 @@ class _Base:
                                    "side": side, "id": neuron_id, "neurons": int(nodes.size[k]), "parts": part_list,
                                    "transmitter": self.transmitter[k], "sign": self.sign[k],
                                    "amount_in": float(self.amount_in[k]), "amount_out": float(self.amount_out[k]),
-                                   "self_amount": float(self.self_amount[k])})
+                                   "self_amount": float(self.self_amount[k]), "unreached": int(self.unreached[k])})
         _name_and_key(self.node_rows, level)
         # Connections between different nodes. An undirected brain stores each pair both ways with one weight, so
         # it is drawn once, with the mean of the two (the weight itself, or half of it where an edit cut one way).
@@ -636,14 +685,13 @@ class _Base:
         self.edge_from, self.edge_to = between.row[order].astype(np.int64), between.col[order].astype(np.int64)
         self.edge_amount = between.data[order]
         self.amount_total = float(self.edge_amount.sum())
-        # Each node's strongest connections: out and in, or for an undirected brain, either way.
-        ends = (np.concatenate([self.edge_from, self.edge_to]),) if self.undirected else (self.edge_from, self.edge_to)
-        self.per_node = np.zeros(len(order), dtype=bool)
-        for end in ends:
-            ranks = _rank_within(end)
-            if self.undirected:  # both ends of each pair, in the order of the pairs
-                ranks = np.minimum(ranks[:len(order)], ranks[len(order):])
-            self.per_node |= ranks < PER_NODE
+        # Each connection's place among its nodes' strongest: out and in, or for an undirected brain among every
+        # link of either node, by strength whichever end the node is at.
+        if self.undirected:
+            self.node_rank = _place_at_node([self.edge_from, self.edge_to], len(order))
+        else:
+            self.node_rank = np.minimum(_place_at_node([self.edge_from], len(order)),
+                                        _place_at_node([self.edge_to], len(order)))
 
     def _pairs(self, m) -> sparse.csr_matrix:
         """The matrix between different nodes, folded onto its upper triangle when undirected."""
@@ -658,17 +706,20 @@ class _Base:
         return {w: np.asarray(m[i, j]).ravel() if len(i) else np.zeros(0) for w, m in self.parts_by.items()}
 
 
-def _rank_within(ends: np.ndarray) -> np.ndarray:
-    """For connections already sorted strongest first: each one's place among those of the same node."""
-    if not len(ends):
+def _place_at_node(ends: list[np.ndarray], count: int) -> np.ndarray:
+    """For connections sorted strongest first: each one's best place among the connections of the nodes at the given
+    ends (0 for a node's strongest), counted across all the ends together."""
+    if not count:
         return np.zeros(0, dtype=np.int64)
-    order = np.argsort(ends, kind="stable")
-    sorted_ends = ends[order]
-    starts = np.flatnonzero(np.r_[True, sorted_ends[1:] != sorted_ends[:-1]])
-    place = np.arange(len(ends)) - np.repeat(starts, np.diff(np.r_[starts, len(ends)]))
-    out = np.empty(len(ends), dtype=np.int64)
-    out[order] = place
-    return out
+    node = np.concatenate(ends)
+    edge = np.tile(np.arange(count), len(ends))
+    order = np.lexsort((edge, node))
+    sorted_nodes = node[order]
+    starts = np.flatnonzero(np.r_[True, sorted_nodes[1:] != sorted_nodes[:-1]])
+    place = np.arange(len(node)) - np.repeat(starts, np.diff(np.r_[starts, len(node)]))
+    best = np.full(count, len(node), dtype=np.int64)
+    np.minimum.at(best, edge[order], place)
+    return best
 
 
 def _name_and_key(rows: list[dict], level: str):
@@ -719,23 +770,41 @@ def _base(ix, level: str) -> _Base:
     return memo[level]
 
 
-def brain_map(circuit: str, level: str = "auto", edges: int = EDGES_DEFAULT) -> dict:
+def _unit_words(info: dict) -> tuple[bool, str | None]:
+    """Whether the file says its positions' unit is assumed, and its own sentences about the unit: those that speak
+    of a unit or millimetres, up to the first that says it is assumed. Only the file's words are read."""
+    sentences = re.split(r"(?<=[.!?])\s+", str(info.get("text") or "").strip())
+    about = [x for x in sentences if re.search(r"\b(units?|millimet\w*|mm)\b", x, flags=re.IGNORECASE)]
+    for k, sentence in enumerate(about):
+        if re.search(r"\bassum", sentence, flags=re.IGNORECASE):
+            return True, " ".join(about[:k + 1])
+    return False, about[0] if about else None
+
+
+def brain_map(circuit: str, level: str = "auto", edges: int = EDGES_DEFAULT, fallback: bool = False) -> dict:
     """The map of a whole brain (see the module's docstring)."""
     if not 0 <= edges <= EDGES_LIMIT:
         raise PartsRefused(f"A map draws at most {EDGES_LIMIT:,} connections.")
     ix = index(circuit)
     data = ix.data
-    chosen, levels, why = _choose_level(ix, level)
+    chosen, levels, why = _choose_level(ix, level, fallback)
     base = _base(ix, chosen)
     words = ix.words()
-    # The connections: every node's strongest, then the strongest of the rest, up to the cap.
+    # The connections: every node's PER_NODE strongest, or its single strongest when those do not fit under the cap,
+    # then the strongest of the rest. When not even each node's strongest fits, the strongest overall. The answer
+    # says which (per_node, per_node_kept), so that its caption can be true.
     every = np.arange(len(base.edge_amount))
-    kept = every[base.per_node]
-    if len(kept) >= edges:
-        kept = kept[:edges]
+    per, first = 0, every[:0]
+    for k in range(PER_NODE, 0, -1):
+        candidate = every[base.node_rank < k]
+        if len(candidate) <= edges:
+            per, first = k, candidate
+            break
+    if per:
+        rest = every[base.node_rank >= per][:edges - len(first)]
+        kept = np.sort(np.concatenate([first, rest]))
     else:
-        rest = every[~base.per_node][:edges - len(kept)]
-        kept = np.sort(np.concatenate([kept, rest]))
+        kept = every[:edges]
     i, j, amount = base.edge_from[kept], base.edge_to[kept], base.edge_amount[kept]
     split = base.sign_split(i, j)
     edge_rows = [[int(a), int(b), float(w), float(e), float(h), float(u)] for a, b, w, e, h, u in
@@ -757,14 +826,16 @@ def brain_map(circuit: str, level: str = "auto", edges: int = EDGES_DEFAULT) -> 
         info = data.position_info
         axes, axes_text = _axes(info, base.positions, np.array([r["side"] for r in base.node_rows]))
         low, high = base.positions.min(axis=0), base.positions.max(axis=0)
+        assumed, unit_text = _unit_words(info)
         positions = {"unit": info["unit"], "space": info["space"], "text": info.get("text"), "label": info.get("label"),
-                     "axes": axes, "axes_text": axes_text, "low": low.tolist(), "high": high.tolist(),
-                     "spread": float((high - low).max())}
-    if measured:
+                     "unit_assumed": assumed, "unit_text": unit_text, "axes": axes, "axes_text": axes_text,
+                     "low": low.tolist(), "high": high.tolist(), "spread": float((high - low).max())}
         where = (f"Each {words['member']} sits at the position the file records for it" if chosen == "neuron" else
                  f"Each node sits at the mean position of its {words['member']}s on its side, as the file records "
                  "them")
-        layout_text = f"{where}, in the file's unit ({data.position_info['unit']}) and coordinate space."
+        unit = "millimetres" if info["unit"] == "mm" else info["unit"]
+        layout_text = (f"{where}. The positions come from the data. The file gives them in {unit} and says that unit "
+                       "is assumed." if assumed else f"{where}, in {unit} as the file records them.")
     else:
         halves = ("The brain's left is drawn on the left and its right on the right, as mirror halves"
                   if base.drawing["mirrored"] else "Nothing in the file has a side, so there are no halves")
@@ -776,7 +847,8 @@ def brain_map(circuit: str, level: str = "auto", edges: int = EDGES_DEFAULT) -> 
             "layout": MEASURED if measured else DRAWN, "layout_text": layout_text, "positions": positions,
             "drawing": base.drawing, "groups": list(ix.class_names), "signed": base.signed, "nodes": rows,
             "edges": edge_rows, "direction": "undirected" if base.undirected else "directed", "edge_cap": edges,
-            "per_node": PER_NODE, "edges_total": int(len(base.edge_amount)), "edges_shown": len(edge_rows),
+            "per_node": per, "per_node_kept": int(len(first)), "asked_level": level,
+            "fell_back": level not in ("auto", chosen), "edges_total": int(len(base.edge_amount)), "edges_shown": len(edge_rows),
             "amount_total": base.amount_total, "amount_shown": shown, "self_amount": float(base.self_amount.sum()),
             "left_out": {"edges": int(len(base.edge_amount) - len(edge_rows)),
                          "amount": max(0., base.amount_total - shown)},

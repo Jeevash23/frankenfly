@@ -29,7 +29,8 @@ def by_key(m):
 
 
 def write(folder, name, neurons, edges, types, sides=("left", "right"), classes=("s",), transmitters=("acetylcholine",),
-          input_=None, positions=None, space="a synthetic grid", version=3, weights=None):
+          input_=None, positions=None, space="a synthetic grid", version=3, weights=None,
+          position_text="Synthetic positions, in what the file calls mm."):
     """A small format-3 (or 4) circuit. neurons: (id, type, side, class, transmitter); edges: (pre, post, amount)."""
     header = {"format": "digitalfly-circuit", "version": version, "name": name, "species": "Synthetic animal",
               "kind": "Synthetic fixture, not biological data",
@@ -44,7 +45,7 @@ def write(folder, name, neurons, edges, types, sides=("left", "right"), classes=
     if weights:
         header["weights"] = weights
     if positions is not None:
-        header["positions"] = {"unit": "mm", "space": space, "text": "Synthetic positions, in what the file calls mm."}
+        header["positions"] = {"unit": "mm", "space": space, **({"text": position_text} if position_text else {})}
     table = {"id": [n[0] for n in neurons], "cell_type": [types.index(n[1]) for n in neurons],
              "side": [list(sides).index(n[2]) for n in neurons], "super_class": [list(classes).index(n[3]) for n in neurons],
              "cell_class": [0] * len(neurons), "transmitter": [list(transmitters).index(n[4]) for n in neurons],
@@ -119,9 +120,11 @@ def test_a_circuit_without_positions_is_labelled_a_drawing_with_mirror_halves(cl
     d = m["drawing"]
     assert d["mirrored"] and d["rank"] == "hops" and d["input"] == "visual_projection"
     nodes = by_key(m)
-    for part in ("DNx", "DNy", "LCa", "Inh"):
+    for part in ("DNx", "DNy", "LCa"):
         left, right = nodes[f"left:{part}"], nodes[f"right:{part}"]
         assert left["x"] == -right["x"] < 0 and left["y"] == right["y"]
+    # Nothing reaches Inh's right neuron, so its node sits on the unreached row, apart from its left twin.
+    assert nodes["right:Inh"]["rank"] is None and nodes["left:Inh"]["rank"] == 2
     assert nodes["other:Spd"]["x"] == 0  # the middle column
     assert all(-1 <= n["x"] <= 1 and 0 <= n["y"] <= 1 and n["z"] is None for n in m["nodes"])
     # A super class keeps a column on each half: the stripes do not overlap.
@@ -134,9 +137,11 @@ def test_rows_count_connections_from_the_input_and_say_what_no_connection_reache
     nodes = by_key(m)
     # LCa is the input; LCa reaches DNx, DNy and Spd in one connection, Inh through Spd in two; nothing reaches Solo.
     assert [nodes[k]["rank"] for k in ("left:LCa", "left:DNx", "right:DNy", "other:Spd", "left:Inh")] == [0, 1, 1, 1, 2]
-    assert nodes["left:Solo"]["rank"] is None and m["drawing"]["unreached"] == 1
+    # Solo and Inh's right neuron: nodes none of whose neurons anything reaches.
+    assert nodes["left:Solo"]["rank"] is None and nodes["right:Inh"]["rank"] is None and m["drawing"]["unreached"] == 2
     assert [r["label"] for r in m["drawing"]["rows"]] == \
-        ["the input", "1 connection from the input", "2 connections from the input", "not reached from the input"]
+        ["the input", "a mean of 1 connection from the input", "a mean of 2 connections from the input",
+         "not reached from the input"]
     assert nodes["left:Solo"]["row"] == 3 and nodes["left:LCa"]["row"] == 0
     rows = m["drawing"]["rows"]
     assert all(rows[n["row"]]["y0"] <= n["y"] <= rows[n["row"]]["y1"] for n in m["nodes"])
@@ -377,6 +382,10 @@ def test_the_brains_on_this_computer_are_mapped(name):
     partsmap.PartsMap.model_validate(m)
     assert len(m["nodes"]) <= 3000 and m["edges_shown"] <= partsmap.EDGES_DEFAULT
     assert m["amount_shown"] + m["left_out"]["amount"] == pytest.approx(m["amount_total"])
+    if m["edges_total"] <= partsmap.EDGES_LIMIT:  # every connection fits in one answer: check the stated rule against it
+        full = partsmap.brain_map(name, edges=partsmap.EDGES_LIMIT)
+        for cap in (68, 300, partsmap.EDGES_DEFAULT):
+            check_edge_claim(full, partsmap.brain_map(name, edges=cap), undirected=m["direction"] == "undirected")
     if name.startswith("human"):
         assert m["layout"] == "measured positions" and m["level"] == "neuron" and len(m["nodes"]) == 68
         assert m["positions"]["axes"] == {"x": "front to back", "y": "right to left", "z": "bottom to top"}
@@ -385,3 +394,239 @@ def test_the_brains_on_this_computer_are_mapped(name):
         assert m["layout"] == "a drawing of the wiring, not anatomy"
     if name == "fafb783-whole-brain":
         assert m["level"] == "class" and sum(n["neurons"] for n in m["nodes"]) == 134_180
+
+
+# ------------------------------------------------------------------------------------------- after the review
+
+def plain_hops(data):
+    """Breadth first from the default input with wide integers, written independently of partsmap."""
+    from scipy import sparse
+    mask, _ = connectome.default_input(data)
+    n = len(data.ids)
+    forward = sparse.csr_matrix((np.ones(len(data.pre), np.int64), (data.post, data.pre)), shape=(n, n))
+    distance, frontier, step = np.full(n, np.inf), mask.copy(), 0
+    while frontier.any():
+        distance[frontier] = step
+        frontier = ((forward @ frontier.astype(np.int64)) > 0) & ~np.isfinite(distance)
+        step += 1
+    return distance
+
+
+@pytest.mark.parametrize("k", [127, 128, 200, 255, 256, 300])
+def test_a_neuron_with_many_inputs_from_the_frontier_is_reached(local, client, k):
+    neurons = [(f"i{j}", "IN", "left", "s", "acetylcholine") for j in range(k)] + [("t", "T", "left", "s", "acetylcholine")]
+    write(local, f"fan{k}", neurons, [(j, k, 1) for j in range(k)], ["IN", "T"], input_={"cell_types": ["IN"]})
+    m = get(client, f"fan{k}", level="cell_type")
+    target = by_key(m)["left:T"]
+    assert target["rank"] == 1 and target["unreached"] == 0
+    assert m["drawing"]["rows"][target["row"]]["label"] == "a mean of 1 connection from the input"
+    distance, _ = partsmap._breadth_first(connectome.load_circuit(f"fan{k}"))
+    assert distance[k] == 1
+
+
+@pytest.mark.parametrize("name", ["larva-winding2023", "fafb783-whole-brain", "fafb783-dna02"])
+def test_hops_agree_with_a_plain_breadth_first_search_on_the_brains_here(name):
+    try:
+        connectome.circuit_path(name)
+    except FileNotFoundError:
+        pytest.skip(f"{name} is not on this computer")
+    data = connectome.load_circuit(name)
+    got, _ = partsmap._breadth_first(data)
+    want = plain_hops(data)
+    assert np.array_equal(np.isinf(got), np.isinf(want)) and np.array_equal(got[np.isfinite(got)], want[np.isfinite(want)])
+
+
+def test_rows_round_half_up_and_only_the_input_sits_on_the_input_row():
+    ranks = np.array([0.0, 0.2, 0.25, 0.5, 0.75, 1.0, 1.25, 1.75, 2.25])
+    row, rows = partsmap._rows(ranks, {"rank": "hops"}, ["g"], {"group": "super class"}, mean=True)
+    said = [rows[r]["rank"] for r in row]
+    assert said == [0, 0.5, 0.5, 0.5, 1, 1, 1.5, 2, 2.5]
+    assert rows[row[0]]["label"] == "the input" and rows[row[1]]["label"] == "a mean of 0.5 connections from the input"
+    row, rows = partsmap._rows(np.array([0.0, 1.0, 2.0]), {"rank": "hops"}, ["g"], {"group": "super class"})
+    assert [r["label"] for r in rows] == ["the input", "1 connection from the input", "2 connections from the input"]
+
+
+def test_a_node_nothing_reaches_is_on_the_unreached_row_and_a_partly_reached_one_says_so(local, client):
+    # IN → X left and Y left (one of Y's two left neurons); X right and the other Y neuron receive nothing.
+    neurons = [("i", "IN", "left", "s", "acetylcholine"), ("xl", "X", "left", "s", "acetylcholine"),
+               ("xr", "X", "right", "s", "acetylcholine"), ("y1", "Y", "left", "s", "acetylcholine"),
+               ("y2", "Y", "left", "s", "acetylcholine"), ("z", "Z", "left", "s", "acetylcholine")]
+    write(local, "partly", neurons, [(0, 1, 4), (0, 3, 4), (2, 5, 1)], ["IN", "X", "Y", "Z"], input_={"cell_types": ["IN"]})
+    m = get(client, "partly", level="cell_type")
+    nodes, rows = by_key(m), m["drawing"]["rows"]
+    unreached_row = next(k for k, r in enumerate(rows) if r["rank"] is None)
+    assert nodes["right:X"]["row"] == unreached_row and nodes["right:X"]["rank"] is None
+    assert nodes["right:X"]["unreached"] == 1 and nodes["left:X"]["unreached"] == 0 and nodes["left:X"]["rank"] == 1
+    assert nodes["left:Y"]["unreached"] == 1 and nodes["left:Y"]["rank"] == 1 and nodes["left:Y"]["row"] != unreached_row
+    assert m["drawing"]["unreached"] == 2 and m["drawing"]["partly_reached"] == 1  # right:X and left:Z; left:Y
+    # Neuron by neuron, each neuron has its own count.
+    m = get(client, "partly", level="neuron")
+    ids = {n["id"]: n for n in m["nodes"]}
+    assert ids["y1"]["rank"] == 1 and ids["y2"]["rank"] is None and ids["y2"]["unreached"] == 1
+    assert m["drawing"]["rows"][ids["y1"]["row"]]["label"] == "1 connection from the input"
+
+
+def per_node_set(full, k, undirected=False):
+    """Each node's k strongest connections out and in (either way when undirected), from every connection."""
+    chosen = set()
+    for node in range(len(full["nodes"])):
+        ends = [lambda e: e[0] == node or e[1] == node] if undirected else [lambda e: e[0] == node, lambda e: e[1] == node]
+        for mine in ends:
+            ranked = sorted((e for e in full["edges"] if mine(e)), key=lambda e: (-e[2], e[0], e[1]))
+            chosen.update(tuple(e[:2]) for e in ranked[:k])
+    return chosen
+
+
+def check_edge_claim(full, m, undirected=False):
+    """The connections drawn are what the answer says: each node's per_node strongest, then the strongest of the rest."""
+    shown = [tuple(e[:2]) for e in m["edges"]]
+    k = m["per_node"]
+    first = per_node_set(full, k, undirected) if k else set()
+    assert m["per_node_kept"] == len(first) and first <= set(shown)
+    rest = [e for e in full["edges"] if tuple(e[:2]) not in first]
+    assert [tuple(e[:2]) for e in rest[:m["edges_shown"] - len(first)]] == [s for s in shown if s not in first]
+    assert m["edges_shown"] == min(m["edge_cap"], m["edges_total"])
+
+
+def test_the_drawn_connections_follow_the_rule_the_answer_states_at_every_cap(local, client):
+    types = ["A", "B", "C", "D", "W", "V"]
+    neurons = [(t.lower(), t, "left", "s", "acetylcholine") for t in types]
+    edges = [(i, j, 50 + 10 * i + 3 * j) for i in range(4) for j in range(4) if i != j] + [(4, 5, 1)]
+    write(local, "clique", neurons, edges, types)
+    full = get(client, "clique", edges=5000)
+    for cap in range(0, 14):
+        m = get(client, "clique", edges=cap)
+        check_edge_claim(full, m)
+        if m["per_node"] == 0:  # not even each node's strongest fits: the strongest overall
+            assert [tuple(e[:2]) for e in m["edges"]] == [tuple(e[:2]) for e in full["edges"][:cap]]
+    assert get(client, "clique", edges=13)["per_node"] == 2
+    assert get(client, "clique", edges=2)["per_node"] == 0
+
+
+def test_an_undirected_brain_ranks_a_node_s_links_by_strength_at_either_end(local, client):
+    # A0 B1 C2 D3 E4 F5 G6: A–F 30, A–E 20, A–B 10, B–C 1, B–D 1, B–G 0.5. B's strongest are A–B, then B–C or B–D.
+    pairs = [(0, 5, 30), (0, 4, 20), (0, 1, 10), (1, 2, 1), (1, 3, 1), (1, 6, .5)]
+    types = list("ABCDEFG")
+    neurons = [(t.lower(), t, "left", "s", "unknown") for t in types]
+    edges = [(a, b, w) for a, b, w in pairs] + [(b, a, w) for a, b, w in pairs]
+    write(local, "links", neurons, edges, types, transmitters=("unknown",), version=4,
+          weights={"unit": "relative", "quantity": "synthetic", "direction": "undirected"})
+    full = get(client, "links", edges=5000)
+    m = get(client, "links", edges=len(per_node_set(full, 2, True)))
+    check_edge_claim(full, m, undirected=True)
+    names = {(m["nodes"][a]["part"], m["nodes"][b]["part"]) for a, b, *_ in m["edges"]}
+    assert ("A", "B") in names
+
+
+def test_the_axes_sentence_says_when_the_sides_could_not_be_checked(local, client):
+    words = "axes running from front to back, from right to left and from bottom to top"
+    write(local, "posnoside", [("a", "A", "center", "s", "acetylcholine"), ("b", "B", "center", "s", "acetylcholine")],
+          [(0, 1, 2)], ["A", "B"], sides=("center",), positions=[[0, 0, 0], [1, 2, 0]], space=words)
+    p = get(client, "posnoside")["positions"]
+    assert p["axes"] is not None and "could not be checked" in p["axes_text"] and "lie as it says" not in p["axes_text"]
+
+
+def test_an_assumed_unit_is_said_to_be_assumed_and_a_recorded_one_is_not(local, client):
+    said = ("One position per region. The record names them coordinates and gives no unit. Millimetres are assumed "
+            "from their spread. The record's fibre lengths have no unit either.")
+    write(local, "assumed", [("a", "A", "left", "s", "acetylcholine"), ("b", "A", "right", "s", "acetylcholine")],
+          [(0, 1, 2)], ["A"], positions=[[0, 0, 0], [5, 0, 0]], position_text=said)
+    m = get(client, "assumed")
+    p = m["positions"]
+    assert p["unit_assumed"] is True
+    assert p["unit_text"] == "The record names them coordinates and gives no unit. Millimetres are assumed from their spread."
+    assert "assumed" in m["layout_text"]
+    write(local, "recorded", [("a", "A", "left", "s", "acetylcholine"), ("b", "A", "right", "s", "acetylcholine")],
+          [(0, 1, 2)], ["A"], positions=[[0, 0, 0], [5, 0, 0]], position_text="Soma positions in millimetres, as measured.")
+    m = get(client, "recorded")
+    assert m["positions"]["unit_assumed"] is False and "assumed" not in m["layout_text"]
+    write(local, "silent", [("a", "A", "left", "s", "acetylcholine"), ("b", "A", "right", "s", "acetylcholine")],
+          [(0, 1, 2)], ["A"], positions=[[0, 0, 0], [5, 0, 0]], position_text=None)
+    m = get(client, "silent")
+    assert m["positions"]["unit_assumed"] is False and m["positions"]["unit_text"] is None
+
+
+def test_a_level_too_large_falls_back_to_the_automatic_one_when_asked_to(client, monkeypatch):
+    monkeypatch.setattr(partsmap, "MEMBER_LIMIT", 5)
+    m = get(client, "toy-brain", level="neuron", fallback="true")
+    assert m["level"] == "cell_type" and m["asked_level"] == "neuron" and m["fell_back"] is True
+    assert m["level_text"].startswith("This brain has 10 neurons, too many to draw one by one, so")
+    m = get(client, "toy-brain", level="class", fallback="true")
+    assert m["level"] == "class" and m["fell_back"] is False
+    refused(client.get("/api/parts/map", params={"circuit": "toy-brain", "level": "neuron"}), 422, "more than the 5")
+
+
+def test_words_have_no_colons_counts_agree_and_class_names_can_be_told_apart(local, client, monkeypatch):
+    write(local, "one", [("a", "A", "left", "s", "acetylcholine")], [], ["A"])
+    m = get(client, "one")
+    assert "1 neuron," in m["level_text"] and "1 neurons" not in m["level_text"]
+    for lv in m["levels"]:
+        assert ":" not in lv["text"]
+    monkeypatch.setattr(partsmap, "MEMBER_LIMIT", 3)
+    m = get(client, "toy-brain", level="cell_type")
+    assert ":" not in m["level_text"] and ":" not in m["layout_text"]
+    # The same cell class in two super classes: each name says its super class.
+    neurons = [("a", "A", "left", "s", "acetylcholine"), ("b", "B", "left", "t", "acetylcholine")]
+    path = local / "dupes.json"
+    write(local, "dupes", neurons, [(0, 1, 3)], ["A", "B"], classes=("s", "t"))
+    raw = json.loads(path.read_text())
+    raw["lookups"]["cell_class"] = ["cluster 1"]
+    path.write_text(json.dumps(raw))
+    m = get(client, "dupes", level="class")
+    assert sorted(n["name"] for n in m["nodes"]) == ["cluster 1 (s), left", "cluster 1 (t), left"]
+
+
+HAND_GRAPHS = {
+    "chain": [[0, 1, 0], [0, 0, 1], [0, 0, 0]],
+    "cycle": [[0, 1, 0], [0, 0, 1], [1, 0, 0]],
+    "cycle and tail": [[0, 1, 0, 0], [0, 0, 1, 0], [1, 0, 0, 1], [0, 0, 0, 0]],
+    "self-connections": [[3, 1, 0], [0, 7, 1], [0, 0, 2]],
+    "two parts": [[0, 1, 0, 0], [0, 0, 0, 0], [0, 0, 0, 2], [0, 0, 0, 0]],
+    "isolated": [[0, 0], [0, 0]],
+    "uneven pair": [[0, 3], [1, 0]],
+}
+
+
+@pytest.mark.parametrize("name", HAND_GRAPHS)
+def test_trophic_levels_match_an_independent_least_squares_solve(name):
+    from scipy import sparse
+    from scipy.sparse import csgraph
+    w = np.array(HAND_GRAPHS[name], float)
+    np.fill_diagonal(w, 0)
+    u, v = w.sum(0) + w.sum(1), w.sum(0) - w.sum(1)
+    laplace = np.diag(u) - w - w.T
+    want = np.zeros(len(w))
+    _, label = csgraph.connected_components(sparse.csr_matrix(w), directed=True, connection="weak")
+    for c in set(label.tolist()):
+        m = np.flatnonzero(label == c)
+        if len(m) > 1:
+            h = np.linalg.lstsq(laplace[np.ix_(m, m)], v[m], rcond=None)[0]
+            want[m] = h - h.min()
+    got = partsmap._trophic(sparse.csr_matrix(np.array(HAND_GRAPHS[name], float)))
+    assert np.allclose(got, want, atol=1e-8)
+
+
+def test_the_map_is_the_same_at_1_and_4_threads_on_a_larger_brain_and_the_brains_here(local):
+    rng = np.random.default_rng(3)
+    n, types = 1600, [f"T{k}" for k in range(240)]
+    neurons = [(f"n{i}", types[i % 240], ("left", "right", "center")[i % 3], ("s", "t", "u")[(i // 240) % 3],
+                ("acetylcholine", "gaba")[i % 5 == 0]) for i in range(n)]
+    pre, post = rng.integers(0, n, 9000), rng.integers(0, n, 9000)
+    edges = sorted({(int(a), int(b)): int(w) for a, b, w in zip(pre, post, rng.integers(1, 40, 9000)) if a != b}.items())
+    write(local, "big", neurons, [(a, b, w) for (a, b), w in edges], types, sides=("left", "right", "center"),
+          classes=("s", "t", "u"), transmitters=("acetylcholine", "gaba"), input_={"cell_types": ["T0", "T1"]})
+    names = ["big"] + [c for c in ("larva-winding2023-signed", "celegans-witvliet2021", "human-shafiei2019-dk68")
+                       if (connectome.LOCAL_DIR / f"{c}.npz").exists() or (connectome.LOCAL_DIR / f"{c}.json").exists()]
+    script = ("import hashlib, json, sys; sys.path.insert(0, 'backend/src'); from pathlib import Path; "
+              "from digitalfly.neural import connectome; from digitalfly import partsmap; "
+              "connectome.LOCAL_DIR = Path(sys.argv[1]); "
+              "print(hashlib.sha256(json.dumps([partsmap.brain_map(c, level=l, fallback=True) for c in sys.argv[2:] "
+              "for l in ('neuron', 'cell_type', 'class')], sort_keys=True).encode()).hexdigest())")
+    answers = []
+    for threads in ("1", "4"):
+        env = {**os.environ, "OMP_NUM_THREADS": threads, "OPENBLAS_NUM_THREADS": threads, "MKL_NUM_THREADS": threads}
+        done = subprocess.run([sys.executable, "-c", script, str(local), *names], cwd=ROOT, env=env,
+                              capture_output=True, text=True, timeout=300)
+        assert done.returncode == 0, done.stderr
+        answers.append(done.stdout)
+    assert answers[0] == answers[1]

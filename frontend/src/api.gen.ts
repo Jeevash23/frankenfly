@@ -790,6 +790,7 @@ export interface MapDrawing {
   text: string;
   input: string | null;
   unreached: number;
+  partly_reached: number;
   mirrored: boolean;
   rows: MapRow[];
   stripes: MapStripe[];
@@ -826,6 +827,7 @@ export interface MapNode {
   amount_out: number;
   self_amount: number;
   rank: number | null;
+  unreached: number;
   row: number | null;
   x: number;
   y: number;
@@ -837,6 +839,8 @@ export interface MapPositions {
   space: string;
   text: string | null;
   label: string | null;
+  unit_assumed: boolean;
+  unit_text: string | null;
   axes: Record<string, string> | null;
   axes_text: string;
   low: number[];
@@ -1174,6 +1178,9 @@ export interface PartsMap {
   direction: string;
   edge_cap: number;
   per_node: number;
+  per_node_kept: number;
+  asked_level: string;
+  fell_back: boolean;
   edges_total: number;
   edges_shown: number;
   amount_total: number;
