@@ -595,7 +595,7 @@ class _Base:
             self.rank = part_rank[nodes.node_part]
             self.row = part_row[nodes.node_part]
             unreached = int((~np.isfinite(part_rank)).sum()) if how["rank"] == "hops" else 0
-            self.drawing = {"rank": how["rank"], "text": _rank_text(how, ix.words()), "input": how["input"],
+            self.drawing = {"rank": how["rank"], "text": _rank_text(how, ix.words(), level), "input": how["input"],
                             "unreached": unreached, **frame}
         # Each node's facts that do not change with the cap.
         class_of, pairs = _type_classes(ix)
@@ -699,9 +699,10 @@ def _name_and_key(rows: list[dict], level: str):
                 row["key"] = f"{row['key']}#{k}"
 
 
-def _rank_text(how: dict, words: dict) -> str:
+def _rank_text(how: dict, words: dict, level: str) -> str:
+    part = {"class": "class", "neuron": words["part"]}.get(level, words["part"])
     if how["rank"] == "hops":
-        return (f"Rows run from the input ({how['input_text']}) to the far end. A {words['part']}'s row is the mean, "
+        return (f"Rows run from the input ({how['input_text']}) to the far end. A {part}'s row is the mean, "
                 f"over its {words['member']}s, of the fewest connections from the input to each, in half steps.")
     if how["rank"] == "trophic":
         return ("The circuit declares no input, so rows follow each part's trophic level (MacKay, Johnson and Sansom "

@@ -69,7 +69,7 @@ def test_a_small_brain_is_drawn_neuron_by_neuron_and_the_levels_switch_at_the_st
     assert {"left:Inh", "right:Inh", "other:Spd", "left:Solo"} <= set(by_key(m)) and len(m["nodes"]) == 10
     monkeypatch.setattr(partsmap, "TYPE_LIMIT", 5)
     m = get(client, "toy-brain")
-    assert m["level"] == "class" and "more than 5" in m["level_text"]
+    assert m["level"] == "class" and "more than 5" in m["level_text"] and "A class's row is the mean" in m["layout_text"]
     # The toy fly has no cell classes, so a class is its super class, on each side.
     descending = by_key(m)["left:descending:"]
     assert descending["part"] is None and descending["parts"] == ["DNx", "DNy"] and descending["neurons"] == 2
