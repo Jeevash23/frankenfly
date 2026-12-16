@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import type {PartDetail, PartsBrain, PartsMap, PartsMatrix as MatrixData} from '../api.gen';
 import {animalKey, labelParts} from '../lab/lab';
 import {circuitTitle, useCircuits, type Circuit} from '../lab/parts';
@@ -240,12 +240,14 @@ function MatrixSection({
   view,
   chosen,
   go,
+  onSettled,
 }: {
   brain: PartsBrain;
   view: PartsView;
   // The part shown close up, when it exists in this brain.
   chosen: string | null;
   go: (change: Partial<PartsView>) => void;
+  onSettled: () => void;
 }) {
   // A small brain shows every part at once; a larger one its strongest forty.
   const [limit, setLimit] = useState(brain.cell_types <= 80 ? 80 : 40);
@@ -255,6 +257,9 @@ function MatrixSection({
   const {data, error, loading} = useJson<MatrixData>(
     `/api/parts/matrix?${matrixQuery(brain.circuit, focused, limit)}`,
   );
+  useEffect(() => {
+    if (data || error) onSettled();
+  }, [data, error, onSettled]);
   const groupWords = words.group === 'group' ? 'groups' : 'super classes';
   const name = (g: string) => groupLabel(g, words.group);
   // Within a sentence a group keeps the case it has in the data ("visual projection").
@@ -399,32 +404,38 @@ function MapSection({
   chosen,
   go,
   onChoose,
+  onSettled,
 }: {
   brain: PartsBrain;
   view: PartsView;
   chosen: string | null;
   go: (change: Partial<PartsView>) => void;
   onChoose: (part: string) => void;
+  onSettled: () => void;
 }) {
   const {data, error, loading} = useJson<PartsMap>(
     `/api/parts/map?${mapQuery(brain.circuit, view.map)}`,
   );
   const map = data && data.circuit === brain.circuit ? data : null;
+  useEffect(() => {
+    if (map || error) onSettled();
+  }, [map, error, onSettled]);
   const highlight = useHighlight(brain.circuit);
   const [shade, setShade] = useState<Shade>('sign');
   const values = useMemo<MapValues | null>(() => {
     if (!map || shade === 'sign') return null;
+    // The amounts themselves, 0 included: 0 is the foot of the scale, not a missing value.
     const table: Record<string, number> = {};
-    for (const n of map.nodes) {
-      const amount = shade === 'in' ? n.amount_in : n.amount_out;
-      if (amount > 0) table[n.key] = Math.log10(amount);
-    }
+    for (const n of map.nodes) table[n.key] = shade === 'in' ? n.amount_in : n.amount_out;
     const all = Object.values(table);
-    const word = shade === 'in' ? 'in' : 'out';
+    const above = all.filter((v) => v > 0);
     return mapValues(table, {
-      low: all.length ? Math.min(...all) : 0,
+      low: Math.min(...all, 0),
       high: all.length ? Math.max(...all) : 1,
-      label: `log₁₀ of the ${brain.words.amount} ${word}`,
+      floor: above.length ? Math.min(...above) : 1,
+      log: true,
+      whole: !brain.relative,
+      label: `${brain.words.amount} ${shade === 'in' ? 'in' : 'out'}`,
     });
   }, [map, shade, brain.words.amount]);
   const levels = map ? offeredLevels(map) : [];
@@ -454,6 +465,15 @@ function MapSection({
             )}
           </p>
         )}
+        {map?.positions?.unit_assumed && map.positions.unit_text && (
+          <p className="pmap-honest pmap-unit">
+            <span className="lab-tag" data-kind="assumed">
+              assumed
+            </span>{' '}
+            <strong>The unit.</strong> In the file’s own words, “{map.positions.unit_text}”
+          </p>
+        )}
+        {map?.fell_back && <p className="lab-note pmap-fell">{map.level_text}</p>}
       </header>
       <div className="pm-controls">
         {levels.length > 1 && (
@@ -506,7 +526,7 @@ function MapSection({
               </p>
             </details>
           )}
-          <p className="pmap-level">{map.level_text}</p>
+          {!map.fell_back && <p className="pmap-level">{map.level_text}</p>}
         </>
       )}
     </section>
@@ -520,15 +540,18 @@ function WholeBrain({
   chosen,
   go,
   onChoose,
+  onSettled,
 }: {
   brain: PartsBrain;
   view: PartsView;
   chosen: string | null;
   go: (change: Partial<PartsView>) => void;
   onChoose: (part: string) => void;
+  // The view above the close-up has drawn, so the page below it no longer moves.
+  onSettled: () => void;
 }) {
   return (
-    <div className="pp-whole">
+    <div className="pp-whole" id="pp-whole" tabIndex={-1}>
       <div className="segmented pp-switch" role="group" aria-label="View of the whole brain">
         <button type="button" aria-pressed={view.view === 'map'} onClick={() => go({view: 'map'})}>
           Map
@@ -542,9 +565,16 @@ function WholeBrain({
         </button>
       </div>
       {view.view === 'map' ? (
-        <MapSection brain={brain} view={view} chosen={chosen} go={go} onChoose={onChoose} />
+        <MapSection
+          brain={brain}
+          view={view}
+          chosen={chosen}
+          go={go}
+          onChoose={onChoose}
+          onSettled={onSettled}
+        />
       ) : (
-        <MatrixSection brain={brain} view={view} chosen={chosen} go={go} />
+        <MatrixSection brain={brain} view={view} chosen={chosen} go={go} onSettled={onSettled} />
       )}
     </div>
   );
@@ -585,15 +615,19 @@ export function PartsPage({
   const choose = (part: string) => go({part});
   // Choosing a part from far down the page brings its close-up into view.
   const closeUp = useRef<HTMLDivElement>(null);
-  const wanted = useRef(false);
+  // An address that names a part brings its close-up into view once it is read, as links did before
+  // the map came above it.
+  const wanted = useRef(!!asked.part);
+  const [settled, setSettled] = useState(false);
+  const onSettled = useCallback(() => setSettled(true), []);
   useEffect(() => {
-    if (!wanted.current || !detail) return;
+    if (!wanted.current || !detail || !settled) return;
     wanted.current = false;
     closeUp.current?.scrollIntoView({
       behavior: reducedMotion() ? 'auto' : 'smooth',
       block: 'nearest',
     });
-  }, [detail]);
+  }, [detail, settled]);
   const chooseAndShow = (part: string) => {
     wanted.current = true;
     choose(part);
@@ -611,6 +645,20 @@ export function PartsPage({
     );
   return (
     <div className="parts-page">
+      <a
+        className="skip-link pp-skip"
+        href="#pp-whole"
+        onClick={(e) => {
+          e.preventDefault();
+          const target =
+            document.querySelector<HTMLElement>('.pp-whole .bm-canvas, .pp-whole .pm-svg') ??
+            document.querySelector<HTMLElement>('.pp-whole');
+          target?.focus();
+          target?.scrollIntoView({block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth'});
+        }}
+      >
+        Skip to the {view.view === 'map' ? 'map' : 'grid'}
+      </a>
       <BrainPlate
         brain={brain}
         circuits={circuits}
@@ -641,6 +689,7 @@ export function PartsPage({
               chosen={detail?.cell_type ?? null}
               go={go}
               onChoose={chooseAndShow}
+              onSettled={onSettled}
             />
             <div ref={closeUp} className="pp-closeup">
               {view.part && detailAnswer.error && (

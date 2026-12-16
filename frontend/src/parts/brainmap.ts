@@ -229,6 +229,50 @@ export function hull(points: [number, number][]): [number, number][] {
   return lower.slice(0, -1).concat(upper.slice(0, -1));
 }
 
+// ---- A drawing of the wiring on the screen -------------------------------------------------------------
+
+export const DRAWN = {gutter: 132, narrowGutter: 8, top: 40, bottom: 14, narrowWidth: 640};
+
+// The height of a drawing of the wiring at a width: as tall as its rows need for square places,
+// within reason, so that the drawing fills its frame instead of floating in it.
+export function drawnHeight(map: Pick<PartsMap, 'drawing'>, width: number): number {
+  const narrow = width < DRAWN.narrowWidth;
+  const inner = width - (narrow ? DRAWN.narrowGutter : DRAWN.gutter) - 16;
+  const d = map.drawing;
+  if (!d) return 400;
+  const slot = inner / Math.max(1, d.columns);
+  const want = slot * Math.max(1, d.lines) + DRAWN.top + DRAWN.bottom;
+  return Math.round(Math.min(760, Math.max(narrow ? 320 : 300, want)));
+}
+
+// Where each node of a drawing of the wiring sits on the screen at zoom 1, and its radius. The
+// smallest node keeps a good part of the largest's radius, so that a large brain reads as a plate
+// of marks and not a scatter of specks.
+export function drawnLayout(
+  map: Pick<PartsMap, 'drawing' | 'nodes'>,
+  width: number,
+  height: number,
+): {spots: Spot[]; gutter: number; top: number; mid: number; span: number; slot: number} {
+  const narrow = width < DRAWN.narrowWidth;
+  const gutter = narrow ? DRAWN.narrowGutter : DRAWN.gutter;
+  const inner = width - gutter - 16;
+  const d = map.drawing;
+  const slot = Math.min(
+    inner / Math.max(1, d?.columns ?? 1),
+    (height - DRAWN.top - DRAWN.bottom) / Math.max(1, d?.lines ?? 1),
+  );
+  const high = Math.min(16, Math.max(2.2, slot * 0.47));
+  const r = radii(map, Math.max(1.6, high * 0.42), high);
+  const mid = gutter + 8 + inner / 2;
+  const span = inner / 2 - slot / 2;
+  const spots = map.nodes.map((n, k) => ({
+    x: mid + n.x * span,
+    y: DRAWN.top + n.y * (height - DRAWN.top - DRAWN.bottom),
+    r: r[k],
+  }));
+  return {spots, gutter, top: DRAWN.top, mid, span, slot};
+}
+
 // ---- Sizes and lines ---------------------------------------------------------------------------------
 
 // What a node's size follows: its neurons, or (when every node has as many) its amount in and out.
@@ -258,9 +302,9 @@ export function quietLine(amount: number, smallest: number, largest: number, cou
 
 // A row's name as the margin shows it, under a heading that says what the rows count.
 export function rowName(label: string, rank: string): string {
-  if (rank === 'hops')
-    return label === 'the input' ? 'the input' : label.replace(/ from the input$/, '');
-  return label;
+  if (rank !== 'hops' || label === 'the input') return label;
+  const short = label.replace(/ from the input$/, '');
+  return short.startsWith('a mean of ') ? `${short.slice(10)}, mean` : short;
 }
 export function rowsHeading(rank: string | undefined): string {
   return rank === 'hops' ? 'From the input' : rank === 'trophic' ? 'Trophic level' : 'Group';
@@ -402,9 +446,20 @@ export function nodeToward(spots: Spot[], current: number | null, key: string): 
 
 // ---- Painted values -------------------------------------------------------------------------------------
 
-// What painted numbers mean: their range and a label ("rate, 0 to 1"). With a centre inside the
-// range, values below it are painted in grey and above it in blue, each darker further out.
-export type MapScale = {low: number; high: number; label: string; centre?: number | null};
+// What painted numbers mean: their range and a label in their own unit ("synapses in"). With a
+// centre inside the range, values below it are painted in grey and above it in ochre, each stronger
+// further out. With log, the tone follows the logarithm of the value, and 0 is the foot of the scale.
+export type MapScale = {
+  low: number;
+  high: number;
+  label: string;
+  centre?: number | null;
+  log?: boolean;
+  // The smallest value above 0, where a log scale starts to rise (by default the low end, or 1).
+  floor?: number;
+  // The values are whole numbers (synapse counts), said without decimals.
+  whole?: boolean;
+};
 
 // A source of numbers to paint on the map, by node key or part name. BrainMap subscribes to it and
 // repaints its canvas when it changes, without React.
@@ -489,7 +544,13 @@ export function valueTone(value: number, scale: MapScale): number {
       ? Math.min(1, (value - centre) / (high - centre))
       : -Math.min(1, (centre - value) / (centre - low));
   }
-  if (!(high > low)) return value >= high ? 1 : 0;
+  if (!(high > low)) return 0.5; // every value the same: the middle of the scale, not its darkest end
+  if (scale.log) {
+    // log(1 + v / floor): 0 at 0, rising from the smallest value above 0, so that 0 is a value too.
+    const floor = scale.floor && scale.floor > 0 ? scale.floor : low > 0 ? low : 1;
+    const at = (v: number) => Math.log1p(Math.max(0, v - Math.max(0, low)) / floor);
+    return Math.min(1, Math.max(0, at(value) / at(high)));
+  }
   return Math.min(1, Math.max(0, (value - low) / (high - low)));
 }
 
@@ -504,27 +565,26 @@ const mixRgb = (a: string, b: string, t: number) => {
 };
 const css = (c: [number, number, number]) => `rgb(${c[0]},${c[1]},${c[2]})`;
 
-// The colour of a tone. Positive tones run from the paper's grey through the theme's blue to a deep
-// blue (light theme) or a pale one (dark theme), so lightness changes the same way all along and
-// colour-blind readers see the order. Negative tones run in grey. Never the signal red.
+// The colour of a tone: ochre, from a pale wash to a deep brown on paper (and the other way round on
+// the dark theme), so that it cannot be read as a sign (ink and blue) or as the chosen part (red).
+// Lightness changes the same way all along, so colour-blind readers see the order. Negative tones
+// run in grey.
+const OCHRE = {
+  light: ['#ecdcb4', '#c18a2c', '#4a2f07'],
+  dark: ['#4d3c1c', '#c99436', '#f6e6bd'],
+};
 export function toneColor(
   tone: number,
-  colors: {surface: string; cobalt: string; ink: string; muted: string},
+  colors: {surface: string; muted: string; canvas?: string},
 ): string {
   if (tone < 0) {
     const t = Math.min(1, -tone);
     return css(mixRgb(colors.surface, colors.muted, t));
   }
+  const dark = colors.canvas ? rgb(colors.canvas).reduce((a, b) => a + b, 0) < 240 : false;
+  const [lo, mid, hi] = OCHRE[dark ? 'dark' : 'light'];
   const t = Math.min(1, Math.max(0, tone));
-  if (t <= 0.6) return css(mixRgb(colors.surface, colors.cobalt, t / 0.6));
-  const deep = mixRgb(colors.cobalt, colors.ink, 0.55);
-  return css(
-    mixRgb(
-      colors.cobalt,
-      `#${deep.map((v) => v.toString(16).padStart(2, '0')).join('')}`,
-      (t - 0.6) / 0.4,
-    ),
-  );
+  return css(t <= 0.5 ? mixRgb(lo, mid, t / 0.5) : mixRgb(mid, hi, (t - 0.5) / 0.5));
 }
 
 // ---- Words ----------------------------------------------------------------------------------------------
@@ -533,11 +593,15 @@ const fmt = (n: number) => n.toLocaleString('en-GB');
 const plural = (n: number, one: string, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`;
 
 export function levelNoun(
-  map: Pick<PartsMap, 'level' | 'words' | 'relative'>,
+  map: Pick<PartsMap, 'level' | 'words' | 'relative'> & {nodes?: PartsMap['nodes']},
   many = true,
 ): string {
-  // A region-level brain's node is a region in one hemisphere, so it is spoken of as a region.
-  if (map.level === 'neuron' && map.relative) return many ? 'regions' : 'region';
+  // A region-level brain's node is a region in one hemisphere, so it is spoken of as a region; so is
+  // a class that holds one region (the human cortex's classes are its regions).
+  const regions = map.relative && map.words.part === 'region';
+  if (map.level === 'neuron' && regions) return many ? 'regions' : 'region';
+  if (map.level === 'class' && map.nodes?.length && map.nodes.every((n) => n.parts?.length === 1))
+    return many ? `${map.words.part}s` : map.words.part;
   if (map.level === 'neuron') return many ? `${map.words.member}s` : map.words.member;
   if (map.level === 'cell_type') return many ? `${map.words.part}s` : map.words.part;
   return many ? 'classes' : 'class';
@@ -554,23 +618,48 @@ export function mapSummary(map: PartsMap): string {
         : 'one per class and side';
   const how =
     map.layout === 'measured positions'
-      ? `at their measured positions, in ${map.positions?.unit ?? 'mm'}`
+      ? `at the positions the file records, in ${unitWords(map)}`
       : `in a drawing of the wiring, not anatomy, in ${plural(map.drawing?.rows.length ?? 0, 'row')}`;
-  return `A map of ${nodes}, ${per}, ${how}. ${plural(map.edges_shown, 'connection')} of ${fmt(map.edges_total)} between them are drawn.`;
+  return `A map of ${nodes}, ${per}, ${how}. ${plural(map.edges_shown, 'connection')} of ${fmt(map.edges_total)} between them ${map.edges_shown === 1 ? 'is' : 'are'} drawn.`;
 }
 
-// What the cap left out, in a sentence.
-export function leftOutText(map: PartsMap): string {
+// Which connections are drawn, and what the cap left out, built from what the server says it did
+// (per_node, per_node_kept), so that it is true of the drawing.
+export function leftOutText(
+  map: Pick<
+    PartsMap,
+    | 'words'
+    | 'direction'
+    | 'left_out'
+    | 'amount_total'
+    | 'amount_shown'
+    | 'edges_shown'
+    | 'edges_total'
+    | 'per_node'
+    | 'per_node_kept'
+    | 'relative'
+  >,
+): string {
   const amount = map.words.amount;
-  const each =
-    map.direction === 'undirected' ? ' Each pair of regions is drawn once, with its weight.' : '';
+  const undirected = map.direction === 'undirected';
+  const each = undirected ? ' Each pair of regions is drawn once, with its weight.' : '';
   if (!map.left_out.edges) return `Every connection between nodes is drawn.${each}`;
   const share = map.amount_total > 0 ? map.amount_shown / map.amount_total : 1;
+  const ends = undirected ? 'links' : 'connections in and out';
+  const which =
+    map.per_node === 0
+      ? `The ${fmt(map.edges_shown)} strongest of ${fmt(map.edges_total)} connections are drawn. Not even each node’s strongest fits under this cap, so some nodes show none.`
+      : `Each node’s ${map.per_node === 1 ? 'strongest' : `${map.per_node} strongest`} ${ends} are drawn (${plural(map.per_node_kept, 'connection')}), then the strongest of the rest, ${fmt(map.edges_shown)} of ${fmt(map.edges_total)} in all.`;
   return (
-    `The ${fmt(map.edges_shown)} strongest of ${fmt(map.edges_total)} connections are drawn, every node’s ` +
-    `${map.per_node} strongest in and out first. They hold ${shareText(share)} of the ${amount} between nodes, ` +
-    `and ${fmt(map.left_out.edges)} weaker ones with ${amountText(map.left_out.amount, map.relative)} ${amount} are left out.${each}`
+    `${which} They hold ${shareText(share)} of the ${amount} between nodes, and ` +
+    `${plural(map.left_out.edges, 'weaker one', 'weaker ones')} with ${amountText(map.left_out.amount, map.relative)} ${amount} ${map.left_out.edges === 1 ? 'is' : 'are'} left out.${each}`
   );
+}
+
+// "50 mm", or "50 mm, assumed" when the file says its unit is assumed.
+export function unitWords(map: Pick<PartsMap, 'positions'>): string {
+  const unit = map.positions?.unit ?? 'mm';
+  return map.positions?.unit_assumed ? `${unit}, assumed by the file` : unit;
 }
 
 // A node's name and numbers, as hover, focus and screen readers give them.
@@ -596,10 +685,12 @@ export function describeNode(map: PartsMap, k: number): {title: string; lines: s
   ];
   const row = n.row !== null && map.drawing ? map.drawing.rows[n.row]?.label : null;
   if (row) lines.push(row.charAt(0).toUpperCase() + row.slice(1));
-  if (map.layout === 'measured positions')
+  if (n.unreached > 0 && n.unreached < n.neurons)
     lines.push(
-      `At ${[n.x, n.y, n.z ?? 0].map((v) => v.toFixed(1)).join(', ')} ${map.positions?.unit ?? ''}`.trim(),
+      `${plural(n.unreached, map.words.member)} of ${fmt(n.neurons)} not reached from the input`,
     );
+  if (map.layout === 'measured positions')
+    lines.push(`At ${[n.x, n.y, n.z ?? 0].map((v) => v.toFixed(1)).join(', ')} ${unitWords(map)}`);
   return {title: n.name, lines: lines.filter(Boolean)};
 }
 
@@ -623,8 +714,11 @@ export function shortLabels(map: Pick<PartsMap, 'nodes' | 'level'>): string[] {
     byPart.set(p, c);
     used.set(c, p);
   }
+  // A class is named as the server names it (with its super class where a class name repeats).
   return map.nodes.map((n) =>
-    aliases ? n.cell_class : (n.part ?? (n.cell_class || groupLabel(n.group))).replace(/_/g, ' '),
+    aliases
+      ? n.cell_class
+      : (n.part ?? n.name.replace(/, (left|right|neither side)$/, '')).replace(/_/g, ' '),
   );
 }
 

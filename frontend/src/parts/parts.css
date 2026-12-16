@@ -3,6 +3,7 @@
    are in responsive.css. Drawings arrive once; nothing loops. */
 
 .parts-page {
+  position: relative;
   min-width: 0;
   padding-bottom: 48px;
 }
@@ -1008,4 +1009,17 @@
   font-size: var(--text-min);
   line-height: 1.6;
   color: var(--ink-label);
+}
+.skip-link.pp-skip {
+  top: -60px;
+  left: 0;
+}
+.skip-link.pp-skip:focus {
+  top: 0;
+}
+.pp-whole:focus {
+  outline: none;
+}
+.pmap-fell {
+  margin: 10px 0 0;
 }

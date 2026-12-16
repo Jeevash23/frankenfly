@@ -862,9 +862,11 @@
     gap: 2px;
   }
   .bm-card {
-    left: 8px;
-    right: 8px;
+    position: static;
     width: auto;
+    max-height: none;
+    margin: 10px 0 0;
+    box-shadow: none;
   }
   .bm-tip {
     max-width: 200px;

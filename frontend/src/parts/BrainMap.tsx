@@ -15,6 +15,8 @@ import {
   between,
   bend,
   describeNode,
+  drawnHeight,
+  drawnLayout,
   fitScale,
   hull,
   leftOutText,
@@ -35,6 +37,7 @@ import {
   shortLabels,
   sizeBy,
   toneColor,
+  unitWords,
   valueTone,
   views,
   type Frame,
@@ -114,12 +117,7 @@ export function BrainMap({
   const measured = map.layout === 'measured positions';
   const narrow = W < 640;
   const H =
-    height ??
-    Math.round(
-      measured
-        ? Math.min(620, Math.max(360, W * 0.66))
-        : Math.min(700, Math.max(narrow ? 440 : 400, W / 1.7)),
-    );
+    height ?? (measured ? Math.round(Math.min(620, Math.max(360, W * 0.66))) : drawnHeight(map, W));
   const canvas = useRef<HTMLCanvasElement>(null);
   const allViews = useMemo(() => views(map), [map]);
   const [viewKey, setViewKey] = useState(allViews[0]?.key ?? 'above');
@@ -206,23 +204,7 @@ export function BrainMap({
       });
       return {spots, depth, pxPerUnit: scale, gutter: 0, top: 0, mid: W / 2, span: W / 2};
     }
-    const drawing = map.drawing;
-    const gutter = narrow ? 8 : 132;
-    const top = 40;
-    const bottom = 14;
-    const inner = W - gutter - 16;
-    const slot = Math.min(
-      inner / Math.max(1, drawing?.columns ?? 1),
-      (H - top - bottom) / Math.max(1, drawing?.lines ?? 1),
-    );
-    const r = radii(map, Math.max(1.2, slot * 0.2), Math.min(16, Math.max(2, slot * 0.47)));
-    const mid = gutter + 8 + inner / 2;
-    const span = inner / 2 - slot / 2;
-    const spots = nodes.map((n, k) => ({
-      x: mid + n.x * span,
-      y: top + n.y * (H - top - bottom),
-      r: r[k],
-    }));
+    const {spots, gutter, top, mid, span} = drawnLayout(map, W, H);
     return {spots, depth: null, pxPerUnit: null, gutter, top, mid, span};
   };
   const settled = useMemo(
@@ -347,6 +329,38 @@ export function BrainMap({
       (s.emphasis !== null && m.nodes[k].group !== s.emphasis) ||
       (focusSet.length > 0 && s.emphasis === null && !related.has(k));
 
+    // Row names: in the margin, or on a phone over the drawing on paper of their own, after the nodes,
+    // so that no node covers a letter. Their boxes keep node names off them.
+    const reserved: [number, number, number, number][] = [];
+    const rowNames = (onPaper: boolean) => {
+      const d = m.drawing;
+      if (!d) return;
+      const g = geometry;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = `400 10px ${MONO}`;
+      let below = 22;
+      d.rows.forEach((row) => {
+        const y = sy(g.top + ((row.y0 + row.y1) / 2) * (h - g.top - 14));
+        if (y < 28 || y > h - 4) return;
+        const text = rowName(row.label, d.rank).toUpperCase();
+        if (y - 6 < below) return; // too close to the row above to name
+        if (!onPaper) {
+          ctx.fillStyle = c.label;
+          below = wrapText(ctx, text, 8, y, g.gutter - 14);
+          return;
+        }
+        below = y + 8;
+        const tw = ctx.measureText(text).width;
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = c.canvas;
+        ctx.fillRect(3, y - 7.5, tw + 10, 15);
+        ctx.fillStyle = c.label;
+        ctx.fillText(text, 8, y + 0.5);
+        reserved.push([3, y - 7.5, tw + 13, y + 7.5]);
+      });
+    };
+
     // The ground: rows and columns of a drawing, or the soft hull and the scale of measured positions.
     ctx.font = `500 10px ${MONO}`;
     if (!measured && m.drawing) {
@@ -399,37 +413,18 @@ export function BrainMap({
         header('RIGHT', w - 8, 'right');
       }
       ctx.font = `400 10px ${MONO}`;
-      if (d.centre) header('NEITHER SIDE', midX, 'center');
-      // Column names only when there is more than one column to tell apart.
-      // The widest first, on the right half or else over its mirror on the left.
+      // Column names only when there is more than one column to tell apart, over both halves (the
+      // halves hold the same columns), the widest first; the middle column's name last.
       if (d.stripes.length > 1)
         for (const stripe of [...d.stripes].sort((a, b) => b.x1 - b.x0 - (a.x1 - a.x0))) {
           const centre = ((stripe.x0 + stripe.x1) / 2) * halfW;
           const text = groupLabel(stripe.group, m.words.group).toUpperCase();
-          if (!header(text, midX + centre, 'center') && d.mirrored)
-            header(text, midX - centre, 'center');
+          header(text, midX + centre, 'center');
+          if (d.mirrored) header(text, midX - centre, 'center');
         }
-      // Row names in the margin, or over the paper at the left edge on a phone.
-      ctx.textAlign = 'left';
-      ctx.font = `400 10px ${MONO}`;
-      let below = 22;
-      d.rows.forEach((row) => {
-        const y = sy(g.top + ((row.y0 + row.y1) / 2) * (h - g.top - 14));
-        if (y < 28 || y > h - 4) return;
-        const text = rowName(row.label, d.rank).toUpperCase();
-        if (y - 6 < below) return; // too close to the row above to name
-        below = y + 7;
-        if (g.gutter > 40) {
-          ctx.fillStyle = c.label;
-          below = wrapText(ctx, text, 8, y, g.gutter - 14);
-        } else {
-          const tw = ctx.measureText(text).width;
-          ctx.fillStyle = withAlpha(c.canvas, 0.85);
-          ctx.fillRect(4, y - 7, tw + 8, 13);
-          ctx.fillStyle = c.label;
-          ctx.fillText(text, 8, y + 3);
-        }
-      });
+      if (d.centre) header('NEITHER SIDE', midX, 'center');
+      // Row names in the margin now; on a phone, over the nodes on their own paper, later.
+      if (g.gutter > 40) rowNames(false);
     } else if (measured) {
       // A soft ground around each side's nodes: drawn around them, not an outline of a brain.
       const groups: Record<string, [number, number][]> = {};
@@ -485,7 +480,7 @@ export function BrainMap({
           ctx.textAlign = 'left';
           ctx.textBaseline = 'alphabetic';
           ctx.fillStyle = c.label;
-          ctx.fillText(`${bar.length} ${m.positions?.unit ?? 'mm'}`, 20 + bar.px, y + 1);
+          ctx.fillText(`${bar.length} ${unitWords(m)}`, 20 + bar.px, y + 1);
         }
       }
     }
@@ -528,7 +523,8 @@ export function BrainMap({
         geometry.depth && dHi - dLo > 1e-9
           ? 0.5 + (0.5 * (geometry.depth[k] - dLo)) / (dHi - dLo)
           : 1;
-      ctx.globalAlpha = shown * near * (faded(k) ? 0.2 : 1);
+      // Faded nodes stay readable when they carry painted values.
+      ctx.globalAlpha = shown * near * (faded(k) ? (v ? 0.55 : 0.2) : 1);
       const y = p.y + (1 - shown) * 6;
       if (chosenSet.has(k)) {
         ctx.fillStyle = c.signal;
@@ -536,9 +532,10 @@ export function BrainMap({
       } else if (v) {
         const value = nodeValue(n, v);
         if (value === undefined) {
-          ctx.strokeStyle = c.faint;
-          ctx.lineWidth = 1;
-          ring(ctx, p.x, y, Math.max(1, r - 0.5));
+          // No value: an open ring in the muted ink, which keeps 3:1 against the paper in both themes.
+          ctx.strokeStyle = c.muted;
+          ctx.lineWidth = 1.2;
+          ring(ctx, p.x, y, Math.max(1, r - 0.6));
         } else {
           ctx.fillStyle = toneColor(valueTone(value, v.scale), c);
           disc(ctx, p.x, y, r);
@@ -624,6 +621,8 @@ export function BrainMap({
       diamond(ctx, p.x + p.r + 3, p.y - p.r - 2, 4);
     }
 
+    if (!measured && geometry.gutter <= 40) rowNames(true);
+
     // Names: the chosen, pointed, focused and highlighted parts first, then their partners, then
     // the largest, wherever a name fits without covering another.
     if (intro > 0.6) {
@@ -658,7 +657,7 @@ export function BrainMap({
           push(k);
         }
       }
-      const boxes: [number, number, number, number][] = [];
+      const boxes: [number, number, number, number][] = [...reserved];
       const named: {text: string; x: number; y: number}[] = [];
       // A name never covers another node, the margin or the column names.
       const left = !measured && geometry.gutter > 40 ? geometry.gutter : 2;
@@ -699,11 +698,11 @@ export function BrainMap({
             y + th / 2,
           ];
           if (bx[0] < left || bx[2] > w - 2 || bx[1] < 22 || bx[3] > h - 2) continue;
-          if (
-            !strong &&
-            boxes.some((o) => bx[0] < o[2] && bx[2] > o[0] && bx[1] < o[3] && bx[3] > o[1])
-          )
-            continue;
+          // Names keep a little paper between them, and never sit on a row's name.
+          const clash = (o: number[], pad: number) =>
+            bx[0] < o[2] + pad && bx[2] > o[0] - pad && bx[1] < o[3] + 1 && bx[3] > o[1] - 1;
+          if (!strong && boxes.some((o) => clash(o, 4))) continue;
+          if (strong && reserved.some((o) => clash(o, 0))) continue;
           if (!strong && covers(bx, k)) continue;
           boxes.push(bx);
           named.push({text, x: p.x, y: p.y});
@@ -912,6 +911,16 @@ export function BrainMap({
 
   const said = focus ?? hover;
   const told = said !== null && map.nodes[said] ? describeNode(map, said) : null;
+  // What screen readers hear: the keyboard's node, or the chosen part, never the pointer's.
+  const spoken =
+    focus !== null && map.nodes[focus]
+      ? describeNode(map, focus)
+      : chosenNodes.length
+        ? {
+            title: `${map.nodes[chosenNodes[0]].part ?? map.nodes[chosenNodes[0]].name} is chosen`,
+            lines: [],
+          }
+        : null;
   const tipAt = said !== null ? screen.current[said] : null;
   const card = opened !== null ? map.nodes[opened] : null;
   const summary = mapSummary(map);
@@ -961,46 +970,48 @@ export function BrainMap({
           </button>
         </div>
       </div>
-      <div className="bm-stage" ref={box} style={{height: H}}>
-        <canvas
-          ref={canvas}
-          className="bm-canvas"
-          style={{width: '100%', height: H}}
-          tabIndex={0}
-          role="application"
-          aria-roledescription="brain map"
-          aria-label={`${label ?? map.title}. ${summary} Arrow keys move between parts, Enter opens one, Shift and the arrows move the map, plus and minus zoom and 0 resets it.`}
-          aria-describedby={`${uid}-said`}
-          onPointerDown={down}
-          onPointerMove={move}
-          onPointerUp={up}
-          onPointerCancel={(e) => {
-            pointers.current.delete(e.pointerId);
-            setDragging(false);
-          }}
-          onPointerLeave={() => {
-            if (!pointers.current.size) hoverTo(null);
-          }}
-          onKeyDown={keys}
-          onBlur={() => setFocus(null)}
-          data-dragging={dragging || undefined}
-        />
-        {told && tipAt && !dragging && opened === null && (
-          <div
-            className="bm-tip"
-            style={{
-              left: Math.min(Math.max(8, tipAt.x + 14), W - 250),
-              top: Math.min(Math.max(8, tipAt.y + 12), H - 110),
+      <div className="bm-frame">
+        <div className="bm-stage" ref={box} style={{height: H}}>
+          <canvas
+            ref={canvas}
+            className="bm-canvas"
+            style={{width: '100%', height: H}}
+            tabIndex={0}
+            role="application"
+            aria-roledescription="brain map"
+            aria-label={`${label ?? map.title}. ${summary} Arrow keys move between parts, Enter opens one, Shift and the arrows move the map, plus and minus zoom and 0 resets it.`}
+            aria-describedby={`${uid}-said`}
+            onPointerDown={down}
+            onPointerMove={move}
+            onPointerUp={up}
+            onPointerCancel={(e) => {
+              pointers.current.delete(e.pointerId);
+              setDragging(false);
             }}
-            aria-hidden
-          >
-            <strong>{told.title}</strong>
-            {told.lines.map((l) => (
-              <span key={l}>{l}</span>
-            ))}
-            {said !== null && !map.nodes[said].part && <em>Choose it to see its parts.</em>}
-          </div>
-        )}
+            onPointerLeave={() => {
+              if (!pointers.current.size) hoverTo(null);
+            }}
+            onKeyDown={keys}
+            onBlur={() => setFocus(null)}
+            data-dragging={dragging || undefined}
+          />
+          {told && tipAt && !dragging && opened === null && (
+            <div
+              className="bm-tip"
+              style={{
+                left: Math.min(Math.max(8, tipAt.x + 14), W - 250),
+                top: Math.min(Math.max(8, tipAt.y + 12), H - 110),
+              }}
+              aria-hidden
+            >
+              <strong>{told.title}</strong>
+              {told.lines.map((l) => (
+                <span key={l}>{l}</span>
+              ))}
+              {said !== null && !map.nodes[said].part && <em>Choose it to see its parts.</em>}
+            </div>
+          )}
+        </div>
         {card && (
           <section className="bm-card" aria-label={`${card.name}, its strongest parts`}>
             <button
@@ -1014,9 +1025,9 @@ export function BrainMap({
             <p className="lab-kicker">Class · {groupLabel(card.group, map.words.group)}</p>
             <p className="bm-card-title">{card.name}</p>
             <p className="bm-card-line">
-              {card.neurons.toLocaleString('en-GB')} {map.words.member}s in{' '}
-              {(card.parts?.length ?? 0).toLocaleString('en-GB')} {map.words.part}s. The strongest
-              open close up.
+              {count(card.neurons, map.words.member)} in{' '}
+              {count(card.parts?.length ?? 0, map.words.part)}. Choose one to see it close up. These
+              are its strongest.
             </p>
             <ul>
               {(card.parts ?? []).slice(0, 8).map((p) => (
@@ -1037,7 +1048,7 @@ export function BrainMap({
         )}
       </div>
       <p className="visually-hidden" id={`${uid}-said`} aria-live="polite">
-        {told ? `${told.title}. ${told.lines.join('. ')}.` : ''}
+        {spoken ? [spoken.title, ...spoken.lines].join('. ') + '.' : ''}
       </p>
       <figcaption className="bm-caption">
         <span id={`${uid}-name`} className="visually-hidden">
@@ -1070,6 +1081,8 @@ export function BrainMap({
   );
 }
 
+const count = (n: number, one: string) =>
+  `${n.toLocaleString('en-GB')} ${n === 1 ? one : `${one}s`}`;
 const SANS = '"Instrument Sans", system-ui, sans-serif';
 const MONO = '"IBM Plex Mono", ui-monospace, monospace';
 
@@ -1093,8 +1106,8 @@ function diamond(ctx: CanvasRenderingContext2D, x: number, y: number, h: number)
   ctx.fill();
 }
 
-// A node's fill by its sign: ink excites, blue inhibits, half of each is mixed, an open ring has no
-// sign by the rule. A brain with no signs at all is drawn in grey.
+// A node's fill by its sign: an ink disc excites, a blue disc inhibits, a grey square is mixed, an
+// open ring has no sign by the rule. A brain with no signs at all is drawn in grey discs.
 function signFill(
   ctx: CanvasRenderingContext2D,
   c: ThemeColors,
@@ -1116,14 +1129,10 @@ function signFill(
     ctx.fillStyle = c.cobalt;
     disc(ctx, x, y, r);
   } else if (n.sign === 'mixed') {
-    ctx.fillStyle = c.ink;
-    ctx.beginPath();
-    ctx.arc(x, y, r, Math.PI / 2, (Math.PI * 3) / 2);
-    ctx.fill();
-    ctx.fillStyle = c.cobalt;
-    ctx.beginPath();
-    ctx.arc(x, y, r, -Math.PI / 2, Math.PI / 2);
-    ctx.fill();
+    // A square in grey: its shape tells it from the signed discs at any size and in either theme.
+    const h = r * 0.9;
+    ctx.fillStyle = c.muted;
+    ctx.fillRect(x - h, y - h, 2 * h, 2 * h);
   } else {
     ctx.fillStyle = c.canvas;
     disc(ctx, x, y, r);
@@ -1245,10 +1254,13 @@ function Legend({
                   ))}
                 </span>
                 <span>
-                  {values.scale.label}, {amountText(values.scale.low, true)} to{' '}
-                  {amountText(values.scale.high, true)}
-                  {diverging ? `, grey below ${amountText(values.scale.centre!, true)}` : ''}. An
-                  open ring has no value.
+                  {amountText(values.scale.low, !values.scale.whole)} to{' '}
+                  {amountText(values.scale.high, !values.scale.whole)} {values.scale.label}
+                  {values.scale.log ? ', on a log scale' : ''}
+                  {diverging
+                    ? `, grey below ${amountText(values.scale.centre!, !values.scale.whole)}`
+                    : ''}
+                  . An open ring has no value.
                 </span>
               </span>
             ) : !map.signed ? (
@@ -1295,7 +1307,7 @@ function Legend({
             <span className="bm-chosen-dot" aria-hidden /> the {words.part} shown close up.{' '}
             <span className="bm-diamond" aria-hidden /> highlighted.
             {map.layout === 'measured positions'
-              ? ' The grey ground is drawn around each side’s nodes. It is not the outline of a brain.'
+              ? ' The grey ground is drawn around each side’s nodes. It is not the outline of a brain. Paler nodes lie further from you in this view.'
               : ''}
           </dd>
         </div>
@@ -1346,9 +1358,7 @@ function PartList({map, onChoose}: {map: PartsMap; onChoose: (k: number) => void
   }, [map, open]);
   return (
     <details className="lab-numbers bm-list" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>
-        Every {map.level === 'class' ? 'class' : map.words.part} on the map, as a list
-      </summary>
+      <summary>Every {levelNoun(map, false)} on the map, as a list</summary>
       {byGroup.map(([group, nodes]) => (
         <section key={group} aria-label={groupLabel(group, map.words.group)}>
           <h3 className="lab-kicker">{groupLabel(group, map.words.group)}</h3>

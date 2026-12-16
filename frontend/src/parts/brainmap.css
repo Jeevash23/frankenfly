@@ -118,7 +118,11 @@
   color: var(--ink-label);
 }
 
-/* A class opened on the map, with its strongest parts to open close up. */
+/* A class opened on the map, with its strongest parts to open close up: over the drawing's corner,
+   or below the drawing on a narrow page (responsive.css). */
+.bm-frame {
+  position: relative;
+}
 .bm-card {
   position: absolute;
   z-index: 3;
@@ -246,7 +250,8 @@
   background: var(--cobalt);
 }
 .bm-swatch.mixed {
-  background: linear-gradient(90deg, var(--ink-strong) 50%, var(--cobalt) 50%);
+  border-radius: 1px;
+  background: var(--ink-muted);
 }
 .bm-swatch.unsigned {
   background: var(--canvas);

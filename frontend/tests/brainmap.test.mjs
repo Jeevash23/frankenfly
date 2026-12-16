@@ -5,6 +5,8 @@ import {
   between,
   describeNode,
   fitScale,
+  drawnHeight,
+  drawnLayout,
   hull,
   leftOutText,
   levelNoun,
@@ -26,6 +28,7 @@ import {
   shortLabels,
   sizeBy,
   toneColor,
+  unitWords,
   valueTone,
   views,
 } from '../src/parts/brainmap.ts';
@@ -46,6 +49,7 @@ const node = (over = {}) => ({
   amount_in: 0,
   amount_out: 0,
   self_amount: 0,
+  unreached: 0,
   rank: 0,
   row: 0,
   x: 0,
@@ -86,6 +90,9 @@ const map = (over = {}) => ({
   direction: 'directed',
   edge_cap: 1500,
   per_node: 2,
+  per_node_kept: 2,
+  asked_level: 'auto',
+  fell_back: false,
   edges_total: 1,
   edges_shown: 1,
   amount_total: 10,
@@ -281,43 +288,120 @@ test('painted values are found by key, then part, then a class’s parts, and ch
   assert.equal('set' in fixed, false);
 });
 
-test('tones run along the scale, two ways around a centre, and never use the signal red', () => {
+test('tones run along the scale, zero is a value, equal values sit in the middle', () => {
   assert.equal(valueTone(5, {low: 0, high: 10}), 0.5);
   assert.equal(valueTone(20, {low: 0, high: 10}), 1);
   assert.equal(valueTone(-5, {low: -10, high: 10, centre: 0}), -0.5);
-  assert.equal(valueTone(1, {low: 1, high: 1}), 1);
-  const colors = {surface: '#f6f6f3', cobalt: '#2347d6', ink: '#0b0c0f', muted: '#5c5f66'};
-  const lightness = (c) => c.match(/\d+/g).reduce((a, b) => a + Number(b), 0);
-  const ramp = [0, 0.3, 0.6, 0.8, 1].map((t) => toneColor(t, colors));
-  for (let i = 1; i < ramp.length; i++) assert.ok(lightness(ramp[i]) < lightness(ramp[i - 1]));
-  assert.ok(!ramp.includes('rgb(224,50,28)'));
-  assert.equal(toneColor(-1, colors), 'rgb(92,95,102)');
+  // Every value the same: the middle of the scale, not its darkest end.
+  assert.equal(valueTone(1, {low: 1, high: 1}), 0.5);
+  // On a log scale 0 is the foot, and the smallest value above 0 already rises from it.
+  const log = {low: 0, high: 1000, floor: 1, log: true, label: 'synapses in'};
+  assert.equal(valueTone(0, log), 0);
+  assert.ok(valueTone(1, log) > 0.05);
+  assert.ok(valueTone(10, log) < valueTone(100, log) && valueTone(1000, log) === 1);
 });
 
-test('the words say what the map is and what the cap left out', () => {
-  const m = map({
+test('the shading ramp is ochre, ordered by lightness in both themes, and never a sign colour or the red', () => {
+  const lightness = (c) => c.match(/\d+/g).reduce((a, b) => a + Number(b), 0);
+  const light = {surface: '#f6f6f3', muted: '#5c5f66', canvas: '#ffffff'};
+  const dark = {surface: '#121318', muted: '#a3a5ab', canvas: '#0a0b0e'};
+  const lightRamp = [0, 0.25, 0.5, 0.75, 1].map((t) => toneColor(t, light));
+  const darkRamp = [0, 0.25, 0.5, 0.75, 1].map((t) => toneColor(t, dark));
+  for (let i = 1; i < 5; i++) {
+    assert.ok(lightness(lightRamp[i]) < lightness(lightRamp[i - 1]));
+    assert.ok(lightness(darkRamp[i]) > lightness(darkRamp[i - 1]));
+  }
+  for (const c of [...lightRamp, ...darkRamp]) {
+    const [r, g, b] = c.match(/\d+/g).map(Number);
+    assert.ok(r > b && g > b, `${c} is warm, not blue`);
+    assert.notEqual(c, 'rgb(224,50,28)');
+  }
+  assert.equal(toneColor(-1, light), 'rgb(92,95,102)');
+});
+
+test('the caption says which connections are drawn from the rule the answer states', () => {
+  const base = {
     edges_total: 10,
-    edges_shown: 4,
     amount_total: 100,
-    amount_shown: 75,
     left_out: {edges: 6, amount: 25},
-  });
+    edges_shown: 4,
+  };
+  const both = map({...base, amount_shown: 75, per_node: 2, per_node_kept: 3});
   assert.equal(
-    mapSummary(m),
-    'A map of 2 nodes, one per cell type and side, in a drawing of the wiring, not anatomy, in 1 row. 4 connections of 10 between them are drawn.',
+    leftOutText(both),
+    'Each node’s 2 strongest connections in and out are drawn (3 connections), then the strongest of the rest, 4 of 10 in all. They hold 75% of the synapses between nodes, and 6 weaker ones with 25 synapses are left out.',
   );
-  assert.equal(
-    leftOutText(m),
-    'The 4 strongest of 10 connections are drawn, every node’s 2 strongest in and out first. They hold 75% of the synapses between nodes, and 6 weaker ones with 25 synapses are left out.',
+  const one = map({...base, amount_shown: 75, per_node: 1, per_node_kept: 1});
+  assert.match(
+    leftOutText(one),
+    /^Each node’s strongest connections in and out are drawn \(1 connection\)/,
+  );
+  const none = map({...base, amount_shown: 75, per_node: 0, per_node_kept: 0});
+  assert.match(
+    leftOutText(none),
+    /^The 4 strongest of 10 connections are drawn\. Not even each node’s strongest fits under this cap/,
+  );
+  const links = map({
+    ...base,
+    amount_shown: 75,
+    per_node: 2,
+    per_node_kept: 3,
+    direction: 'undirected',
+  });
+  assert.match(
+    leftOutText(links),
+    /2 strongest links are drawn.*Each pair of regions is drawn once/,
   );
   assert.equal(leftOutText(map()), 'Every connection between nodes is drawn.');
+});
+
+test('the words say what the map is, what a node holds and where its unit comes from', () => {
+  const m = map({nodes: [node({unreached: 2, neurons: 5}), node({key: 'right:A', side: 'right'})]});
+  assert.equal(
+    mapSummary(m),
+    'A map of 2 nodes, one per cell type and side, in a drawing of the wiring, not anatomy, in 1 row. 1 connection of 1 between them is drawn.',
+  );
   const told = describeNode(m, 0);
   assert.equal(told.title, 'A, left');
   assert.ok(told.lines.includes('The input'));
-  assert.equal(levelNoun({level: 'neuron', relative: true, words: m.words}), 'regions');
+  assert.ok(told.lines.includes('2 neurons of 5 not reached from the input'));
+  assert.equal(
+    levelNoun({level: 'neuron', relative: true, words: {...m.words, part: 'region'}}),
+    'regions',
+  );
   assert.equal(levelNoun({level: 'class', relative: false, words: m.words}), 'classes');
+  // The human cortex's classes each hold one region, so they are its regions.
+  const human = {level: 'class', relative: true, words: {...m.words, part: 'region'}};
+  assert.equal(levelNoun({...human, nodes: [node({part: null, parts: ['cuneus']})]}), 'regions');
   assert.equal(rowName('2 connections from the input', 'hops'), '2 connections');
+  assert.equal(
+    rowName('a mean of 1.5 connections from the input', 'hops'),
+    '1.5 connections, mean',
+  );
   assert.equal(rowName('the input', 'hops'), 'the input');
+  const where = (unit_assumed) =>
+    map({
+      layout: 'measured positions',
+      positions: {unit: 'mm', unit_assumed},
+      nodes: [node({x: 1, y: 2, z: 3})],
+    });
+  assert.equal(unitWords(where(true)), 'mm, assumed by the file');
+  assert.equal(unitWords(where(false)), 'mm');
+  assert.ok(
+    describeNode(where(true), 0).lines.includes('At 1.0, 2.0, 3.0 mm, assumed by the file'),
+  );
+});
+
+test('drawn places fill the frame, and the smallest node keeps a good part of the largest', () => {
+  const m = map({
+    drawing: {...map().drawing, columns: 60, lines: 36},
+    nodes: [node({neurons: 1}), node({key: 'right:A', neurons: 10000, x: 0.5})],
+  });
+  const h = drawnHeight(m, 1000);
+  const {spots, slot} = drawnLayout(m, 1000, h);
+  assert.ok(Math.abs((h - 54) / 36 - slot) < 1, 'square places');
+  assert.ok(spots[0].r >= 0.4 * spots[1].r);
+  assert.equal(spots[1].x, drawnLayout(m, 1000, h).mid + 0.5 * drawnLayout(m, 1000, h).span);
 });
 
 test('region abbreviations name the nodes when every region has its own', () => {

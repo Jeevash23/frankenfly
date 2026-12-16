@@ -190,7 +190,7 @@ test('a region-level brain speaks of regions and weights', async ({page, request
   ).toBeVisible();
   // Its map, at the positions the file records, says so.
   const map = page.locator('.pmap');
-  await expect(map.locator('.pmap-honest')).toContainText(
+  await expect(map.locator('.pmap-honest').first()).toContainText(
     human.positions ? 'Measured positions.' : 'A drawing of the wiring, not anatomy.',
   );
   await expect(map.locator('.bm-legend')).toContainText('weight');

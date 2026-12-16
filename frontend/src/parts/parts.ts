@@ -201,8 +201,10 @@ export function viewParams(view: PartsView): Record<string, string> {
   return out;
 }
 
+// The map's request. A level too large for the brain falls back to the automatic one, which the
+// answer says, so that an old or hand-made link never ends at a refusal.
 export function mapQuery(circuit: string, level: MapLevel): string {
-  return new URLSearchParams({circuit, level}).toString();
+  return new URLSearchParams({circuit, level, fallback: 'true'}).toString();
 }
 
 export function matrixQuery(circuit: string, view: PartsView, limit: number): string {

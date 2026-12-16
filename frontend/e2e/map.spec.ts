@@ -4,6 +4,7 @@
 import {mkdirSync, rmSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {expect, openApp, test, unique} from './helpers';
+import {drawnLayout} from '../src/parts/brainmap';
 
 const LOCAL = fileURLToPath(new URL('../../data/circuits/local/', import.meta.url));
 
@@ -66,8 +67,15 @@ test('the map draws a fly circuit from its wiring, says so, and opens a part by 
   await expect(map).toBeVisible();
   await expect(map.locator('.pmap-honest')).toContainText('A drawing of the wiring, not anatomy.');
   await expect(map.locator('.pmap-honest .lab-tag[data-kind="engineered"]')).toBeVisible();
+  // The caption says what the answer says it drew.
+  const answer = await (
+    await page.request.get('/api/parts/map?circuit=fafb783-dna02&level=auto&fallback=true')
+  ).json();
+  const total = answer.edges_total.toLocaleString('en-GB');
   await expect(map.locator('.bm-caption')).toContainText(
-    /The 1,500 strongest of [\d,]+ connections/,
+    answer.per_node === 0
+      ? `The 1,500 strongest of ${total} connections are drawn. Not even each node’s strongest fits`
+      : `then the strongest of the rest, 1,500 of ${total} in all`,
   );
   await expect(map.locator('.bm-legend')).toContainText('excitatory');
 
@@ -153,4 +161,110 @@ test('each animal’s plate on the front page links to its map', async ({page}) 
   await expect(link).toHaveAttribute('href', /#\/connectome\/parts\?circuit=/);
   await link.click();
   await expect(page.locator('.pmap')).toBeVisible();
+});
+
+// A small drawn brain with an input, written as a format-3 circuit (not data).
+function drawn(name: string) {
+  const types = ['IN', 'MID', 'OUT'];
+  return {
+    format: 'digitalfly-circuit',
+    version: 3,
+    name: `Synthetic drawn brain ${name}`,
+    species: 'Synthetic animal',
+    kind: 'A browser-test fixture, not biological data.',
+    provenance: {
+      dataset: 'synthetic',
+      release: 'e2e',
+      specimen: 'none',
+      license: 'CC0 1.0',
+      coverage: 'six neurons',
+      citations: ['A test fixture, not biological data.'],
+      sources: [{file: 'none', sha256: '0'.repeat(64)}],
+      counts: {neurons: 6, connections: 4, cell_types: 3},
+      build: {synapse_threshold: 1},
+    },
+    sign_rule: {basis: 'transmitter', signs: {acetylcholine: 1}},
+    defaults: {body: 'none', readout_types: [], input: {cell_types: ['IN']}},
+    lookups: {
+      cell_type: types,
+      super_class: ['s'],
+      cell_class: [''],
+      transmitter: ['acetylcholine'],
+      side: ['left', 'right'],
+    },
+    neurons: {
+      id: ['1', '2', '3', '4', '5', '6'],
+      cell_type: [0, 0, 1, 1, 2, 2],
+      super_class: [0, 0, 0, 0, 0, 0],
+      cell_class: [0, 0, 0, 0, 0, 0],
+      transmitter: [0, 0, 0, 0, 0, 0],
+      side: [0, 1, 0, 1, 0, 1],
+      hop: [0, 0, 0, 0, 0, 0],
+    },
+    edges: {pre: [0, 1, 2, 3], post: [2, 3, 4, 5], synapses: [20, 20, 10, 10]},
+  };
+}
+
+test('pointing at a node on the canvas names it without the live region, and a click opens it', async ({
+  page,
+  consoleErrors,
+}) => {
+  const name = unique('map-drawn').toLowerCase();
+  mkdirSync(LOCAL, {recursive: true});
+  const file = `${LOCAL}${name}.json`;
+  writeFileSync(file, JSON.stringify(drawn(name)));
+  try {
+    await openApp(page, `#/connectome/parts?circuit=${name}`);
+    const map = page.locator('.pmap');
+    const canvas = map.locator('.bm-canvas');
+    await expect(canvas).toBeVisible();
+    await canvas.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(1200); // the drawing settles in
+    const answer = await (await page.request.get(`/api/parts/map?circuit=${name}`)).json();
+    const box = (await canvas.boundingBox())!;
+    const {spots} = drawnLayout(answer, Math.round(box.width), box.height);
+    const k = answer.nodes.findIndex((n: {key: string}) => n.key === 'n:4');
+    const at = {x: box.x + spots[k].x, y: box.y + spots[k].y};
+    await page.mouse.move(at.x, at.y);
+    await expect(map.locator('.bm-tip strong')).toHaveText(answer.nodes[k].name);
+    // The pointer is not announced; only the keyboard and the chosen part are.
+    await expect(map.locator('[aria-live="polite"]')).toHaveText('');
+    await page.mouse.click(at.x, at.y);
+    await expect(page).toHaveURL(/part=MID/);
+    await expect(page.getByRole('heading', {level: 2, name: 'MID', exact: true})).toBeVisible();
+    await expect(map.locator('[aria-live="polite"]')).toHaveText('MID is chosen.');
+    expect(consoleErrors).toEqual([]);
+  } finally {
+    rmSync(file, {force: true});
+  }
+});
+
+test('a link to a level too large for the brain draws the automatic one and says so', async ({
+  page,
+  consoleErrors,
+}) => {
+  await openApp(page, '#/connectome/parts?circuit=fafb783-dna02&map=neuron');
+  const map = page.locator('.pmap');
+  await expect(map.locator('.pmap-fell')).toContainText(
+    'This brain has 3,000 neurons, too many to draw one by one, so',
+  );
+  await expect(map.locator('.bm-canvas')).toBeVisible();
+  await expect(map.getByRole('group', {name: 'Map level'})).toBeVisible();
+  expect(consoleErrors).toEqual([]);
+});
+
+test('an old link to a part brings its close-up into view', async ({page}) => {
+  await openApp(page, '#/connectome/parts?circuit=fafb783-dna02&part=DNa02');
+  await expect(page.getByRole('heading', {level: 2, name: 'DNa02', exact: true})).toBeInViewport();
+});
+
+test('a skip link at the start of the page reaches the map in two keys', async ({page}) => {
+  await openApp(page, '#/connectome/parts?circuit=fafb783-dna02');
+  await expect(page.locator('.pmap .bm-canvas')).toBeVisible();
+  await page.locator('#page-content').focus();
+  await page.keyboard.press('Tab');
+  const skip = page.getByRole('link', {name: 'Skip to the map'});
+  await expect(skip).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.pmap .bm-canvas')).toBeFocused();
 });
