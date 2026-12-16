@@ -365,6 +365,16 @@ export function seriesMax(rows: (Series[number] | null | undefined)[]): number {
   return max > 0 ? max : 1;
 }
 
+// The film's activity scale: the 98th percentile of every value, so one strongly driven part does
+// not leave the rest pale. Values above it are painted at full depth.
+export function activityScale(rows: (Series[number] | null | undefined)[]): number {
+  const values: number[] = [];
+  for (const row of rows) if (row) for (const v of row) if (v !== null && v > 0) values.push(v);
+  if (!values.length) return 1;
+  values.sort((a, b) => a - b);
+  return values[Math.min(values.length - 1, Math.floor(values.length * 0.98))];
+}
+
 // ---- The film's layout ----------------------------------------------------------------------------
 
 export type FilmPart = {
@@ -427,7 +437,9 @@ export type FilmLayout = {
   height: number;
 };
 export function filmLayout(groups: FilmGroup[], width: number, size: number): FilmLayout {
-  const narrow = width < 520;
+  // One group says nothing the title does not, so it has no name and no margin.
+  const single = groups.length <= 1;
+  const narrow = width < 520 || single;
   const margin = narrow ? 0 : Math.min(170, Math.max(110, width * 0.18));
   const gap = Math.max(1, Math.round(size / 8));
   const step = size + gap;
@@ -437,7 +449,9 @@ export function filmLayout(groups: FilmGroup[], width: number, size: number): Fi
   const labels: FilmLayout['labels'] = [];
   let y = 0;
   for (const g of groups) {
-    if (narrow) {
+    if (single) {
+      // no label
+    } else if (narrow) {
       labels.push({group: g.group, x: 0, y, count: g.parts.length});
       y += 18;
     } else labels.push({group: g.group, x: 0, y, count: g.parts.length});

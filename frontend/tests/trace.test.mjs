@@ -215,3 +215,10 @@ test('a time estimate before it runs, generous and in words', () => {
   assert.equal(isTrace({command: 'open-loop-trace', trace: {t_ms: [], parts: []}}), true);
   assert.equal(isTrace({command: 'open-loop', rows: []}), false);
 });
+
+test('the film’s activity scale ignores the few strongest values', async () => {
+  const {activityScale} = await import('../src/lab/trace.ts');
+  const row = Array.from({length: 99}, (_, i) => (i + 1) / 100);
+  assert.equal(activityScale([[...row, 50]]), 0.99);
+  assert.equal(activityScale([[0, null]]), 1);
+});

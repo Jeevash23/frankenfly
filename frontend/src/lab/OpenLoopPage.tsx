@@ -145,7 +145,16 @@ export function OpenLoopPage({
   // first run shows the part going quiet and coming back.
   const watch = (on: boolean) => {
     if (!on || form.switches.length) return set({watch: on});
-    set({watch: true, ...startWatching(form.changes, form.ms)});
+    const started = startWatching(form.changes, form.ms);
+    // A switched part is drawn too, when the reader chose what to measure.
+    const named = started.switches.map((r) => r.name).filter((n) => !form.measure.includes(n));
+    set({
+      watch: true,
+      ...started,
+      ...(form.measure.length && named.length
+        ? {measure: [...form.measure, ...new Set(named)].slice(0, 64)}
+        : {}),
+    });
   };
   const setSwitch = (i: number, change: Partial<SwitchRow>) =>
     set({switches: form.switches.map((x, k) => (k === i ? {...x, ...change} : x))});
@@ -525,7 +534,6 @@ export function OpenLoopPage({
                             type="number"
                             aria-label={`Time of switch ${i + 1}, ms`}
                             min={0}
-                            max={Math.max(0, form.ms - 1)}
                             step={10}
                             value={r.at}
                             onChange={(e) => setSwitch(i, {at: Math.round(Number(e.target.value))})}
@@ -573,7 +581,6 @@ export function OpenLoopPage({
                             className="switch-value"
                             aria-label={`Value of switch ${i + 1}`}
                             min={0}
-                            max={r.action === 'scale' ? 2 : r.action === 'drive' ? 1 : undefined}
                             step={0.05}
                             value={r.value}
                             onChange={(e) => setSwitch(i, {value: Number(e.target.value)})}

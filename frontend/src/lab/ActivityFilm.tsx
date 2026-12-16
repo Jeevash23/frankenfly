@@ -9,7 +9,7 @@ import {
   groupParts,
   mix,
   sampleAt,
-  seriesMax,
+  activityScale,
   tone,
   type FilmPart,
   type Series,
@@ -42,6 +42,8 @@ export type ActivityFilmProps = {
 };
 
 type Mode = 'activity' | 'change';
+// Room around the cells for the outline of a chosen or hovered one.
+const INSET = 3;
 
 export function ActivityFilm({
   t,
@@ -68,11 +70,11 @@ export function ActivityFilm({
   const groups = useMemo(() => groupParts(parts), [parts]);
   const size = cellSize(parts.length);
   const layout = useMemo(
-    () => filmLayout(groups, Math.max(200, width), size),
+    () => filmLayout(groups, Math.max(200, width) - 2 * INSET, size),
     [groups, width, size],
   );
   const scale = useMemo(() => {
-    if (!baseline) return {activity: seriesMax(series), change: 1};
+    if (!baseline) return {activity: activityScale(series), change: 1};
     let biggest = 0;
     for (let i = 0; i < series.length; i++)
       for (let j = 0; j < (series[i]?.length ?? 0); j++) {
@@ -81,7 +83,7 @@ export function ActivityFilm({
         if (a !== null && a !== undefined && b !== null && b !== undefined)
           biggest = Math.max(biggest, Math.abs(b - a));
       }
-    return {activity: seriesMax([...series, ...baseline]), change: biggest > 0 ? biggest : 1};
+    return {activity: activityScale([...series, ...baseline]), change: biggest > 0 ? biggest : 1};
   }, [series, baseline]);
   const chosenSet = useMemo(() => new Set(chosen), [chosen.join('\u0000')]);
 
@@ -89,12 +91,12 @@ export function ActivityFilm({
     const c = canvas.current;
     if (!c) return;
     const ratio = window.devicePixelRatio || 1;
-    c.width = Math.round(layout.width * ratio);
-    c.height = Math.round(layout.height * ratio);
+    c.width = Math.round((layout.width + 2 * INSET) * ratio);
+    c.height = Math.round((layout.height + 2 * INSET) * ratio);
     const g = c.getContext('2d');
     if (!g) return;
-    g.setTransform(ratio, 0, 0, ratio, 0, 0);
-    g.clearRect(0, 0, layout.width, layout.height);
+    g.setTransform(ratio, 0, 0, ratio, INSET * ratio, INSET * ratio);
+    g.clearRect(-INSET, -INSET, layout.width + 2 * INSET, layout.height + 2 * INSET);
     const s = layout.size;
     const empty = mix(colors.canvas, colors.ink, 0.05);
     for (const cell of layout.cells) {
@@ -133,8 +135,8 @@ export function ActivityFilm({
       }
       if (chosenSet.has(parts[i].key)) {
         g.strokeStyle = colors.ink;
-        g.lineWidth = 1.5;
-        g.strokeRect(cell.x - 1.5, cell.y - 1.5, s + 3, s + 3);
+        g.lineWidth = 1;
+        g.strokeRect(cell.x - 2.5, cell.y - 2.5, s + 5, s + 5);
       }
     }
     if (hover !== null) {
@@ -149,8 +151,8 @@ export function ActivityFilm({
 
   const cellAt = (e: {clientX: number; clientY: number; currentTarget: HTMLCanvasElement}) => {
     const r = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - r.left;
-    const y = e.clientY - r.top;
+    const x = e.clientX - r.left - INSET;
+    const y = e.clientY - r.top - INSET;
     const s = layout.size;
     const found = layout.cells.find((c) => x >= c.x && x < c.x + s && y >= c.y && y < c.y + s);
     return found ? found.part : null;
@@ -206,19 +208,22 @@ export function ActivityFilm({
             </div>
           )}
         </div>
-        <div className="film-canvas" ref={box} style={{height: layout.height}}>
+        <div className="film-canvas" ref={box} style={{height: layout.height + 2 * INSET}}>
           {layout.labels.map((l) => (
             <span
               key={l.group}
               className="film-group"
-              style={{top: l.y, maxWidth: width < 520 ? '100%' : (layout.cells[0]?.x ?? 140)}}
+              style={{
+                top: l.y + INSET,
+                maxWidth: width < 520 ? '100%' : (layout.cells[0]?.x ?? 140),
+              }}
             >
               {groupLabel(l.group, groupWord)} <small>{l.count.toLocaleString('en-GB')}</small>
             </span>
           ))}
           <canvas
             ref={canvas}
-            style={{width: layout.width, height: layout.height}}
+            style={{width: layout.width + 2 * INSET, height: layout.height + 2 * INSET}}
             onPointerMove={(e) => setHover(cellAt(e))}
             onPointerLeave={() => setHover(null)}
             onClick={(e) => {
@@ -231,8 +236,11 @@ export function ActivityFilm({
             <div
               className="film-tip"
               style={{
-                left: Math.min(layout.width - 210, shownCell.x + layout.size + 8),
-                top: shownCell.y - 4,
+                left: Math.max(
+                  0,
+                  Math.min(layout.width - 210, shownCell.x + layout.size + 8 + INSET),
+                ),
+                top: shownCell.y - 4 + INSET,
               }}
               aria-hidden
             >
@@ -263,8 +271,10 @@ export function ActivityFilm({
         {change
           ? 'Ink means it is more active than without the change, hatched blue less. Deeper is further.'
           : 'Deeper ink means more active. Pale cells are quiet.'}{' '}
-        The scale is a square root, so faint activity still shows. Parts are grouped by {groupWord}{' '}
-        and then by class.
+        The scale is a square root, so faint activity still shows.{' '}
+        {groups.length > 1
+          ? `Parts are grouped by ${groupWord} and then by class.`
+          : `The file gives no ${groupWord}, so the parts stand in one block${parts.some((x) => x.subgroup) ? ', by class' : ', by name'}.`}
         {onPick ? ' Click a cell to draw it in the traces.' : ''}
       </figcaption>
     </figure>
@@ -306,7 +316,7 @@ function FilmKey({change, max, units}: {change: boolean; max: number; units?: st
             ))}
           </span>
           <span className="film-key-ends">
-            0 to {num(max)}
+            0 to {num(max)} and above
             {units ? `, ${units}` : ''}
           </span>
         </>
