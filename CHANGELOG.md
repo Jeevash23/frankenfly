@@ -6,6 +6,15 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+### Added
+
+- **A map of the whole brain on the Parts page.** **Map** and **Grid** switch between the map and the matrix. A brain of at most 400 neurons or regions is drawn node by node, one of at most 2,000 cell types by cell type and side, and a larger one by class and side. A brain whose file records positions is drawn at them, labelled measured positions, with views from above, the left and the front, left and right marked and a scale bar in the file's unit, and the human cortex's assumed millimetres are quoted from its file. Every other brain is labelled a drawing of the wiring, not anatomy, with rows from the input (or by trophic level), mirror halves and a column per super class, the same every time for the same file. Connections stay faint until a part is chosen or pointed at, and the cap and what it left out are said. Keyboard, pointer, touch, a text list of every node, and painting by synapses in or out. The front page's plates link to their map ([USAGE](docs/USAGE.md#a-brain-in-parts)).
+- `GET /api/parts/map` answers the map, read only, and a reusable `BrainMap` component draws it on a canvas. Painted values (`liveMapValues`) repaint without React, for pages that show activity over time or a live run.
+
+### Changed
+
+- The Parts page opens on the map. An address that names the matrix's level or groups still opens the matrix.
+
 ## [0.8.0] - 2026-12-16
 
 Version-bump commit `45fc392`.
