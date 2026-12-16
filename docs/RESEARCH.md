@@ -1,4 +1,4 @@
-# Connectarium research workspace — v0.7
+# Connectarium research workspace — v0.8
 
 This guide covers DigitalFly, the embodied fly, and its brains. Other animals' brains are in [CONNECTOMES](CONNECTOMES.md). This is an experimental sensorimotor workbench with explicit modeling assumptions. Its tests establish computational behavior and repeatability, not biological validity. See the [setup instructions](../README.md#quick-start) and [validation summary](../STATUS.md).
 

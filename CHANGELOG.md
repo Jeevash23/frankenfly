@@ -6,7 +6,21 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
-The brain layer opens to other animals ([docs/CONNECTOMES.md](docs/CONNECTOMES.md)). Circuits can be scored against shuffled versions of their wiring ([docs/NULLS.md](docs/NULLS.md)).
+## [0.8.0] - 2026-12-16
+
+Version-bump commit `45fc392`.
+
+The release in which the app becomes a hub for several animals and takes the name Connectarium, with DigitalFly as the fly inside it:
+
+- **Other animals.** Circuit formats 3 and 4, a generic importer, and recipes for the *Drosophila* larva, *C. elegans* and a 68-region human cortex ([docs/CONNECTOMES.md](docs/CONNECTOMES.md)).
+- **Open-loop experiments.** Drive, silence, scale or activate cell types and measure others, with no body.
+- **Does the wiring matter.** Shuffled-wiring comparisons from sixteen seeded null families, and two more for region-level graphs ([docs/NULLS.md](docs/NULLS.md)).
+- **A brain in parts.** The Parts page, highlighting and named sets.
+- **Edited brains.** Labelled what-if copies of any brain ([docs/EDITS.md](docs/EDITS.md)).
+- **Fitting.** Free settings fitted to targets, with a held-out check and a wiring test ([docs/FITTING.md](docs/FITTING.md)).
+- **A new look and a front page**, with the new experiments in the app, its API and the MCP server.
+
+Results remain properties of these models, not biology.
 
 ### Added
 
@@ -405,7 +419,9 @@ Version-bump commit `8f60a4d`, the first commit in this repository.
 - Graceful Quit and Save current run & quit; a local-only server bound to 127.0.0.1.
 - Apache-2.0 `LICENSE` and `NOTICE`, and the third-party data licenses in `data/atlas/LICENSE.md`.
 
-[Unreleased]: https://github.com/Jeevash23/frankenfly/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/Jeevash23/frankenfly/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/Jeevash23/frankenfly/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/Jeevash23/frankenfly/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Jeevash23/frankenfly/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Jeevash23/frankenfly/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Jeevash23/frankenfly/compare/v0.3.0...v0.4.0
