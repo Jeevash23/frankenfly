@@ -673,6 +673,20 @@ def _interventions(manipulations) -> Interventions:
                                      for m in manipulations or []])
 
 
+def open_model(parameters: ConnectomeParameters, path: Path | None = None) -> ConnectomeCircuit:
+    """A new open-loop model of these parameters, of its own, outside the per-process cache (a live session holds
+    two, digitalfly.live). Refuses a circuit whose every connection its sign rule or threshold excludes."""
+    data = load_circuit(path or parameters.circuit)
+    model = ConnectomeCircuit(parameters, path=data.path, open_loop=True)
+    if model.counts["connections_active"] == 0:
+        data = model.data
+        basis = SIGN_BASES[data.sign_rule["basis"]] if data.sign_rule else "the fly transmitter rule"
+        raise ValueError(f"Every connection of the {data.key} circuit is excluded by its sign rule ({basis}) or the "
+                         f"synapse threshold, so nothing would spread. Set other_transmitters=excitatory to count "
+                         "the unsigned connections as excitatory (an assumption), or lower synapse_threshold.")
+    return model
+
+
 def _open_model(parameters: ConnectomeParameters, path: Path | None = None) -> ConnectomeCircuit:
     """The open-loop model of these parameters; `path` pins the circuit file (worker processes get the file the
     calling process resolved, so they never load another circuit of the same name)."""
@@ -680,13 +694,7 @@ def _open_model(parameters: ConnectomeParameters, path: Path | None = None) -> C
     key = (json.dumps(parameters.model_dump(mode="json"), sort_keys=True), str(data.path), data.sha256)
     model = _open_models.get(key)
     if model is None:
-        model = ConnectomeCircuit(parameters, path=data.path, open_loop=True)
-        if model.counts["connections_active"] == 0:  # refused before it is kept, so a second call refuses too
-            data = model.data
-            basis = SIGN_BASES[data.sign_rule["basis"]] if data.sign_rule else "the fly transmitter rule"
-            raise ValueError(f"Every connection of the {data.key} circuit is excluded by its sign rule ({basis}) or the "
-                             f"synapse threshold, so nothing would spread. Set other_transmitters=excitatory to count "
-                             "the unsigned connections as excitatory (an assumption), or lower synapse_threshold.")
+        model = open_model(parameters, data.path)  # refused before it is kept, so a second call refuses too
         _open_models.clear()
         _open_models[key] = model
     return model
