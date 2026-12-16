@@ -6,6 +6,13 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+### Added
+
+- **Open loop over time.** `toolkit.open_loop_trace` and `scripts/toolkit.py open-loop-trace` record every measured part's mean activity through an open-loop run, with and without the manipulations, and take a timetable of switches (`--at "200:silence TYPE"`, `--at "350:release TYPE"`, scale, activate, drive and stop-drive, or an `--events` file). The baseline keeps every drive and drive switch and drops only the manipulations. A switch never resets the state. A trace keeps at most 50,000 numbers and 1,000 samples, about 250 by default. Markdown, compact JSON and a long or wide CSV are saved. `step_open_loop` advances a running model a chunk at a time with the switches given at each call ([docs/CONNECTOMES.md](docs/CONNECTOMES.md#open-loop-over-time)).
+- **In the app.** `POST /api/experiments/open-loop-trace` runs it as a background job, checked in full before it is queued, and `GET /api/reports/{id}` returns a trace's series whole. The Open loop page gains an Over time step with switches, a small timetable and a time estimate, and draws the answer as traces of the parts that matter and a film of every part with one cursor, play, pause and keyboard steps. Reports opens a saved trace the same way. The traces (`TraceFigure`), the film (`ActivityFilm`) and its scrubber (`TimeScrubber`) take plain props, for other views to reuse. The MCP server runs `open-loop-trace` and refuses its `--events` file option. The Python client gains `open_loop_trace`.
+
+Nothing that existed changes its numbers. `open_loop`, `open_loop_scan`, shuffled draws, a small fit, the circuit list and the summaries of 72 saved reports hashed the same before and after, on the four committed fly circuits and the local larva, worm and human circuits.
+
 ## [0.8.0] - 2026-12-16
 
 Version-bump commit `45fc392`.

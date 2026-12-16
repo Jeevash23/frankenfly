@@ -98,7 +98,7 @@ export const ACTION_WORDS: Record<TraceAction, string> = {
   silence: 'Silence',
   scale: 'Scale ×',
   activate: 'Activate',
-  release: 'Let go of',
+  release: 'Release',
   drive: 'Drive at',
   'stop-drive': 'Stop driving',
 };

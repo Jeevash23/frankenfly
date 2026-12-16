@@ -159,11 +159,39 @@ Reports are saved as JSON and CSV under `runs/toolkit/` with their provenance, a
 
 To ask whether a result depends on the wiring, score the circuit against shuffled versions of it ([docs/NULLS.md](NULLS.md#circuits-without-a-body)). The [open-loop score](NULLS.md#the-open-loop-score) of `nulls` (`--open-measure` with `--open-drive`) needs no code and runs on every circuit, with or without a body.
 
+## Open loop over time
+
+`open-loop-trace` is the same experiment watched as it runs. It records every measured part's mean activity through the run, with its left and right means where it has both sides, and takes a timetable of switches. A switch at a time in milliseconds can silence, scale or activate a part (on one side or both), release a part (end its manipulation), drive a part at a value or stop driving it.
+
+```sh
+backend/.venv/bin/python scripts/toolkit.py open-loop-trace --set circuit=larva-winding2023-signed \
+  --set synapse_threshold=1 --set global_gain=0.002 --drive "sensory / olfactory=0.5" \
+  --at "200:silence KC" --at "350:release KC" --measure "MBON / MBON-e1" --measure KC
+```
+
+```python
+result = toolkit.open_loop_trace(p, drive=[("sensory / olfactory", "both", .5)], measure=["MBON / MBON-e1"],
+                                 events=[{"at_ms": 200, "action": "silence", "cell_type": "KC"},
+                                         {"at_ms": 350, "action": "release", "cell_type": "KC"}])
+```
+
+- **What is recorded.** Each measured part's mean activity at 0 ms, every `record_every_ms` and at the end, in the run with the manipulations and switches and in the baseline run. The end-of-run table (`rows`) is the ordinary open-loop table over the last `average_ms`.
+- **The baseline.** It keeps every drive item and every drive switch and drops only the manipulations and their switches. The change is therefore what the manipulations did under the same drive and seed. A drive switch alone changes both runs alike and shows no change.
+- **Switches.** A switch applies from the step that starts at its time, from 0 to one step before the end. It never resets the state, so a released part goes on from where it was. A rate clamped by activation relaxes from its clamp, and a spiking network gets its refractory period and unscaled weights back. A later switch of a part replaces an earlier one that it overlaps ("both" covers left and right), and a release ends exactly the manipulation of that part and side. Manipulations given without a time hold from 0 ms. Two switches of one part at one time, releasing what is not on, switching on what is already on and times outside the run are refused, each in a sentence. All of these are engineered and labelled so.
+- **Size.** A trace keeps at most 50,000 numbers (samples × parts) and 1,000 samples. Without `--record-every` the interval is the finest of 1, 2, 5, 10, 20, 25, 50, 100 ms and so on that keeps about 250 samples and the cap, and a run that would need fewer than 20 samples is refused with "measure fewer parts". The fly circuits (1,056 to 1,650 cell types) fit with about 30 samples. The whole brain (8,827 types) needs a measure list. The series are rounded to 1e-9 in the saved report.
+- **What it costs.** Two runs of `ms` steps, as for `open-loop`. On the reference laptop a step took 0.04 to 0.2 ms for the worm, the human cortex, the larva and the fly circuits, and about 10 ms for the whole brain, both dynamics included.
+- **Checks.** With no switches, the end table is `open-loop`'s, number for number, and the samples of the last `average_ms` average to it within 1e-12 (`record_every_ms=1`). Chunks and the recording interval never change the dynamics, spiking runs repeat with their seed, and one thread or four give the same bytes (`backend/tests/test_open_loop_trace.py`).
+- **Files.** Markdown with the switches and the end table, compact JSON whose `trace` holds the series, and a CSV in long form (one row per time, part and side, with baseline, manipulated and change) or wide form (`--csv wide`, one row per time).
+
+In the larva example above, MBON-e1 has a mean activity of 0.0044 at 200 ms in both runs. With the Kenyon cells silenced it falls to 0.00034 by 250 ms and to 2.0e-6 by 350 ms. Once they are released it comes back to 0.0029 by 400 ms and 0.0044 by 500 ms, against 0.0044 without the change. That restates the wiring through an engineered model and describes this simulation, not the larva.
+
+`step_open_loop(model, interventions, drive, steps, start_ms, record_every_ms, parts)` advances a running model a chunk at a time with the switches given at each call, and `open_loop_trace` is built on it, so a live view can drive the same stepping.
+
 ## From the app and the API
 
 The running app does all of this without a terminal. `GET /api/connectome/recipes` lists the committed recipes with their licence and citations, whether their sources are downloaded and verified on this computer, and whether their circuit is already imported. `POST /api/connectome/import` imports one by name as a background job, and downloads its checked sources first when asked to. It takes recipe names only, never a file path or an upload. It refuses while the live run or an experiment uses that circuit, and it never replaces a circuit that another tool wrote.
 
-`POST /api/experiments/open-loop` and `POST /api/experiments/open-loop-scan` run the open-loop experiment and its scan as background jobs on any circuit. A request can start from the circuit's suggested parameters (`suggested`) and change any of them (`parameters`). Every cell type it names is checked against the circuit before anything is queued. The circuit list gives an imported circuit's default input and suggested parameters, and `GET /api/connectome/cell-types` lists its cell types for pickers. Results are saved under `runs/toolkit/app/` and read with `GET /api/reports`. [docs/USAGE.md](USAGE.md#experiments-and-reports-through-the-api) lists every endpoint.
+`POST /api/experiments/open-loop`, `POST /api/experiments/open-loop-trace` and `POST /api/experiments/open-loop-scan` run the open-loop experiment, the same over time and its scan as background jobs on any circuit. A request can start from the circuit's suggested parameters (`suggested`) and change any of them (`parameters`). Every cell type it names is checked against the circuit before anything is queued. The circuit list gives an imported circuit's default input and suggested parameters, and `GET /api/connectome/cell-types` lists its cell types for pickers. Results are saved under `runs/toolkit/app/` and read with `GET /api/reports`. [docs/USAGE.md](USAGE.md#experiments-and-reports-through-the-api) lists every endpoint.
 
 ## Walk-through: the *Drosophila* larva
 

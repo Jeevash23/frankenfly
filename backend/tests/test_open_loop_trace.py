@@ -420,3 +420,44 @@ def test_the_command_refuses_a_malformed_switch(tmp_path, at, message):
                            "--at", at, "--out", str(tmp_path / "x"))
     assert done.returncode != 0 and message in done.stderr, done.stderr
     assert not (tmp_path / "x.json").exists()
+
+
+# ------------------------------------------------------------------------------------- edited and fitted brains
+
+def test_an_edited_brain_runs_over_time_and_says_it_is_edited(mini, tmp_path, monkeypatch):
+    from digitalfly import edits
+    from digitalfly.data import presets
+    monkeypatch.setattr(presets, "CONFIG_DIR", tmp_path / "configs")
+    (tmp_path / "configs").mkdir()
+    edits.save("mini-brain", [{"op": "cut", "pre": {"types": ["InhC"]}, "post": {"types": ["OutD"]}}], name="no-inh")
+    p = mini.model_copy(update={"circuit": "edit-no-inh"})
+    events = [{"at_ms": 50, "action": "silence", "cell_type": "InterB"}]
+    r = toolkit.open_loop_trace(p, [], [("SensA", "both", .5)], None, 120, 30, events=events)
+    assert r["circuit"] == "edit-no-inh" and r["labels"]["structure"].startswith("edited")
+    assert r["rows"] == toolkit.open_loop_trace(p, [], [("SensA", "both", .5)], None, 120, 30, events=events,
+                                                record_every_ms=7)["rows"]
+
+
+def test_a_fitted_brain_runs_over_time_as_fitted(tmp_path, monkeypatch):
+    from fitbox import fitbox
+    from test_fit import FAST, planted, request
+    from digitalfly import fit
+    from digitalfly.data import presets
+    folder = tmp_path / "local"
+    monkeypatch.setattr(connectome, "LOCAL_DIR", folder)
+    monkeypatch.setattr(presets, "CONFIG_DIR", tmp_path / "configs")
+    (tmp_path / "configs").mkdir()
+    fitbox(folder)
+    targets = planted()
+    report = fit.run(request(targets, holdout="none", free=[{"kind": "global_gain"},
+                                                            {"kind": "multiplier", "part": "U1"}]))
+    fit.save(report, "planted")
+    parameters, standing = fit.as_fitted("edit-fit-planted")
+    assert standing  # an output multiplier was fitted
+    p = ConnectomeParameters.model_validate({**parameters, "circuit": "edit-fit-planted"})
+    drive = targets[0]["drive"]
+    plain = toolkit.open_loop(p, [], drive, None, FAST["ms"], FAST["average_ms"], standing=standing)
+    trace = toolkit.open_loop_trace(p, [], drive, None, FAST["ms"], FAST["average_ms"], standing=standing,
+                                    record_every_ms=1)
+    assert trace["rows"] == plain["rows"] and trace["standing"] == plain["standing"]
+    assert trace["fitted_state"] == plain["fitted_state"] and trace["labels"]["fitted"] == plain["labels"]["fitted"]
