@@ -204,8 +204,10 @@ class LiveState(StrictModel):
     paces: list[int]
     parts: list[LivePart]
     in_force: LiveInForce
+    initial: LiveInForce = Field(description="What holds from 0 ms: the changes and drive the run started with (or, "
+                                             "after a restart that kept them, what was in force then)")
     events: list[LiveEvent]
-    samples: LiveSamples | None = Field(description="The sample at the time now (after a start or a restart: 0 ms)")
+    samples: LiveSamples = Field(description="The sample at the time now (after a start or a restart, at 0 ms)")
     speed: LiveSpeed
     memory_mb: float
     labels: dict[str, str]
@@ -468,10 +470,10 @@ class Session:
         labels = {**toolkit._open_labels(data, p.dynamics),
                   "switches": "engineered: switches at chosen times, applied between steps without resetting the "
                               "state",
-                  "pace": "engineered: the run is slowed to a chosen pace so a reaction can be seen; the numbers "
-                          "do not depend on it"}
+                  "pace": "engineered: the page slows the run to a pace a person can follow, and the numbers do "
+                          "not depend on it"}
         fitted = toolkit._fit_fields(data, p, self.standing, labels)
-        columns = [tuple(np.atleast_2d(c) for c in sample) for sample in self.first] if self.now == 0 else None
+        columns = [tuple(np.atleast_2d(c) for c in toolkit._trace_sample(model, None)) for model in self.models]
         return {
             "id": self.id, "instance_id": self.instance_id, "seq": self.seq, "circuit": data.key,
             "title": str(data.info.get("title") or data.key),
@@ -479,8 +481,13 @@ class Session:
             "fitted": self.request.fitted, "record_every_ms": self.every, "now_ms": self.now,
             "limit_ms": LIMITS["ms"], "max_chunk_ms": self.max_chunk, "switches_used": len(self.events),
             "limits": LIMITS, "paces": list(PACES), "parts": self.part_list(), "in_force": self.in_force(),
+            "initial": {"interventions": [{"cell_type": c.name, "side": c.side, "mode": c.mode,
+                                           "value": None if c.mode == "silence" else c.value}
+                                          for c in self.initial.cell_types],
+                        "drive": [{"cell_type": n, "side": s_, "mode": None, "value": v}
+                                  for n, s_, v in self.initial_drive]},
             "events": [_clean_event(e) for e in self.resolved],
-            "samples": self._samples([0], columns) if columns is not None else None,
+            "samples": self._samples([self.now], columns),
             "speed": self.speed(), "memory_mb": round(self.memory_mb, 1), "labels": labels,
             "units": "firing rate (spikes/s) ÷ rate scale" if p.dynamics == "spiking" else "dimensionless rate",
             "counts": m.counts, "signs": connectome.describe_signs(data, p.other_transmitters),

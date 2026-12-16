@@ -939,8 +939,9 @@ export interface LiveState {
   paces: number[];
   parts: LivePart[];
   in_force: LiveInForce;
+  initial: LiveInForce;
   events: LiveEvent[];
-  samples: LiveSamples | null;
+  samples: LiveSamples;
   speed: LiveSpeed;
   memory_mb: number;
   labels: Record<string, string>;
