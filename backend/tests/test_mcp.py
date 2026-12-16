@@ -243,3 +243,23 @@ def test_the_mcp_protocol_lists_and_calls_the_tools(toolbox):
     assert refused.is_error and "404" in refused.content[0].text
     assert invalid.is_error  # validated against the tool's schema before anything runs
     assert [e["tool"] for e in toolbox.audit.entries() if e["event"] == "call"] == ["status", "get_run"]
+
+
+def test_get_report_leaves_a_traces_series_in_the_files(toolbox, tmp_path):
+    """The page reads a trace's series whole; an agent gets their size and where they are, not megabytes."""
+    from digitalfly import toolkit
+    from digitalfly.api.models import ConnectomeParameters
+    result = toolkit.open_loop_trace(ConnectomeParameters(circuit="fafb783-dna02"), [], [("LC10a", "both", .5)],
+                                     None, 300, 50, significant=9,
+                                     events=[{"at_ms": 100, "action": "silence", "cell_type": "AOTU025"}])
+    folder = tmp_path / "runs" / "toolkit"
+    folder.mkdir(parents=True)
+    report = {"command": "open-loop-trace", **result}
+    (folder / "big-open-loop-trace.json").write_text(json.dumps(report))
+    assert len(json.dumps(report)) > 1_000_000
+    got = toolbox.call("get_report", {"report_id": "big-open-loop-trace"})
+    assert len(json.dumps(got)) < 120_000
+    assert got["summary"]["trace"]["samples"] == len(result["trace"]["t_ms"])
+    assert got["summary"]["trace"]["parts"] == len(result["trace"]["parts"])
+    assert "series" in got["summary"]["trace"] and got["truncated"]["trace"] == -1
+    assert got["summary"]["events"][0]["text"] == "silence AOTU025"

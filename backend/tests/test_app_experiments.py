@@ -264,11 +264,12 @@ def test_an_open_loop_trace_job_saves_its_series_and_the_page_reads_them_whole(c
     assert job["label"] == "Open loop over time: mini-brain (3 switches)"
     job = follow(client, job)
     assert job["status"] == "done" and job["result"] == {"report": report_id, "complete": True}, job
+    assert job["progress"] == 1  # the command says how far its two runs are
     detail = client.get(f"/api/reports/{report_id}").json()
     assert detail["command"] == "open-loop-trace" and set(detail["files"]) == {"json", "csv", "md"}
     summary = detail["summary"]
     direct = toolkit.open_loop_trace(mini(), [{"name": "InhC", "mode": "silence"}], [("SensA", "both", .5)], None,
-                                     300, 50, events=body["events"], decimals=9)
+                                     300, 50, events=body["events"], significant=9)
     assert summary["trace"] == json.loads(json.dumps(direct["trace"])) and detail["truncated"] == {}
     assert summary["rows"] == json.loads(json.dumps(direct["rows"]))
     assert [e["text"] for e in summary["events"]] == ["release InhC", "scale InterB (left) ×0.5", "drive SensA at 0.9"]
@@ -281,8 +282,8 @@ def test_trace_requests_are_checked_before_anything_is_queued(client):
     event = {"at_ms": 100, "action": "silence", "cell_type": "InhC"}
     cases = [({"events": [{**event, "at_ms": 300}]}, "outside the 300 ms run"),
              ({"events": [{**event, "at_ms": -1}]}, "greater than or equal to 0"),
-             ({"events": [{**event, "cell_type": "Nope"}]}, "Not a cell type in the mini-brain circuit: Nope"),
-             ({"events": [{**event, "action": "release"}]}, "nothing of InhC is changed then"),
+             ({"events": [{**event, "cell_type": "Nope"}]}, "Nope, which is not a cell type in the mini-brain circuit"),
+             ({"events": [{**event, "action": "release"}]}, "InhC is not changed then"),
              ({"events": [{**event, "value": 1}]}, "take none"),
              ({"events": [{**event, "action": "scale"}]}, "need a value"),
              ({"events": [{**event, "action": "scale", "value": 3}]}, "from 0 to 2"),
@@ -290,7 +291,7 @@ def test_trace_requests_are_checked_before_anything_is_queued(client):
              ({"events": [{**event, "action": "drive", "value": 2}]}, "from 0 to 1"),
              ({"events": [{**event, "action": "jump"}]}, "'silence', 'scale'"),
              ({"events": [{**event, "cell_type": " InhC"}]}, "starts or ends with a space"),
-             ({"events": [event, {**event, "action": "scale", "value": .5}]}, "both at 100 ms"),
+             ({"events": [event, {**event, "action": "scale", "value": .5}]}, "so does another switch"),
              ({"events": [event] * 65}, "at most 64 items"),
              ({"record_every_ms": 0}, "greater than or equal to 1"),
              ({"record_every_ms": 301}, "record_every_ms"),

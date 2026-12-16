@@ -171,7 +171,7 @@ def test_activity_recovers_after_a_silence_ends(mini):
     # Rate dynamics are deterministic and settle: once released, the run returns to the baseline.
     assert s["manipulated"][k][-1] == pytest.approx(s["baseline"][k][-1], abs=1e-6)
     assert s["manipulated"][out][-1] == pytest.approx(s["baseline"][out][-1], abs=1e-6)
-    assert [e["action"] for e in r["events"]] == ["release"] and r["events"][0]["ends"]["mode"] == "silence"
+    assert [e["action"] for e in r["events"]] == ["release"] and r["events"][0]["ends"][0]["mode"] == "silence"
 
 
 def test_activation_and_scaling_let_go_cleanly(mini):
@@ -217,18 +217,127 @@ def test_a_later_event_for_the_same_part_replaces_the_earlier_one(mini):
               {"at_ms": 150, "action": "scale", "cell_type": "InterB", "value": 1.5}]
     r = toolkit.open_loop_trace(mini, [], [("SensA", "both", .5)], ["InterB"], 250, 50, record_every_ms=1,
                                 events=events)
-    replaced = [e.get("replaces") for e in r["events"]]
-    assert replaced[0] is None
-    assert replaced[1] == [{"cell_type": "InterB", "side": "both", "mode": "scale", "value": .5}]
-    assert replaced[2] == [{"cell_type": "InterB", "side": "left", "mode": "silence", "value": None}]
+    ev = r["events"]
+    assert "replaces" not in ev[0]
+    # A one-side switch replaces its own side only: the right keeps the scaling, and the report says so.
+    assert ev[1]["replaces"] == [{"cell_type": "InterB", "side": "left", "mode": "scale", "value": .5}]
+    assert ev[1]["keeps"] == [{"cell_type": "InterB", "side": "right", "mode": "scale", "value": .5}]
+    assert ev[1]["effect"] == "Replaces InterB (left) scaled ×0.5. InterB (right) stays scaled ×0.5."
+    # A both-sides switch replaces both.
+    assert ev[2]["replaces"] == [{"cell_type": "InterB", "side": "right", "mode": "scale", "value": .5},
+                                 {"cell_type": "InterB", "side": "left", "mode": "silence", "value": None}]
     s = r["trace"]
     left = s["manipulated_left"][0]
     t = s["t_ms"]
     assert all(left[t.index(x)] == 0 for x in range(101, 151))  # silenced on the left only, from 100
     assert s["manipulated_right"][0][t.index(140)] > 0
     assert left[t.index(200)] > 0  # the scaling replaced it
+    assert r["switches"][2]["interventions"] == [{"cell_type": "InterB", "side": "right", "mode": "scale", "value": .5},
+                                                 {"cell_type": "InterB", "side": "left", "mode": "silence",
+                                                  "value": None}]
     assert r["switches"][-1]["interventions"] == [{"cell_type": "InterB", "side": "both", "mode": "scale",
                                                    "value": 1.5}]
+
+
+@pytest.mark.parametrize("dynamics", ["rate", "spiking"])
+def test_one_side_switches_match_a_run_written_side_by_side(dynamics):
+    p = FLY.model_copy(update={"dynamics": dynamics})
+    drive, measure = FLY_DRIVE, ["DNa02", "AOTU019", "AOTU025"]
+    # Scale AOTU019 on both sides, then silence its left at 60 ms, then let its right go at 120 ms.
+    mine = toolkit.open_loop_trace(p, [{"name": "AOTU019", "mode": "scale", "value": .3}], drive, measure, 180, 50,
+                                   seed=2, record_every_ms=1, events=[
+                                       {"at_ms": 60, "action": "silence", "cell_type": "AOTU019", "side": "left"},
+                                       {"at_ms": 120, "action": "release", "cell_type": "AOTU019", "side": "right"}])
+    # The same, side by side from the start: right scaled, left scaled, then the left silenced, then the right freed.
+    ref = toolkit.open_loop_trace(p, [{"name": "AOTU019", "side": "right", "mode": "scale", "value": .3},
+                                      {"name": "AOTU019", "side": "left", "mode": "scale", "value": .3}],
+                                  drive, measure, 180, 50, seed=2, record_every_ms=1, events=[
+                                      {"at_ms": 60, "action": "silence", "cell_type": "AOTU019", "side": "left"},
+                                      {"at_ms": 120, "action": "release", "cell_type": "AOTU019", "side": "right"}])
+    assert mine["trace"] == ref["trace"] and mine["rows"] == ref["rows"]
+    assert mine["switches"][1:] == ref["switches"][1:]
+    assert mine["events"][0]["keeps"] == [{"cell_type": "AOTU019", "side": "right", "mode": "scale", "value": .3}]
+    assert mine["events"][1]["ends"] == [{"cell_type": "AOTU019", "side": "right", "mode": "scale", "value": .3}]
+    assert mine["events"][1]["effect"] == "Ends AOTU019 (right) scaled ×0.3."
+
+
+def test_releasing_one_side_of_a_both_sides_change_keeps_the_other(mini):
+    r = toolkit.open_loop_trace(mini, [{"name": "InterB", "mode": "silence"}], [("SensA", "both", .5)], ["InterB"],
+                                300, 50, record_every_ms=1,
+                                events=[{"at_ms": 100, "action": "release", "cell_type": "InterB", "side": "left"}])
+    e = r["events"][0]
+    assert e["ends"] == [{"cell_type": "InterB", "side": "left", "mode": "silence", "value": None}]
+    assert e["keeps"] == [{"cell_type": "InterB", "side": "right", "mode": "silence", "value": None}]
+    assert e["effect"] == "Ends InterB (left) silenced. InterB (right) stays silenced."
+    s, t = r["trace"], r["trace"]["t_ms"]
+    assert s["manipulated_left"][0][t.index(150)] > 0 and s["manipulated_right"][0][t.index(299)] == 0
+    # Releasing both sides of two one-side changes ends both.
+    r = toolkit.open_loop_trace(mini, [{"name": "InterB", "side": "left", "mode": "silence"},
+                                       {"name": "InterB", "side": "right", "mode": "scale", "value": .5}],
+                                [("SensA", "both", .5)], ["InterB"], 300, 50,
+                                events=[{"at_ms": 100, "action": "release", "cell_type": "InterB"}])
+    assert len(r["events"][0]["ends"]) == 2 and r["switches"][-1]["interventions"] == []
+    # Switching on one side what a both-sides change already does there is refused.
+    with pytest.raises(ValueError, match="already silenced"):
+        toolkit.open_loop_trace(mini, [{"name": "InterB", "mode": "silence"}], [], None, 300, 50,
+                                events=[{"at_ms": 100, "action": "silence", "cell_type": "InterB", "side": "left"}])
+
+
+def test_drive_switches_treat_sides_as_manipulations_do(mini):
+    drive = [("SensA", "both", .5)]
+    r = toolkit.open_loop_trace(mini, [], drive, ["SensA", "InterB"], 300, 50, record_every_ms=1,
+                                events=[{"at_ms": 50, "action": "stop-drive", "cell_type": "SensA", "side": "left"}])
+    e = r["events"][0]
+    assert e["ends"] == [{"cell_type": "SensA", "side": "left", "value": .5}]
+    assert e["keeps"] == [{"cell_type": "SensA", "side": "right", "value": .5}]
+    assert e["effect"] == "Ends SensA (left) driven at 0.5. SensA (right) stays driven at 0.5."
+    assert r["switches"][1]["drive"] == [{"cell_type": "SensA", "side": "right", "value": .5}]
+    # The same by hand: the two sides driven apart, then the left stopped.
+    ref = toolkit.open_loop_trace(mini, [], [("SensA", "right", .5), ("SensA", "left", .5)], ["SensA", "InterB"],
+                                  300, 50, record_every_ms=1,
+                                  events=[{"at_ms": 50, "action": "stop-drive", "cell_type": "SensA", "side": "left"}])
+    assert r["trace"] == ref["trace"]
+    # Two drive items for one part are refused, as the app refuses them.
+    with pytest.raises(ValueError, match="Drive each side of a cell type once"):
+        toolkit.open_loop_trace(mini, [], [("SensA", "both", .5), ("SensA", "left", .2)], None, 100, 20)
+    # A one-side drive inside a both-sides drive keeps the other side's value.
+    r = toolkit.open_loop_trace(mini, [], drive, None, 300, 50,
+                                events=[{"at_ms": 50, "action": "drive", "cell_type": "SensA", "side": "left",
+                                         "value": .9}])
+    assert r["switches"][1]["drive"] == [{"cell_type": "SensA", "side": "right", "value": .5},
+                                         {"cell_type": "SensA", "side": "left", "value": .9}]
+
+
+@pytest.mark.parametrize("ms", [100, 500, 2000, 10_000])
+def test_the_size_refusal_names_the_number_of_parts_that_fits(ms):
+    with pytest.raises(ValueError, match="takes at most") as raised:
+        toolkit.trace_plan(ms, 50_000)
+    most = int(str(raised.value).split("takes at most ")[1].split(" parts")[0].replace(",", ""))
+    assert toolkit.trace_plan(ms, most)["samples"] >= min(20, ms + 1)
+    with pytest.raises(ValueError, match="Measure fewer parts"):
+        toolkit.trace_plan(ms, most + 1)
+
+
+def test_huge_and_odd_numbers_are_refused_in_a_sentence(mini):
+    for event, words in (({"at_ms": 10**300, "action": "silence", "cell_type": "InhC"}, "a time far outside"),
+                         ({"at_ms": 10, "action": "scale", "cell_type": "InhC", "value": 10**400}, "needs a value"),
+                         ({"at_ms": 1e300, "action": "silence", "cell_type": "InhC"}, "outside the 100 ms run")):
+        with pytest.raises(ValueError, match=words):
+            toolkit.open_loop_trace(mini, [], [], None, 100, 20, events=[event])
+    with pytest.raises(ValueError, match="List each measured part once"):
+        toolkit.open_loop_trace(mini, [], [], ["InhC", "InhC"], 100, 20)
+
+
+def test_series_keep_nine_significant_digits_however_small():
+    data, p = _local("human-shafiei2019-dk68")
+    regions = list(data.type_names)
+    exact = toolkit.open_loop_trace(p, [], [(regions[0], "both", .5)], regions[:5], 50, 10, record_every_ms=1)
+    rounded = toolkit.open_loop_trace(p, [], [(regions[0], "both", .5)], regions[:5], 50, 10, record_every_ms=1,
+                                      significant=9)
+    small = [(a, b) for ra, rb in zip(exact["trace"]["baseline"], rounded["trace"]["baseline"])
+             for a, b in zip(ra, rb) if a and abs(a) < 1e-6]
+    assert small  # early samples are tiny
+    assert all(b == float(f"{a:.9g}") and abs(b - a) <= abs(a) * 1e-8 for a, b in small)
 
 
 def test_drive_events_belong_to_the_baseline_too(mini):
@@ -240,7 +349,7 @@ def test_drive_events_belong_to_the_baseline_too(mini):
     sens = [p["cell_type"] for p in s["parts"]].index("InterB")
     t = s["t_ms"]
     assert s["baseline"][sens][t.index(199)] > s["baseline"][sens][t.index(99)] > s["baseline"][sens][t.index(300)]
-    assert "baseline" in r["note"] and "drive events" in r["note"]
+    assert "run without the changes keeps every drive and every drive switch" in r["note"]
     # A drive item set by an event replaces the earlier value of the same part and side.
     assert r["events"][0]["replaces"] == [{"cell_type": "SensA", "side": "both", "value": .2}]
 
@@ -260,16 +369,16 @@ def test_standing_multipliers_hold_in_both_runs(mini):
 @pytest.mark.parametrize("change, message", [
     (dict(events=[{"at_ms": 300, "action": "silence", "cell_type": "InhC"}]), "300 ms, outside the 300 ms run"),
     (dict(events=[{"at_ms": -1, "action": "silence", "cell_type": "InhC"}]), "outside the 300 ms run"),
-    (dict(events=[{"at_ms": 10, "action": "silence", "cell_type": "Nope"}]), "Not a cell type in the mini-brain"),
-    (dict(events=[{"at_ms": 10, "action": "release", "cell_type": "InhC"}]), "nothing of InhC is changed then"),
+    (dict(events=[{"at_ms": 10, "action": "silence", "cell_type": "Nope"}]), "not a cell type in the mini-brain circuit. Check"),
+    (dict(events=[{"at_ms": 10, "action": "release", "cell_type": "InhC"}]), "InhC is not changed then"),
     (dict(events=[{"at_ms": 10, "action": "silence", "cell_type": "InhC"},
-                  {"at_ms": 10, "action": "scale", "cell_type": "InhC", "value": .5}]), "both at 10 ms"),
+                  {"at_ms": 10, "action": "scale", "cell_type": "InhC", "value": .5}]), "so does another switch"),
     (dict(events=[{"at_ms": 10, "action": "silence", "cell_type": "InhC"},
                   {"at_ms": 20, "action": "silence", "cell_type": "InhC"}]), "already silenced"),
     (dict(manipulations=[{"name": "InhC", "mode": "silence"}],
-          events=[{"at_ms": 0, "action": "scale", "cell_type": "InhC", "value": .5}]), "both at 0 ms"),
+          events=[{"at_ms": 0, "action": "scale", "cell_type": "InhC", "value": .5}]), "so does a change given from the start"),
     (dict(events=[{"at_ms": 10, "action": "silence", "cell_type": "InhC", "side": "left"},
-                  {"at_ms": 20, "action": "release", "cell_type": "InhC", "side": "right"}]), "InhC (left) is"),
+                  {"at_ms": 20, "action": "release", "cell_type": "InhC", "side": "right"}]), "at that time only InhC (left) is silenced"),
     (dict(events=[{"at_ms": 10, "action": "stop-drive", "cell_type": "InhC"}]), "InhC is not driven then"),
     (dict(events=[{"at_ms": 10, "action": "drive", "cell_type": "SensA", "value": 1.5}]), "from 0 to 1"),
     (dict(events=[{"at_ms": 10, "action": "drive", "cell_type": "SensA", "value": .5}]), "already driven at 0.5"),
@@ -280,14 +389,14 @@ def test_standing_multipliers_hold_in_both_runs(mini):
     (dict(events=[{"at_ms": 10, "action": "explode", "cell_type": "InhC"}]), "silence, scale, activate, release"),
     (dict(events=[{"at_ms": 10, "action": "silence", "cell_type": "InhC", "side": "middle"}]), "both, left or right"),
     (dict(events=[{"at_ms": 1.5, "action": "silence", "cell_type": "InhC"}]), "whole number of milliseconds"),
-    (dict(events=[{"at_ms": 10, "action": "silence"}]), "names a cell type"),
-    (dict(events=["silence InhC"]), "is not an event"),
-    (dict(events="silence InhC"), "as a list of switches"),
+    (dict(events=[{"at_ms": 10, "action": "silence"}]), "names no cell type"),
+    (dict(events=["silence InhC"]), "is not a switch"),
+    (dict(events="silence InhC"), "Give the switches as a list"),
     (dict(events=[{"at_ms": 10, "action": "silence", "cell_type": "InhC", "colour": "red"}]), "colour"),
     (dict(record_every_ms=0), "record_every_ms"), (dict(record_every_ms=301), "record_every_ms"),
     (dict(events=[{"at_ms": k, "action": "drive" if k % 2 else "stop-drive", "cell_type": "SensA", "value": .5}
                   if k % 2 else {"at_ms": k, "action": "stop-drive", "cell_type": "SensA"} for k in range(1, 67)]),
-     "At most 64 events"),
+     "At most 64 switches"),
 ])
 def test_refusals_say_what_to_change(mini, change, message):
     arguments = {"manipulations": [], "drive": [("SensA", "both", .5)], "measure": None, "ms": 300,
@@ -314,13 +423,13 @@ def test_the_size_cap_is_stated_and_refused_above(mini):
 
 def test_the_report_is_plain_json_and_labelled(mini):
     r = toolkit.open_loop_trace(mini, [{"name": "InhC", "mode": "silence"}], [("SensA", "left", .5)], None, 120, 40,
-                                events=[{"at_ms": 60, "action": "release", "cell_type": "InhC"}], decimals=9)
+                                events=[{"at_ms": 60, "action": "release", "cell_type": "InhC"}], significant=9)
     text = json.dumps(r, allow_nan=False)  # no NaN: a part without a side has null side series
     assert r["labels"]["result"] == "describes this simulation, not the animal"
     assert r["labels"]["events"].startswith("engineered")
-    assert r["trace"]["rounded_decimals"] == 9 and r["record_every_ms"] == 1
+    assert r["trace"]["rounded_significant"] == 9 and r["record_every_ms"] == 1
     assert {p["cell_type"]: p["super_class"] for p in r["trace"]["parts"]}["SensA"] == "sensory"
-    assert all(abs(v * 1e9 - round(v * 1e9)) < 1e-3 for row in r["trace"]["manipulated"] for v in row)
+    assert all(v == float(f"{v:.9g}") for row in r["trace"]["manipulated"] for v in row)
     assert r["limits"]["cells"] == toolkit.TRACE_LIMITS["cells"]
     assert len(text) < 200_000
 
@@ -392,7 +501,7 @@ def test_the_command_writes_markdown_json_and_csv(tmp_path):
     assert report["command"] == "open-loop-trace" and report["provenance"]["circuits"]
     assert [e["text"] for e in report["events"]] == ["scale AOTU019 ×0.5", "silence AOTU025",
                                                       "drive LC10b (left) at 0.6", "release AOTU025"]
-    assert report["record_every_ms"] == 1 and report["trace"]["rounded_decimals"] == 9
+    assert report["record_every_ms"] == 1 and report["trace"]["rounded_significant"] == 9
     direct = toolkit.open_loop_trace(FLY, [], [("LC10a", "both", .5), ("LC10b", "left", .3)], ["DNa02", "AOTU019"],
                                      200, 50, events=[*json.loads(events.read_text()),
                                                       {"at_ms": 100, "action": "silence", "cell_type": "AOTU025"},
@@ -462,3 +571,31 @@ def test_a_fitted_brain_runs_over_time_as_fitted(tmp_path, monkeypatch):
                                     record_every_ms=1)
     assert trace["rows"] == plain["rows"] and trace["standing"] == plain["standing"]
     assert trace["fitted_state"] == plain["fitted_state"] and trace["labels"]["fitted"] == plain["labels"]["fitted"]
+
+
+def test_a_one_side_switch_never_splits_a_change_of_a_part_with_middle_neurons(tmp_path, monkeypatch):
+    from test_open_brain import NEURONS
+    folder = tmp_path / "local"
+    monkeypatch.setattr(connectome, "LOCAL_DIR", folder)
+    importer.build(recipe(tmp_path, neurons=NEURONS + "23,InterB,M,inter,glutamate\n",
+                          neuron_spec={"side_values": {"L": "left", "R": "right", "M": "center"}}), out_dir=folder)
+    p = ConnectomeParameters(circuit="mini-brain", global_gain=.05, synapse_threshold=1)
+    with pytest.raises(ValueError, match="1 neuron on neither side"):
+        toolkit.open_loop_trace(p, [{"name": "InterB", "mode": "silence"}], [("SensA", "both", .5)], None, 100, 20,
+                                events=[{"at_ms": 50, "action": "release", "cell_type": "InterB", "side": "left"}])
+    # Both sides at once is fine.
+    toolkit.open_loop_trace(p, [{"name": "InterB", "mode": "silence"}], [("SensA", "both", .5)], None, 100, 20,
+                            events=[{"at_ms": 50, "action": "release", "cell_type": "InterB"}])
+
+
+def test_the_command_refuses_odd_input_in_a_sentence_and_never_a_traceback(tmp_path):
+    huge = tmp_path / "huge.json"
+    huge.write_text('[{"at_ms": 1' + "0" * 300 + ', "action": "silence", "cell_type": "AOTU025"}]')
+    base = ["open-loop-trace", "--set", "circuit=fafb783-dna02", "--drive", "LC10a=0.5", "--ms", "100"]
+    for extra, words in ((["--events", str(huge), "--measure", "DNa02"], "a time far outside the 100 ms run"),
+                         (["--at", "٢٠:silence AOTU025", "--measure", "DNa02"], "is not a whole number"),
+                         (["--measure", "DNa02", "--measure", "DNa02"], "List each measured part once"),
+                         (["--drive", "LC10a@left=0.2", "--measure", "DNa02"], "Drive each side of a cell type once")):
+        done = toolkit_command(*base, *extra, "--out", str(tmp_path / "x"))
+        assert done.returncode != 0 and words in done.stderr and "Traceback" not in done.stderr, done.stderr
+    assert not (tmp_path / "x.json").exists()

@@ -469,7 +469,7 @@ def submit_open_loop_trace(jobs, root: Path, request: OpenLoopTraceRequest):
     _refuse_importing(jobs, request.circuit)
     arguments = _parameter_arguments(request, chosen) + _drive_arguments(request.drive) \
         + _manipulation_arguments(request.manipulations) + [f"--measure={m}" for m in request.measure] \
-        + [_event_argument(e) for e in request.events] + _timing(request) + ["--top=40"] \
+        + [_event_argument(e) for e in request.events] + _timing(request) + ["--top=40", "--progress"] \
         + ([f"--record-every={request.record_every_ms}"] if request.record_every_ms is not None else [])
     switches = len(request.events)
     label = f"Open loop over time: {request.circuit}" + (

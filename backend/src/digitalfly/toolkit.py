@@ -865,25 +865,28 @@ def _trace_samples(ms: int, every: int) -> int:
 
 def trace_plan(ms: int, parts: int, record_every_ms: int | None = None) -> dict:
     """How often a trace of `ms` milliseconds and `parts` measured parts records, and how many numbers it keeps:
-    {"record_every_ms", "samples", "cells"}. Without an interval the coarsest needed of TRACE_INTERVALS keeps about
+    {"record_every_ms", "samples", "cells"}. Without an interval the finest of TRACE_INTERVALS that keeps about
     TRACE_LIMITS["default_samples"] samples and the cap. ValueError says what to change when it cannot."""
     cap = TRACE_LIMITS["cells"]
     if record_every_ms is None:
-        every = next((r for r in TRACE_INTERVALS if r <= max(ms, 1) and ms // r <= TRACE_LIMITS["default_samples"]
-                      and _trace_samples(ms, r) * parts <= cap), None)
+        usable = [r for r in TRACE_INTERVALS if r <= max(ms, 1) and ms // r <= TRACE_LIMITS["default_samples"]]
+        every = next((r for r in usable if _trace_samples(ms, r) * parts <= cap), None)
         least = min(TRACE_LIMITS["min_samples"], ms + 1)
         if every is None or _trace_samples(ms, every) < least:
-            most = cap // least
-            raise ValueError(f"Measure fewer parts: {parts:,} parts recorded at least {least} times each is over the "
-                             f"trace's cap of {cap:,} numbers (samples × parts), so at most {most:,} parts.")
+            # The most parts that still get `least` samples: the sample at 0 ms and the one at the end count too.
+            most = max((cap // _trace_samples(ms, r) for r in usable if _trace_samples(ms, r) >= least), default=0)
+            raise ValueError(f"Measure fewer parts. {parts:,} parts cannot each be recorded {least} times or more "
+                             f"within the trace's cap of {cap:,} numbers (samples × parts). A {ms} ms run takes at "
+                             f"most {most:,} parts.")
     else:
         every = record_every_ms
         if isinstance(every, bool) or not isinstance(every, int) or not 1 <= every <= ms:
             raise ValueError(f"Record every 1 to {ms} ms (record_every_ms), a whole number within the run.")
     samples = _trace_samples(ms, every)
     if samples * parts > cap:
-        raise ValueError(f"A trace keeps at most {cap:,} numbers (samples × parts): {samples:,} samples of {parts:,} "
-                         f"parts is {samples * parts:,}. Record less often (record_every_ms) or measure fewer parts.")
+        raise ValueError(f"A trace keeps at most {cap:,} numbers (samples × parts), and {samples:,} samples of "
+                         f"{parts:,} parts is {samples * parts:,}. Record less often (record_every_ms) or measure "
+                         "fewer parts.")
     if samples > TRACE_LIMITS["samples"]:
         raise ValueError(f"A trace records at most {TRACE_LIMITS['samples']:,} samples, and every {every} ms over "
                          f"{ms} ms is {samples:,}. Record less often (record_every_ms).")
@@ -931,8 +934,12 @@ def step_open_loop(model: ConnectomeCircuit, interventions: Interventions, drive
     return {"t_ms": times, "mean": stack(mean), "left": stack(left), "right": stack(right)}
 
 
+def _target(name: str, side: str) -> str:
+    return name if side == "both" else f"{name} ({side})"
+
+
 def _event_text(e: dict, dynamics: str) -> str:
-    target = e["cell_type"] if e["side"] == "both" else f"{e['cell_type']} ({e['side']})"
+    target = _target(e["cell_type"], e["side"])
     action, value = e["action"], e.get("value")
     if action == "scale":
         return f"scale {target} ×{value:g}"
@@ -944,43 +951,72 @@ def _event_text(e: dict, dynamics: str) -> str:
             "stop-drive": f"stop driving {target}"}[action]
 
 
+def _state_words(item: dict, dynamics: str) -> str:
+    """What one manipulation or drive item does, as a past participle: "silenced", "scaled ×0.5", "driven at 0.3"."""
+    mode, value = item.get("mode", "drive"), item.get("value")
+    if mode == "silence":
+        return "silenced"
+    if mode == "scale":
+        return f"scaled ×{value:g}"
+    if mode == "activate":
+        return f"activated at {value:g}" + (" Hz" if dynamics == "spiking" else "")
+    return f"driven at {value:g}"
+
+
+def _number(value) -> float | None:
+    """A finite float from a JSON number, or None (booleans, text, NaN, infinities and integers too large for a
+    float are not numbers here)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        value = float(value)
+    except OverflowError:
+        return None
+    return value if math.isfinite(value) else None
+
+
 def _check_event(k: int, item, ms: int, data, dynamics: str) -> dict:
-    """One timetable event, checked on its own: a dict with at_ms, action, cell_type, side and value."""
-    where = f"Event {k}"
+    """One switch of the timetable, checked on its own: a dict with at_ms, action, cell_type, side and value."""
+    where = f"Switch {k}"
     if not isinstance(item, dict):
-        raise ValueError(f"{where} is not an event: give at_ms, action, cell_type and, for some actions, side and "
-                         f"value, not {item!r}.")
+        raise ValueError(f"{where} is not a switch. Give at_ms, action, cell_type and, for some actions, side and "
+                         f"value, not {item!r:.80}.")
     extra = sorted(set(item) - _EVENT_KEYS)
     if extra:
-        raise ValueError(f"{where} has fields an event does not take: {', '.join(map(str, extra))}. An event has "
+        raise ValueError(f"{where} has fields a switch does not take ({', '.join(map(str, extra))}). A switch has "
                          "at_ms, action, cell_type, side and value.")
     at, action = item.get("at_ms"), item.get("action")
-    if isinstance(at, bool) or not isinstance(at, (int, float)) or not float(at).is_integer():
-        raise ValueError(f"{where} needs its time (at_ms) as a whole number of milliseconds, not {at!r}.")
+    whole = isinstance(at, int) and not isinstance(at, bool)
+    if not whole and not (isinstance(at, float) and math.isfinite(at) and at.is_integer()):
+        raise ValueError(f"{where} needs its time (at_ms) as a whole number of milliseconds, not {at!r:.40}.")
     at = int(at)
     if not 0 <= at < ms:
-        raise ValueError(f"{where} is at {at} ms, outside the {ms} ms run. A switch happens from 0 to {ms - 1} ms, "
+        shown = f"{at} ms," if abs(at) < 10**12 else "a time far"
+        raise ValueError(f"{where} is at {shown} outside the {ms} ms run. A switch happens from 0 to {ms - 1} ms, "
                          "before that step.")
     if action not in TRACE_ACTIONS:
-        raise ValueError(f"{where}: the action is silence, scale, activate, release, drive or stop-drive, not "
-                         f"{action!r}.")
+        raise ValueError(f"{where} does {action!r:.40}. A switch can silence, scale, activate, release, drive or "
+                         "stop-drive.")
     name, side = item.get("cell_type"), item.get("side", "both")
     if not isinstance(name, str) or not name:
-        raise ValueError(f"{where} names a cell type (cell_type) to {action}.")
+        raise ValueError(f"{where} names no cell type (cell_type) to {action}.")
     if side not in ("both", "left", "right"):
-        raise ValueError(f"{where}: the side is both, left or right, not {side!r}.")
+        raise ValueError(f"{where}: the side is both, left or right, not {side!r:.40}.")
     if name not in data.type_members:
-        raise ValueError(f"Not a cell type in the {data.key} circuit: {name} (event {k}).")
+        raise ValueError(f"{where} names {name[:120]}, which is not a cell type in the {data.key} circuit. Check "
+                         "the name against the circuit's list of cell types.")
     if side != "both" and not len(data.members(name, side)):
-        raise ValueError(f"{name} has no {side} neurons in the {data.key} circuit (event {k}).")
+        raise ValueError(f"{where} is for the {side} side of {name}, which has no {side} neurons in the {data.key} "
+                         "circuit. Choose both sides or the other one.")
     value = item.get("value")
     if action in TRACE_VALUED:
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        number = _number(value)
+        if number is None:
             raise ValueError(f"{where}: {action} needs a value" + {
                 "scale": ", the output factor from 0 to 2.",
                 "activate": ", a clamped rate up to 1 (rate dynamics) or Hz up to 500 (spiking).",
                 "drive": ", a sensor-style input from 0 to 1."}[action])
-        value = float(value)
+        value = number
         if action == "drive" and not 0 <= value <= DRIVE_MAX:
             raise ValueError(f"{where}: a drive value is a sensor-style input from 0 to {DRIVE_MAX:g}, not {value:g}.")
         if action in ("scale", "activate"):
@@ -1002,92 +1038,132 @@ def _overlaps(a_name, a_side, b_name, b_side) -> bool:
     return a_name == b_name and (a_side == b_side or "both" in (a_side, b_side))
 
 
+_OTHER = {"left": "right", "right": "left"}
+
+
+def _switch_part(items: list, name: str, side: str, data) -> tuple[list, list]:
+    """Take one side (or both) of a cell type out of the items in force, in place: an item for that side, or for
+    both sides when `side` is both, goes; an item for both sides when `side` is one side keeps the other side, in
+    the same place in the list. Returns (what was taken, each with the side it was taken from; what was kept)."""
+    taken, kept = [], []
+    for m in [m for m in items if _overlaps(m["cell_type"], m["side"], name, side)]:
+        if side == "both" or m["side"] == side:
+            items.remove(m)
+            taken.append(dict(m))
+            continue
+        other = _OTHER[side]  # m covers both sides and the switch only one: the other side stays as it was
+        middle = int(np.isin(data.side[data.type_members[name]], ("left", "right"), invert=True).sum())
+        if middle:
+            raise ValueError(f"{name} has {middle} {'neuron' if middle == 1 else 'neurons'} on neither side, so a "
+                             f"switch for its {side} side cannot leave the rest of its both-sides change as it was. "
+                             "Switch both sides, or give the change side by side from the start.")
+        taken.append({**m, "side": side})
+        if len(data.members(name, other)):
+            rest = {**m, "side": other}
+            items[items.index(m)] = rest
+            kept.append(dict(rest))
+        else:
+            items.remove(m)
+    return taken, kept
+
+
+def _in_force(items: list, name: str, side: str) -> list:
+    """The items that act on this side of a cell type (or on either side, for both)."""
+    return [m for m in items if _overlaps(m["cell_type"], m["side"], name, side)]
+
+
 def open_loop_timetable(parameters: ConnectomeParameters, data, manipulations, drive_items, events, ms: int) -> dict:
-    """The run's switches, checked in full before anything runs: the events in time order (as given for equal times),
-    each resolved (what it replaces or ends), and the segments between switch times, each with the manipulations and
-    drive items in force. Manipulations and drive items given without a time hold from 0 ms. A later switch of the
-    same part replaces the earlier one (a manipulation of a cell type replaces any of the same type that it overlaps:
-    "both" covers left and right); a release ends the manipulation of exactly that part and side."""
+    """The run's switches, checked in full before anything runs: the switches in time order (as given for equal
+    times), each resolved (what it replaces, ends and leaves in force), and the segments between switch times, each
+    with the manipulations and drive items in force. Manipulations and drive items given without a time hold from
+    0 ms.
+
+    Sides. A switch for one side acts on that side only. When the part was changed (or driven) on both sides, the
+    other side stays as it was, as its own item in the earlier item's place. A switch for both sides replaces
+    whatever acts on either side. A release (or stop-drive) for one side of a both-sides item ends that side and
+    keeps the other. The resolved switch lists what it replaced or ended and what it kept, side by side."""
     if events is not None and not isinstance(events, (list, tuple)):
-        raise ValueError(f"Give the events as a list of switches, not {type(events).__name__}.")
+        raise ValueError(f"Give the switches as a list, not {type(events).__name__}.")
     events = list(events or [])
     if len(events) > TRACE_LIMITS["events"]:
-        raise ValueError(f"At most {TRACE_LIMITS['events']} events in one run, not {len(events)}.")
+        raise ValueError(f"At most {TRACE_LIMITS['events']} switches in one run, not {len(events)}.")
     checked = [_check_event(k, e, ms, data, parameters.dynamics) for k, e in enumerate(events, start=1)]
     order = sorted(range(len(checked)), key=lambda k: checked[k]["at_ms"])
+    for k, (name, side, _) in enumerate(drive_items):  # each side of a type driven once, as the app asks
+        if any(_overlaps(n, s, name, side) for n, s, _ in drive_items[:k]):
+            raise ValueError(f"Drive each side of a cell type once. {_target(name, side)} is driven twice (both "
+                             "covers left and right).")
     manip = [{"cell_type": c.name, "side": c.side, "mode": c.mode, "value": None if c.mode == "silence" else c.value,
               "since": 0} for c in manipulations.cell_types]
     drive = [{"cell_type": n, "side": s, "value": v, "since": 0} for n, s, v in drive_items]
     resolved, segments, start = [], [], 0
+    dynamics = parameters.dynamics
 
     def compact(items, keys):
         return [{k: i[k] for k in keys} for i in items]
+    m_keys, d_keys = ("cell_type", "side", "mode", "value"), ("cell_type", "side", "value")
 
     def close(until):
         if until > start:
-            segments.append({"from_ms": start, "to_ms": until,
-                             "interventions": compact(manip, ("cell_type", "side", "mode", "value")),
-                             "drive": compact(drive, ("cell_type", "side", "value"))})
+            segments.append({"from_ms": start, "to_ms": until, "interventions": compact(manip, m_keys),
+                             "drive": compact(drive, d_keys)})
+
+    def said(item):
+        return f"{_target(item['cell_type'], item['side'])} {_state_words(item, dynamics)}"
     for k in order:
         e = checked[k]
         n, name, side, at, action = k + 1, e["cell_type"], e["side"], e["at_ms"], e["action"]
         if at > start:
             close(at)
             start = at
-        out = {**e, "event": n, "text": _event_text(e, parameters.dynamics)}
-        if action in ("drive", "stop-drive"):
-            same = [d for d in drive if d["cell_type"] == name and d["side"] == side]
-            if any(d["since"] == at for d in same):  # set by another event at this time, or given from 0 ms
-                raise ValueError(f"Event {n} changes the drive of {name}{'' if side == 'both' else f' ({side})'} at "
-                                 f"{at} ms, and so does another drive, both at {at} ms. Keep one.")
-            if action == "stop-drive":
-                if not same:
-                    raise ValueError(f"Event {n} stops driving {name}{'' if side == 'both' else f' ({side})'} at {at} "
-                                     f"ms, but {name} is not driven then" + (" on that side" if side != "both" else "")
-                                     + ". Stop the drive that is on, or remove the event.")
-                drive.remove(same[0])
-                out["ends"] = compact(same, ("cell_type", "side", "value"))[0]
-            else:
-                if same and same[0]["value"] == e["value"]:
-                    raise ValueError(f"Event {n} drives {name} at {e['value']:g} from {at} ms, and it is already "
-                                     f"driven at {e['value']:g} then. Remove the event or change its value.")
-                if same:
-                    drive.remove(same[0])
-                    out["replaces"] = compact(same, ("cell_type", "side", "value"))
-                drive.append({"cell_type": name, "side": side, "value": e["value"], "since": at})
+        out = {**e, "event": n, "text": _event_text(e, dynamics)}
+        drives = action in ("drive", "stop-drive")
+        items, keys = (drive, d_keys) if drives else (manip, m_keys)
+        on = _in_force(items, name, side)
+        if any(m["since"] == at for m in on):
+            other = "a drive given from the start" if drives and at == 0 else \
+                "a change given from the start" if at == 0 else "another switch"
+            raise ValueError(f"Switch {n} changes {_target(name, side)} at {at} ms, and so does {other}. Keep one, "
+                             "or move one to another time.")
+        effect = []
+        if action in ("release", "stop-drive"):
+            if not on:
+                elsewhere = [m for m in items if m["cell_type"] == name]
+                verb = "stops driving" if drives else "releases"
+                what = "driven" if drives else "changed"
+                if elsewhere:
+                    now = " and ".join(f"{_target(m['cell_type'], m['side'])} is {_state_words(m, dynamics)}"
+                                       for m in elsewhere)
+                    raise ValueError(f"Switch {n} {verb} {_target(name, side)} at {at} ms, but at that time only "
+                                     f"{now}. Choose that side, or remove the switch.")
+                raise ValueError(f"Switch {n} {verb} {name} at {at} ms, but {name} is not {what} then. Remove the "
+                                 "switch, or switch it on first.")
+            taken, kept = _switch_part(items, name, side, data)
+            out["ends"] = compact(taken, keys)
+            out["keeps"] = compact(kept, keys)
+            effect += [f"Ends {said(m)}." for m in taken] + \
+                [f"{_target(m['cell_type'], m['side'])} stays {_state_words(m, dynamics)}." for m in kept]
         else:
-            touching = [m for m in manip if _overlaps(m["cell_type"], m["side"], name, side)]
-            if any(m["since"] == at for m in touching):
-                raise ValueError(f"Event {n} changes {name} at {at} ms, and so does another manipulation, both at {at} "
-                                 "ms. Keep one, or move one to another time.")
-            if action == "release":
-                exact = [m for m in touching if m["side"] == side]
-                if not exact:
-                    others = [m for m in manip if m["cell_type"] == name]
-                    if others:
-                        on = " and ".join(m["cell_type"] + ("" if m["side"] == "both" else f" ({m['side']})")
-                                          for m in others)
-                        raise ValueError(f"Event {n} releases {name}{'' if side == 'both' else f' ({side})'} at {at} "
-                                         f"ms, but {on} is what is changed then. Release {on}.")
-                    raise ValueError(f"Event {n} releases {name} at {at} ms, but nothing of {name} is changed then. "
-                                     "Remove the event, or switch something on first.")
-                manip.remove(exact[0])
-                out["ends"] = compact(exact, ("cell_type", "side", "mode", "value"))[0]
-            else:
-                value = None if action == "silence" else e["value"]
-                if len(touching) == 1 and touching[0]["side"] == side and touching[0]["mode"] == action \
-                        and touching[0]["value"] == value:
-                    done = "silenced" if action == "silence" else \
-                        f"scaled ×{value:g}" if action == "scale" else f"activated at {value:g}"
-                    raise ValueError(f"Event {n} {action}s {name} from {at} ms, and it is already {done} then. "
-                                     "Remove the event.")
-                for m in touching:
-                    manip.remove(m)
-                if touching:
-                    out["replaces"] = compact(touching, ("cell_type", "side", "mode", "value"))
-                manip.append({"cell_type": name, "side": side, "mode": action, "value": value, "since": at})
-                if len(manip) > 32:
-                    raise ValueError(f"Event {n} makes {len(manip)} manipulations at once, and a run holds at most 32.")
+            new = {"cell_type": name, "side": side, "since": at,
+                   **({"value": e["value"]} if drives else
+                      {"mode": action, "value": None if action == "silence" else e["value"]})}
+            same = [m for m in on if m.get("mode") == new.get("mode") and m["value"] == new["value"]]
+            covered = {s for m in same for s in (("left", "right") if m["side"] == "both" else (m["side"],))}
+            needed = {"left", "right"} if side == "both" else {side}
+            needed = {s for s in needed if len(data.members(name, s))} or needed
+            if same and needed <= covered and len(same) == len(on):
+                raise ValueError(f"Switch {n} {out['text'].split(' ', 1)[0]}s {_target(name, side)} from {at} ms, and "
+                                 f"it is already {_state_words(new, dynamics)} then. Remove the switch.")
+            taken, kept = _switch_part(items, name, side, data)
+            items.append(new)
+            if taken:
+                out["replaces"] = compact(taken, keys)
+            out["keeps"] = compact(kept, keys)
+            effect += [f"Replaces {said(m)}." for m in taken] + \
+                [f"{_target(m['cell_type'], m['side'])} stays {_state_words(m, dynamics)}." for m in kept]
+            if not drives and len(manip) > 32:
+                raise ValueError(f"Switch {n} makes {len(manip)} manipulations at once, and a run holds at most 32.")
+        out["effect"] = " ".join(effect)
         out["neurons"] = int(len(data.members(name, None if side == "both" else side)))
         resolved.append(out)
     close(ms)
@@ -1100,20 +1176,27 @@ def _segment_switches(segment: dict, standing: Interventions | None, manipulated
     return _with_standing(standing, Interventions(cell_types=items))
 
 
-def _trace_run(model, segments, standing, manipulated, seed, ms, window, every, parts):
+def _trace_run(model, segments, standing, manipulated, seed, ms, window, every, parts, progress=None):
     """One run of a timetable from a reset: the samples (time 0, every `every` ms and the end) and the activity
-    summed over the final window."""
+    summed over the final window. `progress(steps)` is called after each chunk of a segment (chunks never change
+    the numbers)."""
     data = model.data
     model.reset(seed)
     times, columns = [0], [list(_trace_sample(model, parts))]
     total = np.zeros(len(data.ids))
+    chunk = max(1, ms // 25)
     for segment in segments:
         drive = _drive_vector(data, [(d["cell_type"], d["side"], d["value"]) for d in segment["drive"]])
-        step = step_open_loop(model, _segment_switches(segment, standing, manipulated), drive,
-                              segment["to_ms"] - segment["from_ms"], segment["from_ms"], every, parts, ms - window,
-                              total)
-        times += step["t_ms"]
-        columns += [list(row) for row in zip(step["mean"], step["left"], step["right"])]
+        switches = _segment_switches(segment, standing, manipulated)
+        t = segment["from_ms"]
+        while t < segment["to_ms"]:
+            steps = min(chunk, segment["to_ms"] - t)
+            step = step_open_loop(model, switches, drive, steps, t, every, parts, ms - window, total)
+            times += step["t_ms"]
+            columns += [list(row) for row in zip(step["mean"], step["left"], step["right"])]
+            t += steps
+            if progress is not None:
+                progress(steps)
     if times[-1] != ms:  # the end, off the interval
         times.append(ms)
         columns.append(list(_trace_sample(model, parts)))
@@ -1121,31 +1204,39 @@ def _trace_run(model, segments, standing, manipulated, seed, ms, window, every, 
     return times, stacked, total / window
 
 
+def _significant(value: float, digits: int | None) -> float:
+    return value if digits is None else float(f"{value:.{digits}g}")
+
+
 def open_loop_trace(parameters: ConnectomeParameters, manipulations=None, drive=None, measure: list[str] | None = None,
                     ms: int = 500, average_ms: int = 100, seed: int = 0, events=None,
                     record_every_ms: int | None = None, path: Path | None = None, standing=None,
-                    decimals: int | None = None) -> dict:
+                    significant: int | None = None, on_progress=None) -> dict:
     """Open loop over time: open_loop's experiment, with each measured part's mean activity (and its left and right
-    means where it has both sides) recorded through the run, and a timetable of `events` that switch things part-way.
+    means where it has both sides) recorded through the run, and a timetable of switches (`events`) part-way.
 
-    An event is {"at_ms", "action", "cell_type", "side", "value"}: action silence, scale or activate (with its value)
-    switches a manipulation on from that step, release ends one, drive sets a drive item to a value and stop-drive
-    removes it. Manipulations and drive given without a time hold from 0 ms, as in open_loop. The baseline run keeps
-    every drive item and drive event and drops only the manipulations, so the change is what the manipulations did.
-    `record_every_ms` (default: trace_plan's choice) never changes the dynamics, and the end-of-run table (`rows`) is
-    open_loop's, number for number, when there are no events. `decimals` rounds the recorded series (the report's
-    size), never the table."""
+    A switch is {"at_ms", "action", "cell_type", "side", "value"}: silence, scale or activate (with its value) switch
+    a manipulation on from that step, release ends one, drive sets a drive item to a value and stop-drive removes it
+    (open_loop_timetable says how sides are handled). Manipulations and drive given without a time hold from 0 ms, as
+    in open_loop. The run without the manipulations keeps every drive item and drive switch and drops only the
+    manipulations, so the change is what the manipulations did. `record_every_ms` (default: trace_plan's choice) never
+    changes the dynamics, and the end-of-run table (`rows`) is open_loop's, number for number, when there are no
+    switches. `significant` rounds the recorded series to that many significant digits (the report's size), never
+    the table. `on_progress(done, total)` is called as the two runs advance, in steps."""
     _check_open_loop(parameters, ms, average_ms)
     interventions = check_open_interventions(parameters, _interventions(manipulations), path)
     if interventions.silence_types or interventions.silence_dna02 != "none":
         raise ValueError("A trace takes its manipulations as cell-type items (name, side, mode, value), so that each "
-                         "can be released by an event.")
+                         "can be released by a switch.")
     standing = check_standing(parameters, standing, path)
     model = _open_model(parameters, path)
     data = model.data
     items = _drive_items(drive)
     _drive_vector(data, items)
     names = list(measure) if measure else list(data.type_names)
+    twice = sorted({n for n in names if names.count(n) > 1})
+    if twice:
+        raise ValueError(f"List each measured part once ({', '.join(twice)}).")
     for name in names:
         data.members(name)
     plan = trace_plan(ms, len(names), record_every_ms)
@@ -1154,8 +1245,15 @@ def open_loop_trace(parameters: ConnectomeParameters, manipulations=None, drive=
     segments, resolved = table["segments"], table["events"]
     window = max(1, min(average_ms, ms))
     parts = np.array([data.type_names.index(n) for n in names], dtype=np.int64)
-    times, base, base_total = _trace_run(model, segments, standing, False, seed, ms, window, every, parts)
-    _, manipulated, manipulated_total = _trace_run(model, segments, standing, True, seed, ms, window, every, parts)
+    done = [0]
+
+    def progress(steps):
+        done[0] += steps
+        if on_progress is not None:
+            on_progress(done[0], 2 * ms)
+    times, base, base_total = _trace_run(model, segments, standing, False, seed, ms, window, every, parts, progress)
+    _, manipulated, manipulated_total = _trace_run(model, segments, standing, True, seed, ms, window, every, parts,
+                                                   progress)
     initial = model.manipulation(interventions).items if interventions.cell_types else []
     # The end-of-run table, built as open_loop builds it (from the same window sums), so it matches number for number.
     columns = {}
@@ -1181,8 +1279,8 @@ def open_loop_trace(parameters: ConnectomeParameters, manipulations=None, drive=
     rows.sort(key=(lambda r: -abs(r["change"])) if changed else (lambda r: -r["baseline"]))
 
     def series(array):
-        values = array if decimals is None else np.round(array, decimals)
-        return [[None if not math.isfinite(v) else float(v) for v in row] for row in values.tolist()]
+        return [[None if not math.isfinite(v) else _significant(float(v), significant) for v in row]
+                for row in array.tolist()]
     super_class = np.asarray(data.super_class, dtype=str)
     cell_class = np.asarray(data.cell_class, dtype=str)
 
@@ -1204,13 +1302,14 @@ def open_loop_trace(parameters: ConnectomeParameters, manipulations=None, drive=
         for i, side in ((1, "left"), (2, "right")):
             rows_ = series(values[i])
             trace[f"{label}_{side}"] = [r if both else None for r, both in zip(rows_, sided)]
-    trace["rounded_decimals"] = decimals
+    trace["rounded_significant"] = significant
     p = parameters
     labels = {**_open_labels(data, p.dynamics),
               "events": "engineered: switches at chosen times, applied between steps without resetting the state"}
     fitted = _fit_fields(data, p, standing, labels)
     return {"circuit": data.key, "species": data.species, "body": data.body, "dynamics": p.dynamics, "ms": ms,
             "average_ms": window, "seed": seed, "record_every_ms": every,
+            "measured": "named" if measure else "every",
             "drive": [{"cell_type": n, "side": s, "value": v} for n, s, v in items], "interventions": initial,
             "events": resolved, "switches": [{k: s[k] for k in ("from_ms", "to_ms", "interventions", "drive")}
                                              for s in segments],
@@ -1221,29 +1320,29 @@ def open_loop_trace(parameters: ConnectomeParameters, manipulations=None, drive=
                              for i in model.manipulation(standing).items]} if standing is not None else {}),
             **fitted, "labels": labels,
             "limits": {**TRACE_LIMITS, "intervals_ms": list(TRACE_INTERVALS)},
-            "note": "Each measured part's mean activity is sampled at time 0, every record_every_ms and at the end, in "
-                    "the run with the manipulations and events and in the baseline run. The baseline keeps every drive "
-                    "item and drive events and drops only the manipulations and their events, so change = what the "
-                    "manipulations did under the same drive and seed. A switch at t ms applies from the step that "
-                    "starts at t and never resets the state, so a released part goes on from where it was. Rows give the "
-                    "mean over the last average_ms, as open_loop does. Spiking runs share their noise until a "
-                    "manipulation changes which random numbers are drawn. Results describe this simulation, not the "
-                    "animal."}
+            "note": "Each measured part's mean activity is sampled at 0 ms, every record_every_ms and at the end, in "
+                    "the run with the changes and switches and in the run without the changes. The run without the "
+                    "changes keeps every drive and every drive switch and leaves out only the manipulations and "
+                    "their switches. The difference between the two runs is therefore what the manipulations did, "
+                    "under the same drive and seed. A switch at t ms applies from the step that starts at t and "
+                    "never resets the state, so a released part goes on from where it was. The end-of-run table "
+                    "gives the mean over the last average_ms, as an ordinary open-loop run does. Spiking runs share "
+                    "their noise until a manipulation changes which random numbers are drawn. Results describe this "
+                    "simulation, not the animal."}
 
 
 def trace_csv_rows(result: dict, form: str = "long") -> list[dict]:
     """A trace's series as CSV rows. Long: one row per time, part and side (both, then left and right for parts with
-    both sides), with baseline, manipulated and change. Wide: one row per time, two columns per part (its mean
-    without and with the manipulations)."""
+    both sides), with the run without the changes ("baseline"), the run with them ("manipulated") and their
+    difference. Wide: one row per time, two columns per part."""
     trace = result["trace"]
     parts, times = trace["parts"], trace["t_ms"]
-
-    digits = trace.get("rounded_decimals")
+    digits = trace.get("rounded_significant")
 
     def change(a, b):
         if a is None or b is None:
             return None
-        return b - a if digits is None else round(b - a, digits)
+        return _significant(b - a, digits)
     if form == "wide":
         rows = []
         for k, t in enumerate(times):

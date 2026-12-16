@@ -63,6 +63,14 @@ REFUSED_FOR = {"nulls": {"--score": "a score file is code that would run on this
 RECIPES = ROOT / "data/connectomes/recipes"
 
 
+def _trace_pointer(trace: dict, where: str) -> dict:
+    """An open-loop trace's size and where its series are, in place of the series (up to megabytes)."""
+    times, parts = trace.get("t_ms"), trace.get("parts")
+    return {"samples": len(times) if isinstance(times, list) else None,
+            "parts": len(parts) if isinstance(parts, list) else None,
+            "series": f"each part's series without and with the changes are in {where}, under trace"}
+
+
 def _names(flag: str, option: str) -> bool:
     """Whether a command-line flag names an option, in full or as an abbreviation the command line would accept."""
     return len(flag) > 2 and flag.startswith("--") and option.startswith(flag)
@@ -376,6 +384,9 @@ class Toolbox:
         to pass on must come from here or the saved files, with their labels."""
         detail = self.client.report(report_id)
         summary, truncated = detail.get("summary"), dict(detail.get("truncated") or {})
+        if isinstance(summary, dict) and isinstance(summary.get("trace"), dict):
+            summary["trace"] = _trace_pointer(summary["trace"], f"the report's JSON ({report_id})")
+            truncated["trace"] = -1
         if isinstance(summary, dict):
             for key, value in list(summary.items()):
                 if isinstance(value, list) and len(value) > rows:
@@ -841,10 +852,8 @@ class Toolbox:
                 for bulky in ("trials", "rows", "results"):
                     if isinstance(report.get(bulky), list) and len(report[bulky]) > 50:
                         report[bulky] = f"{len(report[bulky])} rows; see {saved.relative_to(ROOT)}"
-                trace = report.get("trace")
-                if isinstance(trace, dict) and isinstance(trace.get("t_ms"), list):  # the series stay in the files
-                    report["trace"] = {"samples": len(trace["t_ms"]), "parts": len(trace.get("parts") or []),
-                                       "series": f"in {saved.relative_to(ROOT)} (trace) and the CSV beside it"}
+                if isinstance(report.get("trace"), dict):  # the series stay in the files
+                    report["trace"] = _trace_pointer(report["trace"], f"{saved.relative_to(ROOT)} and the CSV beside it")
                 text = json.dumps(report, default=str)
                 result["report"] = report if len(text) <= 200_000 else f"{len(text)} characters; see the saved file"
                 result["saved"] = [str(p.relative_to(ROOT)) for p in sorted(stem.parent.glob(stem.name + ".*"))]

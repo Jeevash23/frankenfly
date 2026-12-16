@@ -43,6 +43,7 @@ several (a comparison). Every result describes this simulation, not fly behavior
 import argparse
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -1256,15 +1257,15 @@ AT_FORM = 'Use --at "TIME:ACTION TYPE", such as --at "200:silence KC", --at "200
 
 
 def at_event(text: str) -> dict:
-    """--at "TIME:ACTION TYPE[@left|right][=VALUE]": one event of a trace's timetable."""
+    """--at "TIME:ACTION TYPE[@left|right][=VALUE]": one switch of a trace's timetable."""
     time, colon, rest = text.partition(":")
     action, _, target = rest.strip().partition(" ")
     if not colon or not target.strip():
         sys.exit(f"{AT_FORM}, not {text!r}.")
-    try:
-        at = int(time.strip().removesuffix("ms").strip())
-    except ValueError:
+    digits = time.strip().removesuffix("ms").strip()
+    if not re.fullmatch(r"[0-9]{1,9}", digits):  # ASCII digits only: int() would also read other scripts' digits
         sys.exit(f"--at {text!r}: {time.strip()!r} is not a whole number of milliseconds. {AT_FORM}.")
+    at = int(digits)
     if action in toolkit.TRACE_VALUED:
         name, side, value = _valued(target, f"--at {time}:{action}")
         return {"at_ms": at, "action": action, "cell_type": name, "side": side, "value": value}
@@ -1281,36 +1282,36 @@ def trace_events(args) -> list[dict]:
             sys.exit(f"--events {args.events}: cannot read it as JSON ({exc}).")
         loaded = loaded.get("events") if isinstance(loaded, dict) else loaded
         if not isinstance(loaded, list):
-            sys.exit("--events takes a JSON list of events, or an object with an \"events\" list.")
+            sys.exit("--events takes a JSON list of switches, or an object with an \"events\" list.")
         events += loaded
     return events + [at_event(t) for t in args.at]
 
 
 def open_loop_trace(args):
     p = open_parameters(args)
+    twice = sorted({m for m in args.measure if args.measure.count(m) > 1})
+    if twice:
+        sys.exit(f"List each measured part once ({', '.join(twice)} is given twice with --measure).")
     drive = [_valued(t, "--drive") for t in args.drive]
+    events = trace_events(args)
+
+    def progress(done, total):
+        if args.progress:
+            print(f"@progress {done / max(1, total):.3f}", flush=True)
     result = toolkit.open_loop_trace(p, open_manipulations(args), drive, args.measure or None, args.ms,
-                                     args.average_ms, args.seed, trace_events(args), args.record_every,
-                                     standing=open_standing(args, p), decimals=9)
+                                     args.average_ms, args.seed, events, args.record_every,
+                                     standing=open_standing(args, p), significant=9, on_progress=progress)
     done = "; ".join(f"{i['cell_type']}{_side_text(i)} {i['effect']}" for i in result["interventions"]) or "none"
     driven = ", ".join(f"{n}{_side_text({'side': s})} at {v:g}" for n, s, v in drive) or "none"
     lines = [f"Circuit {result['circuit']} ({result['species']}), {result['dynamics']} dynamics, open loop over time, "
              f"{result['ms']} ms recorded every {result['record_every_ms']} ms ({result['samples']} samples of "
-             f"{result['types_measured']} cell types). Drive from 0 ms: {driven}. Manipulations from 0 ms: {done}.\n"]
+             f"{result['types_measured']} cell types). Drive from 0 ms: {driven}. Changes from 0 ms: {done}.\n"]
     if result["events"]:
-        lines += ["| Time | Switch | Neurons | Replaces or ends |", "| --- | --- | --- | --- |"]
-        def was(item):
-            side = "" if item["side"] == "both" else f" ({item['side']})"
-            mode, value = item.get("mode", "drive"), item.get("value")
-            return {"silence": f"silence{side}", "scale": f"scale{side} ×{value:g}" if value is not None else "",
-                    "activate": f"activate{side} at {value:g}" if value is not None else "",
-                    "drive": f"drive{side} at {value:g}" if value is not None else ""}[mode]
+        lines += ["| Time | Switch | Neurons | What it replaces, ends or keeps |", "| --- | --- | --- | --- |"]
         for e in result["events"]:
-            gone = (f"ends {was(e['ends'])}" if e.get("ends") else
-                    "replaces " + ", ".join(map(was, e["replaces"])) if e.get("replaces") else "—")
-            lines.append(f"| {e['at_ms']} ms | {e['text']} | {e['neurons']} | {gone} |")
+            lines.append(f"| {e['at_ms']} ms | {e['text']} | {e['neurons']} | {e.get('effect') or '—'} |")
         lines.append("")
-    lines += [f"At the end, the mean over the last {result['average_ms']} ms:\n",
+    lines += [f"At the end, the mean over the last {result['average_ms']} ms, without and with the changes.\n",
               "| Cell type | Neurons (L/R) | Without | With | Change | Change L | Change R |",
               "| --- | --- | --- | --- | --- | --- | --- |"]
     for r in result["rows"][:args.top]:
@@ -1319,9 +1320,9 @@ def open_loop_trace(args):
         lines.append(f"| {r['cell_type']}{flag} | {r['neurons']} ({r['left']}/{r['right']}) | {r['baseline']:.4f} | "
                      f"{r['manipulated']:.4f} | {r['change']:+.4f} | {sides} |")
     if len(result["rows"]) > args.top:
-        lines.append(f"\nThe first {args.top} of {len(result['rows'])} rows; all are in the JSON.")
-    lines.append(f"\nThe series over time are in the JSON (trace) and the CSV ({args.csv} form), rounded to 1e-9. "
-                 f"Units: {result['units']}. Signs: {result['labels']['signs']}. {result['note']}")
+        lines.append(f"\nThe first {args.top} of {len(result['rows'])} rows. All are in the JSON.")
+    lines.append(f"\nThe series over time are in the JSON (trace) and the CSV ({args.csv} form), to nine significant "
+                 f"digits. Units are {result['units']}. Signs are {result['labels']['signs']}. {result['note']}")
     print("\n".join(lines))
     stem = output_stem("open-loop-trace", args.out)
     write_text(toolkit.with_ending(stem, ".md"), "\n".join(lines) + "\n")
@@ -1402,6 +1403,7 @@ def add_open_loop_commands(commands):
                                     "ones")
     t.add_argument("--record-every", type=int, help="Record every this many ms (default: about 250 samples a run, "
                                                     "within the cap of 50,000 numbers)")
+    t.add_argument("--progress", action="store_true", help="Print @progress lines as the runs advance (for the app)")
     t.add_argument("--csv", choices=["long", "wide"], default="long",
                    help="CSV form: long, one row per time, part and side (default), or wide, one row per time")
     t.set_defaults(handler=open_loop_trace)
