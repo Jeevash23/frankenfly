@@ -74,6 +74,7 @@ const SUPERSCRIPT: Record<string, string> = {
 // small or large ones as "4.00×10⁻⁸".
 export function amountText(value: number, relative: boolean): string {
   if (!Number.isFinite(value)) return '—';
+  if (value < 0) return `−${amountText(-value, relative)}`; // a minus sign, not a hyphen
   if (!relative) return Math.round(value).toLocaleString('en-GB');
   if (value === 0) return '0';
   const a = Math.abs(value);

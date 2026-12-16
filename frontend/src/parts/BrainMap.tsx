@@ -84,6 +84,13 @@ export type BrainMapProps = {
   pulses?: {current: readonly {part: string; at: number}[]} | null;
   // The key's line about marks, when the page draws its own.
   marksNote?: ReactNode;
+  // The chosen part's connections drawn thin and faint (a live run while it plays, where the painted
+  // values matter more than the wiring).
+  quietForward?: boolean;
+  // The smallest node radius in pixels, so a large brain's nodes can carry a painted value.
+  minRadius?: number;
+  // Said in the key in place of the painted range (a difference while there is none).
+  scaleNote?: string;
 };
 
 type Transform = {k: number; x: number; y: number};
@@ -125,6 +132,9 @@ export function BrainMap({
   chosenAs = 'signal',
   pulses = null,
   marksNote,
+  quietForward = false,
+  minRadius = 0,
+  scaleNote,
 }: BrainMapProps) {
   const uid = useId().replace(/:/g, '');
   const colors = useThemeColors();
@@ -260,6 +270,8 @@ export function BrainMap({
     dragging,
     marks,
     chosenAs,
+    quietForward,
+    minRadius,
   });
   live.current = {
     map,
@@ -280,6 +292,8 @@ export function BrainMap({
     dragging,
     marks,
     chosenAs,
+    quietForward,
+    minRadius,
   };
   useEffect(() => () => cancelAnimationFrame(frameRequest.current), []);
 
@@ -321,7 +335,11 @@ export function BrainMap({
     const sx = (x: number) => x * tf.k + tf.x;
     const sy = (y: number) => y * tf.k + tf.y;
     const spots = geometry.spots;
-    const at = spots.map((p) => ({x: sx(p.x), y: sy(p.y), r: Math.max(1, p.r * grow)}));
+    const at = spots.map((p) => ({
+      x: sx(p.x),
+      y: sy(p.y),
+      r: Math.max(1, s.minRadius, p.r * grow),
+    }));
     screen.current = at;
     const intro = (now - anim.current.intro) / INTRO_MS;
     if (intro < 1.4) again = true;
@@ -352,6 +370,7 @@ export function BrainMap({
     // Row names: in the margin, or on a phone over the drawing on paper of their own, after the nodes,
     // so that no node covers a letter. Their boxes keep node names off them.
     const reserved: [number, number, number, number][] = [];
+    const edgeBoxes: [number, number, number, number][] = [];
     const rowNames = (onPaper: boolean) => {
       const d = m.drawing;
       if (!d) return;
@@ -469,22 +488,18 @@ export function BrainMap({
       ctx.fillStyle = c.label;
       ctx.font = `500 10px ${MONO}`;
       ctx.textBaseline = 'middle';
-      if (words.top) {
-        ctx.textAlign = 'center';
-        ctx.fillText(words.top.toUpperCase(), w / 2, 12);
-      }
-      if (words.bottom) {
-        ctx.textAlign = 'center';
-        ctx.fillText(words.bottom.toUpperCase(), w / 2, h - 34);
-      }
-      if (words.left) {
-        ctx.textAlign = 'left';
-        ctx.fillText(words.left.toUpperCase(), 10, h / 2 - 9);
-      }
-      if (words.right) {
-        ctx.textAlign = 'right';
-        ctx.fillText(words.right.toUpperCase(), w - 10, h / 2 - 9);
-      }
+      // The edge words, kept clear of strong names (edgeBoxes).
+      const edge = (text: string, x: number, y: number, align: CanvasTextAlign) => {
+        ctx.textAlign = align;
+        ctx.fillText(text, x, y);
+        const tw = ctx.measureText(text).width;
+        const x0 = align === 'center' ? x - tw / 2 : align === 'right' ? x - tw : x;
+        edgeBoxes.push([x0 - 2, y - 7, x0 + tw + 2, y + 7]);
+      };
+      if (words.top) edge(words.top.toUpperCase(), w / 2, 12, 'center');
+      if (words.bottom) edge(words.bottom.toUpperCase(), w / 2, h - 34, 'center');
+      if (words.left) edge(words.left.toUpperCase(), 10, h / 2 - 9, 'left');
+      if (words.right) edge(words.right.toUpperCase(), w - 10, h / 2 - 9, 'right');
       if (geometry.pxPerUnit) {
         const bar = scaleBar(geometry.pxPerUnit * tf.k, narrow ? 60 : 90);
         if (bar.px > 0) {
@@ -586,15 +601,16 @@ export function BrainMap({
         const b = at[e.to];
         const q = bend(a, b);
         // Lighter on a live map, where the painted values are what matters.
-        const width =
-          s.chosenAs === 'ink'
+        const width = s.quietForward
+          ? 0.5 + 1.1 * Math.sqrt(e.amount / largest)
+          : s.chosenAs === 'ink'
             ? 0.8 + 1.8 * Math.sqrt(e.amount / largest)
             : 1 + 3.6 * Math.sqrt(e.amount / largest);
         const inhibits = e.sign === 'inhibitory';
         ctx.strokeStyle = inhibits ? c.cobalt : out ? c.ink : c.muted;
         ctx.lineWidth = width;
         ctx.setLineDash(inhibits ? [6, 4] : e.sign === 'mixed' ? [2, 3] : []);
-        ctx.globalAlpha = s.chosenAs === 'ink' ? 0.5 : 0.9;
+        ctx.globalAlpha = s.quietForward ? 0.28 : s.chosenAs === 'ink' ? 0.5 : 0.9;
         // The part of the curve drawn so far, stopping short of the receiving node.
         const end = Math.max(0, 1 - (b.r + 3) / Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)));
         const u = t * end;
@@ -752,9 +768,6 @@ export function BrainMap({
           push(k);
         }
       }
-      const boxes: [number, number, number, number][] = [...reserved];
-      const strongBoxes: [number, number, number, number][] = [];
-      const named: {text: string; x: number; y: number}[] = [];
       // A name never covers another node, the margin or the column names.
       const left = !measured && geometry.gutter > 40 ? geometry.gutter : 2;
       const covers = (bx: number[], self: number) =>
@@ -766,51 +779,127 @@ export function BrainMap({
             p.y + p.r > bx[1] &&
             p.y - p.r < bx[3],
         );
-      ctx.textBaseline = 'middle';
-      for (const k of want.slice(0, LABELS)) {
-        const p = at[k];
-        if (p.x < -20 || p.x > w + 20 || p.y < 0 || p.y > h) continue;
-        const strong = chosenSet.has(k) || k === s.hover || k === s.focus || k === s.opened;
-        if (faded(k) && !strong) continue;
-        ctx.font = strong ? `600 12px ${SANS}` : `400 10.5px ${SANS}`;
-        const text = strong ? m.nodes[k].name : s.labelsShort[k];
-        // The same name close by (a region's twin seen from the side) is said once.
-        if (!strong && named.some((o) => o.text === text && Math.hypot(o.x - p.x, o.y - p.y) < 70))
-          continue;
-        const tw = ctx.measureText(text).width;
-        const th = strong ? 14 : 12;
-        const tries: [number, number, CanvasTextAlign][] = [
-          [p.x + p.r + 5, p.y, 'left'],
-          [p.x - p.r - 5, p.y, 'right'],
-          [p.x, p.y - p.r - 8, 'center'],
-          [p.x, p.y + p.r + 9, 'center'],
-        ];
-        for (const [x, y, align] of tries) {
-          const x0 = align === 'left' ? x : align === 'right' ? x - tw : x - tw / 2;
-          const bx: [number, number, number, number] = [
-            x0 - 2,
-            y - th / 2,
-            x0 + tw + 2,
-            y + th / 2,
+      type Box = [number, number, number, number];
+      type Placed = {
+        text: string;
+        x: number;
+        y: number;
+        align: CanvasTextAlign;
+        strong: boolean;
+        k: number;
+        bx: Box;
+      };
+      const isStrong = (k: number) =>
+        chosenSet.has(k) || k === s.hover || k === s.focus || k === s.opened;
+      // Where every name goes. `classic` is how the map has always placed them: a strong name (chosen,
+      // pointed or focused) at its first place inside the drawing, over nodes and names if need be.
+      // Otherwise a strong name also tries a line above or below, and takes a place that covers no
+      // node, no other strong name and none of the places the classic layout gave weaker names
+      // (`keep`), so that it loses no name the map used to show; failing that, the classic place.
+      const layout = (classic: boolean, keep: Box[]): Placed[] => {
+        const boxes: Box[] = [...reserved];
+        const strongBoxes: Box[] = [];
+        const named: {text: string; x: number; y: number}[] = [];
+        const out: Placed[] = [];
+        for (const k of want.slice(0, LABELS)) {
+          const p = at[k];
+          if (p.x < -20 || p.x > w + 20 || p.y < 0 || p.y > h) continue;
+          const strong = isStrong(k);
+          if (faded(k) && !strong) continue;
+          ctx.font = strong ? `600 12px ${SANS}` : `400 10.5px ${SANS}`;
+          const text = strong ? m.nodes[k].name : s.labelsShort[k];
+          // The same name close by (a region's twin seen from the side) is said once.
+          if (
+            !strong &&
+            named.some((o) => o.text === text && Math.hypot(o.x - p.x, o.y - p.y) < 70)
+          )
+            continue;
+          const tw = ctx.measureText(text).width;
+          const th = strong ? 14 : 12;
+          const tries: [number, number, CanvasTextAlign][] = [
+            [p.x + p.r + 5, p.y, 'left'],
+            [p.x - p.r - 5, p.y, 'right'],
+            [p.x, p.y - p.r - 8, 'center'],
+            [p.x, p.y + p.r + 9, 'center'],
           ];
-          if (bx[0] < left || bx[2] > w - 2 || bx[1] < 22 || bx[3] > h - 2) continue;
+          const more: [number, number, CanvasTextAlign][] = [
+            [p.x + p.r + 5, p.y - th - 2, 'left'],
+            [p.x + p.r + 5, p.y + th + 2, 'left'],
+            [p.x - p.r - 5, p.y - th - 2, 'right'],
+            [p.x - p.r - 5, p.y + th + 2, 'right'],
+            [p.x, p.y - p.r - 8 - th, 'center'],
+            [p.x, p.y + p.r + 9 + th, 'center'],
+            [p.x + p.r + 5, p.y - 2 * (th + 2), 'left'],
+            [p.x + p.r + 5, p.y + 2 * (th + 2), 'left'],
+            [p.x - p.r - 5, p.y - 2 * (th + 2), 'right'],
+            [p.x - p.r - 5, p.y + 2 * (th + 2), 'right'],
+            [p.x, p.y - p.r - 8 - 2 * th, 'center'],
+            [p.x, p.y + p.r + 9 + 2 * th, 'center'],
+          ];
+          const boxOf = ([x, y, align]: [number, number, CanvasTextAlign]): Box => {
+            const x0 = align === 'left' ? x : align === 'right' ? x - tw : x - tw / 2;
+            return [x0 - 2, y - th / 2, x0 + tw + 2, y + th / 2];
+          };
+          const inside = (bx: number[]) =>
+            !(bx[0] < left || bx[2] > w - 2 || bx[1] < 22 || bx[3] > h - 2);
           // Names keep a little paper between them, and never sit on a row's name.
-          const clash = (o: number[], pad: number) =>
+          const clashOf = (bx: number[]) => (o: number[], pad: number) =>
             bx[0] < o[2] + pad && bx[2] > o[0] - pad && bx[1] < o[3] + 1 && bx[3] > o[1] - 1;
-          if (!strong && boxes.some((o) => clash(o, 4))) continue;
-          if (strong && [...reserved, ...strongBoxes].some((o) => clash(o, 2))) continue;
-          if (!strong && covers(bx, k)) continue;
+          const classicStrong = (t: [number, number, CanvasTextAlign]) => {
+            const bx = boxOf(t);
+            return inside(bx) && !reserved.some((o) => clashOf(bx)(o, 0));
+          };
+          let place: [number, number, CanvasTextAlign] | null = null;
+          if (strong && classic) place = tries.find(classicStrong) ?? null;
+          else if (strong) {
+            const free = (t: [number, number, CanvasTextAlign], nodes: boolean, clear: boolean) => {
+              const bx = boxOf(t);
+              const clash = clashOf(bx);
+              return (
+                inside(bx) &&
+                ![...reserved, ...strongBoxes, ...edgeBoxes].some((o) => clash(o, 2)) &&
+                (!clear || !keep.some((o) => clash(o, 2))) &&
+                (!nodes || !covers(bx, k))
+              );
+            };
+            const all = [...tries, ...more];
+            place =
+              all.find((t) => free(t, true, true)) ??
+              all.find((t) => free(t, false, true)) ??
+              all.find((t) => free(t, true, false)) ??
+              tries.find(classicStrong) ??
+              null;
+          } else
+            place =
+              tries.find((t) => {
+                const bx = boxOf(t);
+                const clash = clashOf(bx);
+                return inside(bx) && !boxes.some((o) => clash(o, 4)) && !covers(bx, k);
+              }) ?? null;
+          if (!place) continue;
+          const bx = boxOf(place);
           boxes.push(bx);
           if (strong) strongBoxes.push(bx);
           named.push({text, x: p.x, y: p.y});
-          ctx.textAlign = align;
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = withAlpha(c.canvas, 0.9);
-          ctx.strokeText(text, x, y);
-          ctx.fillStyle = chosenSet.has(k) ? c.ink : strong ? c.ink : c.muted;
-          ctx.fillText(text, x, y);
-          break;
+          out.push({text, x: place[0], y: place[1], align: place[2], strong, k, bx});
         }
+        return out;
+      };
+      const anyStrong = want.some(isStrong);
+      const keep = anyStrong
+        ? layout(true, [])
+            .filter((q) => !q.strong)
+            .map((q) => q.bx)
+        : [];
+      ctx.textBaseline = 'middle';
+      for (const q of layout(false, keep)) {
+        ctx.font = q.strong ? `600 12px ${SANS}` : `400 10.5px ${SANS}`;
+        ctx.textAlign = q.align;
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = withAlpha(c.canvas, 0.9);
+        ctx.strokeText(q.text, q.x, q.y);
+        ctx.fillStyle = chosenSet.has(q.k) ? c.ink : q.strong ? c.ink : c.muted;
+        ctx.fillText(q.text, q.x, q.y);
       }
     }
     if (again) schedule();
@@ -1169,6 +1258,7 @@ export function BrainMap({
         emphasis={emphasis}
         setEmphasis={setEmphasis}
         marksNote={marksNote}
+        scaleNote={scaleNote}
       />
       <p className="bm-hint">
         Drag to move the map. Hold Ctrl and scroll, or pinch, to zoom. With the map focused, the
@@ -1306,6 +1396,7 @@ function Legend({
   emphasis,
   setEmphasis,
   marksNote,
+  scaleNote,
 }: {
   map: PartsMap;
   values: MapValues | null;
@@ -1321,6 +1412,7 @@ function Legend({
   emphasis: string | null;
   setEmphasis: (g: string | null) => void;
   marksNote?: ReactNode;
+  scaleNote?: string;
 }) {
   const words = map.words;
   const groups = map.groups.filter((g) => map.nodes.some((n) => n.group === g));
@@ -1355,15 +1447,19 @@ function Legend({
                     <i key={r} style={{background: r}} />
                   ))}
                 </span>
-                <span>
-                  {amountText(values.scale.low, !values.scale.whole)} to{' '}
-                  {amountText(values.scale.high, !values.scale.whole)} {values.scale.label}
-                  {values.scale.log ? ', on a log scale' : ''}
-                  {diverging
-                    ? `, ${values.scale.below === 'blue' ? 'blue' : 'grey'} below ${amountText(values.scale.centre!, !values.scale.whole)}`
-                    : ''}
-                  . An open ring has no value.
-                </span>
+                {scaleNote ? (
+                  <span>{scaleNote}</span>
+                ) : (
+                  <span>
+                    {amountText(values.scale.low, !values.scale.whole)} to{' '}
+                    {amountText(values.scale.high, !values.scale.whole)} {values.scale.label}
+                    {values.scale.log ? ', on a log scale' : ''}
+                    {diverging
+                      ? `, ${values.scale.below === 'blue' ? 'blue' : 'grey'} below ${amountText(values.scale.centre!, !values.scale.whole)}`
+                      : ''}
+                    . An open ring has no value.
+                  </span>
+                )}
               </span>
             ) : !map.signed ? (
               <span>
