@@ -161,6 +161,8 @@ test('the page’s address round-trips its view, with "*" for every group', () =
     columns: [],
     level: 'cell_type',
     explicit: true,
+    view: 'grid',
+    map: 'auto',
   });
   assert.deepEqual(viewParams(view), {
     circuit: 'larva',

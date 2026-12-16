@@ -961,3 +961,48 @@
   color: inherit;
   text-underline-offset: 3px;
 }
+
+/* ---- The whole brain: a map or the grid ------------------------------------------------------- */
+.pp-whole {
+  margin: 0 0 40px;
+}
+.pp-switch {
+  display: inline-flex;
+  margin: 0 0 18px;
+}
+.pp-switch button {
+  font-family: var(--serif);
+  font-size: 20px;
+  line-height: 1.1;
+}
+.pmap-honest {
+  max-width: 62rem;
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+.pmap-honest strong {
+  font-weight: 600;
+  color: var(--ink-strong);
+}
+.pmap-honest .lab-tag {
+  margin-right: 2px;
+}
+.pmap-source {
+  margin-top: 12px;
+}
+.pmap-source p {
+  max-width: 62rem;
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+.pmap-level {
+  margin: 10px 0 0;
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  line-height: 1.6;
+  color: var(--ink-label);
+}

@@ -1,14 +1,25 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import type {PartDetail, PartsBrain, PartsMatrix as MatrixData} from '../api.gen';
+import type {PartDetail, PartsBrain, PartsMap, PartsMatrix as MatrixData} from '../api.gen';
 import {animalKey, labelParts} from '../lab/lab';
 import {circuitTitle, useCircuits, type Circuit} from '../lab/parts';
 import {PlateFigure} from '../overview/PlateFigure';
 import {plates} from '../overview/plates';
+import {BrainMap} from './BrainMap';
+import {levelNoun, mapValues, offeredLevels, type MapValues} from './brainmap';
 import {HighlightPanel} from './HighlightPanel';
 import {PartCloseUp} from './PartCloseUp';
 import {PartsMatrix} from './PartsMatrix';
 import {PartsTree} from './PartsTree';
-import {groupLabel, matrixQuery, readView, viewParams, type PartsView} from './parts';
+import {
+  groupLabel,
+  mapQuery,
+  matrixQuery,
+  readView,
+  viewParams,
+  type MapLevel,
+  type PartsView,
+} from './parts';
+import {useHighlight} from './useHighlight';
 import {useJson} from './useJson';
 import {routeHash} from '../route';
 import '../lab/lab.css';
@@ -373,6 +384,172 @@ function MatrixSection({
   );
 }
 
+const LEVEL_WORDS: Record<string, (b: PartsBrain) => string> = {
+  neuron: (b) => (b.words.member === 'node' ? 'Nodes' : 'Neurons'),
+  cell_type: (b) => (b.words.part === 'region' ? 'Regions' : 'Cell types'),
+  class: () => 'Classes',
+};
+
+type Shade = 'sign' | 'in' | 'out';
+
+// The whole brain as a map: its parts where they lie, or a drawing of its wiring that says so.
+function MapSection({
+  brain,
+  view,
+  chosen,
+  go,
+  onChoose,
+}: {
+  brain: PartsBrain;
+  view: PartsView;
+  chosen: string | null;
+  go: (change: Partial<PartsView>) => void;
+  onChoose: (part: string) => void;
+}) {
+  const {data, error, loading} = useJson<PartsMap>(
+    `/api/parts/map?${mapQuery(brain.circuit, view.map)}`,
+  );
+  const map = data && data.circuit === brain.circuit ? data : null;
+  const highlight = useHighlight(brain.circuit);
+  const [shade, setShade] = useState<Shade>('sign');
+  const values = useMemo<MapValues | null>(() => {
+    if (!map || shade === 'sign') return null;
+    const table: Record<string, number> = {};
+    for (const n of map.nodes) {
+      const amount = shade === 'in' ? n.amount_in : n.amount_out;
+      if (amount > 0) table[n.key] = Math.log10(amount);
+    }
+    const all = Object.values(table);
+    const word = shade === 'in' ? 'in' : 'out';
+    return mapValues(table, {
+      low: all.length ? Math.min(...all) : 0,
+      high: all.length ? Math.max(...all) : 1,
+      label: `log₁₀ of the ${brain.words.amount} ${word}`,
+    });
+  }, [map, shade, brain.words.amount]);
+  const levels = map ? offeredLevels(map) : [];
+  const measured = map?.layout === 'measured positions';
+  return (
+    <section className="pmap" aria-labelledby="pmap-title">
+      <header className="pm-head">
+        <p className="lab-kicker">The whole brain</p>
+        <h2 className="lab-title" id="pmap-title">
+          {map
+            ? measured
+              ? `Its ${levelNoun(map)} where they lie`
+              : `Its ${levelNoun(map)}, drawn by their wiring`
+            : 'A map of its parts'}
+        </h2>
+        {map && (
+          <p className="pmap-honest">
+            <span className="lab-tag" data-kind={measured ? 'data-derived' : 'engineered'}>
+              {measured ? 'data-derived' : 'engineered'}
+            </span>{' '}
+            <strong>
+              {measured ? 'Measured positions.' : 'A drawing of the wiring, not anatomy.'}
+            </strong>{' '}
+            {map.layout_text.replace(
+              /^The file holds no positions, so this is a drawing of the wiring, not anatomy\. /,
+              '',
+            )}
+          </p>
+        )}
+      </header>
+      <div className="pm-controls">
+        {levels.length > 1 && (
+          <div className="segmented" role="group" aria-label="Map level">
+            {levels.map((l) => (
+              <button
+                key={l.level}
+                type="button"
+                aria-pressed={map?.level === l.level}
+                title={`${l.nodes.toLocaleString('en-GB')} nodes, ${l.text}`}
+                onClick={() => go({map: l.level as MapLevel})}
+              >
+                {LEVEL_WORDS[l.level](brain)}
+              </button>
+            ))}
+          </div>
+        )}
+        <label className="lab-field inline">
+          <span className="lab-field-label">Shade by</span>
+          <select value={shade} onChange={(e) => setShade(e.target.value as Shade)}>
+            <option value="sign">{map && !map.signed ? 'Nothing' : 'Sign'}</option>
+            <option value="in">{brain.relative ? 'Weight' : 'Synapses'} in</option>
+            <option value="out">{brain.relative ? 'Weight' : 'Synapses'} out</option>
+          </select>
+        </label>
+        {loading && (
+          <span className="pm-loading" role="status">
+            Drawing…
+          </span>
+        )}
+      </div>
+      {error && <p className="lab-note error">{error}</p>}
+      {map && (
+        <>
+          <BrainMap
+            map={map}
+            chosen={chosen}
+            highlight={highlight.parts}
+            values={values}
+            onChoose={(part) => onChoose(part)}
+            label={`Map of ${map.title}`}
+          />
+          {measured && map.positions?.text && (
+            <details className="pmap-source">
+              <summary>Where the positions come from</summary>
+              <p>{map.positions.text}</p>
+              <p>
+                {map.positions.axes_text} The file names its coordinate space as{' '}
+                {map.positions.space}.
+              </p>
+            </details>
+          )}
+          <p className="pmap-level">{map.level_text}</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+// The whole brain, as a map or as the grid of who connects to whom.
+function WholeBrain({
+  brain,
+  view,
+  chosen,
+  go,
+  onChoose,
+}: {
+  brain: PartsBrain;
+  view: PartsView;
+  chosen: string | null;
+  go: (change: Partial<PartsView>) => void;
+  onChoose: (part: string) => void;
+}) {
+  return (
+    <div className="pp-whole">
+      <div className="segmented pp-switch" role="group" aria-label="View of the whole brain">
+        <button type="button" aria-pressed={view.view === 'map'} onClick={() => go({view: 'map'})}>
+          Map
+        </button>
+        <button
+          type="button"
+          aria-pressed={view.view === 'grid'}
+          onClick={() => go({view: 'grid'})}
+        >
+          Grid
+        </button>
+      </div>
+      {view.view === 'map' ? (
+        <MapSection brain={brain} view={view} chosen={chosen} go={go} onChoose={onChoose} />
+      ) : (
+        <MatrixSection brain={brain} view={view} chosen={chosen} go={go} />
+      )}
+    </div>
+  );
+}
+
 export function PartsPage({
   params,
   navigate,
@@ -458,6 +635,13 @@ export function PartsPage({
             />
           </aside>
           <div className="pp-main">
+            <WholeBrain
+              brain={brain}
+              view={view}
+              chosen={detail?.cell_type ?? null}
+              go={go}
+              onChoose={chooseAndShow}
+            />
             <div ref={closeUp} className="pp-closeup">
               {view.part && detailAnswer.error && (
                 <p className="lab-note error">{detailAnswer.error}</p>
@@ -470,7 +654,7 @@ export function PartsPage({
                   running={runningHere}
                   onChoose={chooseAndShow}
                   onShowGroup={(g) =>
-                    go({level: 'cell_type', explicit: true, rows: [g], columns: [g]})
+                    go({level: 'cell_type', explicit: true, rows: [g], columns: [g], view: 'grid'})
                   }
                 />
               ) : (
@@ -478,16 +662,15 @@ export function PartsPage({
                   <div className="lab-empty quiet pp-intro">
                     <p className="lab-empty-title">Choose a {brain.words.part}.</p>
                     <p>
-                      Open a {brain.classes.length > 1 ? brain.words.group : 'list'} on the left, or
-                      a row of the matrix below, to see one {brain.words.part} close up with its
-                      strongest inputs and outputs. The diamond beside a name highlights it across
-                      the app.
+                      Choose one on the map or the grid above, or open a{' '}
+                      {brain.classes.length > 1 ? brain.words.group : 'list'} on the left, to see
+                      one {brain.words.part} close up with its strongest inputs and outputs. The
+                      diamond beside a name highlights it across the app.
                     </p>
                   </div>
                 )
               )}
             </div>
-            <MatrixSection brain={brain} view={view} chosen={detail?.cell_type ?? null} go={go} />
           </div>
         </div>
       )}

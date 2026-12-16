@@ -856,4 +856,17 @@
   .pm-controls .lab-field.inline {
     flex-wrap: wrap;
   }
+  /* The brain map: its key's names above their text, a class's card across the drawing. */
+  .bm-legend dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .bm-card {
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+  .bm-tip {
+    max-width: 200px;
+  }
 }
