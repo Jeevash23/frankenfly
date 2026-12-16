@@ -217,11 +217,61 @@ export const DEFAULT_PACE = 50;
 export const paceWords = (pace: number) =>
   `${pace >= 10 ? Math.round(pace).toLocaleString('en-GB') : pace.toFixed(1)} ms a second`;
 
-// How many simulated ms one request asks for: about a third of a second of the run at this pace, a
-// whole number of the run's recording interval, within what the server takes at once.
+// How many simulated ms one request asks for: about a tenth of a second of the run at this pace, a
+// whole number of the run's recording interval, within what the server takes at once. Small, so a
+// switch lands soon after it is made.
 export function chunkMs(pace: number, every: number, maxChunk: number): number {
-  const wanted = Math.round((pace * 0.3) / every) * every;
+  const wanted = Math.round((pace * 0.1) / every) * every;
   return Math.max(every, Math.min(Math.floor(maxChunk / every) * every, wanted));
+}
+
+// How far ahead of the time shown the page keeps its samples: one chunk, and what the run moves
+// while a request is answered. A switch made now lands about this far ahead of the time shown.
+export function leadMs(pace: number, chunk: number, roundTripMs: number): number {
+  return chunk + (pace * roundTripMs) / 1000;
+}
+
+// What is in force at a time, from what each answer said holds from its start.
+export type Held = {cell_type: string; side: string; mode: string | null; value: number | null};
+export type InForce = {interventions: Held[]; drive: Held[]};
+export function inForceAt(snapshots: {from: number; inForce: InForce}[], time: number): InForce {
+  let found = snapshots[0]?.inForce ?? {interventions: [], drive: []};
+  for (const s of snapshots) if (s.from <= time + 1e-9) found = s.inForce;
+  return found;
+}
+
+// The requests that run a timetable again from rest to a time: chunks within what the server takes
+// at once, and each switch at its own time, so the run is the same, number for number.
+export function replayPlan(
+  events: {at_ms: number; action: string; cell_type: string; side: string; value: number | null}[],
+  until: number,
+  every: number,
+  maxChunk: number,
+): {steps: number; switches: LiveSwitch[]}[] {
+  const most = Math.max(every, Math.floor(maxChunk / every) * every);
+  const times = [...new Set(events.map((e) => e.at_ms))].sort((a, b) => a - b);
+  const out: {steps: number; switches: LiveSwitch[]}[] = [];
+  let t = 0;
+  for (const stop of [...times.filter((x) => x > 0 && x < until), until]) {
+    let first = true;
+    while (t < stop) {
+      const steps = Math.min(most, stop - t);
+      const switches: LiveSwitch[] = first
+        ? events
+            .filter((e) => e.at_ms === t)
+            .map((e) => ({
+              action: e.action as LiveSwitch['action'],
+              cell_type: e.cell_type,
+              side: e.side as Side,
+              ...(e.value === null ? {} : {value: e.value}),
+            }))
+        : [];
+      out.push({steps, switches});
+      first = false;
+      t += steps;
+    }
+  }
+  return out;
 }
 
 // What the run can keep here, from the requests so far: simulated ms per second of wall time,
@@ -271,8 +321,6 @@ export function switchText(s: LiveSwitch, spiking = false): string {
 
 const overlaps = (a: string, b: string) => a === b || a === 'both' || b === 'both';
 const isDrive = (s: LiveSwitch) => s.action === 'drive' || s.action === 'stop-drive';
-
-type Held = {cell_type: string; side: string; mode: string | null; value: number | null};
 
 // Items in force after a switch, as the server resolves it: a switch for one side of a both-sides
 // item keeps the other side, a switch for both sides replaces either side. Null with a sentence when
@@ -350,7 +398,28 @@ export function checkSwitches(
   sided?: (part: string) => boolean,
 ): {pending: LiveSwitch[]; problem: string | null; interventions: Held[]; drive: Held[]} {
   let next = pending;
-  for (const s of more) next = addPending(next, s);
+  for (const s of more) {
+    // Letting go of a switch that only waits for the next step cancels it, unless the part is also in
+    // force already, which the release then ends too.
+    if (s.action === 'release' || s.action === 'stop-drive') {
+      const side = s.side ?? 'both';
+      const waiting = next.filter(
+        (p) =>
+          p.cell_type === s.cell_type &&
+          isDrive(p) === isDrive(s) &&
+          p.action !== s.action &&
+          overlaps(p.side ?? 'both', side),
+      );
+      const held = (isDrive(s) ? inForce.drive : inForce.interventions).some(
+        (m) => m.cell_type === s.cell_type && overlaps(m.side, side),
+      );
+      if (waiting.length && !held) {
+        next = next.filter((p) => !waiting.includes(p));
+        continue;
+      }
+    }
+    next = addPending(next, s);
+  }
   let interventions = inForce.interventions;
   let drive = inForce.drive;
   for (const s of next) {
@@ -548,8 +617,9 @@ export type Example = {
   silence: string | null;
   watch: string[];
   settings: Partial<LiveForm>;
-  // What the invitation says is driven, in a few words.
+  // What the invitation says is driven, in a few words, and whether it is many ("are driven").
   driven: string;
+  plural?: boolean;
 };
 
 type CircuitLike = {
@@ -589,6 +659,7 @@ export function exampleFor(circuit: CircuitLike | undefined): Example {
       watch: ['DNa02', 'AOTU019'],
       settings: {suggested: false},
       driven: 'the small-object input LC10',
+      plural: false,
     };
   if (n.startsWith('larva-winding2023'))
     return {
@@ -597,6 +668,7 @@ export function exampleFor(circuit: CircuitLike | undefined): Example {
       watch: ['MBON / MBON-e1', 'LN'],
       settings: {suggested, threshold: '1', gain: '0.002'},
       driven: 'the olfactory sensory neurons',
+      plural: true,
     };
   if (n.startsWith('celegans-'))
     return {
@@ -612,7 +684,7 @@ export function exampleFor(circuit: CircuitLike | undefined): Example {
       silence: 'cuneus',
       watch: ['precuneus', 'lingual'],
       settings: {suggested: true},
-      driven: 'pericalcarine, where vision enters the cortex',
+      driven: 'pericalcarine, where vision enters the cortex,',
     };
   return {...none, settings: {suggested}};
 }
@@ -627,6 +699,21 @@ export function keepKnownExample(example: Example, known: Set<string>): Example 
     watch: example.watch.filter((w) => known.has(w)),
     driven: drive.length ? example.driven : '',
   };
+}
+
+// The invitation's first sentence: what is driven, said so it reads.
+export function drivenSentence(example: Pick<Example, 'driven' | 'plural'>, value = 0.5): string {
+  if (!example.driven) return '';
+  const words = example.driven.charAt(0).toUpperCase() + example.driven.slice(1);
+  return `${words} ${example.plural ? 'are' : 'is'} driven at ${value}.`;
+}
+
+// A switch made but not yet reached by the time shown: "silences KC from 349 ms".
+export function waitingWords(text: string, at: number): string {
+  const said = text
+    .replace(/^stop driving /, 'stops driving ')
+    .replace(/^(silence|scale|activate|release|drive) /, (_, verb: string) => `${verb}s `);
+  return `${said} from ${msWords(at)}`;
 }
 
 // ---- Words ---------------------------------------------------------------------------------------------

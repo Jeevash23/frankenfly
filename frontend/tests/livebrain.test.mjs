@@ -8,6 +8,11 @@ import {
   checkSwitches,
   chunkMs,
   decodeSamples,
+  drivenSentence,
+  inForceAt,
+  leadMs,
+  replayPlan,
+  waitingWords,
   exampleFor,
   keepKnownExample,
   keptPace,
@@ -146,10 +151,12 @@ test('the map scale is a round number that rises at once and falls only when val
 });
 
 test('the pace sets the chunk and slows to what the brain keeps here', () => {
-  assert.equal(chunkMs(50, 1, 1000), 15);
+  // About a tenth of a second of the run, so a switch lands soon after it is made.
+  assert.equal(chunkMs(50, 1, 1000), 5);
   assert.equal(chunkMs(50, 25, 500), 25); // never less than one interval
-  assert.equal(chunkMs(200, 5, 1000), 60);
-  assert.equal(chunkMs(200, 5, 30), 30); // within what the server takes at once
+  assert.equal(chunkMs(200, 5, 1000), 20);
+  assert.equal(chunkMs(200, 5, 15), 15); // within what the server takes at once
+  assert.equal(leadMs(50, 5, 20), 6);
   assert.equal(playPace(50, null), 50);
   assert.equal(playPace(50, 1000), 50);
   assert.equal(playPace(200, 80), 72);
@@ -317,4 +324,90 @@ test('the words read without colons or semicolons', () => {
   );
   assert.doesNotMatch(said, /[:;]/);
   assert.equal(readingsSentence(0, []), 'At 0 ms. No part is drawn.');
+});
+
+test('what holds at a time follows the answers, and a timetable runs again in the same chunks', () => {
+  const a = {interventions: [], drive: [{cell_type: 'A', side: 'both', mode: null, value: 0.5}]};
+  const b = {
+    interventions: [{cell_type: 'K', side: 'both', mode: 'silence', value: null}],
+    drive: a.drive,
+  };
+  const snaps = [
+    {from: 0, inForce: a},
+    {from: 40, inForce: a},
+    {from: 45, inForce: b},
+  ];
+  assert.equal(inForceAt(snaps, 44.9), a);
+  assert.equal(inForceAt(snaps, 45), b);
+  assert.equal(inForceAt(snaps, 999), b);
+  const plan = replayPlan(
+    [
+      {at_ms: 45, action: 'silence', cell_type: 'K', side: 'both', value: null},
+      {at_ms: 45, action: 'drive', cell_type: 'A', side: 'left', value: 0.9},
+      {at_ms: 1200, action: 'release', cell_type: 'K', side: 'both', value: null},
+    ],
+    1300,
+    5,
+    500,
+  );
+  assert.deepEqual(
+    plan.map((p) => [p.steps, p.switches.map((s) => s.action)]),
+    [
+      [45, []],
+      [500, ['silence', 'drive']],
+      [500, []],
+      [155, []],
+      [100, ['release']],
+    ],
+  );
+  assert.equal(
+    plan.reduce((t, p) => t + p.steps, 0),
+    1300,
+  );
+  assert.deepEqual(plan[1].switches[1], {
+    action: 'drive',
+    cell_type: 'A',
+    side: 'left',
+    value: 0.9,
+  });
+});
+
+test('a switch made but not reached, and what is driven, read as sentences', () => {
+  assert.equal(waitingWords('silence KC', 349), 'silences KC from 349 ms');
+  assert.equal(
+    waitingWords('stop driving ASH (left)', 1200),
+    'stops driving ASH (left) from 1,200 ms',
+  );
+  assert.equal(waitingWords('scale A ×0.5', 5), 'scales A ×0.5 from 5 ms');
+  assert.equal(
+    drivenSentence(exampleFor({name: 'larva-winding2023-signed'})),
+    'The olfactory sensory neurons are driven at 0.5.',
+  );
+  assert.equal(
+    drivenSentence(exampleFor({name: 'human-shafiei2019-dk68'})),
+    'Pericalcarine, where vision enters the cortex, is driven at 0.5.',
+  );
+  assert.equal(drivenSentence({driven: ''}), '');
+});
+
+test('letting go of a switch that only waits cancels it, and a drive moved at 0 ms is taken', () => {
+  const lim = {switches: 64, atOnce: 32};
+  const none = {interventions: [], drive: []};
+  let r = checkSwitches(none, [], [{action: 'silence', cell_type: 'KC'}], 0, lim);
+  r = checkSwitches(none, r.pending, [{action: 'release', cell_type: 'KC'}], 0, lim);
+  assert.equal(r.problem, null);
+  assert.deepEqual(r.pending, []);
+  const driven = {interventions: [], drive: [held('ASH', 'both', null, 0.5)]};
+  r = checkSwitches(driven, [], [{action: 'drive', cell_type: 'ASH', value: 0.8}], 0, lim);
+  assert.equal(r.problem, null);
+  // A part in force and waiting to change: the release ends both.
+  const silenced = {interventions: [held('KC', 'both', 'silence')], drive: []};
+  r = checkSwitches(
+    silenced,
+    [{action: 'scale', cell_type: 'KC', side: 'left', value: 0.5}],
+    [{action: 'release', cell_type: 'KC'}],
+    1,
+    lim,
+  );
+  assert.deepEqual(r.pending, [{action: 'release', cell_type: 'KC'}]);
 });

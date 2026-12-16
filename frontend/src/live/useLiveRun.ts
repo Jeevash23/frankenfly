@@ -3,7 +3,6 @@ import type {
   LiveAdvance,
   LiveAdvanceRequest,
   LiveEvent,
-  LiveInForce,
   LiveStartRequest,
   LiveState,
   LiveSwitch,
@@ -16,19 +15,29 @@ import {
   checkSwitches,
   chunkMs,
   decodeSamples,
+  inForceAt,
   keptPace,
+  leadMs,
+  msWords,
   playPace,
+  replayPlan,
+  switchText,
   type Example,
+  type InForce,
   type LiveForm,
 } from './livebrain';
 
 // One live run, kept outside React so that leaving the page and coming back finds it as it was. The
 // page's animation frame calls tick(): it moves the time shown at the chosen pace and asks the server
-// for the next chunk a little before the time shown reaches the newest sample. Nothing runs between
-// frames, so a closed or hidden tab stops asking, and the server ends the run when it is idle.
+// for the next small chunk a little before the time shown reaches the newest sample, so a switch made
+// now lands soon after. Until the time shown reaches a switch, the page shows it as waiting: what is
+// in force, the count and the log follow the time shown, never the server's time ahead of it. Nothing
+// runs between frames, so a closed or hidden tab stops asking, and the server ends an idle run. When
+// that happens the page keeps what it drew, and the run can be made again from it, number for number.
 
 export type Status =
   | 'paused'
+  | 'stopping' // pausing: the samples already fetched play out, then it stops
   | 'running'
   | 'limit'
   | 'ended' // the server ended it, with a reason
@@ -45,9 +54,8 @@ export class LiveRun {
   form: LiveForm;
   id: string;
   seq: number;
-  now: number;
-  inForce: LiveInForce;
-  start: LiveInForce;
+  now: number; // the server's time: the end of the samples fetched
+  start: InForce; // what holds from 0 ms
   events: LiveEvent[];
   pending: LiveSwitch[] = [];
   history: LiveHistory;
@@ -55,20 +63,27 @@ export class LiveRun {
   reason = '';
   error = '';
   notice = '';
+  // A switch the server refused, by part, said beside its control.
+  refusal: {part: string; text: string} | null = null;
   pace = DEFAULT_PACE;
   kept: number | null = null;
   speed: LiveState['speed'];
   playhead: number;
   attachedAt: number;
-  lastSwitchAt = 0;
+  epoch = 0; // one more at each start again, so views of the old run let go of it
   pulses: {part: string; at: number}[] = [];
   version = 0;
   seen = performance.now();
+  // Running it again from the page's record after the server lost it: how far it is.
+  replaying: {done: number; of: number} | null = null;
+  private snapshots: {from: number; inForce: InForce}[];
   private listeners = new Set<() => void>();
   private inflight = false;
+  private roundTrip = 30;
   private failed: {body: LiveAdvanceRequest; tries: number; at: number} | null = null;
   private stepTo: number | null = null;
-  private landed = 0; // events whose pulse has been shown
+  private landed = 0; // events the time shown has reached
+  private waiters: (() => void)[] = [];
 
   constructor(state: LiveState, form: LiveForm) {
     this.info = state;
@@ -76,11 +91,10 @@ export class LiveRun {
     this.id = state.id;
     this.seq = state.seq;
     this.now = state.now_ms;
-    this.inForce = state.in_force;
     this.start = state.initial;
+    this.snapshots = [{from: state.now_ms, inForce: state.in_force}];
     this.events = [...state.events];
     this.landed = this.events.length;
-    this.lastSwitchAt = this.events.length ? this.events[this.events.length - 1].at_ms : 0;
     this.speed = state.speed;
     this.history = new LiveHistory(state.parts.length, state.record_every_ms, state.limit_ms);
     this.history.reset(state.now_ms);
@@ -95,7 +109,7 @@ export class LiveRun {
     return () => this.listeners.delete(listener);
   };
   getVersion = () => this.version;
-  private emit() {
+  emit() {
     this.version++;
     for (const l of this.listeners) l();
   }
@@ -105,11 +119,52 @@ export class LiveRun {
   get every() {
     return this.info.record_every_ms;
   }
-  get live() {
-    return this.status === 'paused' || this.status === 'running' || this.status === 'limit';
+  get limits() {
+    return {
+      switches: Number(this.info.limits.switches ?? 64),
+      atOnce: Number(this.info.limits.at_once ?? 32),
+    };
   }
+  get live() {
+    return (
+      this.status === 'paused' ||
+      this.status === 'running' ||
+      this.status === 'stopping' ||
+      this.status === 'limit'
+    );
+  }
+  get atLimit() {
+    return this.now >= this.info.limit_ms;
+  }
+  // The pace the page really plays at: the chosen one, or a little under what the brain keeps here.
   get playPace() {
     return playPace(this.pace, this.kept);
+  }
+
+  // ---- What the page shows: the run at the time shown
+
+  // What is in force at the time shown.
+  get inForce(): InForce {
+    return inForceAt(this.snapshots, this.playhead);
+  }
+  // The switches the time shown has reached, and those made but not reached yet.
+  get shownEvents(): LiveEvent[] {
+    return this.events.slice(0, this.landed);
+  }
+  get scheduled(): LiveEvent[] {
+    return this.events.slice(this.landed);
+  }
+  // Timed switches used by the time shown (those made before the first step changed the start).
+  get used(): number {
+    return this.shownEvents.filter((e) => !e.start).length;
+  }
+  // Timed switches made, reached or not, which the limit of 64 counts.
+  get spent(): number {
+    return this.events.filter((e) => !e.start).length;
+  }
+  get lastSwitchAt(): number {
+    const shown = this.shownEvents;
+    return shown.length ? shown[shown.length - 1].at_ms : 0;
   }
 
   // ---- The clock
@@ -117,19 +172,27 @@ export class LiveRun {
   tick(dtMs: number) {
     this.seen = performance.now();
     if (!this.live) return;
-    const playing = this.status === 'running' || this.stepTo !== null;
+    const playing = this.status === 'running' || this.status === 'stopping' || this.stepTo !== null;
     if (playing) {
       const end = Math.min(this.history.last, this.stepTo ?? Infinity);
       this.playhead = Math.min(end, this.playhead + (dtMs / 1000) * this.playPace);
       if (this.stepTo !== null && this.playhead >= this.stepTo - 1e-9) this.stepTo = null;
     }
-    // A switch lands when the time shown reaches it: a ring on the map, once.
+    // A switch lands when the time shown reaches it: then the ring, the count, the strip and the log
+    // change together, with a ring on the map, once.
+    let landed = false;
     while (this.landed < this.events.length && this.events[this.landed].at_ms <= this.playhead) {
       this.pulses = [
         ...this.pulses.filter((p) => performance.now() - p.at < 1500),
         {part: this.events[this.landed].cell_type, at: performance.now()},
       ];
       this.landed++;
+      landed = true;
+    }
+    if (landed) this.emit();
+    if (this.status === 'stopping') {
+      if (!this.inflight && this.playhead >= this.history.last - 1e-9) this.settle('paused');
+      return;
     }
     if (this.status !== 'running' || this.inflight) return;
     if (this.failed) {
@@ -139,12 +202,23 @@ export class LiveRun {
     const pace = this.playPace;
     const chunk = chunkMs(pace, this.every, this.info.max_chunk_ms);
     const lead = this.history.last - this.playhead;
-    if (this.now < this.info.limit_ms && lead < chunk + pace * 0.35) {
+    if (!this.atLimit && lead < leadMs(pace, chunk, this.roundTrip)) {
       void this.advance(chunk);
-    } else if (this.now >= this.info.limit_ms && this.playhead >= this.history.last - 1e-9) {
-      this.status = 'limit';
-      this.emit();
+    } else if (this.atLimit && this.playhead >= this.history.last - 1e-9) {
+      this.settle('limit');
     }
+  }
+
+  private settle(status: 'paused' | 'limit') {
+    this.status = status;
+    if (status === 'limit' && this.pending.length) {
+      this.notice = `The run reached its limit of ${msWords(this.info.limit_ms)} before ${this.pending.map((p) => switchText(p, this.spiking)).join(' and ')} could be made, so ${this.pending.length === 1 ? 'it was' : 'they were'} dropped.`;
+      this.pending = [];
+    }
+    const waiters = this.waiters;
+    this.waiters = [];
+    for (const w of waiters) w();
+    this.emit();
   }
 
   // ---- Requests
@@ -183,10 +257,20 @@ export class LiveRun {
     }
     this.failed = null;
     if (r.status === 422) {
-      // A switch the server would not take: nothing stepped. Its sentence, and the run goes on without it.
-      const sent = new Set(body.switches ?? []);
-      this.pending = this.pending.filter((p) => !sent.has(p));
-      this.notice = r.error;
+      // Nothing stepped. The switch refused is dropped and said beside its control; the others wait
+      // for the next step. Without one to blame, every switch sent is dropped.
+      const sent = body.switches ?? [];
+      const index = (r.data as {switch?: number | null} | undefined)?.switch;
+      const blamed = typeof index === 'number' && sent[index] ? [sent[index]] : sent;
+      this.pending = this.pending.filter((p) => !blamed.includes(p));
+      this.refusal = blamed.length
+        ? {
+            part: blamed[0].cell_type,
+            text: `${switchText(blamed[0], this.spiking)} was not made. ${r.error}`,
+          }
+        : null;
+      this.notice = blamed.length ? '' : r.error;
+      if (this.status === 'stopping') this.settle('paused');
       this.emit();
       return false;
     }
@@ -210,20 +294,24 @@ export class LiveRun {
       return false;
     }
     const sent = new Set(body.switches ?? []);
-    const changed = answer.events.length > 0 || sent.size > 0 || !!this.notice || !!this.error;
+    const from = this.now;
     this.seq = answer.seq;
     this.now = answer.now_ms;
-    this.inForce = answer.in_force;
+    this.snapshots.push({from, inForce: answer.in_force});
+    if (answer.events.some((e) => e.start)) {
+      // Made before the first step: what holds from 0 ms changed, and the time shown is at 0.
+      this.start = answer.in_force;
+      this.snapshots = [{from: 0, inForce: answer.in_force}];
+    }
     this.speed = answer.speed;
     this.kept = keptPace(this.kept, body.steps, wallMs);
+    this.roundTrip = this.roundTrip * 0.7 + Math.max(1, wallMs - answer.compute_ms) * 0.3;
     this.pending = this.pending.filter((p) => !sent.has(p));
-    if (answer.events.length) {
-      this.events = [...this.events, ...answer.events];
-      this.lastSwitchAt = answer.events[0].at_ms;
-      this.notice = '';
+    if (answer.events.length) this.events = [...this.events, ...answer.events];
+    if (sent.size || this.error) {
+      this.error = '';
+      this.emit();
     }
-    this.error = '';
-    if (changed) this.emit();
     return true;
   }
 
@@ -237,36 +325,45 @@ export class LiveRun {
 
   run() {
     if (!this.live) return;
-    if (this.now >= this.info.limit_ms && this.playhead >= this.history.last - 1e-9) {
-      this.status = 'limit';
-    } else {
+    if (this.atLimit && this.playhead >= this.history.last - 1e-9) this.status = 'limit';
+    else {
       this.status = 'running';
       this.notice = '';
     }
     this.emit();
   }
 
+  // Pause: what was fetched plays out, then the run stops, so the time shown, the server's time and
+  // what a save keeps are one number.
   pause() {
     if (this.status !== 'running') return;
-    this.status = 'paused';
+    this.status = 'stopping';
     this.emit();
+  }
+
+  // Resolves once the run is paused (or at its limit, or ended).
+  stopped(): Promise<void> {
+    if (this.status === 'running') this.pause();
+    if (this.status !== 'stopping') return Promise.resolve();
+    return new Promise((resolve) => this.waiters.push(resolve));
   }
 
   // One step: about 10 ms (a whole number of the recording interval), shown at once.
   async step() {
-    if (!this.live || this.status === 'running' || this.inflight) return;
+    if (!this.live || this.status !== 'paused' || this.inflight) return;
     const size = Math.max(this.every, Math.round(10 / this.every) * this.every);
     if (this.history.last - this.playhead < 1e-9) {
       const ok = await this.advance(size);
       if (!ok) return;
     }
     this.stepTo = Math.min(this.history.last, this.playhead + size);
-    if (this.now >= this.info.limit_ms && this.stepTo >= this.history.last) this.status = 'limit';
+    if (this.atLimit && this.stepTo >= this.history.last) this.status = 'limit';
     this.emit();
   }
 
   async restart(keep: boolean): Promise<string | null> {
     if (!this.live || this.inflight) return 'Wait for the step being taken to finish.';
+    await this.stopped();
     const r = await request<LiveState>('POST', `/api/live/${this.id}/restart`, {
       seq: this.seq,
       keep,
@@ -276,16 +373,20 @@ export class LiveRun {
         this.end(r.status === 410 ? 'ended' : 'lost', r.error);
       return r.error;
     }
-    const s = r.data;
+    this.reset(r.data);
+    this.emit();
+    return null;
+  }
+
+  private reset(s: LiveState) {
     this.info = s;
     this.seq = s.seq;
     this.now = s.now_ms;
-    this.inForce = s.in_force;
     this.start = s.initial;
-    this.events = [];
+    this.snapshots = [{from: 0, inForce: s.in_force}];
+    this.events = [...s.events];
     this.pending = [];
-    this.landed = 0;
-    this.lastSwitchAt = 0;
+    this.landed = this.events.length;
     this.history.reset(0);
     this.history.append(decodeSamples(s.samples));
     this.playhead = 0;
@@ -295,28 +396,34 @@ export class LiveRun {
     this.status = 'paused';
     this.error = '';
     this.notice = '';
-    this.emit();
-    return null;
+    this.refusal = null;
+    this.epoch++;
   }
 
   queue(more: LiveSwitch[]): string | null {
+    if (!this.live) return null;
+    if (this.atLimit) {
+      this.notice = `The run is at its limit of ${msWords(this.info.limit_ms)}, so nothing more can be switched. Save it, or start again from rest.`;
+      this.emit();
+      return this.notice;
+    }
     const sided = (name: string) => {
       const p = this.info.parts.find((x) => x.cell_type === name);
       return p ? p.sided : true;
     };
+    // Checked against what will hold when the switch is made: the server's time, with every switch
+    // already made, reached or not.
     const r = checkSwitches(
-      this.inForce,
+      inForceAt(this.snapshots, this.now),
       this.pending,
       more,
-      this.events.length,
-      {
-        switches: Number(this.info.limits.switches ?? 64),
-        atOnce: Number(this.info.limits.at_once ?? 32),
-      },
+      this.spent,
+      this.limits,
       sided,
     );
+    this.refusal = null;
     if (r.problem) {
-      this.notice = r.problem;
+      this.refusal = {part: more[0]?.cell_type ?? '', text: r.problem};
       this.emit();
       return r.problem;
     }
@@ -339,28 +446,42 @@ export class LiveRun {
   dismiss() {
     this.notice = '';
     this.error = '';
+    this.refusal = null;
     this.emit();
   }
 
-  end(status: Exclude<Status, 'paused' | 'running' | 'limit'>, reason: string) {
+  end(status: Exclude<Status, 'paused' | 'running' | 'stopping' | 'limit'>, reason: string) {
     this.status = status;
     this.reason = reason;
     this.failed = null;
+    this.pending = [];
+    // The record stays: the time shown runs out to what was fetched, so the page shows all it drew.
+    this.playhead = this.history.last;
+    this.landed = this.events.length;
     forget(this.id);
+    const waiters = this.waiters;
+    this.waiters = [];
+    for (const w of waiters) w();
     this.emit();
   }
 
   async close() {
     if (this.live) await request('DELETE', `/api/live/${this.id}`);
-    this.end('ended', 'This run was ended from its page.');
+    if (this.live) this.end('ended', 'This run was ended on this page.');
+  }
+
+  // Asks the server whether it still has the run (on the keepalive, and when the tab is shown again).
+  async check(): Promise<void> {
+    if (!this.live) return;
+    const r = await request('POST', `/api/live/${this.id}/keep`, {});
+    if (!r.ok && (r.status === 404 || r.status === 410))
+      this.end(r.status === 410 ? 'ended' : 'lost', r.error);
   }
 
   async keep() {
     if (!this.live || performance.now() - this.seen > KEEP_AFTER_LEAVING_MS) return;
     if (this.status === 'running' && performance.now() - this.seen < 5000) return;
-    const r = await request('POST', `/api/live/${this.id}/keep`, {});
-    if (!r.ok && (r.status === 404 || r.status === 410))
-      this.end(r.status === 410 ? 'ended' : 'lost', r.error);
+    await this.check();
   }
 }
 
@@ -380,10 +501,15 @@ export function setRun(run: LiveRun | null) {
   current = run;
   generation++;
   for (const l of listeners) l();
-  if (run && !keeper)
+  if (run && !keeper) {
     keeper = setInterval(() => {
       void current?.keep();
     }, KEEP_EVERY_MS);
+    // Coming back to the tab: say at once if the server no longer has the run.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') void current?.check();
+    });
+  }
 }
 
 export function useCurrentRun(): LiveRun | null {
@@ -429,20 +555,36 @@ export function storedRun(): {id: string; form: LiveForm} | null {
   return null;
 }
 
-export async function startRun(
-  form: LiveForm,
-  example: Example,
-): Promise<{run: LiveRun} | {error: string}> {
-  const body: LiveStartRequest = {
+function startBody(form: LiveForm, start: InForce): LiveStartRequest {
+  return {
     circuit: form.circuit,
     suggested: form.suggested,
     ...(form.fitted ? {fitted: true} : {}),
     parameters: chosenParameters({...EMPTY, ...form}),
     seed: form.seed,
-    drive: example.drive.map((d) => ({cell_type: d.cell_type, side: d.side, value: d.value})),
-    manipulations: [],
+    drive: start.drive.map((d) => ({
+      cell_type: d.cell_type,
+      side: d.side as 'both' | 'left' | 'right',
+      value: d.value ?? 0,
+    })),
+    manipulations: start.interventions.map((m) => ({
+      name: m.cell_type,
+      side: m.side as 'both' | 'left' | 'right',
+      mode: (m.mode ?? 'silence') as 'silence' | 'scale' | 'activate',
+      ...(m.mode === 'silence' || m.value === null ? {} : {value: m.value}),
+    })),
   };
-  const r = await request<LiveState>('POST', '/api/live', body);
+}
+
+export async function startRun(
+  form: LiveForm,
+  example: Example,
+): Promise<{run: LiveRun} | {error: string}> {
+  const start: InForce = {
+    interventions: [],
+    drive: example.drive.map((d) => ({...d, mode: null})),
+  };
+  const r = await request<LiveState>('POST', '/api/live', startBody(form, start));
   if (!r.ok) return {error: r.error};
   return {run: new LiveRun(r.data, form)};
 }
@@ -454,4 +596,36 @@ export async function attachRun(
   const r = await request<LiveState>('GET', `/api/live/${id}`);
   if (!r.ok) return {error: r.error, status: r.status};
   return {run: new LiveRun(r.data, form)};
+}
+
+// The run made again from what the page holds, after the server lost it: a new session from rest
+// with the same brain, settings, seed and start, every timed switch at its time, to the same time.
+// Runs are deterministic, so it gives the same numbers. Paused at the end, at the pace it had.
+export async function runAgain(old: LiveRun): Promise<{run: LiveRun} | {error: string}> {
+  const r = await request<LiveState>('POST', '/api/live', startBody(old.form, old.start));
+  if (!r.ok) return {error: r.error};
+  const run = new LiveRun(r.data, old.form);
+  run.pace = old.pace;
+  const timed = old.events.filter((e) => !e.start);
+  const plan = replayPlan(timed, old.now, run.every, run.info.max_chunk_ms);
+  const total = plan.reduce((a, p) => a + p.steps, 0);
+  run.replaying = {done: 0, of: total};
+  setRun(run);
+  for (const step of plan) {
+    run.pending = step.switches;
+    const ok = await run.advance(step.steps);
+    if (!ok) {
+      run.replaying = null;
+      return {
+        error: run.refusal?.text || run.notice || run.reason || 'The run could not be made again.',
+      };
+    }
+    run.replaying = {done: run.now, of: total};
+    run.playhead = run.now;
+    run.tick(0);
+  }
+  run.replaying = null;
+  run.playhead = run.now;
+  run.tick(0);
+  return {run};
 }
