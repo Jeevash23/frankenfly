@@ -484,6 +484,7 @@ function MapSection({
                 type="button"
                 aria-pressed={map?.level === l.level}
                 title={`${l.nodes.toLocaleString('en-GB')} nodes, ${l.text}`}
+                disabled={!l.available}
                 onClick={() => go({map: l.level as MapLevel})}
               >
                 {LEVEL_WORDS[l.level](brain)}
@@ -526,7 +527,13 @@ function MapSection({
               </p>
             </details>
           )}
-          {!map.fell_back && <p className="pmap-level">{map.level_text}</p>}
+          <p className="pmap-level">
+            {map.fell_back ? '' : `${map.level_text} `}
+            {levels
+              .filter((l) => !l.available)
+              .map((l) => `${l.text.charAt(0).toUpperCase()}${l.text.slice(1)}.`)
+              .join(' ')}
+          </p>
         </>
       )}
     </section>

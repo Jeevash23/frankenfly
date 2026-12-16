@@ -433,9 +433,14 @@ test('levels on offer are the available ones that differ', () => {
     {level: 'cell_type', nodes: 2144, available: true, text: ''},
     {level: 'class', nodes: 57, available: true, text: ''},
   ];
+  // A level too large for the brain is shown, unavailable, so the switch can say why.
   assert.deepEqual(
-    offeredLevels({levels: fly}).map((l) => l.level),
-    ['cell_type', 'class'],
+    offeredLevels({levels: fly}).map((l) => [l.level, l.available]),
+    [
+      ['neuron', false],
+      ['cell_type', true],
+      ['class', true],
+    ],
   );
   const worm = [
     {level: 'neuron', nodes: 180, available: true, text: ''},

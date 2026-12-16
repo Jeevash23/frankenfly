@@ -722,14 +722,15 @@ export function shortLabels(map: Pick<PartsMap, 'nodes' | 'level'>): string[] {
   );
 }
 
-// The levels worth offering: available, and different from a finer one (the human cortex's three
-// levels hold the same 68 nodes, so only one is offered). Finest first.
+// The levels worth showing, finest first: those with at least 4 nodes that differ from a finer
+// available one (the human cortex's three levels hold the same 68 nodes, so one is shown). A level
+// too large for the brain is kept, so the switch can show it unavailable and say why.
 export function offeredLevels(map: Pick<PartsMap, 'levels'>): PartsMap['levels'] {
   const out: PartsMap['levels'] = [];
   for (const level of map.levels) {
-    if (!level.available || level.nodes < 4) continue;
-    if (out.some((o) => o.nodes === level.nodes)) continue;
+    if (level.nodes < 4) continue;
+    if (level.available && out.some((o) => o.available && o.nodes === level.nodes)) continue;
     out.push(level);
   }
-  return out;
+  return out.some((l) => l.available) ? out : [];
 }
