@@ -1,0 +1,367 @@
+/* The brain map: a plate between two ink rules, the drawing on its own canvas, a key in ruled rows
+   below it. Red marks only the part shown close up (and the highlight's diamonds); blue is the
+   inhibitory sign and painted values; everything else is ink and grey. */
+
+.bm {
+  margin: 0;
+  min-width: 0;
+}
+.bm-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 18px;
+  margin: 0 0 10px;
+}
+.bm-views {
+  display: inline-flex;
+}
+.bm-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+.bm-zoom button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition:
+    color 0.2s var(--ease),
+    border-color 0.2s var(--ease);
+}
+.bm-zoom button:hover {
+  color: var(--ink-strong);
+  border-color: var(--line-strong);
+}
+.bm-zoom button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.bm-zoom-level {
+  min-width: 44px;
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-label);
+}
+
+.bm-stage {
+  position: relative;
+  overflow: hidden;
+  border-top: 1px solid var(--ink-strong);
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--canvas);
+  animation: bm-in 0.5s var(--ease) both;
+}
+@keyframes bm-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.bm-canvas {
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+}
+.bm-canvas[data-dragging] {
+  cursor: grabbing;
+}
+.bm-canvas:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+/* What is under the pointer, beside it. */
+.bm-tip {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: 240px;
+  padding: 8px 10px 9px;
+  border: 1px solid var(--ink-strong);
+  background: var(--canvas);
+  font-size: var(--text-min);
+  line-height: 1.45;
+  color: var(--ink-muted);
+  pointer-events: none;
+  animation: bm-tip-in 0.16s var(--ease) both;
+}
+@keyframes bm-tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+.bm-tip strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-strong);
+}
+.bm-tip em {
+  font-style: normal;
+  color: var(--ink-label);
+}
+
+/* A class opened on the map, with its strongest parts to open close up. */
+.bm-card {
+  position: absolute;
+  z-index: 3;
+  top: 12px;
+  right: 12px;
+  width: 250px;
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  padding: 12px 14px 12px;
+  border: 1px solid var(--ink-strong);
+  background: var(--canvas);
+  box-shadow: var(--shadow-md);
+  animation: bm-tip-in 0.22s var(--ease) both;
+}
+.bm-card .lab-kicker {
+  margin: 0 22px 2px 0;
+}
+.bm-card-title {
+  margin: 0 0 6px;
+  font-family: var(--serif);
+  font-size: 24px;
+  line-height: 1.05;
+  color: var(--ink-strong);
+}
+.bm-card-line,
+.bm-card-more {
+  margin: 0 0 8px;
+  font-size: var(--text-min);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+.bm-card ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.bm-card li {
+  border-bottom: 1px solid var(--line);
+}
+.bm-card li .text-button {
+  display: block;
+  width: 100%;
+  padding: 5px 0;
+  text-align: left;
+  font-size: 13px;
+}
+.bm-card-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+.bm-card-close:hover {
+  color: var(--ink-strong);
+}
+
+.bm-caption {
+  margin: 10px 0 0;
+  max-width: 62rem;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+.bm-view-said {
+  color: var(--ink-strong);
+}
+
+/* The key, in ruled rows. */
+.bm-legend {
+  margin: 14px 0 0;
+}
+.bm-legend dl {
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+.bm-legend dl > div {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+.bm-legend dt {
+  padding-top: 2px;
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-label);
+}
+.bm-legend dd {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+.bm-signs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bm-signs li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bm-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  vertical-align: -1px;
+  background: var(--ink-strong);
+}
+.bm-swatch.inhibitory {
+  background: var(--cobalt);
+}
+.bm-swatch.mixed {
+  background: linear-gradient(90deg, var(--ink-strong) 50%, var(--cobalt) 50%);
+}
+.bm-swatch.unsigned {
+  background: var(--canvas);
+  box-shadow: inset 0 0 0 1.2px var(--ink-muted);
+}
+.bm-swatch.grey {
+  background: var(--ink-muted);
+}
+.bm-chosen-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin: 0 2px 0 1px;
+  border-radius: 50%;
+  vertical-align: -1px;
+  background: var(--signal);
+  box-shadow:
+    0 0 0 2px var(--canvas),
+    0 0 0 3.2px var(--signal);
+}
+.bm-diamond {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 3px 0 6px;
+  vertical-align: 1px;
+  transform: rotate(45deg);
+  background: var(--signal);
+}
+.bm-ramp-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.bm-ramp {
+  display: inline-flex;
+}
+.bm-ramp i {
+  display: block;
+  width: 18px;
+  height: 10px;
+}
+.bm-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bm-groups button {
+  padding: 2px 10px 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 12px;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition:
+    color 0.2s var(--ease),
+    border-color 0.2s var(--ease);
+}
+.bm-groups button:hover,
+.bm-groups button[aria-pressed='true'] {
+  border-color: var(--ink-strong);
+  color: var(--ink-strong);
+}
+.bm-groups button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.bm-hint {
+  margin: 10px 0 0;
+  font-size: var(--text-min);
+  line-height: 1.55;
+  color: var(--ink-label);
+}
+
+/* Every node as a list. */
+.bm-list {
+  margin-top: 12px;
+}
+.bm-list section {
+  margin: 12px 0 0;
+}
+.bm-list h3 {
+  margin: 0 0 4px;
+}
+.bm-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  columns: 2 22rem;
+  column-gap: 28px;
+}
+.bm-list li {
+  padding: 2px 0;
+  break-inside: avoid;
+  font-size: 13px;
+}
+.bm-list-nums {
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  color: var(--ink-label);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-stage,
+  .bm-tip,
+  .bm-card {
+    animation: none;
+  }
+  .bm-zoom button,
+  .bm-groups button {
+    transition: none;
+  }
+}
