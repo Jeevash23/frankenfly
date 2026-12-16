@@ -3,6 +3,7 @@
    are in responsive.css. Drawings arrive once; nothing loops. */
 
 .parts-page {
+  position: relative;
   min-width: 0;
   padding-bottom: 48px;
 }
@@ -960,4 +961,65 @@
 .pp-edited a {
   color: inherit;
   text-underline-offset: 3px;
+}
+
+/* ---- The whole brain: a map or the grid ------------------------------------------------------- */
+.pp-whole {
+  margin: 0 0 40px;
+}
+.segmented.pp-switch {
+  display: inline-flex;
+  gap: 26px;
+  margin: 0 0 22px;
+}
+.segmented.pp-switch button {
+  padding: 2px 0 6px;
+  font-family: var(--serif);
+  font-size: 26px;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+.pmap-honest {
+  max-width: 62rem;
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+.pmap-honest strong {
+  font-weight: 600;
+  color: var(--ink-strong);
+}
+.pmap-honest .lab-tag {
+  margin-right: 2px;
+}
+.pmap-source {
+  margin-top: 12px;
+}
+.pmap-source p {
+  max-width: 62rem;
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+.pmap-level {
+  margin: 10px 0 0;
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  line-height: 1.6;
+  color: var(--ink-label);
+}
+.skip-link.pp-skip {
+  top: -60px;
+  left: 0;
+}
+.skip-link.pp-skip:focus {
+  top: 0;
+}
+.pp-whole:focus {
+  outline: none;
+}
+.pmap-fell {
+  margin: 10px 0 0;
 }

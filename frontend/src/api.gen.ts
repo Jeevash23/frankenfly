@@ -793,6 +793,82 @@ export interface JobInfo {
   error: string | null;
 }
 
+export interface MapDrawing {
+  rank: string;
+  text: string;
+  input: string | null;
+  unreached: number;
+  partly_reached: number;
+  mirrored: boolean;
+  rows: MapRow[];
+  stripes: MapStripe[];
+  centre: MapStripe | null;
+  columns: number;
+  lines: number;
+}
+
+export interface MapLeftOut {
+  edges: number;
+  amount: number;
+}
+
+export interface MapLevel {
+  level: string;
+  nodes: number;
+  available: boolean;
+  text: string;
+}
+
+export interface MapNode {
+  key: string;
+  name: string;
+  part: string | null;
+  group: string;
+  cell_class: string;
+  side: string;
+  id: string | null;
+  neurons: number;
+  parts: string[] | null;
+  transmitter: string;
+  sign: string;
+  amount_in: number;
+  amount_out: number;
+  self_amount: number;
+  rank: number | null;
+  unreached: number;
+  row: number | null;
+  x: number;
+  y: number;
+  z: number | null;
+}
+
+export interface MapPositions {
+  unit: string;
+  space: string;
+  text: string | null;
+  label: string | null;
+  unit_assumed: boolean;
+  unit_text: string | null;
+  axes: Record<string, string> | null;
+  axes_text: string;
+  low: number[];
+  high: number[];
+  spread: number;
+}
+
+export interface MapRow {
+  label: string;
+  rank: number | null;
+  y0: number;
+  y1: number;
+}
+
+export interface MapStripe {
+  group: string;
+  x0: number;
+  x1: number;
+}
+
 export interface MatrixAxis {
   key: string;
   group: string;
@@ -1106,6 +1182,43 @@ export interface PartsClass {
   other: number;
   weight_in: number;
   weight_out: number;
+}
+
+export interface PartsMap {
+  circuit: string;
+  title: string;
+  species: string;
+  sha256: string;
+  relative: boolean;
+  words: Words;
+  level: string;
+  level_text: string;
+  levels: MapLevel[];
+  layout: string;
+  layout_text: string;
+  positions: MapPositions | null;
+  drawing: MapDrawing | null;
+  groups: string[];
+  signed: boolean;
+  nodes: MapNode[];
+  edges: number[][];
+  direction: string;
+  edge_cap: number;
+  per_node: number;
+  per_node_kept: number;
+  asked_level: string;
+  fell_back: boolean;
+  edges_total: number;
+  edges_shown: number;
+  amount_total: number;
+  amount_shown: number;
+  self_amount: number;
+  left_out: MapLeftOut;
+  largest: number;
+  smallest: number;
+  weights: string;
+  labels: Record<string, string>;
+  edited?: EditedCircuit | null;
 }
 
 export interface PartsMatrix {
@@ -1457,6 +1570,7 @@ export interface Responses {
   'POST /api/edits/preview': EditReport;
   'GET /api/fits': FitList;
   'GET /api/parts': PartsBrain;
+  'GET /api/parts/map': PartsMap;
   'GET /api/parts/matrix': PartsMatrix;
   'GET /api/parts/members': MemberPage;
   'GET /api/parts/type': PartDetail;

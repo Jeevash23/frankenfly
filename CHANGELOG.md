@@ -13,7 +13,14 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 - **After an independent review.** A switch for one side keeps the other side of a both-sides change or drive, and every switch says what it replaced, ended and kept. Ticking Over time no longer rewrites the form's change, and unticking sends exactly the form. The timetable is checked in the browser row by row, Add a switch only adds rows the server takes, empty number fields are said instead of sent as 0, and the form is kept as a draft. A damaged saved trace is said in a sentence, `get_report` leaves a trace's series in the files, the size refusal names the number of parts that fits, and series keep nine significant digits. The film reads parts out from the keyboard, names few parts on tiles and keeps parts changed by hand off the difference scale. Older bugs fixed on the way: the steering circuit's starting example drove cell types it lacks, an error stayed after a change of brain, and Reports did not follow a changed address.
 
+- **A map of the whole brain on the Parts page.** **Map** and **Grid** switch between the map and the matrix. A brain of at most 400 neurons or regions is drawn node by node, one of at most 2,000 cell types by cell type and side, and a larger one by class and side. A brain whose file records positions is drawn at them, labelled measured positions, with views from above, the left and the front, left and right marked and a scale bar in the file's unit, and the human cortex's assumed millimetres are quoted from its file. Every other brain is labelled a drawing of the wiring, not anatomy, with rows from the input (or by trophic level), mirror halves and a column per super class, the same every time for the same file. Connections stay faint until a part is chosen or pointed at, and the caption says which connections the cap kept (each node's two strongest, or its strongest, or the strongest overall) and what it left out. An assumed unit is said where the unit appears, in the file's own words. Keyboard, pointer, touch, a text list of every node, and painting by synapses in or out. The front page's plates link to their map ([USAGE](docs/USAGE.md#a-brain-in-parts)).
+- `GET /api/parts/map` answers the map, read only, and a reusable `BrainMap` component draws it on a canvas. Painted values (`liveMapValues`) repaint without React, for pages that show activity over time or a live run.
+
 Nothing that existed changes its numbers. `open_loop`, `open_loop_scan`, shuffled draws, a small fit, the circuit list and the summaries of 72 saved reports hashed the same before and after, on the four committed fly circuits and the local larva, worm and human circuits.
+
+### Changed
+
+- The Parts page opens on the map. An address that names the matrix's level or groups still opens the matrix.
 
 ## [0.8.0] - 2026-12-16
 

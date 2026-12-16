@@ -21,7 +21,7 @@ from digitalfly.data.builds import BuildManager, BuildRequest, catalog, catalog_
 from digitalfly.data import experiments, jobs as background, partsets, presets, reports
 from digitalfly import edits as brain_edits
 from digitalfly import fit as brain_fit
-from digitalfly import parts as brain_parts
+from digitalfly import parts as brain_parts, partsmap
 from digitalfly import scorecard as scorecards
 from digitalfly import explore
 from digitalfly import nwb as nwb_export, provenance
@@ -386,6 +386,16 @@ def create_app(config: RunConfig | None = None, render: bool = True):
         column groups, split by sign, the strongest `limit` rows and columns kept."""
         return parts_call(brain_parts.matrix, circuit, level=level, rows=rows, columns=columns, limit=limit,
                           focus=focus)
+
+    @app.get("/api/parts/map", responses={200: {"model": partsmap.PartsMap}})
+    def parts_map(circuit: str = CircuitQuery, level: Literal["auto", "neuron", "cell_type", "class"] = "auto",
+                  edges: int = Query(partsmap.EDGES_DEFAULT, ge=0, le=partsmap.EDGES_LIMIT),
+                  fallback: bool = False):
+        """A map of the whole brain: one node per neuron, cell type or class (by its size, or as asked), at its
+        measured position when the file has positions and otherwise in a drawing of the wiring that says so, with
+        the strongest connections between nodes, capped, and what was left out. With fallback, a level too large for the
+        brain gives the automatic one, and says so, instead of a refusal."""
+        return parts_call(partsmap.brain_map, circuit, level=level, edges=edges, fallback=fallback)
 
     # Named sets of parts (digitalfly/data/partsets.py), saved in configs/local/part-sets.json.
     def sets_call(function, *arguments):
