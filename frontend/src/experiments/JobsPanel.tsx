@@ -90,6 +90,7 @@ const ICONS: Partial<Record<Job['kind'], typeof Hammer>> = {
   scorecard: ClipboardCheck,
   'open-loop': Crosshair,
   'open-loop-scan': Crosshair,
+  'open-loop-trace': Crosshair,
   nulls: Shuffle,
   import: PawPrint,
 };

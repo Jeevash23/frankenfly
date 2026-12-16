@@ -2,6 +2,7 @@
 // stops it from being sent. The server checks everything again.
 import type {ConnectomeSettings, OpenLoopRequest, OpenLoopScanRequest} from '../api.gen.ts';
 import {driveProblems} from './lab.ts';
+import {switchProblem, tracePlan, type SwitchRow} from './trace.ts';
 
 // The circuit fields the form reads (a subset of the circuit list's entries).
 type CircuitInfo = {
@@ -39,6 +40,11 @@ export type OpenLoopForm = {
   gain: string;
   others: '' | 'excluded' | 'excitatory';
   dynamics: '' | 'rate' | 'spiking';
+  // Watch the run over time (open-loop-trace), with switches at chosen times.
+  watch: boolean;
+  switches: SwitchRow[];
+  // Empty: the server's choice, about 250 samples a run.
+  recordEvery: string;
 };
 
 const FLY_DRIVE = ['LC10a', 'LC10b', 'LC10c', 'LC10d', 'LC10e', 'LC10f'];
@@ -57,6 +63,8 @@ export function startFor(circuit: CircuitInfo | undefined): Partial<OpenLoopForm
     others: '',
     dynamics: '',
     fitted: false,
+    switches: [],
+    recordEvery: '',
   } as Partial<OpenLoopForm>;
   if (!circuit) return blank;
   const suggested = !!circuit.suggested_parameters;
@@ -113,6 +121,9 @@ export const EMPTY: OpenLoopForm = {
   gain: '',
   others: '',
   dynamics: '',
+  watch: false,
+  switches: [],
+  recordEvery: '',
 };
 
 // The parameters a request sets: only what the reader filled in.
@@ -163,14 +174,25 @@ export function scanRequest(form: OpenLoopForm): OpenLoopScanRequest {
   };
 }
 
-// What stops the form from being sent, in a sentence; the server checks everything again.
-export function formProblem(form: OpenLoopForm): string | null {
+// What stops the form from being sent, in a sentence; the server checks everything again. A run
+// watched over time also needs its switches in the run and its size under the cap, for which the
+// brain's number of cell types is needed when nothing is chosen to measure.
+export function formProblem(form: OpenLoopForm, cellTypes?: number): string | null {
   if (!form.circuit) return 'Choose a brain.';
   const drive = driveProblems(form.drive);
   if (drive) return drive;
   if (form.kind === 'one') {
     if (form.changes.some((m) => !m.name.trim()))
       return 'Choose a cell type for every change, or remove the empty one.';
+    if (form.watch) {
+      const switches = switchProblem(form.switches, form.ms);
+      if (switches) return switches;
+      const every = form.recordEvery.trim() ? Number(form.recordEvery) : null;
+      if (every !== null && !Number.isInteger(every)) return 'Record every whole number of ms.';
+      const parts = form.measure.length || cellTypes;
+      const plan = parts ? tracePlan(form.ms, parts, every) : null;
+      if (plan?.problem) return plan.problem;
+    }
   } else if (!form.target.length) return 'Add at least one target cell type to rank the others by.';
   if (!(form.averageMs <= form.ms)) return 'The averaging window cannot be longer than the run.';
   if (form.threshold.trim() && !(Number(form.threshold) >= 1))

@@ -2,7 +2,7 @@ import {useEffect, useMemo, useState, type FormEvent} from 'react';
 import {ArrowRight, Plus, X} from 'lucide-react';
 import type {Job} from '../types';
 import {routeHash} from '../route';
-import {isOpenLoop, type ScanResult} from './lab';
+import {isOpenLoop, roman, type ScanResult} from './lab';
 import {
   EMPTY,
   formProblem,
@@ -27,9 +27,26 @@ import {BrainNotes, SIDE_WORDS, TypeList} from './formparts';
 import {useExperiment} from './useExperiment';
 import {SetChooser} from '../parts/SetChooser';
 import {fromParts, type FocusParts} from './openloop';
+import {
+  ACTION_WORDS,
+  VALUED,
+  aboutTime,
+  blankSwitch,
+  isTrace,
+  startWatching,
+  timetableLanes,
+  tracePlan,
+  traceRequest,
+  traceSeconds,
+  type SwitchRow,
+  type TraceAction,
+} from './trace';
+import {TraceView} from './TraceView';
 import './lab.css';
+import './trace.css';
 
 const SIDES: Side[] = ['both', 'left', 'right'];
+const ACTIONS: TraceAction[] = ['silence', 'scale', 'activate', 'release', 'drive', 'stop-drive'];
 
 export function OpenLoopPage({
   jobs,
@@ -57,7 +74,9 @@ export function OpenLoopPage({
   const [filled, setFilled] = useState(false);
   const one = useExperiment('open-loop', jobs, jobsLoaded, refreshJobs);
   const scan = useExperiment('open-loop-scan', jobs, jobsLoaded, refreshJobs);
-  const run = form.kind === 'one' ? one : scan;
+  const watched = useExperiment('open-loop-trace', jobs, jobsLoaded, refreshJobs);
+  const watching = form.kind === 'one' && form.watch;
+  const run = form.kind === 'one' ? (form.watch ? watched : one) : scan;
   const circuit = circuits?.find((c) => c.name === form.circuit);
   const set = (change: Partial<OpenLoopForm>) => setForm((f) => ({...f, ...change}));
 
@@ -108,14 +127,39 @@ export function OpenLoopPage({
       return `${verb} the first ${fit.length} of ${fresh.length} new parts of ${name}. A form holds 32 rows.`;
     return `${verb} ${fit.length} ${fit.length === 1 ? 'part' : 'parts'} of ${name}${fresh.length < parts.length ? `, ${parts.length - fresh.length} already listed` : ''}.`;
   };
-  const problem = formProblem(form);
+  const problem = formProblem(form, circuit?.cell_types);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setTouched(true);
     if (problem) return;
-    if (form.kind === 'one') await one.submit('/api/experiments/open-loop', openLoopRequest(form));
+    if (watching)
+      await watched.submit(
+        '/api/experiments/open-loop-trace',
+        traceRequest(openLoopRequest(form), form.switches, form.recordEvery),
+      );
+    else if (form.kind === 'one')
+      await one.submit('/api/experiments/open-loop', openLoopRequest(form));
     else await scan.submit('/api/experiments/open-loop-scan', scanRequest(form));
   };
+  // Watching a run: a change already in the form becomes a switch on and a switch off, so the
+  // first run shows the part going quiet and coming back.
+  const watch = (on: boolean) => {
+    if (!on || form.switches.length) return set({watch: on});
+    set({watch: true, ...startWatching(form.changes, form.ms)});
+  };
+  const setSwitch = (i: number, change: Partial<SwitchRow>) =>
+    set({switches: form.switches.map((x, k) => (k === i ? {...x, ...change} : x))});
+  const plan = watching
+    ? tracePlan(
+        form.ms,
+        form.measure.length || circuit?.cell_types || 1,
+        form.recordEvery.trim() ? Number(form.recordEvery) : null,
+      )
+    : null;
+  const seconds = traceSeconds(circuit, form.ms, form.dynamics || 'rate');
+  // Steps are numbered as they appear: watching adds one.
+  let steps = 0;
+  const step = () => roman(++steps);
   const summary = run.detail?.summary ?? null;
   const busy = run.sending || (run.job ? ['queued', 'running'].includes(run.job.status) : false);
   const scanTypes = circuit?.cell_types ? circuit.cell_types - form.target.length : null;
@@ -151,7 +195,7 @@ export function OpenLoopPage({
 
           <fieldset className="form-step">
             <legend>
-              <span className="step-no">I</span> The brain
+              <span className="step-no">{step()}</span> The brain
             </legend>
             <label className="lab-field">
               <span className="visually-hidden">Brain</span>
@@ -206,7 +250,7 @@ export function OpenLoopPage({
 
           <fieldset className="form-step">
             <legend>
-              <span className="step-no">II</span> Drive
+              <span className="step-no">{step()}</span> Drive
             </legend>
             <p className="lab-hint">
               Sensor-style input from 0 to 1, an engineered stand-in for a stimulus.
@@ -286,7 +330,7 @@ export function OpenLoopPage({
           {form.kind === 'one' ? (
             <fieldset className="form-step">
               <legend>
-                <span className="step-no">III</span> Change
+                <span className="step-no">{step()}</span> Change
               </legend>
               <p className="lab-hint">
                 Silence, scale or activate cell types. This is what the run compares against.
@@ -395,7 +439,7 @@ export function OpenLoopPage({
           ) : (
             <fieldset className="form-step">
               <legend>
-                <span className="step-no">III</span> Each cell type in turn
+                <span className="step-no">{step()}</span> Each cell type in turn
               </legend>
               <p className="lab-hint">
                 Every cell type but the targets is changed alone
@@ -449,9 +493,140 @@ export function OpenLoopPage({
             </fieldset>
           )}
 
+          {form.kind === 'one' && (
+            <fieldset className="form-step over-time" data-on={form.watch ? '' : undefined}>
+              <legend>
+                <span className="step-no">{step()}</span> Over time
+              </legend>
+              <label className="check-row watch-toggle">
+                <input
+                  type="checkbox"
+                  checked={form.watch}
+                  onChange={(e) => watch(e.target.checked)}
+                />
+                <span>
+                  <strong>Watch it as it runs.</strong> Record every part through the run, and
+                  switch parts on and off at chosen times.
+                </span>
+              </label>
+              {form.watch && (
+                <>
+                  <p className="lab-hint">
+                    A switch holds from its time until a later one for the same part. Changes above
+                    hold from the start. The run without the changes keeps every drive and drive
+                    switch, so the difference is what the changes did.
+                  </p>
+                  <ol className="form-rows switch-rows">
+                    {form.switches.map((r, i) => (
+                      <li key={i} className="form-row switch-row">
+                        <span className="switch-at">
+                          <span aria-hidden>At</span>
+                          <input
+                            type="number"
+                            aria-label={`Time of switch ${i + 1}, ms`}
+                            min={0}
+                            max={Math.max(0, form.ms - 1)}
+                            step={10}
+                            value={r.at}
+                            onChange={(e) => setSwitch(i, {at: Math.round(Number(e.target.value))})}
+                          />
+                          <span aria-hidden>ms</span>
+                        </span>
+                        <select
+                          aria-label={`What switch ${i + 1} does`}
+                          value={r.action}
+                          onChange={(e) => {
+                            const action = e.target.value as TraceAction;
+                            setSwitch(i, {
+                              action,
+                              value:
+                                action === 'scale' ? 0.5 : action === 'activate' ? 0.8 : r.value,
+                            });
+                          }}
+                        >
+                          {ACTIONS.map((a) => (
+                            <option key={a} value={a}>
+                              {ACTION_WORDS[a]}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          className="icon-button switch-remove"
+                          aria-label={`Remove switch ${i + 1}`}
+                          onClick={() => set({switches: form.switches.filter((_, k) => k !== i)})}
+                        >
+                          <X size={14} aria-hidden />
+                        </button>
+                        <span className="switch-type">
+                          <CellTypeField
+                            circuit={form.circuit}
+                            value={r.name}
+                            label={`Cell type of switch ${i + 1}`}
+                            hideLabel
+                            onChange={(v) => setSwitch(i, {name: v})}
+                          />
+                        </span>
+                        {VALUED.includes(r.action) ? (
+                          <input
+                            type="number"
+                            className="switch-value"
+                            aria-label={`Value of switch ${i + 1}`}
+                            min={0}
+                            max={r.action === 'scale' ? 2 : r.action === 'drive' ? 1 : undefined}
+                            step={0.05}
+                            value={r.value}
+                            onChange={(e) => setSwitch(i, {value: Number(e.target.value)})}
+                          />
+                        ) : (
+                          <span className="switch-value" />
+                        )}
+                        <select
+                          className="switch-side"
+                          aria-label={`Side of switch ${i + 1}`}
+                          value={r.side}
+                          onChange={(e) => setSwitch(i, {side: e.target.value as Side})}
+                        >
+                          {SIDES.map((x) => (
+                            <option key={x} value={x}>
+                              {SIDE_WORDS[x]}
+                            </option>
+                          ))}
+                        </select>
+                      </li>
+                    ))}
+                  </ol>
+                  <button
+                    type="button"
+                    className="text-button add-row"
+                    disabled={form.switches.length >= 64}
+                    onClick={() =>
+                      set({switches: [...form.switches, blankSwitch(form.switches, form.ms)]})
+                    }
+                  >
+                    <Plus size={13} aria-hidden /> Add a switch
+                  </button>
+                  <Timetable form={form} />
+                  <p className="lab-hint trace-estimate">
+                    {plan?.problem ? (
+                      <span className="over">{plan.problem}</span>
+                    ) : (
+                      <>
+                        {aboutTime(seconds)[0].toUpperCase() + aboutTime(seconds).slice(1)} here.{' '}
+                        {plan
+                          ? `${plan.samples.toLocaleString('en-GB')} samples of ${(form.measure.length || circuit?.cell_types || 0).toLocaleString('en-GB')} parts, every ${plan.every} ms.`
+                          : ''}
+                      </>
+                    )}
+                  </p>
+                </>
+              )}
+            </fieldset>
+          )}
+
           <fieldset className="form-step">
             <legend>
-              <span className="step-no">IV</span> {form.kind === 'one' ? 'Measure' : 'Target'}
+              <span className="step-no">{step()}</span> {form.kind === 'one' ? 'Measure' : 'Target'}
             </legend>
             {form.kind === 'one' ? (
               <TypeList
@@ -459,7 +634,11 @@ export function OpenLoopPage({
                 values={form.measure}
                 onChange={(measure) => set({measure})}
                 label="Measured cell types"
-                empty="Every cell type. The report keeps the forty that change most."
+                empty={
+                  form.watch
+                    ? 'Every cell type, within the size a run over time can keep. The traces start with the parts that matter.'
+                    : 'Every cell type. The report keeps the forty that change most.'
+                }
               />
             ) : (
               <TypeList
@@ -474,7 +653,7 @@ export function OpenLoopPage({
 
           <details className="form-step form-more">
             <summary>
-              <span className="step-no">V</span> Timing and model
+              <span className="step-no">{step()}</span> Timing and model
             </summary>
             <div className="form-grid">
               <label className="lab-field">
@@ -538,6 +717,19 @@ export function OpenLoopPage({
                   onChange={(e) => set({gain: e.target.value})}
                 />
               </label>
+              {watching && (
+                <label className="lab-field">
+                  <span className="lab-field-label">Record every, ms</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={form.ms}
+                    placeholder={`Automatic${plan ? `, ${plan.every}` : ''}`}
+                    value={form.recordEvery}
+                    onChange={(e) => set({recordEvery: e.target.value})}
+                  />
+                </label>
+              )}
               <label className="lab-field wide">
                 <span className="lab-field-label">Unsigned synapses</span>
                 <select
@@ -573,7 +765,11 @@ export function OpenLoopPage({
           )}
           <div className="form-actions">
             <button type="submit" className="primary-button" disabled={busy || !form.circuit}>
-              {form.kind === 'one' ? 'Run the experiment' : 'Run the scan'}
+              {form.kind === 'one'
+                ? form.watch
+                  ? 'Run it and watch'
+                  : 'Run the experiment'
+                : 'Run the scan'}
               <ArrowRight size={14} aria-hidden />
             </button>
           </div>
@@ -585,8 +781,14 @@ export function OpenLoopPage({
           {run.detail && summary ? (
             <>
               <SectionHead
-                label={`${run.detail.circuit ?? ''} · ${run.detail.command === 'open-loop' ? 'open loop' : 'scan'}`}
-                title={form.kind === 'one' ? 'What changed' : 'What matters most to the target'}
+                label={`${run.detail.circuit ?? ''} · ${run.detail.command === 'open-loop' ? 'open loop' : run.detail.command === 'open-loop-trace' ? 'over time' : 'scan'}`}
+                title={
+                  form.kind === 'one'
+                    ? watching
+                      ? 'What happened over time'
+                      : 'What changed'
+                    : 'What matters most to the target'
+                }
               />
               {run.job?.result && (run.job.result as {complete?: boolean}).complete === false && (
                 <p className="lab-note">Some runs failed. The report lists them.</p>
@@ -598,6 +800,7 @@ export function OpenLoopPage({
                 </p>
               )}
               {form.kind === 'one' && isOpenLoop(summary) && <OpenLoopFigure result={summary} />}
+              {watching && isTrace(summary) && <TraceView key={run.detail.id} result={summary} />}
               {form.kind === 'scan' && Array.isArray(summary.rows) && (
                 <ScanFigure result={summary as unknown as ScanResult} />
               )}
@@ -621,9 +824,11 @@ export function OpenLoopPage({
               <div className="lab-empty quiet">
                 <p className="lab-empty-title">The answer appears here.</p>
                 <p>
-                  {form.kind === 'one'
-                    ? 'Each run is made twice from rest, with and without the change, under the same drive and seed. The difference is drawn with the numbers beside it.'
-                    : 'The scan changes each cell type alone and ranks them by how much the targets move. On a large brain it takes a minute or two.'}
+                  {watching
+                    ? 'Each run is made twice from rest, with and without the changes, under the same drive, switches of drive and seed. Every part is recorded as it runs. The parts that matter are drawn against time, and a film shows them all.'
+                    : form.kind === 'one'
+                      ? 'Each run is made twice from rest, with and without the change, under the same drive and seed. The difference is drawn with the numbers beside it.'
+                      : 'The scan changes each cell type alone and ranks them by how much the targets move. On a large brain it takes a minute or two.'}
                 </p>
               </div>
             )
@@ -631,5 +836,50 @@ export function OpenLoopPage({
         </section>
       </div>
     </div>
+  );
+}
+
+// The run's switches drawn small, before it runs: a lane for each part, a bar while it is changed
+// (ink silenced, grey scaled, blue activated) and a tick where its drive is set or stopped.
+function Timetable({form}: {form: OpenLoopForm}) {
+  const lanes = timetableLanes(form.changes, form.switches, form.ms);
+  if (!lanes.length) return null;
+  return (
+    <figure className="timetable" aria-label="The switches over the run">
+      {lanes.map((lane) => (
+        <div className="timetable-lane" key={lane.name}>
+          <span className="timetable-name" title={lane.name}>
+            {lane.name}
+          </span>
+          <span className="timetable-track">
+            {lane.bars.map((b, i) => (
+              <i
+                key={i}
+                className="timetable-bar"
+                data-mode={b.mode}
+                style={{
+                  left: `${b.from * 100}%`,
+                  width: `${Math.max(0.6, (b.to - b.from) * 100)}%`,
+                }}
+                title={`${b.mode} from ${Math.round(b.from * form.ms)} to ${Math.round(b.to * form.ms)} ms`}
+              />
+            ))}
+            {lane.ticks.map((tick, i) => (
+              <i
+                key={`t${i}`}
+                className="timetable-tick"
+                data-action={tick.action}
+                style={{left: `${tick.at * 100}%`}}
+                title={`${tick.action === 'drive' ? 'drive set' : 'drive stopped'} at ${Math.round(tick.at * form.ms)} ms`}
+              />
+            ))}
+          </span>
+        </div>
+      ))}
+      <figcaption className="timetable-axis" aria-hidden>
+        <span>0</span>
+        <span>{form.ms} ms</span>
+      </figcaption>
+    </figure>
   );
 }

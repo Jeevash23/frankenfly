@@ -61,6 +61,7 @@ export const SOURCE_WORDS: Record<ReportSource, string> = {
 const COMMANDS: Record<string, string> = {
   'open-loop': 'Open loop',
   'open-loop-scan': 'Open-loop scan',
+  'open-loop-trace': 'Open loop over time',
   nulls: 'Shuffled wiring',
   fit: 'Fit',
   scorecard: 'Scorecard',
@@ -82,10 +83,11 @@ export function commandTitle(command: string | null | undefined): string {
 }
 
 // The kinds of report the page can draw; the rest show their Markdown and downloads.
-export type DrawnKind = 'open-loop' | 'open-loop-scan' | 'nulls' | 'fit';
+export type DrawnKind = 'open-loop' | 'open-loop-scan' | 'open-loop-trace' | 'nulls' | 'fit';
 export const drawnKind = (command: string | null | undefined): DrawnKind | null =>
   command === 'open-loop' ||
   command === 'open-loop-scan' ||
+  command === 'open-loop-trace' ||
   command === 'nulls' ||
   command === 'fit'
     ? command

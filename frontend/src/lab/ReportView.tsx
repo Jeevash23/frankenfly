@@ -16,7 +16,10 @@ import {NullsFigure, OpenLoopFigure, ScanFigure} from './figures';
 import {Downloads, Labels, MarkdownView} from './parts';
 import {FitDrawing} from './FitFigures';
 import {isFit} from './fit';
+import {isTrace} from './trace';
+import {TraceView} from './TraceView';
 import './fit.css';
+import './trace.css';
 
 // The per-draw scores of a shuffled-wiring report, read from its CSV when it is small enough to
 // read in the page; larger ones show the spread from the statistics instead.
@@ -90,6 +93,7 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
       {summary && kind === 'open-loop-scan' && Array.isArray(summary.rows) && (
         <ScanFigure result={summary as unknown as ScanResult} />
       )}
+      {summary && kind === 'open-loop-trace' && isTrace(summary) && <TraceView result={summary} />}
       {summary && kind === 'nulls' && isNulls(summary) && (
         <NullsFigure result={summary} csv={csv} circuit={detail.circuit} />
       )}

@@ -115,7 +115,16 @@ export type Verification = ReplayVerdict;
 // A background job: a circuit build, a replay check or a scorecard, in its own process (GET /api/jobs).
 export type Job = {
   id: string;
-  kind: 'build' | 'replay' | 'scorecard' | 'open-loop' | 'open-loop-scan' | 'nulls' | 'import';
+  kind:
+    | 'build'
+    | 'replay'
+    | 'scorecard'
+    | 'open-loop'
+    | 'open-loop-scan'
+    | 'open-loop-trace'
+    | 'nulls'
+    | 'import'
+    | 'fit';
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
   label: string;
   target: string | null;
