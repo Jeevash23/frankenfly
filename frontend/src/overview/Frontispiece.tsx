@@ -139,6 +139,11 @@ function PlateCard({plate}: {plate: Plate}) {
             <a href={routeHash('parts', {circuit: plate.circuit ?? ''})}>
               See its map <ArrowRight size={13} aria-hidden />
             </a>
+            {plate.circuit && (
+              <a href={routeHash('live', {circuit: plate.circuit})}>
+                Watch it live <ArrowRight size={13} aria-hidden />
+              </a>
+            )}
           </p>
         )}
       </div>

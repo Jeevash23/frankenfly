@@ -1,3 +1,4 @@
+import {routeHash} from '../route';
 import {memo, useEffect, useMemo, useRef, useState, type KeyboardEvent} from 'react';
 import {ArrowRight, Network, Route, Search, TriangleAlert} from 'lucide-react';
 import type {Command, Config, ConnectomeParameters, InterventionChange, State} from '../types';
@@ -706,6 +707,11 @@ function CircuitDiagram({
             Sensor input & readout <b>engineered</b>
           </span>
         </div>
+        <p className="circuit-other">
+          This is the walking fly’s circuit as it steers its body. To switch parts of any brain off
+          and on with no body, larva, worm and human cortex included, open{' '}
+          <a href={routeHash('live')}>Live brain</a>.
+        </p>
         <div className="type-finder">
           <label className="type-search">
             <Search size={13} />

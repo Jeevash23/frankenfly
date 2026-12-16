@@ -205,7 +205,7 @@ export const ROUTES: readonly RouteInfo[] = [
     label: 'Live circuit',
     title: 'Live circuit',
     description:
-      'The walking controller’s circuit as it runs, with its activity and manipulations.',
+      'The walking fly’s circuit as it steers the body. Any brain with no body runs on Live brain.',
     keywords: 'activity rates silence activate manipulation network',
   },
   {
