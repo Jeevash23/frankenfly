@@ -355,6 +355,19 @@ def evidence(root, selected):
         outcomes = {}
         if key.startswith("run:"):
             outcomes = report.get("metrics", {})
+        if report.get("command") == "calibrate-steering":
+            best = report["best"]
+            settings["development"] = report["recording"]["source"]
+            settings["input Hz"] = best["input_rate_hz"]
+            settings["weight mV"] = best["synapse_weight_mv"]
+            outcomes["DNa02 replay mean Hz"] = best["rates_hz"]["DNa02"]["mean"]
+            outcomes["DNa02 replay p99 Hz"] = best["rates_hz"]["DNa02"]["p99"]
+        if report.get("command") == "paired-steering":
+            settings["cohort"] = report["cohort"]
+            settings["sources"] = [r["source"] for r in report["recordings"]]
+            for row in report["averages"]:
+                if row["a2_prominence"] == 15 and row["a1_prominence"] in (None, 5.75):
+                    outcomes[f"{report['cohort']} {row['predictor']} RMSE (°/s)"] = row["mean_rmse_deg_s"]
         if report.get("command") == "compare":
             if test := report.get("turning_test"):
                 settings["lag calibration"] = test["development"]["source"]

@@ -51,7 +51,8 @@ MAX_OUTPUT_CHARS = 20000
 # write; these options would let a caller write elsewhere, so they are refused.
 TOOLKIT_COMMANDS = {"trials", "bias", "ablation", "paths", "robustness", "readouts", "scorecard", "compare", "metrics",
                     "partners", "route", "influence", "neuroglancer", "circuits", "plugins",
-                    "open-loop", "open-loop-scan", "open-loop-trace", "nulls"}
+                    "open-loop", "open-loop-scan", "open-loop-trace", "nulls",
+                    "paired-steering", "calibrate-steering", "spike-audit"}
 WRITES_OUT = TOOLKIT_COMMANDS - {"circuits", "plugins", "neuroglancer"}
 REFUSED_OPTIONS = ("--out", "--export-dir", "--publish-dir", "--save-recording", "--resume")
 # Refused for one command only: a nulls score is a file of code that would run, and --save writes circuit files.
@@ -889,7 +890,8 @@ class Toolbox:
     @tool("Research toolkit command")
     def run_toolkit(self, command: Annotated[str, Field(description=(
             "trials, bias, ablation, paths, robustness, readouts, scorecard, compare, metrics, partners, route, "
-            "influence, neuroglancer, circuits, plugins, open-loop, open-loop-scan, open-loop-trace, nulls, or a "
+            "influence, neuroglancer, circuits, plugins, open-loop, open-loop-scan, open-loop-trace, nulls, "
+            "paired-steering, calibrate-steering, spike-audit, or a "
             "plugin command "
             "plugin:name"))],
             arguments: Annotated[list[str], Field(max_length=200, description=(

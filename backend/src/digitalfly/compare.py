@@ -263,7 +263,14 @@ def detect_spikes(voltage, fs: int, height: float = 2.5, prominence: float = 15.
     1 s median absolute deviation (averaged over three offset chunkings), then scipy's find_peaks.
     As in their code, the rolling MAD (not the median) is subtracted before dividing; a high-passed trace's
     median is near zero, so this only shifts the height threshold by about one MAD."""
-    from scipy.signal import butter, buttord, filtfilt, find_peaks
+    from scipy.signal import find_peaks
+    z = _rolling_voltage(voltage, fs)
+    peaks, _ = find_peaks(z, height=height, wlen=int(window_s * int(fs)), prominence=prominence)
+    return peaks
+
+
+def _rolling_voltage(voltage, fs):
+    from scipy.signal import butter, buttord, filtfilt
     v = np.asarray(voltage, dtype=np.float64)
     fs = int(fs)
     order, wn = buttord(wp=100, ws=.05, gpass=3, gstop=30, fs=fs)
@@ -279,9 +286,7 @@ def detect_spikes(voltage, fs: int, height: float = 2.5, prominence: float = 15.
     mad = np.mean(mads, axis=0)
     centres = (np.arange(len(mad)) + .5) * fs
     rolling = np.maximum(np.interp(np.arange(len(v)), centres, mad), 1e-12)
-    z = (v - rolling) / rolling
-    peaks, _ = find_peaks(z, height=height, wlen=int(window_s * fs), prominence=prominence)
-    return peaks
+    return (v - rolling) / rolling
 
 
 def firing_rate(spikes: np.ndarray, fs: int, t_out, t0: float = 0.0, bin_s: float = .0125, sigma_s: float = .025) -> np.ndarray:
@@ -307,6 +312,8 @@ def rayshubskiy_recording(path: str | Path, readout: str = "DNa02", bin_s: float
     if positive_yaw not in ("right", "left"):
         raise ValueError("positive_yaw is 'right' or 'left'.")
     import scipy.io
+    if "a1_a2_d_" in Path(path).name:
+        raise ValueError("Same-side DNa02 and DNa01 channels require paired-steering, not right minus left.")
     data = scipy.io.loadmat(path, squeeze_me=True)
     for key in ["ephys_A", "ephys_B", "ephys_SR", "ball_SR", "t_ball", "t_ephys", "yaw"]:
         if key not in data:

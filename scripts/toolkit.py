@@ -311,6 +311,21 @@ def mean_sd(stats, fmt="{:.3f}", scale=1, unit="", with_range=False):
     return text + (f" ({fmt.format(stats['min'] * scale)}–{fmt.format(stats['max'] * scale)}{unit})" if with_range else "")
 
 
+def steering_study(args):
+    from digitalfly import steering
+    if args.analysis == "calibrate-steering":
+        result = steering.calibrate(args.run, args.recording, args.circuit)
+        print("Selected", result["best"])
+    elif args.analysis == "spike-audit":
+        result = steering.spike_audit(args.recording)
+    else:
+        result = steering.paired_steering(args.recording, args.bilateral, args.run)
+    print(result["note"])
+    stem = output_stem(args.analysis, args.out)
+    save(stem, result.get("rows", []), {"command": args.analysis, **result})
+    write_text(toolkit.with_ending(stem, ".md"), steering.markdown(args.analysis, result))
+
+
 def turning_test(args):
     """Do not fit descriptive models on held-out files on this path."""
     import hashlib
@@ -1951,6 +1966,23 @@ def main():
     d = commands.add_parser("methods", help="Draft a methods paragraph for a run, or for several runs (a comparison)")
     d.add_argument("runs", nargs="+", help="Saved run folders (runs/<id>)")
     d.set_defaults(handler=methods)
+    for name, purpose in (
+        ("calibrate-steering", "Fit spiking drive and synaptic strength on a fixed sensory replay"),
+        ("spike-audit", "Test DNa02 spike thresholds and compare the development fly to reference processing"),
+        ("paired-steering", "Evaluate DNa02 and DNa01 together on separate same-side recordings"),
+    ):
+        bench = commands.add_parser(name, help=purpose)
+        if name == "calibrate-steering":
+            bench.add_argument("--run", required=True, help="Run folder supplying the 10 ms sensory trace")
+            bench.add_argument("--circuit", default="fafb783-dna02", choices=["fafb783-dna02", "fafb783-steering-balanced"])
+            bench.add_argument("--recording", required=True, help="One development DNa02 pair (.mat)")
+        else:
+            bench.add_argument("--recording", required=True, action="append", help="Verified .mat recording, repeatable")
+        if name == "paired-steering":
+            bench.add_argument("--bilateral", action="store_true", help="Bilateral DNa02 instead of same-side DNa02 and DNa01")
+            bench.add_argument("--run", action="append", default=[], help="Optional spiking run to transfer, repeatable")
+        bench.add_argument("--out", help="Output file stem")
+        bench.set_defaults(handler=steering_study, analysis=name)
     m = commands.add_parser("compare", help="Fit turning to right − left readout activity in recordings and/or runs")
     m.add_argument("--recording", action="append", default=[],
                    help="Fly recording: CSV/NPZ (columns in digitalfly/compare.py) or a Rayshubskiy et al. 2025 dual .mat; "
