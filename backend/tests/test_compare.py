@@ -240,3 +240,74 @@ def test_the_downloaded_recording_converts_as_documented():
     fit = compare.fit_turning(recording)
     assert fit["lag_s"] == pytest.approx(.18) and fit["gain"] == pytest.approx(3.359, abs=.001)
     assert compare.fit_filter(recording)["heldout_r2"] == pytest.approx(.097, abs=.001)
+
+
+def delayed_trace(name, seed, delay, length=600):
+    rng = np.random.default_rng(seed)
+    t = np.arange(length) / 100
+    left, right = rng.uniform(1, 20, size=(2, length))
+    yaw = np.roll(right - left, delay) * 2 + 5
+    return compare.Recording(t, left, right, yaw, source=name)
+
+
+def test_lag_calibration_freezes_the_simulation_gain_and_respects_entire_history(tmp_path):
+    from digitalfly import studies
+    model = delayed_trace("model", 1, 2)
+    dev = delayed_trace("development", 2, 18)
+    test = delayed_trace("test", 3, 18)
+    altered = delayed_trace("other run", 4, 17)
+    test.valid[100] = False
+    result = compare.turning_benchmark(model, dev, [test], altered)
+    assert result["model"]["lag_s"] == .02 and result["calibrated_lag_s"] == .18
+    assert result["model"]["gain"] == pytest.approx(2)
+    assert result["model"]["offset_deg_s"] == pytest.approx(5)
+    row = result["tests"][0]
+    assert row["samples"] == 600 - 50 - 51
+    assert row["scores"]["lag_only"]["rmse_deg_s"] < 1e-10
+    assert row["scores"]["lag_no_offset"]["rmse_deg_s"] == pytest.approx(5)
+    assert row["scores"]["alternate_run"]["rmse_deg_s"] > 1
+    directory = tmp_path / "runs/toolkit"
+    directory.mkdir(parents=True)
+    (directory / "test.json").write_text(json.dumps(dict(command="compare", turning_test=result), allow_nan=False))
+    (directory / "old.json").write_text(json.dumps(dict(command="compare")))
+    table = studies.evidence(tmp_path, studies.Evidence(reports=["test", "old"]))
+    assert table["outcomes"]["lag_only mean RMSE (°/s)"][0] < 1e-10
+
+
+def test_lag_selection_and_filter_are_blind_to_test_rotation_and_duration():
+    model = delayed_trace("model", 1, 2)
+    dev = delayed_trace("development", 2, 18)
+    a = delayed_trace("A", 3, 18)
+    b = delayed_trace("B", 4, 7, length=1600)
+    one = compare.turning_benchmark(model, dev, [a])
+    a.rotation[:] = 0
+    two = compare.turning_benchmark(model, dev, [a, b])
+    for field in ("model", "calibrated_lag_s", "filter_weights", "development"):
+        assert one[field] == two[field]
+    assert two["tests"][0]["scores"]["original"]["r2"] is None
+    assert two["tests"][0]["scores"]["lag_only"]["rmse_deg_s"] > 1
+    for name, stats in two["across_test_recordings"].items():
+        values = [r["scores"][name]["rmse_deg_s"] for r in two["tests"]]
+        assert stats["mean_rmse_deg_s"] == pytest.approx(np.mean(values))
+
+
+def test_lag_benchmark_rejects_leakage_mismatches_and_empty_windows():
+    model = delayed_trace("model", 1, 2)
+    dev = delayed_trace("development", 2, 18)
+    test = delayed_trace("test", 3, 18)
+    with pytest.raises(ValueError, match="distinct"):
+        compare.turning_benchmark(model, dev, [dev])
+    with pytest.raises(ValueError, match="Repeated"):
+        compare.turning_benchmark(model, dev, [delayed_trace("copy", 2, 18)])
+    for key, value in (("units", "rate"), ("readout", "DNa01"), ("bin_s", .1)):
+        old = getattr(test, key)
+        setattr(test, key, value)
+        with pytest.raises(ValueError, match="Match"):
+            compare.turning_benchmark(model, dev, [test])
+        setattr(test, key, old)
+    for bad in (-1, float("nan"), float("inf"), 40):
+        with pytest.raises(ValueError, match="maximum lag"):
+            compare.turning_benchmark(model, dev, [test], max_lag_s=bad)
+    test.valid[::10] = False
+    with pytest.raises(ValueError, match="uninterrupted"):
+        compare.turning_benchmark(model, dev, [test])

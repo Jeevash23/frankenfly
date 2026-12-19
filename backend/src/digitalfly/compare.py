@@ -386,3 +386,106 @@ def transfer_turning(model: Recording, fly: Recording, max_lag_s: float = .5) ->
                 zero_turn_rmse_deg_s=float(np.sqrt(np.mean(y**2))), r2=1-sse/sst if sst else None,
                 note="Lag, gain and offset fixed from simulation. Only the readout-to-turn mapping is tested. "
                      "Recorded neural activity is the input. A match cannot validate the whole brain.")
+
+
+def _turn_windows(recording: Recording, steps: int):
+    """Rows correspond to target times. Column k is right minus left k steps earlier."""
+    from numpy.lib.stride_tricks import sliding_window_view
+    if len(recording.t) <= steps:
+        raise ValueError("Recording shorter than the requested history.")
+    keep = sliding_window_view(recording.valid, steps + 1).all(axis=1)
+    if keep.sum() < 3:
+        raise ValueError("Too few uninterrupted valid samples for this history.")
+    return sliding_window_view(recording.difference, steps + 1)[keep, ::-1], recording.rotation[steps:][keep]
+
+
+def _turn_score(y, prediction):
+    error = prediction - y
+    mse = float(np.mean(error ** 2))
+    variance = float(y.var())
+    return {"rmse_deg_s": math.sqrt(mse), "bias_deg_s": float(error.mean()),
+            "mae_deg_s": float(np.mean(abs(error))), "r2": 1 - mse / variance if variance else None}
+
+
+def turning_benchmark(model: Recording, calibration: Recording, tests: list[Recording],
+                      alternate: Recording | None = None, max_lag_s: float = .5) -> dict:
+    """One development fly fixes the lag. Never fit on the test animals, even for offsets or scaling.
+
+    Compare all rules on the same uninterrupted histories. The primary comparison changes only
+    the simulated fit's lag. The secondary ridge decoder has no intercept, enforcing left/right
+    reflection symmetry. All inputs are offline firing rates, which can include centred smoothing.
+    """
+    import hashlib
+
+    if not tests or not math.isfinite(max_lag_s) or not 0 <= max_lag_s <= 1:
+        raise ValueError("Give held-out recordings and a maximum lag from 0 to 1 second.")
+    steps = round(max_lag_s / model.bin_s)
+    if steps > 100:
+        raise ValueError("At most 100 lag steps are supported.")
+    records = [model, calibration, *tests] + ([alternate] if alternate is not None else [])
+    if any(r.units != "spikes/s" or r.readout != model.readout or r.bin_s != model.bin_s for r in records):
+        raise ValueError("Match the readout, bin widths and units (spikes/s) across flies and runs.")
+    if len({r.source for r in records}) != len(records) or any(not r.source for r in records):
+        raise ValueError("Give distinct named recordings and runs for calibration and testing.")
+    seen = set()
+    for r in records:
+        digest = hashlib.sha256()
+        for values in (r.left, r.right):
+            digest.update(np.ascontiguousarray(values).tobytes())
+        if digest.digest() in seen:
+            raise ValueError("Repeated neural trace. Keep recordings separate even when renamed.")
+        seen.add(digest.digest())
+    for r in (model, alternate):
+        if r is not None and (len(r.t) < steps + 3 or not r.valid.all()):
+            raise ValueError("Use complete simulated runs longer than the maximum lag.")
+
+    frozen = fit_turning(model, max_lag_s)
+    other = fit_turning(alternate, max_lag_s) if alternate is not None else None
+    x, y = _turn_windows(calibration, steps)
+    if len(y) < 2 * (steps + 1) or not np.ptp(y) or not np.ptp(x[:, 0]):
+        raise ValueError("Calibration needs a longer varying recording of both activity and turning.")
+    gain, offset = frozen["gain"], frozen["offset_deg_s"]
+    original = round(frozen["lag_s"] / model.bin_s)
+    # Find the best delay for this simulated gain and offset, with identical rows at every lag.
+    losses = [float(np.mean((gain * col + offset - y)**2)) for col in x.T]
+    lag = int(np.argmin(losses))
+    gram = x.T @ x
+    penalty = float(np.trace(gram) / len(gram))
+    kernel = np.linalg.solve(gram + penalty * np.eye(len(gram)), x.T @ y)
+    mean_turn = float(y.mean())
+
+    def evaluate(r, design, target):
+        at_lag = design[:, lag]
+        shifted = gain * at_lag + offset
+        predictions = {
+            "zero": 0., "development_mean": mean_turn,
+            "original": gain * design[:, original] + offset,
+            "lag_only": shifted, "lag_no_offset": shifted - offset, "symmetric_filter": design @ kernel,
+        }
+        if other:
+            i = round(other["lag_s"] / model.bin_s)
+            predictions["alternate_run"] = other["gain"] * design[:, i] + other["offset_deg_s"]
+
+        def correlation(col):
+            return float(np.corrcoef(col, target)[0, 1]) if np.ptp(col) and np.ptp(target) else None
+
+        return {"source": r.source, "samples": len(target), "rates": rate_summary(r),
+                "correlation_original": correlation(design[:, original]), "correlation_lag_only": correlation(at_lag),
+                "scores": {name: _turn_score(target, pred) for name, pred in predictions.items()}}
+
+    development = evaluate(calibration, x, y)
+    del x, y
+    rows = [evaluate(fly, *_turn_windows(fly, steps)) for fly in tests]
+    averages = {}
+    for name in development["scores"]:
+        values = [row["scores"][name]["rmse_deg_s"] for row in rows]
+        averages[name] = {"mean_rmse_deg_s": float(np.mean(values)), "beats_zero": sum(
+            v < row["scores"]["zero"]["rmse_deg_s"] for row, v in zip(rows, values))}
+    return {"model": frozen, "model_rates": rate_summary(model), "alternate": other,
+            "development": development, "tests": rows, "across_test_recordings": averages,
+            "primary": "lag_only", "bin_s": model.bin_s, "max_lag_steps": steps,
+            "calibrated_lag_s": round(lag * model.bin_s, 6), "development_mean_deg_s": mean_turn,
+            "development_mse_by_lag": losses, "filter_weights": kernel.tolist(), "ridge_penalty": penalty,
+            "note": "Offline mapping from recorded neural activity to turning. Lag selected on the development "
+                    "recording with simulated gain and offset fixed. Secondary filter fitted on development only. "
+                    "Averages weight each test recording equally. Use separate flies. No whole-animal validation."}

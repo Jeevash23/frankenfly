@@ -311,7 +311,55 @@ def mean_sd(stats, fmt="{:.3f}", scale=1, unit="", with_range=False):
     return text + (f" ({fmt.format(stats['min'] * scale)}–{fmt.format(stats['max'] * scale)}{unit})" if with_range else "")
 
 
+def turning_test(args):
+    """Do not fit descriptive models on held-out files on this path."""
+    import hashlib
+    from digitalfly import compare as cmp
+    if len(args.run) != 1 or not args.recording or args.transfer or args.save_recording or args.include_stimulus:
+        sys.exit("--calibrate-lag needs one --run and separate --recording test files. "
+                 "Omit --transfer, --save-recording and --include-stimulus.")
+    readout = args.readout or "DNa02"
+    model = cmp.model_recording(args.run[0], readout)
+    alternate = cmp.model_recording(args.alternate_run, readout) if args.alternate_run else None
+    files = {}
+
+    def load(path):
+        with Path(path).open("rb") as handle:
+            sha = hashlib.file_digest(handle, "sha256").hexdigest()
+        if any(row["sha256"] == sha for row in files.values()) or Path(path).name in files:
+            sys.exit("Use distinct recordings with unique names for calibration and testing.")
+        if path.endswith(".mat"):
+            rec, summary = cmp.rayshubskiy_recording(path, readout, positive_yaw=args.positive_yaw)
+        else:
+            rec, summary = cmp.load_recording(path, readout), None
+        files[rec.source] = {"sha256": sha, "conversion": summary}
+        return rec
+
+    development = load(args.calibrate_lag)
+    tests = [load(path) for path in args.recording]
+    result = cmp.turning_benchmark(model, development, tests, alternate, args.max_lag)
+    print(f"Calibrated lag {1000*result['calibrated_lag_s']:.0f} ms on {development.source}. "
+          "RMSE in degrees/s, matched target times. Lower is better.")
+    print("| Held-out recording | Zero | Original | Lag only | No offset at new lag | Symmetric filter | Alternate run |")
+    print("| --- | --- | --- | --- | --- | --- | --- |")
+    rows = []
+    for record in result["tests"]:
+        scores = record["scores"]
+        cells = [f"{scores[name]['rmse_deg_s']:.3f}" if name in scores else "—"
+                 for name in ("zero", "original", "lag_only", "lag_no_offset", "symmetric_filter", "alternate_run")]
+        print("| " + " | ".join([record["source"], *cells]) + " |")
+        for name, score in scores.items():
+            rows.append(dict(recording=record["source"], samples=record["samples"], predictor=name, **score))
+    print(result["note"])
+    save(output_stem("compare", args.out), rows, {"command": "compare", "turning_test": result,
+         "recordings": files, "rotation": "rightward positive, deg/s"})
+
+
 def compare(args):
+    if args.calibrate_lag:
+        return turning_test(args)
+    if args.alternate_run:
+        sys.exit("--alternate-run requires --calibrate-lag.")
     from digitalfly import compare as cmp
     if args.save_recording and len(args.recording) > 1:
         sys.exit("--save-recording converts one recording; give a single --recording with it.")
@@ -1907,6 +1955,9 @@ def main():
     m.add_argument("--recording", action="append", default=[],
                    help="Fly recording: CSV/NPZ (columns in digitalfly/compare.py) or a Rayshubskiy et al. 2025 dual .mat; "
                         "repeat it for several flies (adds their mean and spread)")
+    m.add_argument("--calibrate-lag", metavar="FLY", help="Select the delay on this development recording only, "
+                   "then score frozen predictions on separate --recording files")
+    m.add_argument("--alternate-run", help="Also test a second simulated run with its own unmodified fit")
     m.add_argument("--transfer", action="store_true", help="Test the frozen spiking-run fit against recordings")
     m.add_argument("--positive-yaw", choices=["right", "left"], default="right",
                    help="Which way the .mat file's positive yaw turns (default right, inferred; see the research guide)")

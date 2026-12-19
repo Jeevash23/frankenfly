@@ -356,6 +356,13 @@ def evidence(root, selected):
         if key.startswith("run:"):
             outcomes = report.get("metrics", {})
         if report.get("command") == "compare":
+            if test := report.get("turning_test"):
+                settings["lag calibration"] = test["development"]["source"]
+                settings["lag (s)"] = test["calibrated_lag_s"]
+                settings["simulated run"] = test["model"]["source"]
+                settings["test recordings"] = [item["source"] for item in test["tests"]]
+                for name, score in test["across_test_recordings"].items():
+                    outcomes[f"{name} mean RMSE (°/s)"] = score["mean_rmse_deg_s"]
             for i, row in enumerate(report.get("transfer", [])):
                 for k in ("rmse_deg_s", "bias_deg_s", "zero_turn_rmse_deg_s", "r2"):
                     outcomes[f"transfer {i+1} {k}"] = row.get(k)
