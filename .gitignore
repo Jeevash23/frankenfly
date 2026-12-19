@@ -39,9 +39,15 @@ __pycache__/
 !/data/circuits/
 !/data/recordings/
 !/data/connectomes/
-# Raw recordings belong in .cache/recordings/; only their manifest and license are tracked.
+# Keep raw recordings and connectome files in .cache. Track manifests, licenses and review labels.
 /data/recordings/*
 !/data/recordings/downloads.json
+!/data/recordings/external-downloads.json
+!/data/recordings/visual-events.json
+!/data/banc/
+/data/banc/*
+!/data/banc/downloads.json
+!/data/banc/LICENSE.md
 !/data/recordings/LICENSE.md
 # Circuits built locally from the app or the builder's `build` command stay on this machine.
 /data/circuits/local/

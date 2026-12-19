@@ -1,0 +1,20 @@
+[
+  {
+    "name": "banc_888_meta.feather",
+    "url": "https://dataverse.harvard.edu/api/access/datafile/14033740",
+    "release": "BANC v888, Dataverse 3.0, doi:10.7910/DVN/7WTH1N",
+    "bytes": 57550610,
+    "sha256": "819bbcff476e52702d6f8d8604ce1f12d1d7b11942281df2f49df2a73a6f15a5",
+    "license": "CC BY 4.0",
+    "retrieved_utc": "2026-12-19"
+  },
+  {
+    "name": "banc_888_edgelist_simple_v3.feather",
+    "url": "https://dataverse.harvard.edu/api/access/datafile/13918810",
+    "release": "BANC v888, Dataverse 3.0, doi:10.7910/DVN/7WTH1N",
+    "bytes": 359161658,
+    "sha256": "8c296e946f3c69a8c7222f30ad75fa8a98eeb189124fec6df829c9125f4be64b",
+    "license": "CC BY 4.0",
+    "retrieved_utc": "2026-12-19"
+  }
+]

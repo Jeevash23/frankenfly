@@ -1,6 +1,6 @@
 # Data license for `data/recordings/`
 
-This folder holds only metadata: `downloads.json` records each recorded-fly dataset that Connectarium can compare with (URL, release, size, MD5 and SHA-256 hashes, license and citation). The data files themselves are not redistributed. `scripts/fetch_recording.py` downloads them into the ignored `.cache/recordings/` folder and checks their hashes. Keep raw recordings there: this folder is not ignored by git.
+This folder holds metadata and visual event labels. `downloads.json` records each recorded-fly dataset that Connectarium can compare with (URL, release, size, MD5 and SHA-256 hashes, license and citation). The data files themselves are not redistributed. `scripts/fetch_recording.py` downloads them into the ignored `.cache/recordings/` folder and checks their hashes. Keep raw recordings there: this folder is not ignored by git.
 
 | File | Source | License |
 | --- | --- | --- |
@@ -15,3 +15,9 @@ CC0 asks for nothing, but please cite the work that produced the data:
 ## Analysis code
 
 The conversion to firing rates (`detect_spikes`, `firing_rate` and `rayshubskiy_recording` in `backend/src/digitalfly/compare.py`) is adapted from the authors' secondary analysis code, [wilson-lab/rayshubskiy_elife_102230_secondary_analysis_code](https://github.com/wilson-lab/rayshubskiy_elife_102230_secondary_analysis_code), Copyright (c) 2025 Wilson Lab, MIT License. That notice and the MIT permission text are reproduced in [NOTICE](../../NOTICE); see also [docs/ATTRIBUTION.md](../../docs/ATTRIBUTION.md) and the [research guide](../../docs/RESEARCH.md#comparing-with-real-flies).
+
+## Additional checks
+
+`visual-events.json` contains AI visual annotations on excerpts of the CC0 mixed-pair files. Numbers are milliseconds from each indicated integer second of the first acquisition. These are review aids under the project license. No expert labels are implied.
+
+The Collie et al. [DNa02 motion-pulse archive](https://doi.org/10.5281/zenodo.15474938) is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cite [Specialized parallel pathways for adaptive control of visual object pursuit](https://doi.org/10.1016/j.neuron.2026.01.001). See `external-downloads.json` for the exact release. The analysis resamples rates and velocity and counts peaks on decimated voltage. Raw data stay outside Git.
