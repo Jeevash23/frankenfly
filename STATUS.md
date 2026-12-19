@@ -4,7 +4,11 @@ Connectarium is a local research workspace for brain models built from measured 
 
 ## Research workflows
 
-The 0.9–0.11 work is integrated in one local build. See the [study guide](docs/STUDIES.md) for the research notebook, 57 MCP tools in total, temporal and cross-circuit analysis, frozen prediction checks, uncertainty sampling and optional interventions. The electrical exchange and motor relay are engineered approximations. The transfer score tests one mapping from neural activity to turning. A new optional BANC projection estimates relative leg motor support. Dynamic nerve cord simulation and independent validation of whole-animal behaviour remain open.
+The 0.9–0.11 work is integrated in one local build. See the [study guide](docs/STUDIES.md) for the research notebook, 57 MCP tools in total, temporal and cross-circuit analysis, frozen prediction checks, uncertainty sampling and optional interventions. The electrical exchange and motor relay are engineered approximations. The transfer score tests one mapping from neural activity to turning. The BANC pathways support a static projection and a recurrent leg subnetwork. Independent validation of whole-animal behaviour remains open.
+
+### Dynamic cord and frozen transfer on 19 December 2026
+
+The optional `steering-dynamic` preset drives a six-pool display in Live circuit. [Frozen transfer](docs/STEERING.md#dynamic-cord-and-frozen-transfer) from recorded DNa02 reduced RMSE from 65.41 to 63.39°/s on 11 previously inspected flies with no target fitting. MAE rose from 37.46 to 38.15°/s. A simple static rate contrast reached 63.05°/s RMSE. Removing recurrence changed RMSE by under 0.01°/s. Simulation-trained filters averaged 65.72°/s over two seeds. These recordings cannot establish a benefit of recurrence or validate muscle activity.
 
 ### Joint steering follow-up on 19 December 2026
 

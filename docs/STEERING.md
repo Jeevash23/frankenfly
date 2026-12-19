@@ -125,7 +125,7 @@ Start either preset using the local steps above. Both keep the 160 ms delay, 16 
 
 ### Replication
 
-The presets work without downloads. The studies require the four mixed files listed above. For the additional archives, put the files named in [the BANC manifest](../data/banc/downloads.json) under `.cache/banc/` and the ZIP named in [the external manifest](../data/recordings/external-downloads.json) under `.cache/recordings/`. Use the URLs in those manifests and keep the ZIP intact. Checksums are checked before reading. On this laptop the files are cached. Other installations need the existing builder extra for PyArrow and the NWB extra for h5py.
+The joint and static presets work without downloads. The studies require the four mixed files listed above. For the additional archives, put the files named in [the BANC manifest](../data/banc/downloads.json) under `.cache/banc/` and the ZIP named in [the external manifest](../data/recordings/external-downloads.json) under `.cache/recordings/`. Use the URLs in those manifests and keep the ZIP intact. Checksums are checked before reading. On this laptop the files are cached. Other installations need the existing builder extra for PyArrow and the NWB extra for h5py.
 
 ```sh
 p=backend/.venv/bin/python
@@ -180,3 +180,66 @@ Each row averages two separate 30-second FlyGym runs (seeds 3 and 4, jump seed 1
 | Joint + BANC | 164.06 | 147.95 | 78.94 | 17.94 |
 
 The apparent win over zero on four flies vanishes after excluding the calibration fly. One remaining fly contributed to detector development. The external study is the stronger generalization check. Target distance is a separate simulation outcome with only two seeds. Biological leg motion and a full dynamic nerve cord remain unvalidated.
+
+## Dynamic cord and frozen transfer
+
+**On 316 motion-pulse trials from 11 flies, the recurrent model reduced mean per-fly RMSE by 3.09% relative to predicting zero turn.** Mean absolute error rose by 0.69°/s. Only four flies improved by that second measure. The simpler delayed change in firing rate had the lowest mean RMSE among the fixed methods. Removing recurrent connections changed RMSE by less than 0.01°/s.
+
+### What the test measures
+
+The [Collie et al. archive](https://doi.org/10.5281/zenodo.15474938) supplies smoothed firing rates for a single DNa02 and angular velocity relative to the recorded side. The model receives those rates. We assume zero change on the other side and in unobserved channels. This offline test asks how well recorded neural activity explains turning. It cannot establish online forecasting, muscle accuracy or prediction from vision alone.
+
+Earlier work had already exposed aggregate results on this cohort. We fixed the [analysis plan](FROZEN-TRANSFER.md) before scoring this follow-up. The command hashes all predictions before reading recorded yaw. It uses no fit on these flies, whole-trial centering, or search over delays or gains. The test is exploratory. Independent confirmation needs unseen recordings.
+
+| Predictor | RMSE (°/s) | MAE (°/s) | Flies beating zero by RMSE |
+| --- | ---: | ---: | ---: |
+| Zero turn | 65.410 | 37.462 | — |
+| Yaw 200 ms earlier | 76.439 | 42.387 | 3/11 |
+| Recurrent cord, primary | 63.388 | 38.149 | 11/11 |
+| Remove relay recurrence | 63.380 | 38.142 | 11/11 |
+| Static firing-rate contrast, 160 ms delay | 63.045 | 37.922 | 11/11 |
+| Recurrent prediction from adjacent trial | 66.772 | 41.350 | 0/11 |
+| Filter trained on FlyGym seed 3 | 68.873 | 53.768 | 5/11 |
+| Filter trained on FlyGym seed 4 | 62.574 | 39.155 | 10/11 |
+
+With equal weight per fly, the primary difference was −2.022°/s. A paired bootstrap resampling whole flies gave a descriptive 95% interval from −2.684 to −1.397°/s (5,000 draws, seed 42). Large misses contribute more to RMSE. The absolute errors give a reason to keep the zero comparator. Shifting predictions by one trial within each fly removed the benefit. This supports a role for timing, with no measurable advantage from recurrence here. Two ridge filters trained separately on simulated walking averaged 65.724°/s across seeds. Their performance depended on the seed.
+
+In a secondary check on four [Rayshubskiy et al.](https://doi.org/10.7910/DVN/0NCLP1) paired recordings, zero, DNa02 alone and both DNa02 and DNa01 scored 167.798, 166.257 and 166.220°/s RMSE. Both models improved three flies. We used these files earlier for detector development and calibration. Each uninterrupted valid segment starts fresh. The two channels retain the 3 mV DNa02 and normalized 5.75 DNa01 rules. We infer left-positive yaw by reversing the source sign.
+
+### Model and assumptions
+
+The [BANC v888 graph](https://doi.org/10.7910/DVN/7WTH1N) links six descending cells to 305 intrinsic relays and 363 leg motor cells. Of 4,689 retained edges, 1,701 connect relays to relays. Each edge has at least five contacts. Its strength is the fraction of all inputs to the target. Descending drive is positive. We assign positive signs to cholinergic relays and negative signs to GABAergic and glutamatergic relays. These are assumptions.
+
+At each step, subtract a one-second exponential running baseline initialized from the first observation. Split the weighted side difference into opposite half changes at the paired inputs. Relay and motor states approach their current drive with an assumed 20 ms time constant. Sum motor activity by leg, subtract left from right, and divide by the steady DNa02 differential gain before adaptation. The result is limited smoothly by 25 × tanh(x/25). The preset delays the signal by 120 ms before applying it to the engineered walking controller. The six signed pools describe weighted activity. They do not specify forces, muscle activation or proprioceptive feedback.
+
+For the recording test, use the impulse response at 100 Hz and assume one degree per spike. The static control uses the same adaptation and saturation with 160 ms delay. The recurrence control recomputes the steady gain after deleting relay-to-relay edges. Reset each trial and discard the first 500 ms for every method. The primary prediction uses no simulation fit. Optional simulation filters learn a separate intercept and 0–500 ms history from each run's own simulated activity and yaw.
+
+### Run it locally
+
+The graph and both recording sets are cached on the development laptop. On another machine, follow the download instructions in the joint calibration section above, then run `backend/.venv/bin/python scripts/build_vnc.py`. This verifies the source files and writes the pinned graph to `.cache/banc/cord-v1.json`. The graph alone suffices for the interactive preset.
+
+```sh
+./scripts/start.sh --config steering-dynamic --open
+```
+
+In **Workbench**, click **Run**, wait for activity and click **Pause**. Under **Connectome → Live circuit**, inspect **Leg motor pools**. Switch **Descending pathway** to **Direct readout** and click **Apply parameters** to bypass the cord. Switching back resets the cord state. For controlled comparisons start fresh runs with identical seeds. Stop the app with **Quit** or Ctrl+C.
+
+From the project root, the first command below scores the external recordings. The second computes the separate development check. The third repeats the external test including both simulation controls using the two local run folders.
+
+```sh
+p=backend/.venv/bin/python
+"$p" scripts/toolkit.py cord-transfer
+"$p" scripts/toolkit.py cord-transfer --paired
+"$p" scripts/toolkit.py cord-transfer \
+  --run runs/compare/20261219T101354-1812a5ec-8a8c70 \
+  --run runs/compare/20261219T101357-f9542459-5ced48
+```
+
+To regenerate a simulation, use the following command for seeds 3 and 4 in turn, substituting the resulting run paths above.
+
+```sh
+backend/.venv/bin/python scripts/toolkit.py jump --preset steering-dynamic \
+  --duration 30 --jump-seed 11 --set seed=3 --export-dir runs/compare
+```
+
+Each analysis saves Markdown, JSON and CSV under `runs/toolkit/`. On this laptop the two saved reports are `frozen-transfer` and `cord-paired`. Open **Reports** or compare their outcomes in **Notebook**. Agents can call `run_toolkit` with `cord-transfer`. Source files and licensing are listed in the recording and BANC manifests.

@@ -2,6 +2,10 @@
 
 This guide covers DigitalFly, the embodied fly, and its brains. Other animals' brains are in [CONNECTOMES](CONNECTOMES.md). This is an experimental sensorimotor workbench with explicit modeling assumptions. Its tests establish computational behavior and repeatability, not biological validity. See the [setup instructions](../README.md#quick-start) and [validation summary](../STATUS.md).
 
+## Dynamic cord and external recordings
+
+The [frozen steering study](STEERING.md#dynamic-cord-and-frozen-transfer) scores recorded DNa02 activity with fixed settings, recurrence removed, static contrast and a wrong-trial control. The primary model beat zero by 3.09% on RMSE. MAE increased. The 11 flies had been inspected in earlier work. New recordings are needed for independent confirmation.
+
 ## What is now possible
 
 | Area | Implemented | Scope |

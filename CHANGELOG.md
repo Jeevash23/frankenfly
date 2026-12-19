@@ -6,6 +6,8 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+- Add the opt-in `steering-dynamic` preset, a verified BANC recurrent subnetwork and live leg motor pools. Add `cord-transfer` with frozen predictions, controls, per-fly intervals, Notebook and MCP support. Correct the Live circuit form increments for 16 Hz drive and the default 100 Hz readout scale.
+
 - Add opt-in steering-joint and steering-vnc presets, paired rate fitting, AI visual spike checks, BANC leg pathways and a second-study test with separate frozen and adapted scores. Existing defaults, recorded circuits and detector behavior remain unchanged.
 
 - Check spike detection against reference normalization, calibrate spiking drive and weight on fixed sensory input and evaluate DNa01 and DNa02 across flies. Add four matched-experiment presets, four same-side recordings to the download manifest, training-only threshold selection, CLI and agent support, and `jump --preset` for repeatable trials. The original simulator and spike detector remain the defaults.

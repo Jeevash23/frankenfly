@@ -604,3 +604,9 @@ Open **Experiments → Notebook** or use **Add to notebook** from a report, Open
 ## Joint spiking and motor pathways
 
 Start with `./scripts/start.sh --config steering-joint --open`. In **Workbench** use **Step**, then **Run** and **Pause**. Load **steering-vnc** under **Presets** to switch only the descending weights. Export before switching if you need the trajectory. The research toolkit and MCP `run_toolkit` accept `joint-calibration`, `validate-steering` and `vnc-paths`. The notebook can compare their saved reports. [Data, commands and limits](STEERING.md#joint-calibration-and-nerve-cord-paths).
+
+## Dynamic ventral nerve cord
+
+With the verified BANC graph installed, start `./scripts/start.sh --config steering-dynamic --open`. In **Workbench**, run and pause the fly. Open **Connectome → Live circuit** to see **Leg motor pools**. To switch between direct and dynamic steering, change **Descending pathway** under **Global parameters** and select **Apply parameters**. The initial pools are zero. They track weighted changes in neural activity.
+
+Run `backend/.venv/bin/python scripts/toolkit.py cord-transfer` for the motion-pulse recordings. Use `--paired` separately for the development flies. The same command is available via MCP `run_toolkit`. See [data requirements and controls](STEERING.md#dynamic-cord-and-frozen-transfer).
