@@ -12,7 +12,7 @@ This guide covers DigitalFly, the embodied fly, and its brains. Other animals' b
 | Anatomy | Rotatable male/female surfaces and twelve published neuron skeletons | Structural anatomy, separate from dynamics |
 | Connectivity | Explore the whole FlyWire v783 brain or any circuit: partners, strongest and shortest paths, and a BANC-style influence score, each row one click from a Workbench manipulation or a circuit build; Neuroglancer links for any selection, path or circuit. Build circuits around any FlyWire v783 cell types or neurons, in the app or with the builder; separately, import, validate, save, search and inspect a small directed graph | Builds need the prepared FlyWire archive (once, from the cached downloads). Imports: up to 300 neurons / 3,000 edges / 2 MB; imports never drive the body |
 | Experiments | Timed stimuli, finite protocols, presets, matched-seed comparisons with custom conditions, pause/resume/cancel and automatic trial export | Sequential, one body at a time |
-| Analysis | Path length, displacement, mean speed, net turn, final target distance, contact occupancy, trajectory overlays; a research toolkit (Python and command line) for batch trials, parameter sweeps, bias curves, ablation scans, path tracing, assumption-sensitivity analysis and fits of turning against readout activity; four paired DNa02 recordings with ball tracking | One development fly and three test flies from one study. Descriptive evidence only |
+| Analysis | Path length, displacement, mean speed, net turn, final target distance, contact occupancy, trajectory overlays; a research toolkit (Python and command line) for batch trials, parameter sweeps, bias curves, ablation scans, path tracing, assumption-sensitivity analysis and fits of turning against readout activity; four bilateral DNa02 and four same-side DNa01/DNa02 recordings with ball tracking | Two groups from one study. Descriptive evidence only |
 | Records | Local run library with filters, tags, notes and per-condition comparison summaries; configuration restoration, CSV/JSON/ZIP, optional per-cell-type activity, and replay | Same pinned software stack; no cross-device guarantee |
 | Closing | Quit and Save current run & quit | Requests graceful shutdown of this launcher’s server and its worker |
 
@@ -730,6 +730,10 @@ What this says about the model:
 - **Timing.** The fly turns about 180 ms after its DNa02 difference; the model within 10–20 ms. By default the model has no delay between descending neurons and the legs beyond the body's own; `motor_delay_ms` and `motor_tau_ms` add one, but no value has been fitted.
 - **How much DNa02 explains.** In the fly, DNa02 predicts about 10% of held-out turning. In the DNa02 circuit it predicts 42% on FlyGym and 71% on the toy body, because the model's turning is wired to DNa02 by construction. In the steering circuit, where DNp09 does most of the steering, DNa02 predicts 7%, close to the fly, for that reason rather than a biological one.
 - **Firing rates.** The spiking model's DNa02 fire far more than the recorded ones: means of 52–143 spikes/s against 1–3, and 99th percentiles of 212–230 spikes/s against 36 (v0.5 figures over every sample; `scripts/toolkit.py compare` now prints these rates for each source, over the samples its fits use). The Poisson input (150 Hz at full sensor value, Shiu et al.'s default) drives the network much harder than walking drives this fly.
+
+#### Calibrating spiking and adding readouts
+
+The [steering guide](STEERING.md) covers the eight verified recordings, reference spike check, fitted circuits, same-side DNa01 and DNa02 analysis, nested threshold selection and simulation transfers. It builds on the original four-fly comparison below. That earlier comparison used one fixed detection threshold and one development animal.
 
 #### Testing a delay on separate flies
 

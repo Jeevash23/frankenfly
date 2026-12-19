@@ -39,6 +39,8 @@ Replace KEY with an exported spiking run. See [recordings and licences](RESEARCH
 
 To select the lag on a separate development recording, see [testing a delay on separate flies](RESEARCH.md#testing-a-delay-on-separate-flies). Use `--calibrate-lag` in place of `--transfer`. Supply only test flies as `--recording` arguments.
 
+The [steering study](STEERING.md) extends this comparison to different detector thresholds, calibrated spiking circuits and a second set of animals. Its recording-trained predictions are offline analyses. Choose a steering preset to test the separate simulated motor readout.
+
 ## Uncertainty and interventions
 
 Open loop's **Over time** section adds the following options. The same settings are available to the CLI and in `POST /api/experiments/open-loop-trace`. They never edit the source circuit. Each run records the assumptions and the seed. The default computation remains unchanged.

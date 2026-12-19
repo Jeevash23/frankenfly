@@ -29,6 +29,8 @@ A preset is a named run configuration. `--config` takes a preset name or the pat
 | `default` | The default configuration: FlyGym body, engineered six-unit model, geometric sensing |
 | `steering-circuit` | The connectome model on the 4,000-neuron steering circuit, rate dynamics |
 | `spiking-dna02` | The DNa02 circuit with spiking neurons |
+| `steering-calibrated` | Spiking DNa02 fitted to a recorded rate distribution with a motor delay |
+| `steering-single`, `steering-dual`, `steering-triple` | Matched balanced circuits with DNa02, then DNa01 and DNp09 added to the motor readout. [Run and compare](STEERING.md) |
 | `flyvis-eyes` | FlyVis eyes driving the DNa02 circuit; needs the optional FlyVis install and OpenGL |
 | `first-experiment` | The engineered model with the 2 s target-reversal protocol of the research guide's first experiment |
 
