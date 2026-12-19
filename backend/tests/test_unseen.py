@@ -110,3 +110,27 @@ def test_tibia_mapping_and_guards():
         ConnectomeParameters(proprioception=True)
     with pytest.raises(ValueError, match="FlyGym"):
         RunConfig(engine="toy", neural_model="connectome", connectome_parameters={"dynamic_vnc": True, "proprioception": True})
+
+
+@pytest.mark.flygym
+def test_flygym_joint_feedback_reruns_from_rest():
+    from digitalfly.data.presets import load_config
+    from digitalfly.simulation.experiment import Experiment
+    if not cord.CACHE.is_file():
+        pytest.skip("Needs the optional BANC graph")
+    config = load_config("steering-feedback")
+    exp = Experiment(config, render=False)
+    try:
+        def trace():
+            assert exp.connectome_snapshot()["cord_gain"] == [1.]*6
+            steps = []
+            for _ in range(30):
+                exp.advance()
+                steps.append(exp.connectome_snapshot()["cord_gain"] + list(exp.sample.motor))
+            return np.array(steps)
+        one = trace()
+        assert np.all(one[0, :6] == 1.) and np.all(one[-1, :6] < 1.)
+        exp.reset(config)
+        assert np.allclose(trace(), one, rtol=0, atol=1e-10)
+    finally:
+        exp.close()
