@@ -491,3 +491,50 @@ On nonzero commands the mean absolute output was 4.23°/s against 38.44°/s meas
 The first-session development result was 74.33306 / 49.51888°/s RMSE / MAE versus zero at 74.51372 / 49.59152. Only one fly improved on both and leaving that fly out reversed the average MAE advantage.
 
 In an exploratory check on the second sessions, we rotated the motion signal by 1–99% within each trial and held the rest of the decoder fixed. Of those 99 rotations, 99 lowered MAE for the old inhibition rule and 0 for the new movement gate. For RMSE the counts were 49 and 0, respectively. The rotations are correlated and serve as diagnostics. No offset was selected. These data cannot establish a causal role for proprioceptors.
+
+## Independent joint replay
+
+We evaluated trial 001 from all five new animals in [Aymanns, Chen and Ramdya (2022)](https://doi.org/10.7554/eLife.81527), [Dataverse v1.0](https://doi.org/10.7910/DVN/QQMNQK). This is a different cohort and study from the Chen DNa01 sessions, with overlapping investigators. The recordings contain population fluorescence, tracked leg coordinates and ball rotation. The clock is the authors' aligned camera frame index at 100 Hz. Scoring uses 268,975 overlapping samples covering 2,689.75 seconds. The experimental units are five flies.
+
+The [plan](JOINT-PLAN.md) was committed at `5e24e28`, the implementation and an input boundary note at `9dce3a8`, and [65 forecast hashes](JOINT-FORECASTS.json) at `546ce7c` before downloading any turn measurements. No parameters were fit on these flies. All animals enter the means with equal weight, including their quiet periods. The other trials of these animals remain unused.
+
+### What changed
+
+Six tracked claws estimate surface rotation from relative planar displacement and lever arms. This sets the physical scale without a regression on measured turning. On synthetic tests covering −250, 0, 120 and 360°/s with simultaneous translation, the angular estimator recovered the known speeds within 0.15°/s. Real claws can slip and the tracked poses have already been processed. Each femur–tibia speed contributes to a motion gate and modulates its corresponding motor pool. Contact is inferred from position and motion. There are no direct recordings of sensory neurons or ground forces.
+
+A left–right population calcium change supplies a bounded neural term. The joint-derived command and neural term drive the normalized, data-derived BANC DNa02 pathway with assumed signs and kinetics. This proxy cannot identify DNa02 in the experimental images. The static control uses the exact steady response and the same input, delay and six gains. Only the dynamic version carries state between frames in the VNC. Both see previously processed signals, so the experiment evaluates offline replay. Joint tracking or calcium interpolation can incorporate neighboring samples.
+
+### Fixed comparisons
+
+| Predictor | RMSE °/s | MAE °/s | Mean absolute prediction °/s |
+| --- | ---: | ---: | ---: |
+| Zero turn | 80.052 | 42.513 | 0.000 |
+| Static 150 ms | 85.059 | 45.384 | 22.519 |
+| Dynamic 150 ms | 85.417 | 45.549 | 21.497 |
+| Dynamic without relay recurrence | 85.420 | 45.549 | 21.452 |
+| Joint input alone through the cord | 85.367 | 45.313 | 21.029 |
+| Dynamic with a 25°/s soft cap | 79.265 | 42.492 | 8.232 |
+| Static 60 ms | 60.132 | 32.325 | 22.523 |
+| Dynamic 60 ms | 61.955 | 33.247 | 21.500 |
+
+The primary 150 ms decoder lost on both errors against both controls. The paired excess over static was 0.358°/s RMSE and 0.165°/s MAE. Descriptive 95% intervals from 5,000 whole-fly resamples were [0.017, 0.699] and [0.050, 0.271]. Only fly 4 improved on both metrics against both controls. Leaving out any one fly preserves both aggregate losses. Removing the neural term improved both means slightly. Removing recurrent relay edges while matching the six steady gains changed each mean error by less than 0.004°/s.
+
+The 60 ms comparison was specified as secondary. It leaves 10 ms between the last decoder input and the start of a centered 100 ms target window, compared with 100 ms in the primary test. At this shorter horizon, dynamic improved RMSE by 22.61% and MAE by 21.80% relative to zero, in the same direction for all five flies. Static performed better on both measures in all five. The mean absolute observed speed was 42.513°/s. Matching amplitude alone is insufficient when direction is unreliable.
+
+### Exploratory timing check
+
+We shifted the saved 60 ms prediction arrays later by 0–14 frames without fitting. Across the same five animals, mean within-fly Pearson correlation between the dynamic output and measured turn fell from 0.639 at 60 ms to 0.150 at 150 ms. The wrong-direction contribution to MAE relative to zero grew from 3.464 to 8.870°/s. A matched static 25°/s soft cap gave 78.827 / 42.313°/s at 150 ms, ahead of the capped dynamic control. At 170–200 ms the uncapped dynamic model beat static on both means, but both were worse than zero. No timing or cap setting in this check met all four comparisons. The control inferences describe these replays only.
+
+### Run locally
+
+The tested checkout has the pinned BANC graph and all 25 study files. To prepare another installation, first build the [dynamic cord](#dynamic-cord-and-frozen-transfer), then fetch the trial files with the recording fetcher. Raw downloads total 1,927,643,042 bytes.
+
+```sh
+p=backend/.venv/bin/python
+for name in $("$p" -c 'import json; print(*(r["name"] for r in json.load(open("data/recordings/downloads.json")) if r["name"].startswith("aymanns2022-")))'); do
+    "$p" scripts/fetch_recording.py "$name" || break
+done
+"$p" scripts/toolkit.py motor-study --cohort joint-test --out runs/toolkit/joint-test
+```
+
+The JSON report contains per-fly results, prediction hashes, target hashes, paired intervals and leave-one-out changes. Compare `predictions_sha256` to `hashes` in the committed forecast record on the same numeric stack. Different numeric libraries can change floating-point rounding. The CSV includes all 65 rows. The Notebook reads 26 error metrics. The command is also available through `run_toolkit` using the same cohort.
