@@ -112,7 +112,7 @@ def aggregate(rows):
         draws = np.random.default_rng(42).choice(delta, size=(5000, len(delta))).mean(axis=1)
         s.update(mae_delta=float(delta.mean()), mae_interval=np.percentile(draws, [2.5, 97.5]).tolist(),
                  mae_wins=int((delta < 0).sum()), both_wins=sum(
-                     r["rmse_deg_s"] < base[r["source"]]["rmse_deg_s"] and d < 0 for r, d in zip(subset, delta)))
+                     r["rmse_deg_s"] < base[r["source"]]["rmse_deg_s"] and bool(d < 0) for r, d in zip(subset, delta)))
         for k in ("small_fraction", "small_true", "small_predicted", "small_cost", "large_cost",
                   "negative_cost", "positive_cost", "small_wrong_cost", "small_overshoot_cost", "small_help"):
             values = [r[k] for r in subset if r[k] is not None]

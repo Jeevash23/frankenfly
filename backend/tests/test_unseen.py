@@ -78,11 +78,14 @@ def test_diagnostic_and_equal_weighting():
     rows = []
     for n in (2, 200):
         y = np.tile([0., 40.], n)
-        rows += unseen.summarize(str(n), {"zero": np.zeros_like(y), "trial": np.full_like(y, n)}, y, 1)
+        rows += unseen.summarize(str(n), {"zero": np.zeros_like(y), "trial": np.full_like(y, n), "better": y}, y, 1)
     for r in rows:
         assert r["small_wrong_cost"] + r["small_overshoot_cost"] + r["small_help"] == pytest.approx(r["small_cost"])
         assert r["small_cost"] + r["large_cost"] == pytest.approx(r["mae_deg_s"]-20)
     assert unseen.aggregate(rows)["trial"]["mae"] == pytest.approx((20 + 180)/2)
+    assert unseen.aggregate(rows)["better"]["both_wins"] == 2
+    assert isinstance(unseen.aggregate(rows)["trial"]["both_wins"], int)
+    json.dumps(unseen.aggregate(rows))
 
 
 def test_feedback_is_leg_specific_and_resets():
