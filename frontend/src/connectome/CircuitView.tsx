@@ -143,7 +143,7 @@ function ParameterForm({
     ['synapse_weight_mv', 'Weight per synapse (mV)', 0.001, 5, 0.001],
     ['input_rate_hz', 'Input rate at sensor 1 (Hz)', 0, 1000, 1],
     ['rate_window_ms', 'Rate readout window (ms)', 5, 1000, 5],
-    ['rate_scale_hz', 'Rate treated as activity 1 (Hz)', 1, 1000, 5],
+    ['rate_scale_hz', 'Rate treated as activity 1 (Hz)', 1, 1000, 1],
   ] as const;
   const resetWithPopulations = () =>
     reset({

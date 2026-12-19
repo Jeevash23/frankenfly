@@ -8,6 +8,7 @@ from digitalfly import mcp, studies, transfer
 from digitalfly.api.models import ConnectomeParameters, RunConfig
 from digitalfly.data import presets
 from digitalfly.neural import cord
+from digitalfly.neural.connectome import circuit_summary
 from digitalfly.simulation.experiment import Experiment
 
 
@@ -100,6 +101,8 @@ def test_live_state_and_model_guards():
         pytest.skip("Optional BANC cache absent")
     config = presets.load_config("steering-dynamic")
     p = config.connectome_parameters
+    assert {r["cell_type"] for r in circuit_summary(p)["readouts"]} == {"DNa01", "DNa02", "DNp09"}
+    assert p.dynamic_vnc and p.dynamics == "spiking"
     for change in [dict(dynamics="rate"), dict(readout_types=["DNa02"]), dict(circuit="fafb783-dna02")]:
         with pytest.raises(ValueError, match="Dynamic VNC"):
             p.model_copy(update=change).check_against_circuit()

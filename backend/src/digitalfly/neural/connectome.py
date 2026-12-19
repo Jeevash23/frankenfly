@@ -1494,7 +1494,9 @@ def circuit_summary(parameters: ConnectomeParameters | None = None, limit: int =
     """Cell-type view of a circuit for display: counts, layers and sign-aggregated connections."""
     parameters = parameters or ConnectomeParameters()
     bodiless = getattr(load_circuit(parameters.circuit), "body", "fly") != "fly"  # shown with no readout, open loop
-    model = ConnectomeCircuit(parameters.model_copy(update={"dynamics": "rate"}), open_loop=bodiless)
+    # This rate-only copy computes brain structure. The spiking motor path lives on the running circuit.
+    structure = parameters.model_copy(update={"dynamics": "rate", "dynamic_vnc": False})
+    model = ConnectomeCircuit(structure, open_loop=bodiless)
     data = model.data
     signs = transmitter_signs(data, parameters.other_transmitters)
     active = kept(data, parameters.synapse_threshold) & (signs[data.pre] != 0)

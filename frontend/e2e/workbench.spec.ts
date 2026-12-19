@@ -157,6 +157,7 @@ test('dynamic VNC pools follow the selected motor pathway', async ({page, reques
   const pathway = page.getByLabel('Descending pathway');
   await expect(pathway).toHaveValue('dynamic');
   await pathway.selectOption('direct');
+  await expect(page.locator('form input:invalid')).toHaveCount(0);
   await page.getByRole('button', {name: 'Apply parameters', exact: true}).click();
   await expect(pools).toHaveCount(0);
   await pathway.selectOption('dynamic');
