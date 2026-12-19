@@ -25,6 +25,10 @@ Everything runs on your own computer, in your browser.</p>
 
 ## What you can do
 
+- **Keep a research notebook.** Save a question, predictions, controls, linked reports, walking runs and conclusions as a versioned study. Measure a response during a switch, compare across brains and check it against an independent recording. [Follow a worked example](docs/STUDIES.md) with the two shipped DNa02 circuits.
+- **Test a mechanism.** Cut a directed connection class, patch activity from a donor simulation, add assumed electrical coupling or perturb uncertain signs and strengths. Each intervention runs beside a matched baseline. The walking model also has an optional opposing motor pathway.
+- **Work with an agent.** Plan and check a trace, cap its estimated work, query time windows and compare evidence before saving a notebook revision. [Agents and API](docs/STUDIES.md#agents-and-api)
+
 - **Run the closed loop.** Move the green target and watch the fly turn and walk toward it. Neural activity, leg contacts and walking rhythm update live, and you can look through the fly's own compound eyes (721 facets per eye).
 - **Swap the brain.** Drive the body with the engineered six-unit controller or a connectome circuit, with rate units or the spiking neurons of Shiu et al. 2024, and inspect it cell type by cell type while it runs, including the strongest pathways into its steering neurons.
 - **Build your own circuit.** Pick any FlyWire cell types or neurons as seeds, choose hops, synapse threshold and size (or the whole brain), optionally keep each cell type's left and right neurons in balance, and run the result: in the app or from the command line.

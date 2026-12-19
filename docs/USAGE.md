@@ -97,7 +97,7 @@ The sidebar groups the app's pages; every page has its own address, so Back, For
 | --- | --- | --- |
 | Overview | The animals on this computer as plates, a small experiment on a real brain, the live simulation, recent runs, the latest scorecard per model, running and recent jobs, installed plugins, and quick actions | `#/overview` |
 | Simulate | Workbench · Live brain | `#/workbench`, `#/simulate/live-brain` |
-| Experiments | Protocols & comparisons · Open loop · Run library · Reports · Jobs | `#/experiments/protocols`, `#/experiments/open-loop`, `#/experiments/library`, `#/experiments/reports`, `#/experiments/jobs` |
+| Experiments | Protocols & comparisons · Open loop · Fit a brain · Run library · Notebook · Reports · Jobs | `#/experiments/protocols`, `#/experiments/open-loop`, `#/experiments/fit`, `#/experiments/library`, `#/experiments/notebook`, `#/experiments/reports`, `#/experiments/jobs` |
 | Validate | Scorecard · Shuffled wiring | `#/validate/scorecard`, `#/validate/shuffled-wiring` |
 | Connectome | Parts · Explorer · Other animals · Build a circuit · Live circuit | `#/connectome/parts`, `#/connectome/explorer`, `#/connectome/animals`, `#/connectome/build`, `#/connectome/circuit` |
 | Anatomy | Atlas · Imported connectivity | `#/anatomy/atlas`, `#/anatomy/connectivity` |
@@ -592,3 +592,7 @@ backend/.venv/bin/python scripts/toolkit.py scorecard --model engineered --tests
 **Spiking or whole-brain runs are slow:** the spiking 3,000-neuron circuit runs faster than real time on the reference laptop, but the whole brain takes about 7 ms of computing per 1 ms of neural time with spiking neurons and 3 ms with rate units, before the body's own cost. Use the toy body or the toolkit's parallel workers for long experiments.
 
 **Connection lost:** controls disable, the last received state stays on screen with a label, and the page reconnects automatically. The app talks only to your own computer, fonts and meshes included; there are no analytics, accounts or cloud services.
+
+## Research notebooks and paired interventions
+
+Open **Experiments → Notebook** or use **Add to notebook** from a report, Open loop or a saved run’s export menu. The [study guide](STUDIES.md) covers revision history, analysis, comparisons, probes and all thirteen additional MCP tools.

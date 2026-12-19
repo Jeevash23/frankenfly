@@ -6,6 +6,14 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-19
+
+### Research workflows
+
+- The 0.9 notebook work adds version history, study export, report and run comparisons, measurements over selected time windows and agent tools for planning, checking, running and reviewing studies.
+- The 0.10 validation work adds recorded series, transfer of a frozen turning fit, explicit cross-circuit mappings, seed intervals and paired draws of uncertain signs and weights.
+- The 0.11 interventions add directed cuts, donor patches, assumed electrical coupling and opposing motor inhibition. All are opt-in. See [the study guide](docs/STUDIES.md) for the assumptions and limits.
+
 ### Added
 
 - **Open loop over time.** `toolkit.open_loop_trace` and `scripts/toolkit.py open-loop-trace` record every measured part's mean activity through an open-loop run, with and without the manipulations, and take a timetable of switches (`--at "200:silence TYPE"`, `--at "350:release TYPE"`, scale, activate, drive and stop-drive, or an `--events` file). The baseline keeps every drive and drive switch and drops only the manipulations. A switch never resets the state. A trace keeps at most 50,000 numbers and 1,000 samples, about 250 by default. Markdown, compact JSON and a long or wide CSV are saved. `step_open_loop` advances a running model a chunk at a time with the switches given at each call ([docs/CONNECTOMES.md](docs/CONNECTOMES.md#open-loop-over-time)).

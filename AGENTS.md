@@ -81,3 +81,7 @@ The setup lines for Claude Code and other clients are on the app's **Agents & MC
 | `backend/src/digitalfly/mcp.py`, `plugins.py` | The MCP server and the plugin API |
 | `frontend/src/` | The app's interface (React and TypeScript) |
 | `data/circuits/`, `data/connectomes/` | Committed circuits, and recipes and download records for other animals |
+
+## Research notebooks and paired interventions
+
+Use `plan_experiment`, `validate_experiment`, `suggest_controls` and `start_trace` to plan and budget traces. Use `get_trace_window`, `compare_reports`, `check_robustness` and `compare_evidence` to inspect results. Notebook tools append revisions. See [the study guide](docs/STUDIES.md#agents-and-api) before exporting private notes or recording metadata.

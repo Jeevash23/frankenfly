@@ -868,3 +868,7 @@ v0.3 added real connectivity with documented transmitter/sign assumptions; v0.4 
 The app does not simulate the nerve cord, sex-specific behavior, flight, feeding, learning, courtship or mating. The real body supports walking and turning under the upstream leg controller. A retinotopic FlyVis bridge, fits to more recordings, measured male biomechanics, odor sensing and multi-animal experiments remain future work.
 
 The official MaleCNS download list gives about **1.1 GB** for the full wiring table, **12.7 GB** for synapse locations and **6.8 GB** for partner records. These optional datasets are outside the bundled sample's scope. The published resources linked from the atlas remain available for inspecting broader data externally; the app never downloads them automatically.
+
+## Research notebooks and paired interventions
+
+The [study guide](STUDIES.md) defines sampling, response latency, sustained recovery, uncertainty draws and model-to-recording transfer. For the last of these, score a fixed simulated fit on a separate recording. Compare with the zero-turn baseline and report negative results. A shared specimen cannot count as independent validation.

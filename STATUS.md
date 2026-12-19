@@ -1,6 +1,16 @@
-# Connectarium — v0.8 status
+# Connectarium — v0.11 status
 
 Connectarium is a local research workspace for brain models built from measured wiring. DigitalFly, the embodied fly inside it, is used for closed-loop sensorimotor experiments. See the [quick start](README.md#quick-start) for setup and shutdown, and [INSTALL](docs/INSTALL.md) for Docker, the dev container and headless servers. Changes by version are in the [changelog](CHANGELOG.md).
+
+## Research workflows
+
+The 0.9–0.11 work is integrated in one local build. See the [study guide](docs/STUDIES.md) for the research notebook, 57 MCP tools in total, temporal and cross-circuit analysis, frozen prediction checks, uncertainty sampling and optional interventions. The electrical exchange and motor relay are engineered approximations. The transfer score tests one mapping from neural activity to turning. Independent validation of whole-animal behaviour and an anatomical ventral nerve cord remain open.
+
+### Local checks on 19 December 2026
+
+All 46 Chromium workflows passed, including notebook history, mobile layout, measured windows, export and mapped comparisons. The first full backend run caught a historical circuit description change when the new motor relay was disabled. The original format 1–3 fingerprint test passed after omitting that setting from descriptions at zero. Two larval traces matched their earlier results at all 501 samples.
+
+The frozen DNa02 readout from spiking run `20261013T032804-95d78bac` predicted turns on `rayshubskiy2025-a2_d_13.mat` with RMSE 150.06°/s versus 146.77°/s for zero turn (R² −0.082, 52,398 samples). This mapping failed to beat the simple baseline on that recording. The samples are from one recording. See the [transfer procedure](docs/STUDIES.md).
 
 ## Implemented
 
