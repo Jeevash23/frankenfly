@@ -5,3 +5,5 @@ Bates, Phelps, Kim, Yang et al. (2026), [Distributed control circuits across a b
 We selected six descending cells and leg motor paths from BANC v888 metadata and v3 synapse counts. The leg pooling, edge thresholds and conversion to three relative weights in the steering-vnc preset are Connectarium adaptations. The original downloads remain outside Git. The separate FlyWire-based brain underlying simulations keeps its own non-commercial license.
 
 The optional steering-dynamic preset uses an additional local derivative. It retains relay-to-relay connections and applies assumed signs, time constants, adaptation and a normalized motor readout. The compiled graph remains in the ignored cache.
+
+The optional `afferents-v1.json` is an additional local BANC v888 v3 derivative under the same CC BY 4.0 terms. It selects leg claw and hook chordotonal cells with at least five contacts onto a cell of the existing cord. Excitatory signs, response normalization and gating are Connectarium assumptions.

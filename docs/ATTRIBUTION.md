@@ -70,3 +70,7 @@ The [DNa01 update test](STEERING.md#dna01-updates-and-movement-confidence) uses 
 ### Joint and population replay
 
 Aymanns F, Chen C-L and Ramdya P (2022), [eLife 11:e81527](https://doi.org/10.7554/eLife.81527). [Brain_only_GAL4_population_data v1.0](https://doi.org/10.7910/DVN/QQMNQK), Harvard Dataverse, CC0 1.0. Trial 001 of all five flies. We read the authors' camera-aligned fluorescence, region centers, processed leg pose, FicTrac settings and rotation files. See the [authors' preprocessing](https://github.com/NeLy-EPFL/DN_population_analysis/tree/2374d51722612d3250b1ac81feeedd65e13ab330) and [joint plan](JOINT-PLAN.md) for assumptions. The angular readout and feedback are engineered.
+
+### Sensory and phase replay
+
+[Chen et al. 2023](https://doi.org/10.1038/s41593-023-01281-z), [Neural and behavior data v1.0](https://doi.org/10.7910/DVN/MR7CH8), Harvard Dataverse, CC0. We follow the pair lists and optical flow units from the authors' [analysis scripts](https://github.com/NeLy-EPFL/Ascending_neuron_screen_analysis_pipeline/tree/1dd7cbdc347f5484e22ff4ab1a5f4f132b397c76/scripts_for_public). The BANC v888 v3 derivative is credited in [the cord license](../data/banc/LICENSE.md). The sensory design draws on [proprioceptor tuning](https://pmc.ncbi.nlm.nih.gov/articles/PMC6481666/), [movement-dependent inhibition](https://doi.org/10.1038/s41586-025-09554-2) and [lateral stride changes](https://doi.org/10.1016/j.cell.2024.08.033). The model's specific kinetics and motor signs are assumptions.
