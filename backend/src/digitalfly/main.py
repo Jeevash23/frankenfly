@@ -3,6 +3,7 @@ from functools import lru_cache
 import asyncio
 import json
 import os
+import sqlite3
 from pathlib import Path
 import re
 from typing import Literal, get_args
@@ -19,7 +20,7 @@ from digitalfly.neural.connectome import circuit_summary, list_circuits, load_ci
 from digitalfly.neural.model import NAMES as ENGINEERED_UNITS, RateCircuit
 from digitalfly.data.builds import BuildManager, BuildRequest, catalog, catalog_ready
 from digitalfly.data import experiments, jobs as background, partsets, presets, reports
-from digitalfly import edits as brain_edits
+from digitalfly import edits as brain_edits, studies
 from digitalfly import fit as brain_fit
 from digitalfly import parts as brain_parts, partsmap
 from digitalfly import live as brain_live
@@ -38,7 +39,8 @@ from digitalfly.simulation.engines import CONTROL_DT, NEURAL_DT, PHYSICS_DT, ROO
 from digitalfly.simulation.worker import PUBLISH_INTERVAL, Invalid, Rejected, SimulationWorker, WorkerStopped
 
 # Request bodies are at most 16 KB, except these. A preset holds a configuration, so all three take the same size.
-BODY_LIMITS = {"/api/connectivity/import": 2_000_000, "/api/explore/neuroglancer": 1_000_000, "/api/reset": CONFIG_SIZE_LIMIT,
+BODY_LIMITS = {"/api/notebooks": 600000, "/api/studies/compare": 600000, "/api/studies/plan": 131072,
+               "/api/connectivity/import": 2_000_000, "/api/explore/neuroglancer": 1_000_000, "/api/reset": CONFIG_SIZE_LIMIT,
                "/api/batch/start": CONFIG_SIZE_LIMIT, "/api/configs": CONFIG_SIZE_LIMIT,
                # Experiments name up to 64 cell types of up to 120 characters each; a scan up to 2,000.
                "/api/experiments/open-loop": 65536, "/api/experiments/nulls": 65536,
@@ -982,6 +984,45 @@ def create_app(config: RunConfig | None = None, render: bool = True):
         """End a live run and free its models."""
         live_call(sessions.end, session_id)
         return {"ended": True, "reason": "This run was ended from its page."}
+
+    def study_call(function, *args):
+        try:
+            return function(*args)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except (sqlite3.Error, OSError) as exc:
+            raise HTTPException(503, "Notebook storage is unavailable. Check permissions and free space.") from exc
+
+    @app.post("/api/studies/plan")
+    def study_plan(body: experiments.OpenLoopTraceRequest):
+        return study_call(studies.plan, body)
+
+    @app.post("/api/studies/evidence")
+    def study_evidence(body: studies.Evidence):
+        return study_call(studies.evidence, ROOT, body)
+
+    @app.post("/api/studies/compare")
+    def study_compare(body: studies.Comparison):
+        return study_call(studies.analyze, ROOT, body)
+
+    @app.get("/api/notebooks")
+    def notebooks():
+        return {"notebooks": studies.list_books(ROOT)}
+
+    @app.post("/api/notebooks", status_code=201)
+    def notebook_save(body: studies.Notebook):
+        return study_call(studies.save_book, ROOT, body)
+
+    @app.get("/api/notebooks/{key}")
+    def notebook_read(key: str, revision: int | None = Query(None, ge=1, le=10**9)):
+        return study_call(studies.get_book, ROOT, key, revision)
+
+    @app.get("/api/notebooks/{key}/export")
+    def notebook_export(key: str, revision: int | None = Query(None, ge=1, le=10**9)):
+        data = study_call(studies.export, ROOT, key, revision)
+        return JSONResponse(data, headers={"Content-Disposition": f'attachment; filename="study-{key}.json"'})
 
     @app.get("/api/reports", responses={200: {"model": reports.ReportPage}})
     def report_list(response: Response, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=500),

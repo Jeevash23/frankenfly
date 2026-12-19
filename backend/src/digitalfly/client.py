@@ -219,6 +219,30 @@ class Client:
                                                   **({"circuit": circuit} if circuit else {})})
 
     # Experiments as background jobs, connectome recipes and saved toolkit reports
+    def plan_trace(self, experiment: dict) -> dict:
+        return self._post("/api/studies/plan", experiment)
+
+    def compare_evidence(self, ids):
+        return self._post("/api/studies/evidence", dict(reports=ids))
+
+    def compare_traces(self, measurements: list, mapping: str = "") -> dict:
+        return self._post("/api/studies/compare", dict(measurements=measurements, mapping=mapping))
+
+    def notebooks(self) -> dict:
+        return self._get("/api/notebooks")
+
+    def save_notebook(self, book: dict) -> dict:
+        return self._post("/api/notebooks", book)
+
+    def notebook_path(self, key, revision=None, export=False):
+        if not isinstance(key, str) or len(key) != 32 or set(key) - set("0123456789abcdef"):
+            raise ValueError("Choose a notebook id from list_notebooks.")
+        path = "/api/notebooks/" + key + ("/export" if export else "")
+        return path if revision is None else path + "?revision=" + str(int(revision))
+
+    def notebook(self, key: str, revision: int | None = None) -> dict:
+        return self._get(self.notebook_path(key, revision))
+
     def open_loop(self, circuit: str, **request) -> dict:
         """Start an open-loop experiment in a background job: {"job", "report"}. Fields as POST
         /api/experiments/open-loop takes them: drive [{cell_type, side, value}], manipulations, measure, ms, average_ms,

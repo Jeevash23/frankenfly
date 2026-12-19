@@ -132,6 +132,7 @@ export interface ConnectomeParameters {
   readout_weights: Record<string, number> | null;
   readout_pool: 'sum' | 'mean';
   motor_delay_ms: number;
+  motor_inhibition: number;
   motor_tau_ms: number;
 }
 
@@ -376,6 +377,11 @@ export interface CellTypePage {
   super_classes: string[];
 }
 
+export interface Comparison {
+  measurements: Measurement[];
+  mapping?: string;
+}
+
 export interface ConditionSummary {
   condition: string;
   n: number;
@@ -410,6 +416,7 @@ export interface ConnectomeParametersInput {
   readout_weights?: Record<string, number> | null;
   readout_pool?: 'sum' | 'mean';
   motor_delay_ms?: number;
+  motor_inhibition?: number;
   motor_tau_ms?: number;
 }
 
@@ -434,6 +441,7 @@ export interface ConnectomeSettings {
   readout_weights?: Record<string, number> | null;
   readout_pool?: 'sum' | 'mean' | null;
   motor_delay_ms?: number | null;
+  motor_inhibition?: number | null;
   motor_tau_ms?: number | null;
 }
 
@@ -630,6 +638,10 @@ export interface EditedCircuit {
   rewired?: boolean;
   text: string[];
   label: string | null;
+}
+
+export interface Evidence {
+  reports: string[];
 }
 
 export interface ExportRequest {
@@ -1054,6 +1066,15 @@ export interface MatrixLeftOut {
   amount: number;
 }
 
+export interface Measurement {
+  report_id: string;
+  cell_type: string;
+  side?: 'both' | 'left' | 'right';
+  start_ms?: number;
+  end_ms?: number | null;
+  observation?: Observation | null;
+}
+
 export interface Member {
   id: string;
   side: string;
@@ -1109,6 +1130,20 @@ export interface NeuroglancerRequest {
   limit?: number;
 }
 
+export interface Notebook {
+  question: string;
+  hypothesis?: string;
+  prediction?: string;
+  controls?: string;
+  evidence?: string;
+  conclusion?: string;
+  unresolved?: string;
+  reports?: string[];
+  comparison?: Comparison | null;
+  id?: string | null;
+  revision?: number;
+}
+
 /**
  * POST /api/experiments/nulls: score the measured circuit against null (rewired) versions of its wiring.
  */
@@ -1143,6 +1178,15 @@ export interface NullsRequest {
   builtin?: boolean | null;
   open_loop?: OpenLoopScore | null;
   workers?: number;
+}
+
+export interface Observation {
+  source: string;
+  units: string;
+  times: number[];
+  values: number[];
+  series?: 'baseline' | 'manipulated' | 'change';
+  held_out?: boolean;
 }
 
 /**
@@ -1210,6 +1254,8 @@ export interface OpenLoopTraceRequest {
   manipulations?: CellTypeInterventionInput[];
   measure?: string[];
   fitted?: boolean;
+  probe?: Probe | null;
+  uncertainty?: Uncertainty | null;
   events?: TraceEvent[];
   record_every_ms?: number | null;
 }
@@ -1420,6 +1466,15 @@ export interface PresetRequest {
   name: string;
   description?: string;
   config: RunConfigInput;
+}
+
+export interface Probe {
+  kind: 'cut' | 'gap' | 'patch';
+  source: string;
+  target: string;
+  strength?: number;
+  source_id?: string | null;
+  target_id?: string | null;
 }
 
 export interface ProtocolEventInput {
@@ -1662,6 +1717,13 @@ export interface TrialRecord {
   partial?: boolean;
 }
 
+/** A single reproducible wiring assumption shared by both arms of the experiment. */
+export interface Uncertainty {
+  seed: number;
+  spread?: number;
+  unknown_excitatory_probability?: number | null;
+}
+
 /** Fit the same targets on shuffled versions of the brain, by the same procedure and budget. */
 export interface WiringTest {
   families?: (
@@ -1722,6 +1784,7 @@ export interface RequestBodies {
   'POST /api/live/{session_id}/keep': LiveKeep;
   'POST /api/live/{session_id}/restart': LiveRestartRequest;
   'POST /api/live/{session_id}/save': LiveSaveRequest;
+  'POST /api/notebooks': Notebook;
   'POST /api/parameters': NeuralParametersInput;
   'POST /api/pause': StrictModel;
   'POST /api/reset': RunConfigInput;
@@ -1735,6 +1798,9 @@ export interface RequestBodies {
   'POST /api/speed': Speed;
   'POST /api/step': StrictModel;
   'POST /api/stimulus': StimulusInput;
+  'POST /api/studies/compare': Comparison;
+  'POST /api/studies/evidence': Evidence;
+  'POST /api/studies/plan': OpenLoopTraceRequest;
 }
 
 /** Responses with a documented shape. */

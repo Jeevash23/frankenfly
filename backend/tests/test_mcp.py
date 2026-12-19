@@ -10,7 +10,8 @@ from digitalfly.api.models import RunConfig
 from digitalfly.client import Client, ClientError
 
 TOY = {"engine": "toy", "neural_model": "connectome", "seed": 3, "speed": 2}
-READ_ONLY = {"status", "list_circuits", "list_jobs", "get_scorecards", "list_runs", "get_run", "comparison_summary",
+READ_ONLY = {"compare_evidence", "plan_experiment", "validate_experiment", "suggest_controls", "get_trace_window",
+             "compare_reports", "check_robustness", "list_notebooks", "get_notebook", "status", "list_circuits", "list_jobs", "get_scorecards", "list_runs", "get_run", "comparison_summary",
              "list_presets", "explore_partners", "explore_route", "explore_influence", "neuroglancer_link",
              "list_plugins", "run_metrics", "list_reports", "get_report", "list_recipes", "list_cell_types",
              "preview_edit", "list_edits", "list_fits"}
@@ -263,3 +264,30 @@ def test_get_report_leaves_a_traces_series_in_the_files(toolbox, tmp_path):
     assert got["summary"]["trace"]["parts"] == len(result["trace"]["parts"])
     assert "series" in got["summary"]["trace"] and got["truncated"]["trace"] == -1
     assert got["summary"]["events"][0]["text"] == "silence AOTU025"
+
+
+def test_agent_study_roundtrip_and_budget(toolbox, tmp_path):
+    args = dict(question="What changes?", circuit="fafb783-dna02", drive="LC10a", silence="AOTU025", measure="DNa02")
+    plan = toolbox.call("plan_experiment", args)
+    experiment = {"experiment":plan["experiment"]}
+    assert toolbox.call("validate_experiment", experiment)["neuron_steps"] == 3000000
+    assert toolbox.call("suggest_controls", experiment)["variants"]
+    with pytest.raises(server.ToolFailure, match="budget"):
+        toolbox.call("start_trace", dict(experiment, max_neuron_steps=1))
+    from test_studies import fixture
+    directory = tmp_path / "runs/toolkit"
+    directory.mkdir(exist_ok=True, parents=True)
+    for i, key in enumerate("ab"):
+        (directory / f"{key}.json").write_text(json.dumps(fixture(i)))
+    m = dict(report_id="a", cell_type="X",start_ms=2,end_ms=5)
+    assert toolbox.call("get_trace_window", m)["rows"][0]["peak"] == -1
+    assert toolbox.call("check_robustness",dict(report_ids=["a","b"],cell_type="X"))["changed"] == ["seed"]
+    r = toolbox.call("create_notebook",dict(question="Study",reports=["a"],comparison={"measurements":[m]}))
+    book = r["book"]
+    assert toolbox.call("list_notebooks")["notebooks"][0]["id"] == book["id"]
+    ref = {"notebook_id":book["id"]}
+    assert toolbox.call("get_notebook",ref)["book"] == book
+    book["conclusion"] = "More data needed"
+    assert toolbox.call("revise_notebook",{"book":book})["book"]["revision"] == 2
+    saved = toolbox.call("export_study",ref)
+    assert json.loads(Path(saved["path"]).read_text())["reports"]["a"] == fixture()
