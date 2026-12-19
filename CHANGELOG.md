@@ -6,6 +6,8 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+- Add opt-in steering-joint and steering-vnc presets, paired rate fitting, AI visual spike checks, BANC leg pathways and a second-study test with separate frozen and adapted scores. Existing defaults, recorded circuits and detector behavior remain unchanged.
+
 - Check spike detection against reference normalization, calibrate spiking drive and weight on fixed sensory input and evaluate DNa01 and DNa02 across flies. Add four matched-experiment presets, four same-side recordings to the download manifest, training-only threshold selection, CLI and agent support, and `jump --preset` for repeatable trials. The original simulator and spike detector remain the defaults.
 
 - Add three verified paired DNa02 recordings to the download manifest and a held-out turning benchmark. `compare --calibrate-lag` selects a delay on a separate recording and scores matched samples. `--alternate-run` tests a second simulator fit. Notebook comparisons show mean errors. Simulation defaults and `--transfer` remain unchanged.

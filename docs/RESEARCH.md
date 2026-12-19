@@ -923,3 +923,7 @@ The official MaleCNS download list gives about **1.1 GB** for the full wiring ta
 ## Research notebooks and paired interventions
 
 The [study guide](STUDIES.md) defines sampling, response latency, sustained recovery, uncertainty draws and model-to-recording transfer. For the last of these, score a fixed simulated fit on a separate recording. Compare with the zero-turn baseline and report negative results. A shared specimen cannot count as independent validation.
+
+## Paired calibration and motion-pulse transfer
+
+Use the [joint steering protocol](STEERING.md#joint-calibration-and-nerve-cord-paths) to distinguish the spike event check, fixed-sensor calibration, anatomical projection, closed-loop behavior, frozen transfer and refitting within a second study. Use the complete fly as the unit of analysis. Recording filters are offline and use smoothed rates. The 160 ms simulated motor delay is independent of the lag history in these filters.

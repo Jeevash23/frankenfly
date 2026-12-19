@@ -257,3 +257,9 @@ If the first line cannot be written, the call is refused.
 ## Research notebooks and paired interventions
 
 The study endpoints call `digitalfly.studies` for bounded reads, temporal measurements, recording comparisons and immutable SQLite revisions. The HTTP client and MCP tools share these endpoints. Trace jobs construct fresh CPU rate models for seeded wiring draws and `digitalfly.probes` interventions, keeping the cached baseline unmodified. The engineered motor inhibition acts before delay and clipping. See the [study guide](STUDIES.md).
+
+## Optional steering analyses
+
+`joint.py` reads verified paired voltage through the existing epoch and stimulus checks. A review callback compares first-epoch events with visual annotations. A separate DNa02 rate series feeds the joint fit. The external loader checks the ZIP hash before reading individual MATLAB files in memory with h5py from the existing optional NWB environment. Lag windows never join trials. Turning uses the published external rates, independently of the spike comparison.
+
+`vnc.py` uses the optional data builder's PyArrow to read BANC v888 by batch. It checks all six cell types, sides and FlyWire IDs. A leg score sums each descending rate times its direct share of motor inputs plus its share of each intrinsic relay's inputs times that relay's share of motor inputs. Only one intermediate VNC-intrinsic cell is allowed per path. This unsigned linear approximation omits synaptic signs, recurrence and proprioception. The preset collapses it into left/right gains for the existing controller. It runs without either external dataset. [Protocol](STEERING.md#joint-calibration-and-nerve-cord-paths).

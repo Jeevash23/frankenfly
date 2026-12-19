@@ -4,7 +4,13 @@ Connectarium is a local research workspace for brain models built from measured 
 
 ## Research workflows
 
-The 0.9–0.11 work is integrated in one local build. See the [study guide](docs/STUDIES.md) for the research notebook, 57 MCP tools in total, temporal and cross-circuit analysis, frozen prediction checks, uncertainty sampling and optional interventions. The electrical exchange and motor relay are engineered approximations. The transfer score tests one mapping from neural activity to turning. Independent validation of whole-animal behaviour and an anatomical ventral nerve cord remain open.
+The 0.9–0.11 work is integrated in one local build. See the [study guide](docs/STUDIES.md) for the research notebook, 57 MCP tools in total, temporal and cross-circuit analysis, frozen prediction checks, uncertainty sampling and optional interventions. The electrical exchange and motor relay are engineered approximations. The transfer score tests one mapping from neural activity to turning. A new optional BANC projection estimates relative leg motor support. Dynamic nerve cord simulation and independent validation of whole-animal behaviour remain open.
+
+### Joint steering follow-up on 19 December 2026
+
+See [the full protocol](docs/STEERING.md#joint-calibration-and-nerve-cord-paths). Across seeds 3 and 4, joint spiking calibration reduced simulation-trained RMSE from 194.29 to 147.74°/s on the three non-calibration recordings, close to 147.59°/s for zero. On eleven motion-pulse flies, adding BANC weights reduced the two-seed mean from 86.85 to 78.94°/s. Zero scored 65.41°/s. An exploratory offline filter refitted on the other ten motion-pulse flies averaged 60.99°/s. This is a separate within-study result. Visual annotations have no expert adjudication.
+
+The regression run passed 145 tests including replay, motor path, notebook, agent and physics checks. The expanded joint tests were also run separately. Browser checks loaded and stepped both new presets. Existing defaults are unchanged.
 
 ### Local checks on 19 December 2026
 

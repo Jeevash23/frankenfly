@@ -20,6 +20,8 @@ Go to [Workbench](http://127.0.0.1:8000/#/workbench). It starts paused. Click **
 
 All four new presets have a 160 ms engineered motor delay. Only the final three isolate readout changes on the same circuit. Every neuron stays in the network when its direct motor weight is zero. A change in turning changes future sensory input. The smaller DNp09 weight limits its contribution because it fired much faster during the initial replay. These are experimental weights. They were never measured in an animal.
 
+See [joint calibration and nerve cord paths](#joint-calibration-and-nerve-cord-paths) for the two follow-up presets and the independent study.
+
 ## Repeat a trial
 
 This standalone command runs without the browser. For a quick check, replace 30 with 2. For the full comparison repeat with each preset above and seeds 3 and 4. Exports stay in `runs/` and reports in `runs/toolkit/`. When comparing simulations use the folders printed at the end of the command.
@@ -110,4 +112,71 @@ Adding DNa01 raised the nested error on each fly. At fixed thresholds the two-in
 
 At the fixed thresholds, the six simulation-trained filters for the same-side recordings had mean errors ranging from 189.32 to 324.19°/s. All exceeded the 167.80°/s zero baseline. One remaining problem is DNa01 activity. Detected left DNa01 averaged 6.60–18.14 Hz across the four flies. The balanced simulations had 0.10–0.27 Hz on the left. The calibration target only used DNa02. Matching that single population does not fix the rest of the circuit.
 
-DNp09 was absent from the recordings. Its 0.05 weight was tested only inside the simulated motor pathway. The two seeds gave different trajectory effects. No improved targeting or biological validation is established. The next study should calibrate several populations together, verify the event labels and yaw sign independently, then evaluate the frozen model on new animals.
+DNp09 was absent from the recordings. Its 0.05 weight was tested only inside the simulated motor pathway. The two seeds gave different trajectory effects. No improved targeting or biological validation is established. The follow-up below tests joint calibration and transfer. Independent event labels and yaw-sign confirmation are still needed.
+
+## Joint calibration and nerve cord paths
+
+Start either preset using the local steps above. Both keep the 160 ms delay, 16 Hz full-scale sensor input and 0.275 mV per synapse. No extra Poisson drive is required.
+
+| Preset | Right-minus-left command weights | Purpose |
+| --- | --- | --- |
+| `steering-joint` | DNa02 + 0.5 × DNa01 | Fit both left channels on fly 03, keep the original dual readout |
+| `steering-vnc` | DNa02 + 0.50261 × DNa01 + 0.01055 × DNp09 | Change only the readout to a BANC-derived approximation |
+
+### Replication
+
+The presets work without downloads. The studies require the four mixed files listed above. For the additional archives, put the files named in [the BANC manifest](../data/banc/downloads.json) under `.cache/banc/` and the ZIP named in [the external manifest](../data/recordings/external-downloads.json) under `.cache/recordings/`. Use the URLs in those manifests and keep the ZIP intact. Checksums are checked before reading. On this laptop the files are cached. Other installations need the existing builder extra for PyArrow and the NWB extra for h5py.
+
+```sh
+p=backend/.venv/bin/python
+"$p" scripts/toolkit.py joint-calibration --run runs/compare/20261219T054248-59854951-799487
+"$p" scripts/toolkit.py validate-steering --external
+"$p" scripts/toolkit.py vnc-paths
+```
+
+For simulation comparisons, append one `--run FOLDER` per exported balanced spiking run to `validate-steering`. For a six-leg time series append a single `--run FOLDER` to `vnc-paths`. A different six-second sensory trace can change the selected fit. The procedure saves reports for notebook comparison. MCP exposes all three commands through `run_toolkit`.
+
+### Event checks
+
+On mixed recordings the original local noise normalization could suppress DNa02 bursts. We tested raw-voltage peaks with 3 mV prominence, a 141-sample window and 35-sample spacing at 10 kHz. DNa01 kept its historical normalized threshold of 5.75. Both settings are specific to these channels. Older commands retain their previous rules.
+
+[Review labels](../data/recordings/visual-events.json) were marked visually by an AI on raw voltage without detection overlays. Development used selected excerpts of flies 02 and 03, with difficult or ambiguous excerpts omitted. For DNa02 on 01 and 04 every 400 ms window starting at 60, 120, 180, 240, 300 and 360 seconds was included. Match each peak once within 2 ms. Of 90 visual marks on those two flies, the old rule matched 27 and the new rule matched 90. Neither produced extra events there. Only 4.8 seconds were checked. The DNa01 check used 21 marks in development windows. Expert adjudication and full-record event accuracy remain open.
+
+On [Collie et al.](https://doi.org/10.5281/zenodo.15474938) voltage at approximately 667 Hz, a separate check compares counts with published smoothed rates in complete one-second bins. We adjusted the window to 11 samples and spacing to three samples. Fixed 3 mV gave mean absolute error 6.84 Hz. Selecting among 3, 2.5, 2 and 1.5 mV by the mean error of the other ten flies chose 1.5 mV in each fold and reduced error to 2.09 Hz. This is an exploratory rate check. The archive lacks independent event timestamps.
+
+### Joint fit and anatomy
+
+Twenty candidates shared six seconds of sensory replay and seed 3. The objective averaged across cells the sum of squared log1p errors in mean and 99th-percentile rates. No turning entered the fit. Left DNa01 and DNa02 means were 17.49 and 23.25 Hz in fly 03 and 15.42 and 17.36 Hz in the selected replay. Real and simulated neural inputs were unmatched. Right-side rates had no target here.
+
+The [BANC v888 dataset](https://doi.org/10.7910/DVN/7WTH1N) has side and FlyWire matches for all six cells. With at least five contacts per edge, the projection includes 59 direct and 2,897 two-edge paths through 305 distinct intrinsic relays, reaching 363 leg motor cells. Each edge contributes its share of the target's total synaptic inputs. Multiply along each path, then sum per leg. For the preset, take the bilateral mean of ipsilateral minus contralateral support and normalize to DNa02. At one and ten contacts DNa01 weights were 0.573 and 0.600, while DNp09 changed sign from 0.041 to −0.004. DNp09 is particularly uncertain. The six-leg output is unsigned structural support. The existing controller still drives the body. Anatomy alone establishes neither muscle force nor a full dynamic VNC.
+
+### Turning scores
+
+The four same-side recordings use 0–500 ms ridge filters trained on the other three flies. Filters trained on simulations instead use a single simulated run. The historical and revised rules gave 166.74 and 164.55°/s mean DNa02 RMSE, versus 167.80°/s at zero. With both cells the errors were 168.89 and 166.37°/s. Detector development and calibration used some of these flies. This is exploratory.
+
+The separate motion-pulse dataset has 316 trials from 11 flies. Each file is one unit. Interpolate published DNa02 rates and yaw within each trial, discard 500 ms of incomplete history and average errors equally across flies. Positive yaw is ipsilateral in that archive, so the training target is negative yaw for the first study's left DNa02 under the inferred right-positive convention. Smoothed rates make this an offline decoder.
+
+| Independent study analysis | Mean RMSE (°/s) | Flies beating zero |
+| --- | ---: | ---: |
+| Zero | 65.41 | — |
+| Turn 200 ms ago | 76.44 | 3 |
+| Frozen original | 82.16 | 0 |
+| Frozen revised | 76.81 | 2 |
+| Revised with per-fly rate centering | 71.95 | 2 |
+| Retrained on the other ten flies | 60.99 | 11 |
+| Retrained, predictions paired with adjacent trial | 69.66 | 0 |
+
+Centering and refitting were explored after viewing transfer results. Both use each test fly's mean neural activity across its full recording. The adapted filter saw no test yaw in training. Its paired change from zero was −4.42°/s, with a descriptive 95% interval from −6.20 to −2.73°/s from 5,000 fly resamples, seed 42. These resamples keep the fitted folds fixed. The original frozen cross-study result failed to beat zero. A different cohort is needed to confirm the adapted method. There was no simultaneous DNa01, DNp09 or leg motor recording in the external test.
+
+### Simulation-trained filters
+
+Each row averages two separate 30-second FlyGym runs (seeds 3 and 4, jump seed 11). Fixed 3 mV detection keeps the first-study inputs identical across simulations. These are RMSE values in °/s for filters trained on each model's own activity and yaw, then fed measured activity. The first study used both left cells. The external test used DNa02 only.
+
+| Training run | All four | Excluding calibration fly 03 | External eleven | Mean simulated target distance (mm) |
+| --- | ---: | ---: | ---: | ---: |
+| Zero predictor | 167.80 | 147.59 | 65.41 | — |
+| Previous dual | 212.95 | 194.29 | 116.86 | 45.56 |
+| Joint | 162.93 | 147.74 | 86.85 | 10.59 |
+| Joint + BANC | 164.06 | 147.95 | 78.94 | 17.94 |
+
+The apparent win over zero on four flies vanishes after excluding the calibration fly. One remaining fly contributed to detector development. The external study is the stronger generalization check. Target distance is a separate simulation outcome with only two seeds. Biological leg motion and a full dynamic nerve cord remain unvalidated.
