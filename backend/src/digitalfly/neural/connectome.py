@@ -991,6 +991,7 @@ class ConnectomeCircuit:
         self.spiking = None
         self._torch_rate = None  # rate dynamics on the torch backend (neural/gpu.py); self.rates is then unused
         self._seed = 0
+        self.cord = None
         self._manipulation_key = self._manipulation = None
         self._applied = None  # the Manipulation last applied: scaled output shows in the activity
         self.visual = None  # FlyVis responses (eyes × types) when the FlyVis sensor drives the circuit
@@ -1016,6 +1017,13 @@ class ConnectomeCircuit:
         if parameters.backend == "torch":
             from digitalfly.neural.gpu import device
             torch_device = device()  # ValueError when PyTorch or the GPU is missing, before anything changes
+        cord = None
+        if parameters.dynamic_vnc:
+            from digitalfly.neural.cord import Cord, checked
+            graph = checked(data, parameters.readout_types or data.defaults["readout_types"])
+            if parameters.dynamics != "spiking":
+                raise ValueError("Dynamic VNC requires spiking dynamics.")
+            cord = self.cord if self.cord is not None and self.data is data else Cord(graph)
         if self._torch_rate is not None:  # bring the host copy up to date: the device state may go below
             self.rates = self._torch_rate.values().copy()
         fresh = data is not self.data
@@ -1096,6 +1104,9 @@ class ConnectomeCircuit:
             "excitatory_connections": int((active & (signs[data.pre] > 0)).sum()),
             "inhibitory_connections": int((active & (signs[data.pre] < 0)).sum()),
         }
+        if self.cord is not cord:
+            self.cord = cord
+            self._history = self._lowpassed = None
         if not (p.motor_delay_ms or p.motor_tau_ms):
             self._history = self._lowpassed = None
         elif self._history is None:  # switched on: the delay line starts full of the current command
@@ -1204,6 +1215,8 @@ class ConnectomeCircuit:
             self.spiking.reset(self._seed)
         self._motor_steps = self._motor_clipped = 0
         self._advanced = False
+        if self.cord is not None:
+            self.cord.reset()
         if self._history is not None:
             self._restart_motor_path()
 
@@ -1298,6 +1311,12 @@ class ConnectomeCircuit:
                 rates[m.activated] = m.activation
             if not np.isfinite(rates).all():
                 raise FloatingPointError("Nonfinite neural state; simulation paused.")
+        if self.cord is not None:
+            from digitalfly.neural.cord import TYPES
+            hz = self.parameters.spiking.rate_scale_hz
+            delta = {name: w * hz * (self._activity_of(right)[0] - self._activity_of(left)[0])
+                     for w, (name, left, right) in zip(self._readout_weights, self.readouts)}
+            self.cord.advance([delta[name] for name in TYPES], dt)
         self._advanced = True
         if self._history is not None:
             self._advance_motor_path(dt)
@@ -1308,6 +1327,9 @@ class ConnectomeCircuit:
             require_body(self.data, "a turn command")
             raise ValueError(f"No readout cell types are set for the {self.data.key} circuit, so there is no turn command.")
         p = self.parameters
+        if self.cord is not None:
+            divisor = len(self.readouts) if p.readout_pool == "mean" else 1
+            return p.output_gain * self.cord.turn_hz / (p.spiking.rate_scale_hz * divisor)
         total = sum(w * (self._activity_of(right).mean() - self._activity_of(left).mean())
                     for w, (_, left, right) in zip(self._readout_weights, self.readouts))
         if p.readout_pool == "mean":
@@ -1431,7 +1453,11 @@ class ConnectomeCircuit:
             "input_mapping": input_mapping,
             "flyvis_bridge": {"file": str(bridge.relative_to(ROOT)) if bridge.is_relative_to(ROOT) else bridge.name,
                               "signs": "unsigned: every FlyVis cell type's input counts as excitatory"} if flyvis else None,
-            "output_mapping": (f"Engineered readout: turn = output gain × {'mean' if p.readout_pool == 'mean' else 'Σ'} (right − left) over "
+            **({"dynamic_vnc": self.cord.describe()} if self.cord is not None else {}),
+            "output_mapping": (f"Engineered BANC dynamic VNC on weighted rate differences ({readout}), "
+                               f"pooled as {p.readout_pool}, normalized to DNa02 then scaled by output gain. "
+                               f"Forward = tonic plus optional speed drive. {motor}." if self.cord is not None else
+                               f"Engineered readout: turn = output gain × {'mean' if p.readout_pool == 'mean' else 'Σ'} (right − left) over "
                                f"{readout}; forward = tonic"
                                + (f" + speed gain × mean({', '.join(p.speed_types)})" if p.speed_types else "")
                                + f"; {motor}. "
@@ -1444,7 +1470,8 @@ class ConnectomeCircuit:
             "labels": {"structure": structure_label(data) if data.edit else "data-derived", "signs": signs_label(data), "dynamics": "engineered" if not spiking else "published model (Shiu et al. 2024 parameters)",
                        "input_mapping": "engineered, unsigned FlyVis bridge" if flyvis else "engineered",
                        "output_mapping": "engineered, direction from literature",
-                       "motor_path": "engineered (readout weights and pooling, delay, low-pass)",
+                       "motor_path": ("BANC connectivity, assumed signs and engineered dynamics" if self.cord is not None
+                                      else "engineered (readout weights and pooling, delay, low-pass)"),
                        "motor_clipped_fraction": "engineered diagnostic",
                        "interventions": "engineered manipulations; activation as Poisson drive (spiking) or a clamped "
                                         "rate (rate) approximates optogenetic activation and is not calibrated"},

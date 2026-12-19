@@ -229,6 +229,7 @@ class ConnectomeParameters(StrictModel):
     readout_weights: dict[CellTypeName, Annotated[float, Field(ge=-5, le=5)]] | None = Field(default=None, max_length=8)
     readout_pool: Literal["sum", "mean"] = "sum"
     motor_delay_ms: float = Field(default=0, ge=0, le=500)  # descending command → walking controller
+    dynamic_vnc: bool = Field(default=False, exclude_if=lambda value: not value)
     motor_inhibition: float = Field(default=0, ge=0, le=1)  # opposing motor pool, before delay and clip
     motor_tau_ms: float = Field(default=0, ge=0, le=1000)  # first-order low-pass on that command; 0 = none
 
@@ -261,6 +262,11 @@ class ConnectomeParameters(StrictModel):
         for name in readout:
             if not (len(data.members(name, "left")) and len(data.members(name, "right"))):
                 raise ValueError(f"{name} needs neurons on both sides to read out turning.")
+        if self.dynamic_vnc:
+            from digitalfly.neural.cord import checked
+            checked(data, readout)
+            if self.dynamics != "spiking":
+                raise ValueError("Dynamic VNC requires spiking dynamics.")
         unweighted = sorted(set(self.readout_weights or {}) - set(readout))
         if unweighted:
             raise ValueError(f"Readout weights name cell types that are not read out: {', '.join(unweighted)}.")
@@ -668,6 +674,7 @@ class ConnectomeLive(StrictModel):
     circuit_sha256: str
     dynamics: Literal["rate", "spiking"]
     unit_names: list[str]
+    cord_legs: list[float] | None = Field(default=None, exclude_if=lambda value: value is None)
     readout_types: list[str]
     type_rates: list[float]  # mean activity of every cell type, in the circuit's type order
     turn: float

@@ -1,0 +1,23 @@
+{
+  "description": "Recurrent BANC leg relays and motor cells with adaptation and 120 ms transport. Assumed signs, time constants and steering gain.",
+  "config": {
+    "engine": "flygym",
+    "neural_model": "connectome",
+    "seed": 3,
+    "connectome_parameters": {
+      "circuit": "fafb783-steering-balanced",
+      "dynamics": "spiking",
+      "motor_delay_ms": 120,
+      "spiking": {
+        "input_rate_hz": 16,
+        "synapse_weight_mv": 0.275
+      },
+      "dynamic_vnc": true
+    },
+    "stimulus": {
+      "x": 12,
+      "y": 8,
+      "intensity": 1
+    }
+  }
+}

@@ -144,3 +144,22 @@ test('presets are saved, loaded and deleted', async ({page, request}) => {
   expect(configs.map((c: {name: string}) => c.name)).not.toContain(name);
   presets.delete(name);
 });
+
+test('dynamic VNC pools follow the selected motor pathway', async ({page, request}) => {
+  const preset = await request.get('/api/configs/steering-dynamic');
+  test.skip(preset.status() === 409, 'Optional BANC graph unavailable');
+  expect(preset.ok()).toBe(true);
+  await resetToy(request, {...(await preset.json()).config, engine: 'toy'});
+  await openApp(page, '#/connectome/circuit');
+  const pools = page.getByRole('region', {name: 'Dynamic ventral nerve cord'});
+  await expect(pools).toBeVisible();
+  await expect(pools.locator('.cord-value')).toHaveCount(6);
+  const pathway = page.getByLabel('Descending pathway');
+  await expect(pathway).toHaveValue('dynamic');
+  await pathway.selectOption('direct');
+  await page.getByRole('button', {name: 'Apply parameters', exact: true}).click();
+  await expect(pools).toHaveCount(0);
+  await pathway.selectOption('dynamic');
+  await page.getByRole('button', {name: 'Apply parameters', exact: true}).click();
+  await expect(pools).toBeVisible();
+});

@@ -140,8 +140,8 @@ function ParameterForm({
     ...(params.speed_types.length ? ([['speed_gain', 'Speed gain', 0, 10, 0.1]] as const) : []),
   ] as const;
   const spikingFields = [
-    ['synapse_weight_mv', 'Weight per synapse (mV)', 0.001, 5, 0.005],
-    ['input_rate_hz', 'Input rate at sensor 1 (Hz)', 0, 1000, 5],
+    ['synapse_weight_mv', 'Weight per synapse (mV)', 0.001, 5, 0.001],
+    ['input_rate_hz', 'Input rate at sensor 1 (Hz)', 0, 1000, 1],
     ['rate_window_ms', 'Rate readout window (ms)', 5, 1000, 5],
     ['rate_scale_hz', 'Rate treated as activity 1 (Hz)', 1, 1000, 5],
   ] as const;
@@ -223,6 +223,22 @@ function ParameterForm({
         <fieldset className="motor-path">
           <legend>Motor path (engineered)</legend>
           <div className="parameter-fields">
+            {spiking && params.circuit === 'fafb783-steering-balanced' && (
+              <label>
+                Descending pathway
+                <select
+                  aria-label="Descending pathway"
+                  value={params.dynamic_vnc ? 'dynamic' : 'direct'}
+                  disabled={disabled}
+                  onChange={(e) =>
+                    setParams({...params, dynamic_vnc: e.target.value === 'dynamic'})
+                  }
+                >
+                  <option value="direct">Direct readout</option>
+                  <option value="dynamic">Dynamic VNC · BANC</option>
+                </select>
+              </label>
+            )}
             {motorFields.map(([field, label, min, max, step]) => (
               <label key={field}>
                 {label}
@@ -261,7 +277,7 @@ function ParameterForm({
                   type="number"
                   min={-5}
                   max={5}
-                  step={0.1}
+                  step="any"
                   placeholder="1"
                   value={weights[type] ?? ''}
                   disabled={disabled}
@@ -270,6 +286,12 @@ function ParameterForm({
               </label>
             ))}
           </div>
+          {params.dynamic_vnc && (
+            <p className="microcopy">
+              Weights scale inputs to the cord. The steering-dynamic preset uses unit weights and a
+              120 ms delay.
+            </p>
+          )}
           {weightProblem && (
             <p className="microcopy" role="status">
               {weightProblem}
@@ -895,8 +917,14 @@ function CircuitDiagram({
           )}
           <text x={READOUT_X} y="520" textAnchor="middle" className="circuit-stage">
             turn = {fmt(parameters?.output_gain, 1)} ×{' '}
-            {parameters?.readout_pool === 'mean' ? 'mean' : 'Σ'}{' '}
-            {parameters?.readout_weights ? 'w × ' : ''}(R − L)
+            {parameters?.dynamic_vnc ? (
+              'VNC(R − L)'
+            ) : (
+              <>
+                {parameters?.readout_pool === 'mean' ? 'mean' : 'Σ'}{' '}
+                {parameters?.readout_weights ? 'w × ' : ''}(R − L)
+              </>
+            )}
           </text>
           <text x={READOUT_X} y="536" textAnchor="middle" className="dna02-label">
             {fmt(state?.connectome?.turn)}{' '}
@@ -1101,17 +1129,25 @@ function CircuitDiagram({
             </p>
           </div>
         )}
+        {state?.connectome?.cord_legs && <LegPools values={state.connectome.cord_legs} />}
         <ParameterForm state={state} command={command} reset={reset} disabled={controlsDisabled} />
         <p className="panel-copy">
           {dynamics === 'spiking'
             ? 'Leaky integrate-and-fire neurons with the constants of Shiu et al. 2024: each spike adds sign × synapses × the weight per synapse to its targets 1.8 ms later. Sensor values set the Poisson input rate of the input neurons on their side.'
             : 'Every connection weight is its predicted sign × synapse count × the global gain. Sensor values drive the input neurons on their side.'}{' '}
           Forward drive is the tonic term
-          {state?.config.connectome_parameters.speed_types.length ? ' plus the speed drive' : ''};
-          turning is the right − left difference{' '}
-          {parameters?.readout_pool === 'mean' ? 'averaged' : 'summed'} over{' '}
-          {readoutNames.join(', ')} (
-          {parameters?.readout_weights ? 'with the weights above' : 'equal weights'}, assumed)
+          {state?.config.connectome_parameters.speed_types.length ? ' plus the speed drive' : ''}.
+          {parameters?.dynamic_vnc ? (
+            ' Turning follows the signed motor pool contrast after adaptation'
+          ) : (
+            <>
+              {' '}
+              Turning uses the right − left difference{' '}
+              {parameters?.readout_pool === 'mean' ? 'averaged' : 'summed'} over{' '}
+              {readoutNames.join(', ')} (
+              {parameters?.readout_weights ? 'with the weights above' : 'equal weights'}, assumed)
+            </>
+          )}
           {parameters?.motor_delay_ms || parameters?.motor_tau_ms
             ? `, delayed ${parameters.motor_delay_ms ?? 0} ms and low-passed with τ ${parameters.motor_tau_ms ?? 0} ms before the clip`
             : ''}
@@ -1125,6 +1161,51 @@ function CircuitDiagram({
         <CircuitSource circuit={circuit} />
       </section>
     </div>
+  );
+}
+
+function LegPools({values}: {values: number[]}) {
+  const limit = Math.max(1, ...values.map(Math.abs));
+  return (
+    <section className="cord-pools" aria-label="Dynamic ventral nerve cord">
+      <h3>Leg motor pools</h3>
+      <p className="microcopy">305 relays · 363 motor cells · BANC v888</p>
+      <div className="cord-grid">
+        <span>Left</span>
+        <span>Leg</span>
+        <span>Right</span>
+        {['Front', 'Middle', 'Hind'].map((leg, i) => (
+          <div className="cord-row" key={leg}>
+            {[i, null, i + 3].map((k) =>
+              k === null ? (
+                <span key={leg}>{leg}</span>
+              ) : (
+                <span
+                  key={k}
+                  className="cord-value"
+                  aria-label={leg + (k < 3 ? ' left' : ' right')}
+                >
+                  <span className="cord-scale" aria-hidden="true">
+                    <span
+                      style={{
+                        width: (Math.abs(values[k]) / limit) * 50 + '%',
+                        left: 50 + (Math.min(0, values[k]) / limit) * 50 + '%',
+                        background: k < 3 ? 'var(--series-a)' : 'var(--series-b)',
+                      }}
+                    />
+                  </span>
+                  {values[k].toFixed(3)}
+                </span>
+              ),
+            )}
+          </div>
+        ))}
+      </div>
+      <p className="microcopy">
+        Signed changes in weighted input (Hz) before transport delay. Bars share a scale centered on
+        zero. Kinetics and synaptic signs are assumed.
+      </p>
+    </section>
   );
 }
 

@@ -62,7 +62,10 @@ export function configForCircuit(config: Config, circuit: string, dynamics: Dyna
       ...config.connectome_parameters,
       circuit,
       dynamics,
-      ...(same ? {} : {readout_types: null, input_types: null, speed_types: []}),
+      ...(same
+        ? {}
+        : {readout_types: null, input_types: null, speed_types: [], readout_weights: null}),
+      ...(!same || dynamics !== 'spiking' ? {dynamic_vnc: undefined} : {}),
     },
   };
 }

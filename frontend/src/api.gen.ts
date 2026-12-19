@@ -100,6 +100,7 @@ export interface ConnectomeLive {
   circuit_sha256: string;
   dynamics: 'rate' | 'spiking';
   unit_names: string[];
+  cord_legs?: number[] | null;
   readout_types: string[];
   type_rates: number[];
   turn: number;
@@ -132,6 +133,7 @@ export interface ConnectomeParameters {
   readout_weights: Record<string, number> | null;
   readout_pool: 'sum' | 'mean';
   motor_delay_ms: number;
+  dynamic_vnc?: boolean;
   motor_inhibition: number;
   motor_tau_ms: number;
 }
@@ -416,6 +418,7 @@ export interface ConnectomeParametersInput {
   readout_weights?: Record<string, number> | null;
   readout_pool?: 'sum' | 'mean';
   motor_delay_ms?: number;
+  dynamic_vnc?: boolean;
   motor_inhibition?: number;
   motor_tau_ms?: number;
 }
@@ -441,6 +444,7 @@ export interface ConnectomeSettings {
   readout_weights?: Record<string, number> | null;
   readout_pool?: 'sum' | 'mean' | null;
   motor_delay_ms?: number | null;
+  dynamic_vnc?: boolean | null;
   motor_inhibition?: number | null;
   motor_tau_ms?: number | null;
 }

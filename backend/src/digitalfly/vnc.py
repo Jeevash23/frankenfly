@@ -57,7 +57,7 @@ def weights(matrix):
     return {key: value / bias["DNa02"] for key, value in sorted(bias.items())}
 
 
-def build(folder):
+def _extract(folder, recurrent=False):
     try:
         import pyarrow as pa
         import pyarrow.compute as pc
@@ -67,7 +67,7 @@ def build(folder):
     manifest = ROOT / "data/banc/downloads.json"
     files = verified(folder, manifest)
     meta = ft.read_table(files["banc_888_meta.feather"], columns=[
-        "banc_888_id", "cell_type", "side", "fafb_match", "super_class", "body_part_effector"])
+        "banc_888_id", "cell_type", "side", "fafb_match", "super_class", "body_part_effector", "neurotransmitter_predicted"])
     circuit = ConnectomeCircuit(load_config("steering-dual").connectome_parameters)
     crosswalk = {}
     for kind, left, right in circuit.readouts:
@@ -76,12 +76,14 @@ def build(folder):
                 raise ValueError("Expected a single neuron per side.")
             crosswalk[kind + "_" + side] = circuit.data.ids[ids[0]]
     sources, motors, intrinsic = {}, {}, set()
-    for cell, kind, side, match, group, leg in zip(*(col.to_pylist() for col in meta.columns)):
+    transmitters = {}
+    for cell, kind, side, match, group, leg, nt in zip(*(col.to_pylist() for col in meta.columns)):
         key = f"{kind}_{side}"
         if group == "descending" and key in crosswalk and match == crosswalk[key]:
             sources[cell] = key
         elif group == "ventral_nerve_cord_intrinsic":
             intrinsic.add(cell)
+            transmitters[cell] = nt
         elif group == "motor" and f"{side}_{leg}" in LEGS:
             motors[cell] = f"{side}_{leg}"
     if len(sources) != 6 or set(sources.values()) != set(crosswalk):
@@ -93,6 +95,30 @@ def build(folder):
         for out, field, ids in [(first, "pre", sources), (second, "post", motors)]:
             selected = batch.filter(pc.is_in(batch[field], value_set=pa.array(list(ids))))
             out.extend(zip(*(col.to_pylist() for col in selected.columns)))
+    if recurrent:
+        # The same threshold and path membership as the static five-contact projection.
+        relays = ({b for _, b, n, _ in first if n >= 5} & intrinsic
+                  & {a for a, _, n, _ in second if n >= 5})
+        drivers = relays | sources.keys()
+        output = {b for a, b, n, _ in second if a in drivers and n >= 5}
+        ids = pa.array(sorted(relays))
+        contacts = []
+        for i in range(edges.num_record_batches):
+            batch = edges.get_batch(i).select(["pre", "post", "count", "post_count"])
+            subset = batch.filter(pc.is_in(batch["pre"], value_set=ids))
+            subset = subset.filter(pc.is_in(subset["post"], value_set=ids))
+            contacts.extend(zip(*(col.to_pylist() for col in subset.columns)))
+        contacts += [edge for edge in first if edge[1] in relays]
+        contacts += [edge for edge in second if edge[0] in relays or edge[0] in sources]
+        return dict(brain=circuit.data.sha256, sources=sources,
+                    relays={cell: transmitters[cell] for cell in sorted(relays)},
+                    motors={cell: motors[cell] for cell in sorted(output)},
+                    edges=sorted(edge for edge in contacts if edge[2] >= 5))
+    return manifest, circuit, crosswalk, sources, intrinsic, motors, first, second
+
+
+def build(folder):
+    manifest, circuit, crosswalk, sources, intrinsic, motors, first, second = _extract(folder)
     results = [project(sources, intrinsic, motors, first, second, n) for n in (5, 1, 10)]
     for item in results:
         item["weights"] = weights(item["matrix"])

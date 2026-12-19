@@ -114,6 +114,12 @@ def validate(data: dict) -> RunConfig:
             if not ok:
                 raise PresetUnavailable(reason) from exc
         parameters = data.get("connectome_parameters")
+        if isinstance(parameters, dict) and parameters.get("dynamic_vnc"):
+            from digitalfly.neural.cord import load as load_cord
+            try:
+                load_cord()
+            except ValueError as missing:
+                raise PresetUnavailable(str(missing)) from exc
         circuit = parameters.get("circuit") if isinstance(parameters, dict) else None
         if data.get("neural_model") in ("connectome", "connectome_dna02") and isinstance(circuit, str):
             from digitalfly.neural.connectome import circuit_path

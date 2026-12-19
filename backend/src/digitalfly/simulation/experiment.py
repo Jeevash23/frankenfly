@@ -577,6 +577,7 @@ class Experiment:
         return {"circuit": circuit.data.key, "circuit_sha256": circuit.data.sha256,
                 "dynamics": circuit.parameters.dynamics, "unit_names": circuit.unit_names,
                 "readout_types": [name for name, _, _ in circuit.readouts],
+                **({"cord_legs": circuit.cord.legs.tolist()} if circuit.cord is not None else {}),
                 "type_rates": np.round(means, 4).tolist(), "turn": circuit.turn(),
                 "motor_clipped_fraction": circuit.motor_clipped_fraction,
                 "silenced_neurons": int(len(manipulation.silenced)),
