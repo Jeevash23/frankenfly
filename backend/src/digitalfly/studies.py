@@ -355,6 +355,11 @@ def evidence(root, selected):
         outcomes = {}
         if key.startswith("run:"):
             outcomes = report.get("metrics", {})
+        if report.get("command") == "single-transfer":
+            settings.update(cohort=report["cohort"], protocol=report["protocol_sha256"], clock=report["clock_sha256"])
+            for label, summary in report["averages"].items():
+                outcomes[f"{label} RMSE (°/s)"] = summary["rmse"]
+                outcomes[f"{label} MAE (°/s)"] = summary["mae"]
         if report.get("command") == "cord-transfer":
             settings["protocol"] = report["protocol_sha256"]
             cohort = "Paired" if "recordings" in report else "Frozen"
