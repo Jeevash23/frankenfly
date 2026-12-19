@@ -1,0 +1,9 @@
+# Paired direction check at 150 ms
+
+19 December 2026. Follow-up to the [nine-animal phase test](PHASE-PLAN.md). Those results have been seen. Mean contributions to the dynamic minus zero absolute error were −0.01240°/s from leg and ascending signals agreeing and +0.03859°/s from remaining windows. Small turns contributed +0.04906°/s. This motivated a conservative rule. No fitting on yaw, no amplitude or timing search.
+
+Use the five consecutive single-pair entries SS36118 (3,4), SS38592 (3,4), SS31480 (0,2), SS46233 (0,1) and SS41815 (0,1) in the [authors' matrix script](https://github.com/NeLy-EPFL/Ascending_neuron_screen_analysis_pipeline/blob/1dd7cbdc347f5484e22ff4ab1a5f4f132b397c76/scripts_for_public/Fig7a-turning_mat.R) after SS29579. They have not entered a prior analysis. Use every trial. Do not choose the sign from their data. This is a test of transfer across ascending pairs in the same publication. These lines need not represent homologous neurons or share preferred directions.
+
+Keep the exact previous dynamic and static models, timing, leg inputs and ascending confidence. For each, emit the original command only when its product with the guarded neural-only command is strictly positive. Otherwise emit zero. No amplitude changes. Count every window. Use the same physical sign assumption for all pairs. Compare against zero and identically gated static. Require lower equal-animal RMSE and MAE against both. Report all four differences, paired uncertainty, per-animal wins, sensitivity, and old ungated controls. Check the effect of reversing or shifting the neural direction, keeping the unsigned confidence unchanged. Compare to phase-free and memory controls. The shifted forecast uses future data and is diagnostic only.
+
+Keep the two cohorts separate. The first cohort informed the rule and cannot validate it. Hash all follow-up forecasts before parsing the additional Yaw columns.
