@@ -365,6 +365,8 @@ def evidence(root, selected):
         if report.get("command") == "paired-steering":
             settings["cohort"] = report["cohort"]
             settings["sources"] = [r["source"] for r in report["recordings"]]
+            for row in report.get("nested", []):
+                outcomes[f"{report['cohort']} {row['predictor']} RMSE (°/s)"] = row["mean_rmse_deg_s"]
             for row in report["averages"]:
                 if row["a2_prominence"] == 15 and row["a1_prominence"] in (None, 5.75):
                     outcomes[f"{report['cohort']} {row['predictor']} RMSE (°/s)"] = row["mean_rmse_deg_s"]

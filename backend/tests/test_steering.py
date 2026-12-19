@@ -112,3 +112,44 @@ def test_verified_reference_on_development_recording():
     assert left["reference_15"]["count"] == 856
     assert "Intervals below 2 ms" in steering.markdown("spike-audit", report)
     json.dumps(report, allow_nan=False)
+
+
+def test_threshold_selection_excludes_outer_fly_and_matches_direct_scores():
+    data = [pair(i) for i in range(4)]
+    for i, p in enumerate(data):
+        p["rates"]["DNa02_L", 10.] = np.random.default_rng(i+100).normal(size=1000)
+
+    def results():
+        folds = []
+        for a2 in (15., 10.):
+            moments = []
+            rows = steering.score_pairs(data, True, a2, 5.75, collect=moments)
+            direct = steering.score_pairs(data[1:], True, a2, 5.75)
+            assert steering._inner_error(moments, 0, slice(None)) == pytest.approx(
+                np.mean([r["rmse_deg_s"] for r in direct if r["predictor"] == "both"]))
+            folds.append((moments, rows))
+        return next(row for row in steering.nested_scores(folds, True)
+                    if row["source"] == "0" and row["predictor"] == "nested both")
+
+    original = results()
+    assert original["a2_prominence"] == 15.
+    data[0]["yaw"] = data[0]["rates"]["DNa02_L", 10.] * 500
+    changed = results()
+    assert changed["a2_prominence"] == original["a2_prominence"]
+    assert changed["inner_rmse_deg_s"] == original["inner_rmse_deg_s"]
+    assert changed["rmse_deg_s"] != original["rmse_deg_s"]
+
+
+def test_jump_uses_the_selected_preset_and_explicit_overrides(tmp_path):
+    import subprocess
+    import sys
+    root = Path(__file__).resolve().parents[2]
+    output = tmp_path / "preset"
+    command = [sys.executable, "scripts/toolkit.py", "jump", "--preset", "steering-dual",
+               "--duration", ".2", "--engine", "toy", "--set", "seed=9",
+               "--export-dir", str(tmp_path), "--out", str(output)]
+    subprocess.run(command, cwd=root, check=True, timeout=60)
+    data = json.loads(output.with_suffix(".json").read_text())
+    assert data["config"]["seed"] == 9
+    assert data["config"]["engine"] == "toy"
+    assert data["config"]["connectome_parameters"]["readout_weights"] == {"DNa02": 1., "DNa01": .5, "DNp09": 0.}

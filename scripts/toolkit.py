@@ -290,7 +290,14 @@ def paths(args):
 
 
 def jump(args):
-    config = toolkit.configure({"engine": args.engine}, **settings(args.set))
+    from digitalfly.data.presets import load_config
+    base = load_config(args.preset) if args.preset else {"engine": "toy"}
+    changes = settings(args.set)
+    if args.engine:
+        changes.setdefault("engine", args.engine)
+    config = toolkit.configure(base, **changes)
+    if args.preset and config.protocol is not None:
+        raise ValueError("Pick a preset without a protocol. The jumping target supplies the stimulus schedule.")
     print(f"Recording {args.duration:g} simulated s with the target jumping every {args.every:g} s …", flush=True)
     result = toolkit.jumping_target_run(config, duration_s=args.duration, every_s=args.every, distance_mm=args.distance,
                                         max_bearing_deg=args.max_bearing, seed=args.jump_seed,
@@ -1946,6 +1953,7 @@ def main():
     p.add_argument("--limit", type=int, default=10)
     p.set_defaults(handler=paths)
     j = commands.add_parser("jump", help="Record and export a run whose target jumps to a random side (for compare)")
+    j.add_argument("--preset", help="Start from a Workbench preset. --engine and --set override its settings.")
     j.add_argument("--duration", type=float, default=60.0,
                    help="Simulated seconds, at most 299.99: the exported run is recorded (default 60)")
     j.add_argument("--every", type=float, default=2.0, help="Seconds between jumps (default 2)")
@@ -2002,7 +2010,7 @@ def main():
     m.add_argument("--out", help="Output file stem (.json is written)")
     m.set_defaults(handler=compare)
     for sub in (t, j):
-        sub.add_argument("--engine", choices=["toy", "flygym"], default="toy")
+        sub.add_argument("--engine", choices=["toy", "flygym"], default="toy" if sub is t else None)
     for sub in (t, b, a, p, j):
         sub.add_argument("--set", action="append", default=[], help="KEY=VALUE setting (repeatable)")
     for sub in (t, a):

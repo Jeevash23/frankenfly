@@ -255,7 +255,7 @@ def _run_filters(runs, mixed):
     return filters, summaries
 
 
-def score_pairs(pairs, mixed, a2, a1, models=None):
+def score_pairs(pairs, mixed, a2, a1, models=None, collect=None):
     """Predict each animal from all other animals, never fitting on its own yaw."""
     names = [pair["info"]["source"] for pair in pairs]
     if len(names) < 3 or len(set(names)) != len(names):
@@ -263,7 +263,10 @@ def score_pairs(pairs, mixed, a2, a1, models=None):
     stats = []
     for pair in pairs:
         x, keep = _history(_signals(pair, mixed, a2, a1), pair["valid"])
-        stats.append(_moments(x, pair["yaw"][50:][keep]))
+        y = pair["yaw"][50:][keep]
+        stats.append(_moments(x, y))
+        if collect is not None:
+            collect.append((stats[-1], float(np.mean(y**2))))
         del x
     rows = []
     for i, pair in enumerate(pairs):
@@ -288,6 +291,33 @@ def score_pairs(pairs, mixed, a2, a1, models=None):
     return rows
 
 
+def _inner_error(moments, outer, cols):
+    """Leave the outer animal entirely out, then hold one of the remaining animals out in turn."""
+    reduced = [((a[cols], b, xx[cols, cols], xy[cols]), yy)
+               for j, ((a, b, xx, xy), yy) in enumerate(moments) if j != outer]
+    errors = []
+    for i, ((a, b, xx, xy), yy) in enumerate(reduced):
+        w, intercept = _ridge([stats for j, (stats, _) in enumerate(reduced) if j != i])
+        mse = yy - 2 * (w @ xy + intercept * b) + w @ xx @ w + 2 * intercept * (a @ w) + intercept**2
+        errors.append(float(np.sqrt(max(0., mse))))
+    return float(np.mean(errors))
+
+
+def nested_scores(folds, mixed):
+    """Choose thresholds on training animals alone. The outer predictions are already cross-fitted."""
+    selected = []
+    predictors = {"DNa02": slice(0, 51)}
+    if mixed:
+        predictors.update(DNa01=slice(51, 102), both=slice(None))
+    for i in range(len(folds[0][0])):
+        for name, cols in predictors.items():
+            losses = [_inner_error(moments, i, cols) for moments, _ in folds]
+            best = int(np.argmin(losses))
+            row = [r for r in folds[best][1] if r["predictor"] == name][i]
+            selected.append(dict(row, predictor="nested " + name, inner_rmse_deg_s=losses[best]))
+    return selected
+
+
 def paired_steering(paths, bilateral=False, runs=()):
     """Two distinct cohorts. Values are offline predictions using measured neural inputs."""
     if not 3 <= len(paths) <= 4 or len({Path(p).name for p in paths}) != len(paths):
@@ -301,9 +331,11 @@ def paired_steering(paths, bilateral=False, runs=()):
     settings = [(15., 5.75), (10., 5.75), (7.5, 5.75)]
     if mixed:
         settings += [(15., 7.5), (15., 10.)]
-    rows, averages = [], []
+    rows, averages, folds = [], [], []
     for a2, a1 in settings:
-        group = score_pairs(pairs, mixed, a2, a1, models)
+        moments = []
+        group = score_pairs(pairs, mixed, a2, a1, models, moments)
+        folds.append((moments, group))
         rows.extend(group)
         for name in dict.fromkeys(row["predictor"] for row in group):
             subset = [row for row in group if row["predictor"] == name]
@@ -314,7 +346,19 @@ def paired_steering(paths, bilateral=False, runs=()):
                                      [row["mae_deg_s"] for row in subset])),
                                  beats_zero=sum(e < z for e, z in zip(errors, zero))))
             print(a2, a1 if mixed else "-", name, round(float(np.mean(errors)), 3), flush=True)
-    return dict(cohort="same-side DNa02 and DNa01" if mixed else "bilateral DNa02",
+    selected = nested_scores(folds, mixed)
+    nested = []
+    for name in dict.fromkeys(row["predictor"] for row in selected):
+        group = [row for row in selected if row["predictor"] == name]
+        errors = [row["rmse_deg_s"] for row in group]
+        zero = [row["rmse_deg_s"] for row in folds[0][1] if row["predictor"] == "zero"]
+        nested.append(dict(predictor=name, mean_rmse_deg_s=float(np.mean(errors)),
+                           beats_zero=sum(e < z for e, z in zip(errors, zero))))
+    for row in rows:
+        row["inner_rmse_deg_s"] = None
+    rows.extend(selected)
+    print("Threshold selection inside training folds", nested)
+    return dict(nested=nested, cohort="same-side DNa02 and DNa01" if mixed else "bilateral DNa02",
                 recordings=[p["info"] for p in pairs], simulated_runs=summaries, rows=rows, averages=averages,
                 note="Exploratory offline analysis. Recording-trained ridge filters use the other flies only. "
                      "Run-specific filters use simulated activity and turning only for training. "
@@ -342,6 +386,12 @@ def markdown(command, result):
                                  f"{counts['short_intervals']} |")
     else:
         lines = ["# Turning on separate flies", "", result["cohort"], "",
+                 "## Thresholds selected on training flies", "",
+                 "| Predictor | Mean RMSE (°/s) | Wins vs zero |", "| --- | --- | --- |"]
+        for item in result["nested"]:
+            lines.append(f"| {item['predictor']} | {item['mean_rmse_deg_s']:.2f} | "
+                         f"{item['beats_zero']}/{len(result['recordings'])} |")
+        lines += ["", "## Fixed thresholds", "",
                  "Mean error by fly in degrees per second. Lower is better. Each recording has equal weight.",
                  "", "| DNa02 threshold | DNa01 threshold | Predictor | RMSE | MAE | Wins vs zero |",
                  "| --- | --- | --- | --- | --- | --- |"]
