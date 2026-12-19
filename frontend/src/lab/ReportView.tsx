@@ -1,3 +1,4 @@
+import {routeHash} from '../route';
 import {useEffect, useState} from 'react';
 import type {ReportDetail} from '../api.gen';
 import {
@@ -84,6 +85,9 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
           {commandTitle(detail.command)}
         </h3>
       )}
+      <a className="secondary-button" href={routeHash('notebook', {attach: detail.id})}>
+        Add to notebook
+      </a>
       {detail.error && <p className="lab-note error">{detail.error}</p>}
       {typeof (summary?.fitted_state as {text?: unknown} | undefined)?.text === 'string' && (
         <p className="lab-note fit-state">{(summary!.fitted_state as {text: string}).text}</p>

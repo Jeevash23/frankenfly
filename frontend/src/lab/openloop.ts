@@ -1,6 +1,6 @@
 // The Open loop page's form as plain data: where each brain starts, what a request holds, and what
 // stops it from being sent. The server checks everything again.
-import type {ConnectomeSettings, OpenLoopRequest, OpenLoopScanRequest} from '../api.gen.ts';
+import type {Probe, ConnectomeSettings, OpenLoopRequest, OpenLoopScanRequest} from '../api.gen.ts';
 import {driveProblems} from './lab.ts';
 import {switchProblem, tracePlan, type SwitchRow} from './trace.ts';
 
@@ -45,6 +45,8 @@ export type OpenLoopForm = {
   switches: SwitchRow[];
   // Empty: the server's choice, about 250 samples a run.
   recordEvery: string;
+  probe?: Probe | null;
+  draw?: {seed: string; spread: string; probability: string} | null;
 };
 
 const FLY_DRIVE = ['LC10a', 'LC10b', 'LC10c', 'LC10d', 'LC10e', 'LC10f'];
@@ -65,6 +67,8 @@ export function startFor(circuit: CircuitInfo | undefined): Partial<OpenLoopForm
     fitted: false,
     switches: [],
     recordEvery: '',
+    probe: null,
+    draw: null,
   } as Partial<OpenLoopForm>;
   if (!circuit) return blank;
   const suggested = !!circuit.suggested_parameters;
@@ -193,6 +197,34 @@ export function formProblem(form: OpenLoopForm, cellTypes?: number): string | nu
     const empty = form.changes.find((m) => m.mode !== 'silence' && !Number.isFinite(m.value));
     if (empty) return `Give the change of ${empty.name} a value.`;
     if (form.watch) {
+      if (form.draw) {
+        const {seed, spread, probability} = form.draw;
+        if (form.probe || form.dynamics === 'spiking')
+          return 'Use one wiring draw in a rate model without a paired probe.';
+        if (!seed.trim() || !Number.isInteger(+seed) || +seed < 0 || +seed > 2147483647)
+          return 'Choose a whole draw seed between 0 and 2147483647.';
+        if (
+          !spread.trim() ||
+          !(+spread >= 0 && +spread <= 1) ||
+          !(+probability >= 0 && +probability <= 1)
+        )
+          return 'Spread and probability must be between zero and one.';
+        if (probability.trim() && form.others !== 'excitatory')
+          return 'Set unknown transmitters to excitatory so every unsigned connection enters the draw.';
+      }
+      if (form.probe) {
+        if (
+          form.changes.length ||
+          form.switches.length ||
+          form.fitted ||
+          form.dynamics === 'spiking'
+        )
+          return 'A paired probe needs a rate model without fitting, changes or switches. Remove other changes or choose no probe.';
+        if (!form.probe.source.trim() || !form.probe.target.trim())
+          return 'Choose both parts for the paired probe.';
+        if (!(Number(form.probe.strength) > 0 && Number(form.probe.strength) <= 1))
+          return 'Choose a strength above zero and at most one.';
+      }
       const switches = switchProblem(form.switches, form.ms, form.changes, form.drive);
       if (switches) return switches;
       const every = form.recordEvery.trim() ? Number(form.recordEvery) : null;
@@ -244,6 +276,19 @@ const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : N
 // A field the draft does not have takes its default; one saved empty (JSON null) stays empty.
 const numOr = (v: unknown, d: number) => (v === undefined ? d : num(v));
 const str = (v: unknown, limit = 200) => (typeof v === 'string' && v.length <= limit ? v : '');
+function readProbe(value: unknown): Probe | null {
+  if (!value || typeof value !== 'object') return null;
+  const p = value as Probe;
+  if (!['gap', 'cut', 'patch'].includes(p.kind)) return null;
+  return {
+    kind: p.kind,
+    source: str(p.source),
+    target: str(p.target),
+    strength: numOr(p.strength, 0.1),
+    source_id: str(p.source_id) || null,
+    target_id: str(p.target_id) || null,
+  };
+}
 export function readOpenLoopDraft(value: unknown): OpenLoopForm | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const v = value as Record<string, unknown>;
@@ -256,6 +301,18 @@ export function readOpenLoopDraft(value: unknown): OpenLoopForm | null {
   if (!circuit) return null;
   return {
     ...EMPTY,
+    ...(v.draw !== undefined
+      ? {
+          draw: v.draw
+            ? {
+                seed: str(obj(v.draw).seed),
+                spread: str(obj(v.draw).spread),
+                probability: str(obj(v.draw).probability),
+              }
+            : null,
+        }
+      : {}),
+    ...(v.probe !== undefined ? {probe: readProbe(v.probe)} : {}),
     kind: v.kind === 'scan' ? 'scan' : 'one',
     circuit,
     suggested: v.suggested === true,

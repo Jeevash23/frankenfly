@@ -10,6 +10,7 @@ export type RouteId =
   | 'openloop'
   | 'fit'
   | 'library'
+  | 'notebook'
   | 'reports'
   | 'jobs'
   | 'scorecard'
@@ -110,6 +111,16 @@ export const ROUTES: readonly RouteInfo[] = [
     description:
       'Every saved run, with tags, replay checks and ZIP, NWB, manifest and methods export.',
     keywords: 'runs saved export nwb zip manifest methods replay tags',
+  },
+  {
+    id: 'notebook',
+    path: '/experiments/notebook',
+    group: 'Experiments',
+    label: 'Notebook',
+    title: 'Research notebook',
+    description:
+      'Keep a question with its evidence, measure responses over time and compare brains.',
+    keywords: 'notebook hypothesis observations trace comparison studies validation agents',
   },
   {
     id: 'reports',

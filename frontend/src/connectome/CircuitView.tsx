@@ -126,6 +126,7 @@ function ParameterForm({
       : null,
   });
   const motorFields = [
+    ['motor_inhibition', 'Opposing motor inhibition (engineered)', 0, 1, 0.05],
     ['motor_delay_ms', 'Motor delay (ms)', 0, 500, 1],
     ['motor_tau_ms', 'Motor low-pass τ (ms)', 0, 1000, 1],
   ] as const;

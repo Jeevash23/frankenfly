@@ -11,6 +11,7 @@ import {PluginsPanel} from './experiments/PluginsPanel';
 import {RunLibrary} from './experiments/RunLibrary';
 import {ScorecardPanel} from './experiments/Scorecard';
 import {AgentsPage} from './extend/AgentsPage';
+import {NotebookPage} from './lab/NotebookPage';
 import {ReportsPage} from './lab/ReportsPage';
 import {OpenLoopPage} from './lab/OpenLoopPage';
 import {AnimalsPage} from './lab/AnimalsPage';
@@ -592,6 +593,8 @@ export default function App() {
                   cancelJob={(id) => void cancelJob(id)}
                   focusCircuit={route.params.get('circuit')}
                 />
+              ) : page === 'notebook' ? (
+                <NotebookPage attach={route.params.get('attach')} />
               ) : page === 'reports' ? (
                 <ReportsPage
                   jobs={jobs}

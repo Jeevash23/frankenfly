@@ -1,3 +1,4 @@
+import {routeHash} from '../route';
 import {useEffect, useState} from 'react';
 import {ArrowDownToLine, Check, Copy, FileText, X} from 'lucide-react';
 import {request} from '../api';
@@ -47,6 +48,7 @@ export function RunExports({
         <ArrowDownToLine size={15} />
       </summary>
       <div className="run-exports-menu" role="group" aria-label={`Exports of run ${runKey}`}>
+        <a href={routeHash('notebook', {attach: 'run:' + runKey})}>Add to notebook</a>
         <a href={zipUrl} download title="All files, with the provenance manifest and methods draft">
           ZIP
         </a>

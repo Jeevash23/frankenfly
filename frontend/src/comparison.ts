@@ -24,6 +24,7 @@ export const CUSTOM_PARAMETERS: readonly (readonly [
   ['output_gain', 'Output gain', 0, 20, 0.1],
   ['input_gain', 'Input gain', 0, 10, 0.1],
   ['tonic_drive', 'Tonic drive', 0, 1, 0.05],
+  ['motor_inhibition', 'Opposing motor inhibition (engineered)', 0, 1, 0.05],
   ['motor_delay_ms', 'Motor delay (ms)', 0, 500, 5],
   ['motor_tau_ms', 'Motor low-pass τ (ms)', 0, 1000, 5],
 ];

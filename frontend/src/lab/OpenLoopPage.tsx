@@ -1,6 +1,6 @@
 import {useEffect, useMemo, useState, type ChangeEvent, type FormEvent} from 'react';
 import {ArrowRight, Plus, X} from 'lucide-react';
-import type {CellTypePage} from '../api.gen';
+import type {Probe, CellTypePage} from '../api.gen';
 import type {Job} from '../types';
 import {request} from '../api';
 import {routeHash} from '../route';
@@ -62,6 +62,77 @@ const shown = (v: number) => (Number.isFinite(v) ? v : '');
 const SIDES: Side[] = ['both', 'left', 'right'];
 const ACTIONS: TraceAction[] = ['silence', 'scale', 'activate', 'release', 'drive', 'stop-drive'];
 
+function ProbeFields({
+  probe,
+  circuit,
+  update,
+}: {
+  probe: Probe;
+  circuit: string;
+  update: (p: Probe) => void;
+}) {
+  return (
+    <div>
+      <p className="lab-note">
+        Engineered intervention for the second run only. Remove other changes and switches. Choose a
+        CPU rate brain with at most 50,000 neurons.
+      </p>
+      <CellTypeField
+        circuit={circuit}
+        value={probe.source}
+        label={probe.kind === 'patch' ? 'Donor drive' : 'First cell type'}
+        onChange={(source) => update({...probe, source})}
+      />
+      <CellTypeField
+        circuit={circuit}
+        value={probe.target}
+        label={probe.kind === 'patch' ? 'Replace activity in' : 'Second cell type'}
+        onChange={(target) => update({...probe, target})}
+      />
+      {probe.kind === 'cut' ? (
+        <p className="lab-hint">
+          Remove active connections from the first part to the second for this run.
+        </p>
+      ) : (
+        <>
+          <label className="lab-field">
+            {probe.kind === 'gap' ? 'Exchange fraction per ms' : 'Donor drive level'}
+            <input
+              type="number"
+              step="any"
+              min="0"
+              max="1"
+              value={shown(probe.strength ?? 0.1)}
+              onChange={(e) => update({...probe, strength: numberOf(e)})}
+            />
+          </label>
+          <p className="lab-hint">
+            {probe.kind === 'gap'
+              ? 'A symmetric exchange between all pairs of the two groups. Conductance is assumed.'
+              : 'Each step copies the target neurons from a second model that receives only the donor drive.'}
+          </p>
+        </>
+      )}
+      <details>
+        <summary>Limit to individual neuron IDs</summary>
+        <label className="lab-field">
+          First neuron ID
+          <input
+            value={probe.source_id ?? ''}
+            onChange={(e) => update({...probe, source_id: e.target.value || null})}
+          />
+        </label>
+        <label className="lab-field">
+          Second neuron ID
+          <input
+            value={probe.target_id ?? ''}
+            onChange={(e) => update({...probe, target_id: e.target.value || null})}
+          />
+        </label>
+      </details>
+    </div>
+  );
+}
 export function OpenLoopPage({
   jobs,
   jobsLoaded,
@@ -185,10 +256,19 @@ export function OpenLoopPage({
     setTouched(true);
     if (problem) return;
     if (watching)
-      await watched.submit(
-        '/api/experiments/open-loop-trace',
-        traceRequest(openLoopRequest(form), form.switches, form.recordEvery),
-      );
+      await watched.submit('/api/experiments/open-loop-trace', {
+        ...traceRequest(openLoopRequest(form), form.switches, form.recordEvery),
+        probe: form.probe ?? null,
+        uncertainty: form.draw
+          ? {
+              seed: +form.draw.seed,
+              spread: +form.draw.spread,
+              unknown_excitatory_probability: form.draw.probability.trim()
+                ? +form.draw.probability
+                : null,
+            }
+          : null,
+      });
     else if (form.kind === 'one')
       await one.submit('/api/experiments/open-loop', openLoopRequest(form));
     else await scan.submit('/api/experiments/open-loop-scan', scanRequest(form));
@@ -578,7 +658,84 @@ export function OpenLoopPage({
                     was. The run without the changes keeps every drive and every drive switch, so
                     the difference between the two runs is what the changes did.
                   </p>
-                  {example && (
+                  <label className="lab-field">
+                    <span className="lab-field-label">Paired probe · optional</span>
+                    <select
+                      disabled={!!form.draw}
+                      value={form.probe?.kind ?? ''}
+                      onChange={(e) =>
+                        set({
+                          probe: e.target.value
+                            ? {
+                                kind: e.target.value as Probe['kind'],
+                                source: form.probe?.source ?? form.drive[0]?.cell_type ?? '',
+                                target: form.probe?.target ?? form.measure[0] ?? '',
+                                strength: 0.1,
+                              }
+                            : null,
+                        })
+                      }
+                    >
+                      <option value="">No probe</option>
+                      <option value="cut">Cut a directed pathway</option>
+                      <option value="patch">Patch activity from a donor</option>
+                      <option value="gap">Add an electrical link</option>
+                    </select>
+                  </label>
+                  {form.probe && (
+                    <ProbeFields
+                      probe={form.probe}
+                      circuit={form.circuit}
+                      update={(probe) => set({probe})}
+                    />
+                  )}
+                  {!form.probe && (
+                    <label className="check-row">
+                      <input
+                        type="checkbox"
+                        checked={!!form.draw}
+                        onChange={(e) =>
+                          set({
+                            draw: e.target.checked
+                              ? {seed: '0', spread: '0.2', probability: ''}
+                              : null,
+                          })
+                        }
+                      />
+                      Sample uncertain wiring
+                    </label>
+                  )}
+                  {form.draw && (
+                    <>
+                      <p className="lab-hint">
+                        Both arms use the same assumed wiring. A spread of 0.2 multiplies each
+                        weight by a uniform draw from 0.8 to 1.2. Change the draw seed and compare
+                        reports in Notebook.
+                      </p>
+                      {(['seed', 'spread', 'probability'] as const).map((k) => (
+                        <label className="lab-field" key={k}>
+                          {k === 'seed'
+                            ? 'Wiring draw seed'
+                            : k === 'spread'
+                              ? 'Weight spread'
+                              : 'Probability an unsigned neuron excites (optional)'}
+                          <input
+                            type="number"
+                            min={0}
+                            max={k === 'seed' ? 2147483647 : 1}
+                            step={k === 'seed' ? 1 : 'any'}
+                            value={form.draw![k]}
+                            onChange={(e) => set({draw: {...form.draw!, [k]: e.target.value}})}
+                          />
+                        </label>
+                      ))}
+                      <p className="lab-hint">
+                        Leave probability blank to keep the sign rule. Otherwise include unknowns as
+                        excitatory below. One sign is then drawn per unsigned neuron.
+                      </p>
+                    </>
+                  )}
+                  {example && !form.probe && (
                     <div className="switch-example">
                       <button
                         type="button"
@@ -930,6 +1087,9 @@ export function OpenLoopPage({
                     : undefined
                 }
               />
+              <a className="secondary-button" href={routeHash('notebook', {attach: run.detail.id})}>
+                Add to notebook
+              </a>
               <Downloads downloads={run.detail.downloads} label="this experiment" />
               <p className="lab-links">
                 <a href={routeHash('reports', {id: run.detail.id})}>

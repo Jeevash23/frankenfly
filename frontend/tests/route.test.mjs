@@ -18,7 +18,7 @@ test('every page has a unique address in one of the sidebar groups', () => {
   );
   assert.deepEqual(
     grouped.Experiments.map((r) => r.id),
-    ['protocols', 'openloop', 'fit', 'library', 'reports', 'jobs'],
+    ['protocols', 'openloop', 'fit', 'library', 'notebook', 'reports', 'jobs'],
   );
   assert.deepEqual(
     grouped.Connectome.map((r) => r.id),
