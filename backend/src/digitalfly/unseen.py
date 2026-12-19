@@ -40,7 +40,7 @@ def predict(rate, kernel):
             "Shifted": np.roll(primary, len(primary)//2)}
 
 
-def segments(raw, kernel):
+def segments(raw, kernel, *, forecast=predict, a1=False):
     """Keep original indices. Neither smoothing nor adaptation can carry stimulation across a gap."""
     t, clock, voltage, stim = (np.asarray(raw[k]) for k in ("t_ball", "t_ephys", "ephys_A", "stim"))
     fs = int(raw["ephys_SR"])
@@ -48,6 +48,10 @@ def segments(raw, kernel):
             or len(clock) != len(t)*fs//100 or voltage.shape != clock.shape or stim.shape not in (t.shape, clock.shape)
             or not all(np.isfinite(x).all() for x in (t, clock, voltage, stim))):
         raise ValueError("Invalid single-electrode data, clock or stimulus.")
+    other = raw.get("ephys_B") if a1 else None
+    if other is not None and (other.shape != voltage.shape or not np.isfinite(other).all()):
+        raise ValueError("Expected a matching right electrode.")
+    right_counts = 0
     boundaries = np.r_[0, 1+np.flatnonzero(np.diff(t) <= 0), len(t)]
     edges = np.r_[0, 1+np.flatnonzero(np.diff(clock) <= 0), len(clock)]
     if not np.array_equal(boundaries * fs, edges * 100):
@@ -60,20 +64,29 @@ def segments(raw, kernel):
             raise ValueError("Unexpected acquisition times.")
         mask = (compare.stimulus_mask(stim[c:d], et, ball) if stim.shape == clock.shape
                 else compare.stimulus_mask(stim[a:b], ball, ball))
+        if a1:
+            # The established normalized DNa01 detector estimates noise on a full
+            # acquisition. Only peaks within each valid stretch enter its rates.
+            left = steering.candidates(voltage[c:d], fs, 5.75)[0] + c
+            right = steering.candidates(other[c:d], fs, 5.75)[0] + c if other is not None else None
         bounds = np.flatnonzero(np.diff(np.r_[False, ~mask, False]))
         for lo, hi in bounds.reshape(-1, 2):
             if hi-lo <= 50:
                 continue
             start, stop = c + lo*fs//100, c + hi*fs//100
-            idx = spikes(voltage[start:stop], fs)
+            idx = left[(left >= start) & (left < stop)] - start if a1 else spikes(voltage[start:stop], fs)
             counts += len(idx)
             rate = compare.firing_rate(idx, fs, ball[lo:hi], t0=clock[start])
-            parts.append(predict(rate, kernel))
+            if a1 and right is not None:
+                idx_r = right[(right >= start) & (right < stop)] - start
+                right_counts += len(idx_r)
+                rate -= compare.firing_rate(idx_r, fs, ball[lo:hi], t0=clock[start])
+            parts.append(forecast(rate, kernel))
             windows.append((int(a+lo+50), int(a+hi)))
     if not parts:
         raise ValueError("No eligible single-cell epochs.")
     arrays = {name: np.concatenate([p[name] for p in parts]) for name in parts[0]}
-    return arrays, windows, dict(events=counts, total_samples=len(t), ephys_hz=fs, epochs=len(edges)-1)
+    return arrays, windows, dict(events=counts, **({"right_events": right_counts} if other is not None else {}), total_samples=len(t), ephys_hz=fs, epochs=len(edges)-1)
 
 
 def summarize(source, arrays, y, n):
@@ -120,7 +133,7 @@ def aggregate(rows):
     return stats
 
 
-def development_rows(folder, kernel):
+def development_rows(folder, kernel, *, forecast=predict):
     import h5py
     manifest = vnc.ROOT / "data/recordings/external-downloads.json"
     rows = []
@@ -128,10 +141,42 @@ def development_rows(folder, kernel):
         for name in sorted(n for n in z.namelist() if n.endswith("_int.mat")):
             with h5py.File(io.BytesIO(z.read(name))) as f:
                 rate, y = [transfer.resample(f["int_time"][:], f[k][:]) for k in ("int_spikert", "int_angular")]
-            parts = [predict(r, kernel) for r in rate]
+            parts = [forecast(r, kernel) for r in rate]
             arrays = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
             rows.extend(summarize(name.split("/")[-1], arrays, y[:, 50:].ravel(), len(parts)))
     return rows
+
+
+def electrode_rows(folder, kernel, suffixes, forecast=predict, bilateral_forecast=None):
+    """Hash a whole cohort of neural predictions before opening yaw variables."""
+    files, rows = [], []
+    entries = json.loads((vnc.ROOT / "data/recordings/downloads.json").read_text())
+    manifest = {r["name"]: r for r in entries}
+    frozen = []
+    for suffix in suffixes:
+        path = folder / f"rayshubskiy2025-{suffix}.mat"
+        meta = manifest[path.name]
+        if not path.is_file() or steering.digest(path) != meta["sha256"]:
+            raise ValueError(f"Missing or mismatched recording. Run scripts/fetch_recording.py {path.name}")
+        variables = VARIABLES + (["ephys_B"] if suffix.startswith("a1_d_") else [])
+        raw = loadmat(path, variable_names=variables, squeeze_me=True)
+        if any(name not in raw for name in variables):
+            raise ValueError(f"Missing electrode or clock in {path.name}")
+        method = bilateral_forecast if bilateral_forecast and suffix.startswith("a1_d_") else forecast
+        arrays, windows, info = segments(raw, kernel, forecast=method, a1=suffix.startswith("a1_"))
+        del raw
+        hashes = {k: hashlib.sha256(v.astype("<f8").tobytes()).hexdigest() for k, v in arrays.items()}
+        files.append(dict(source=path.name, sha256=meta["sha256"], predictions_sha256=hashes,
+                          intervals=windows, **info))
+        frozen.append((path, arrays, windows, info))
+    print("Predictions frozen before yaw access", json.dumps(files), flush=True)
+    for path, arrays, windows, info in frozen:
+        y = loadmat(path, variable_names=["yaw"], squeeze_me=True)["yaw"]
+        if y.shape != (info["total_samples"],):
+            raise ValueError("Ball and yaw lengths differ.")
+        target = -compare.RAYSHUBSKIY_YAW_TO_DEG_S * np.concatenate([y[a:b] for a, b in windows])
+        rows.extend(summarize(path.name, arrays, target, len(windows)))
+    return rows, files
 
 
 def run(folder, development=False):
@@ -141,26 +186,7 @@ def run(folder, development=False):
     if development:
         rows = development_rows(folder, kernel)
     else:
-        entries = json.loads((vnc.ROOT / "data/recordings/downloads.json").read_text())
-        manifest = {r["name"]: r for r in entries}
-        frozen = []
-        for number in IDS:
-            path = folder / f"rayshubskiy2025-a2_s_{number}.mat"
-            meta = manifest[path.name]
-            if not path.is_file() or steering.digest(path) != meta["sha256"]:
-                raise ValueError(f"Missing or mismatched recording. Run scripts/fetch_recording.py {path.name}")
-            arrays, windows, info = segments(loadmat(path, variable_names=VARIABLES, squeeze_me=True), kernel)
-            hashes = {k: hashlib.sha256(v.astype("<f8").tobytes()).hexdigest() for k, v in arrays.items()}
-            files.append(dict(source=path.name, sha256=meta["sha256"], predictions_sha256=hashes,
-                              intervals=windows, **info))
-            frozen.append((path, arrays, windows, info))
-        print("Predictions frozen before yaw access", json.dumps(files), flush=True)
-        for path, arrays, windows, info in frozen:
-            y = loadmat(path, variable_names=["yaw"], squeeze_me=True)["yaw"]
-            if y.shape != (info["total_samples"],):
-                raise ValueError("Ball and yaw lengths differ.")
-            target = -compare.RAYSHUBSKIY_YAW_TO_DEG_S * np.concatenate([y[a:b] for a, b in windows])
-            rows.extend(summarize(path.name, arrays, target, len(windows)))
+        rows, files = electrode_rows(folder, kernel, ["a2_s_" + number for number in IDS])
     stats = aggregate(rows)
     primary = stats[PRIMARY]
     return dict(primary=PRIMARY, cohort="Collie development" if development else "Rayshubskiy single left",

@@ -355,6 +355,13 @@ def evidence(root, selected):
         outcomes = {}
         if key.startswith("run:"):
             outcomes = report.get("metrics", {})
+        if report.get("command") == "motor-study":
+            settings.update(cohort=report["cohort"], protocol=report["protocol_sha256"])
+            for label, summary in report["averages"].items():
+                for field, unit in (("rmse", "RMSE (°/s)"), ("mae", "MAE (°/s)"), ("distance", "distance (mm)"),
+                                    ("bearing", "absolute bearing (°)"), ("swing_loss", "swing attenuation")):
+                    if field in summary:
+                        outcomes[f"{label} {unit}"] = summary[field]
         if report.get("command") == "single-transfer":
             settings.update(cohort=report["cohort"], protocol=report["protocol_sha256"], clock=report["clock_sha256"])
             for label, summary in report["averages"].items():
