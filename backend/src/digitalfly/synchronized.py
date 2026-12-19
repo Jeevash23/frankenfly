@@ -134,13 +134,13 @@ def video(raw, crop):
     return clock-clock[0], motion
 
 
-def read_inputs(path):
+def observations(path, layout):
     try:
         import h5py
     except ImportError:
         raise ValueError("Reading the optional ThorSync recordings needs h5py from the NWB extra.") from None
     name = path.stem
-    centers, crop = TRIALS[name]
+    centers, crop = layout[name]
     with zipfile.ZipFile(path) as trial:
         pulse_path, = [n for n in trial.namelist() if n.startswith(name+"/") and n.endswith("timeStamps.txt")]
         pulse = seconds(trial.read(pulse_path).decode().splitlines())
@@ -154,7 +154,8 @@ def read_inputs(path):
         camera, motion = video(trial.read(name+"/behavior_imgs.zip"), crop)
     end = min(times[-1], camera[-1], pulse[-1]-pulse[0])
     grid = np.arange(max(0., times[0]), end, transfer.DT)
-    held = calcium[np.searchsorted(times, grid, side="right")-1]
+    observed = np.searchsorted(times, grid, side="right")-1
+    held = calcium[observed]
     speed = motion[np.searchsorted(camera, grid, side="right")-1]
     summary = dict(source=name, camera_frames=len(camera), neural_frames=len(times), image_hz=1/dt,
                    camera_hz=(len(camera)-1)/camera[-1], max_frame_gap_s=float(np.diff(camera).max()),
@@ -163,7 +164,11 @@ def read_inputs(path):
                    calcium_percentiles=np.percentile(calcium, [5, 50, 95], axis=0).tolist(),
                    motion_percentiles=np.percentile(motion, [5, 50, 95], axis=0).tolist(),
                    calcium_sha256=fingerprint(held), motion_sha256=fingerprint(speed))
-    return pulse[0], grid, held[:, 1]-held[:, 0], speed, summary
+    return pulse[0], grid, held[:, 1]-held[:, 0], speed, summary, (g/r, observed)
+
+
+def read_inputs(path):
+    return observations(path, TRIALS)[:5]
 
 
 def leg_kernel():

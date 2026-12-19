@@ -323,7 +323,11 @@ def joint_study(args):
     recordings = ROOT / ".cache/recordings"
     if args.analysis == "motor-study":
         from digitalfly import motor_study
-        if args.cohort == "synchronized":
+        if args.cohort in ("frame-test", "frame-development"):
+            from digitalfly import frame_study
+            dev = args.cohort == "frame-development"
+            result = frame_study.score(frame_study.freeze(recordings, dev), dev)
+        elif args.cohort == "synchronized":
             from digitalfly import synchronized
             result = synchronized.score(synchronized.freeze(recordings))
         elif args.cohort == "walks":
@@ -354,7 +358,9 @@ def joint_study(args):
     stem = output_stem(args.analysis, args.out)
     save(stem, result.get("rows", []), {"command": args.analysis, **result})
     if args.analysis == "motor-study":
-        if args.cohort == "synchronized":
+        if args.cohort in ("frame-test", "frame-development"):
+            report = frame_study.markdown(result)
+        elif args.cohort == "synchronized":
             report = synchronized.markdown(result)
         elif args.cohort == "walks":
             report = motor_study.walk_report(result)
@@ -2038,7 +2044,8 @@ def main():
     ):
         bench = commands.add_parser(name, help=purpose)
         if name == "motor-study":
-            bench.add_argument("--cohort", required=True, choices=("a1", "a2", "collie", "walks", "gait", "synchronized"))
+            bench.add_argument("--cohort", required=True, choices=("a1", "a2", "collie", "walks", "gait",
+                                                                    "synchronized", "frame-development", "frame-test"))
         if name == "single-transfer":
             bench.add_argument("--development", action="store_true", help="Previously inspected Collie trials only")
         if name == "cord-transfer":
