@@ -4,6 +4,8 @@ Connectarium is a local research workspace for brain models built from measured 
 
 ## Research workflows
 
+[Simultaneous DNa01 replay](docs/STEERING.md#simultaneous-neural-leg-and-steering-replay) uses four flies from an additional study. The dynamic cord with a leg-video proxy narrowly beat static on both errors. Zero turn and a time-shifted control scored better. Foot contacts were unavailable. The corrected flow clock and the original diagnostic are reported together.
+
 [Timing controls and stance feedback](docs/STEERING.md#timing-controls-and-stance-feedback) cover 26 neural recordings, 3 walking traces and 24 matched FlyGym walks. Dynamic DNa02 timing accounted for most of the old static advantage. The new stance rule remains optional. The fixed DNa01 test missed the joint error criterion.
 
 The [seven-fly test](docs/STEERING.md#seven-unseen-flies-and-joint-feedback) reduced equal-fly RMSE by 0.77% and MAE by 0.56% versus zero without refitting. The static threshold control scored slightly better. Separate optional joint feedback improved one simulated seed and worsened the other. All 47 browser scenarios passed.

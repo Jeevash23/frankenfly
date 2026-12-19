@@ -387,3 +387,45 @@ for seed in 5 6 7 8 9 10 11 12; do
 done
 backend/.venv/bin/python scripts/toolkit.py motor-study --cohort walks
 ```
+
+## Simultaneous neural, leg and steering replay
+
+[Chen, Hermans et al.](https://doi.org/10.1038/s41467-018-06857-z) recorded both DNa01 cells, camera images and spherical treadmill velocity together. We used the first chronological session from each of the four animals in [Ramdya's DNa01 archive](https://doi.org/10.7910/DVN/ITSOAQ). The [fixed comparison](SYNCHRONIZED-PLAN.md) was committed before reading yaw. No model weights or delays were fit. The 93,510 scored grid points cover 935.1 seconds. The independent units are four flies.
+
+### What the replay measures
+
+The reader checks the archived SHA-256 before opening images or HDF5 data. It follows the structural red channel's local maximum after spatial averaging in each registered cross section, then averages both image channels in the same ellipse. Centers and camera crops were selected from the images alone. An automated time series can still contain movement artifacts. The baseline uses a minimum 2.5 s window, as in the publication. The left and right ordering is inferred from Figure 5. The signed calcium contrast is a proxy for activity. It is sampled at 2.44–2.99 Hz and processed offline. Neither the one Hz per percentage point conversion nor the one degree per spike readout was calibrated here.
+
+The 30 Hz side camera provides three strips above the ball. The fraction of the union of bright pixels (intensity above 160) that changed from the prior frame, divided by elapsed time, drives the same bounded speed inhibition used by the simulated cord. Both legs of each pair share one value. The six leg responses use the existing DNa01 BANC kernel. The delay, threshold, saturation and adaptation are unchanged from the timing study. The static control with motion gates each steady leg contribution separately. No measured foot contacts, independent bilateral joint angles or sensory nerve recordings are available here. This comparison cannot validate the stance pathway or establish causation.
+
+We used the camera step and frame counters to align images. Host timestamps on optical flow were batched. After a first pass we [corrected the target clock](SYNCHRONIZED-CLOCK.md) by spreading samples uniformly between sensor endpoints, keeping all 84 predicted arrays fixed. Intra-session timing remains uncertain. The host timestamp results remain available as a separate sensitivity analysis. No live presets changed.
+
+### Equal-fly errors
+
+| Method | RMSE °/s | MAE °/s |
+| --- | ---: | ---: |
+| Static | 74.57154 | 49.73170 |
+| Static with motion | 74.55584 | 49.71602 |
+| Dynamic VNC | 74.55319 | 49.71937 |
+| Dynamic VNC with motion | 74.54202 | 49.70659 |
+| Dynamic with motion shifted half a trial | 74.54069 | 49.69149 |
+| Dynamic with mean gain | 74.54620 | 49.69707 |
+| Zero turn | 74.51372 | 49.59152 |
+
+The primary model improved on both static errors in flies 1–3 and worsened both in fly 4. The mean reductions were 0.040% RMSE and 0.051% MAE. Both mean errors also fell relative to the static model with identical motion inputs. Halving and doubling the calcium conversion preserved the comparison with static. Reversing the sign flipped it.
+
+Zero was better on both averages. Predicted turns averaged only 0.87°/s in absolute magnitude against 49.59°/s measured. The shifted control also beat synchronized feedback on both averages. The experiment provides little evidence for a benefit specific to correctly timed feedback. Substantial uncertainty remains about neural timing, amplitude and the feedback proxy. Further validation requires independent recordings with faster identified neural signals and joint tracking.
+
+### Reproduce
+
+Use the project environment with h5py (included with the optional NWB dependencies) and the previously built BANC graph. The tested installation already has the four archives. Elsewhere, fetch them once with the following commands.
+
+```sh
+p=backend/.venv/bin/python
+for trial in 170516_fly1_1410 170516_fly2_1600 170523_fly3_1346 170523_fly4_1458; do
+  "$p" scripts/fetch_recording.py "$trial.zip"
+done
+"$p" scripts/toolkit.py motor-study --cohort synchronized --out runs/toolkit/motor-synchronized
+```
+
+The CLI writes Markdown, a per-fly CSV and JSON with estimates, sensitivity checks, data hashes and sampling diagnostics. Use the same cohort with MCP `run_toolkit`. The report works with Notebook evidence. See [data and attribution](../data/recordings/LICENSE.md).
