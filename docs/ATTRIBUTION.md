@@ -66,3 +66,7 @@ The spiking dynamics in `backend/src/digitalfly/neural/connectome.py` re-impleme
 Ramdya, Pavan (2018). [DNa01 neurons](https://doi.org/10.7910/DVN/ITSOAQ), Harvard Dataverse v1.0, CC0 1.0. [Chen, Hermans et al., Nature Communications](https://doi.org/10.1038/s41467-018-06857-z). See [recording provenance](../data/recordings/LICENSE.md) and the authors' [sensor calibration and timing methods](https://github.com/NeLy-EPFL/Imaging-Drosophila-VNC-and-CC/blob/3802aa8d48765fdcb11ef45f109f627ec6b84037/ROI_selection/P4-Alignment.py). Our ROI tracker, video proxy and offline scoring implementation are independent.
 
 The [DNa01 update test](STEERING.md#dna01-updates-and-movement-confidence) uses first and second sessions from the same four flies in that archive. The log-ratio differences and video movement gate are engineered model inputs.
+
+### Joint and population replay
+
+Aymanns F, Chen C-L and Ramdya P (2022), [eLife 11:e81527](https://doi.org/10.7554/eLife.81527). [Brain_only_GAL4_population_data v1.0](https://doi.org/10.7910/DVN/QQMNQK), Harvard Dataverse, CC0 1.0. Trial 001 of all five flies. We read the authors' camera-aligned fluorescence, region centers, processed leg pose, FicTrac settings and rotation files. See the [authors' preprocessing](https://github.com/NeLy-EPFL/DN_population_analysis/tree/2374d51722612d3250b1ac81feeedd65e13ab330) and [joint plan](JOINT-PLAN.md) for assumptions. The angular readout and feedback are engineered.

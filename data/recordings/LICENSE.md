@@ -31,3 +31,7 @@ The independent walking check uses six angle and ground-contact assets from [NeL
 The four DNa01 archives dated 170516 and 170523 are from Pavan Ramdya, [DNa01 neurons](https://doi.org/10.7910/DVN/ITSOAQ), Harvard Dataverse v1.0, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). See [Chen, Hermans et al.](https://doi.org/10.1038/s41467-018-06857-z). The comparison extracts registered fluorescence, leg-region video changes and yaw. See `downloads.json` for the selected archives and hashes. Raw archives stay in the ignored cache.
 
 The frame update study adds the second session of each of the same four DNa01 flies (file IDs 3220785, 3220801, 3220811, 3220825) from [Ramdya, DNa01 neurons v1.0](https://doi.org/10.7910/DVN/ITSOAQ), CC0 1.0. The reader extracts registered intensity ratios and silhouette changes before reading the horizontal optical-flow channels. See `downloads.json` for checksums.
+
+### Five-fly joint replay
+
+The files prefixed `aymanns2022-` are unmodified trial 001 files from [Brain_only_GAL4_population_data v1.0](https://doi.org/10.7910/DVN/QQMNQK) by Aymanns and colleagues, Harvard Dataverse, CC0 1.0. See [the publication](https://doi.org/10.7554/eLife.81527) and the per-file sizes, original names, locations and hashes in downloads.json. The simulation also uses the separate BANC graph under its own terms.

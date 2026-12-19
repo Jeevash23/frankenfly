@@ -279,3 +279,5 @@ The study endpoints call `digitalfly.studies` for bounded reads, temporal measur
 ## Stance and motor diagnostics
 
 With `proprioception: "stance"`, the cord takes boolean contacts in the same leg order as the tibia hinges. It centers the penalty across legs before smoothing. The existing true and false values retain their meanings. `motor_study.py` reuses the verified cohort loaders and compares a fixed set of filters. `gait.py` parses literal numeric fields from six checksum-pinned files without deserializing objects. `motor-study` exports the same evidence to CLI, Notebook and MCP. See [timing controls](STEERING.md#timing-controls-and-stance-feedback).
+
+The optional `joint-test` cohort in `motor-study` runs offline. `population.py` verifies the archived files, reads numeric blocks without executing pickle payloads, freezes every forecast before accessing FicTrac, and pairs scores by animal. `joint_motion.py` estimates support and rotation, and uses impulse responses from the existing cord. Live simulation and all previous decoders are unchanged.
