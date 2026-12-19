@@ -465,3 +465,29 @@ done
 ```
 
 The CLI and MCP `run_toolkit` expose the same options. Use Notebook evidence for the two report stems. The JSON includes prediction hashes, movement and magnitude diagnostics, paired changes, and target clock sensitivities. The CSV gives individual error components. The 95% intervals use paired resampling of four flies and should be treated as descriptive.
+
+### Second-session result
+
+The fixed decoder beat zero on both mean errors in the second sessions. Both errors improved for 3 of four flies. The model issued a nonzero prediction on 27.3% of the grid and averaged 1.16°/s in absolute magnitude, compared with 39.15°/s measured. The test scored 935.47 seconds. Changes from zero with descriptive 95% intervals in °/s were RMSE -0.19646 [-0.41824, -0.02722], MAE -0.04523 [-0.26888, +0.16228].
+
+| Method | RMSE °/s | MAE °/s |
+| --- | ---: | ---: |
+| Zero | 62.03370 | 39.14821 |
+| Static | 61.99583 | 39.29106 |
+| VNC + motion | 61.99354 | 39.28846 |
+| Old VNC + gain correction | 62.28160 | 40.35038 |
+| Frame static + motion | 61.83777 | 39.08082 |
+| Frame VNC + motion | 61.83724 | 39.10298 |
+| Frame VNC + shifted motion | 61.88996 | 39.30754 |
+| Frame VNC without motion | 61.92745 | 39.68186 |
+| Frame VNC without cutoff | 61.60088 | 39.10041 |
+
+The new rule reduced equal-fly RMSE by 0.317% and MAE by 0.116% versus zero. Removing fly 4 reversed the MAE result (+0.0587°/s). The paired MAE interval spans zero. The sign of both mean gains survived a ±100 ms target shift and 50 ms target averaging. Literal host timestamps reversed the MAE comparison. The matched static model had lower MAE than the recurrent model, with RMSE worse by only 0.00053°/s. Removing the cutoff produced lower average errors in these second sessions but improved both metrics in just one fly and lost on MAE in development. It was a secondary control.
+
+The earlier inhibition rule incurred 0.1623°/s of total MAE at zero recorded yaw. Rotating the motion by half a trial reduced that term by 0.0185°/s, roughly 70% of the 0.0264°/s improvement. With the new movement gate the corresponding cost rose from 0.0944 to 0.2561°/s when shifted. This identifies a statistical reason for the old timing effect. It is not evidence of a biological feedback circuit.
+
+On nonzero commands the mean absolute output was 4.23°/s against 38.44°/s measured over those windows. Recorded magnitudes exceeded the output cap in 45.4% of all windows. Beating a zero-turn comparator is a weak criterion. The model still substantially underestimates turn amplitude.
+
+The first-session development result was 74.33306 / 49.51888°/s RMSE / MAE versus zero at 74.51372 / 49.59152. Only one fly improved on both and leaving that fly out reversed the average MAE advantage.
+
+In an exploratory check on the second sessions, we rotated the motion signal by 1–99% within each trial and held the rest of the decoder fixed. Of those 99 rotations, 99 lowered MAE for the old inhibition rule and 0 for the new movement gate. For RMSE the counts were 49 and 0, respectively. The rotations are correlated and serve as diagnostics. No offset was selected. These data cannot establish a causal role for proprioceptors.
