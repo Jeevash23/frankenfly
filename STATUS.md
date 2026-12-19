@@ -8,7 +8,7 @@ The 0.9–0.11 work is integrated in one local build. See the [study guide](docs
 
 ### Dynamic cord and frozen transfer on 19 December 2026
 
-The optional `steering-dynamic` preset drives a six-pool display in Live circuit. [Frozen transfer](docs/STEERING.md#dynamic-cord-and-frozen-transfer) from recorded DNa02 reduced RMSE from 65.41 to 63.39°/s on 11 previously inspected flies with no target fitting. MAE rose from 37.46 to 38.15°/s. A simple static rate contrast reached 63.05°/s RMSE. Removing recurrence changed RMSE by under 0.01°/s. Simulation-trained filters averaged 65.72°/s over two seeds. These recordings cannot establish a benefit of recurrence or validate muscle activity.
+The optional `steering-dynamic` preset drives a six-pool display in Live circuit. [Frozen transfer](docs/STEERING.md#dynamic-cord-and-frozen-transfer) from recorded DNa02 reduced RMSE from 65.41 to 63.39°/s on 11 previously inspected flies with no target fitting. MAE rose from 37.46 to 38.15°/s. A simple static rate contrast reached 63.045°/s RMSE. Removing recurrence changed RMSE by under 0.01°/s. Simulation-trained filters averaged 65.72°/s over two seeds. These recordings cannot establish a benefit of recurrence or validate muscle activity.
 
 ### Joint steering follow-up on 19 December 2026
 
