@@ -1,0 +1,85 @@
+{
+  "plan": "8aee01e7c594e03930028643e69ed1fa38200b6bd51f29b6a067fe6c680ab6dc",
+  "graph": "aed9b73f2a7a5367a9dd5baa639f6723e4bc0520818e5d7d0e9d33c30ec61cf7",
+  "code": {
+    "population": "1b981395d76a5a34764a48c44e58b61be4e47fb5b0856a359c95c7055a39d46f",
+    "joint_motion": "c92dfe3402440509f5af7490c67e075f35556c14260b7e7d87355f9f0768262f"
+  },
+  "hashes": {
+    "Fly1": {
+      "Zero": "5d25b7bb95c73ae27434d4651f2a79280dd4bdcdb56bd43cddbbc5d19f5cf2ae",
+      "Dynamic VNC + joints": "cfd6ad67772301654d91bd4d3daa7ab7d70cd34b0d7af0aa9c6057c3cbe6048d",
+      "Static + joints": "7d1a5fb5266ffbeb1e998e60fc316a43c3d18c6ffde150aab763af59ac5c64ec",
+      "No recurrence": "31fb1a6037b09f943584bffc32548c332714b644109601cedca194448b7017ae",
+      "Simple filter": "20fb79fcac37e3ac1f71ce490998e14a475cb2a29f88da3f171ea36b6e5ed894",
+      "Joint only": "a996c2167b74290602482a361c26ba92bede6d87f6e61ad7db0aa16b0ee3590c",
+      "Neural only": "b2634b0111d95f8e20efd1f54159daa43e00575c9ffcccf903e5369266948659",
+      "Shifted joints": "7a3243ca01b607ffe4a9ae3d5f67313a104a0c271f4dd87dd743136645b29139",
+      "No angle modulation": "0c6739e41789e72d6f21c696b33494dc15118f1be2f66c5cc13a165585dbbf12",
+      "Old cap": "3a6e8f733c5e9b88b839fdad019530099d1724b0c05332b95a4c8200e38dce95",
+      "DNa01 routing": "32b91bb4c10169f15f5fcb2a1aa5f26a97983660d60c173b9e91d664bb3f0437",
+      "Dynamic 60 ms": "4c9e29e84b31577d078c9733ed6ffcf6af948d2124c2039ff928a82cc80e227b",
+      "Static 60 ms": "37dc92be8a7df4625eaf827fc232acdba4f1d7383d9b27dd311c94ef9d5e9f10"
+    },
+    "Fly2": {
+      "Zero": "5d25b7bb95c73ae27434d4651f2a79280dd4bdcdb56bd43cddbbc5d19f5cf2ae",
+      "Dynamic VNC + joints": "00afd8bcbd966615673af5c6718b96516031ab62720f3a81281d78c8e141fc9c",
+      "Static + joints": "341dadad946eb547595337b99e654f45f14c1dff3013f62a342f0229926f1573",
+      "No recurrence": "ac808ff85d2d3f8b485025bfebebff21ba95c81cf1ebe3b4db53d2a32439ed89",
+      "Simple filter": "1abf124e0f5e40a1818ed16c615de444035d55457d5c21046bb9db4aa8c4bee1",
+      "Joint only": "dc3e5854d44bfbb5713a641b1a9beee3e30b2a75c391ce79e24b173bc1e16269",
+      "Neural only": "e9331efb40a21be069fbb0b446345ff7de199fc01de1771c0f0968eed57168a6",
+      "Shifted joints": "b6edbf37ddab7908162041cb3b046e54c1de77283c534686bb99c8bc6b3941c7",
+      "No angle modulation": "e5aafbdc517a04cbcab16824e3084c63855dabb68c806506b22cf259da56a49d",
+      "Old cap": "200c6412aa74cdadb13a0e451a39f042e276c2254104f052b5e7c97879ec32e2",
+      "DNa01 routing": "cfee11b50ad00c8fa78aa1c0539d9c0c015eecc95bafa30da5bf1b60d2a6ee34",
+      "Dynamic 60 ms": "c518c47acfa159a54e7505c4674dd26f800a3e76ecfc5a195f2925fdd3d65935",
+      "Static 60 ms": "44e6c97258f0479ee547d5ee6159a8787f57c1510d50f4b029ee918200299169"
+    },
+    "Fly3": {
+      "Zero": "5d25b7bb95c73ae27434d4651f2a79280dd4bdcdb56bd43cddbbc5d19f5cf2ae",
+      "Dynamic VNC + joints": "b0936e5b1a0d31fb0446810852bd15380ce1ae23b8de401e9f214b71d2015d7d",
+      "Static + joints": "855df2411443ce8768edfbe3a9179acaeba5864eeb1794dedfb21b4c3054abb8",
+      "No recurrence": "35b10749c3d2218d9220a01496fb55808e233531caeebf1a61a836ac78081061",
+      "Simple filter": "5579f7d35a5578a8d6ecae5c79b6b984055ffb7e4efb482e00174f149f8f26e8",
+      "Joint only": "11650f321c617594946866872b159e9ce6f7fef9ed5133acc029f9ce10efdf04",
+      "Neural only": "d50a66317d59de6fd6ab7fb315b84ba68b4c57ea5d58db8405c80eeadf8d6b25",
+      "Shifted joints": "69325e7f31f6aca741fed198d2aeae4553e5629f91618222e0882ae5585c0f8d",
+      "No angle modulation": "882faf33f3ae4b9da3aaa74e6118f6669cf7f7554f8f0cb69c6ff06bfe25f624",
+      "Old cap": "18792545797f5e2a899e749fca5acdfece1dc201a717f83885f29e24c1998280",
+      "DNa01 routing": "f0cbbff4b5075ad3da7b66fafae8b97fe94fcbfd41a505e253f7b7ee14835c65",
+      "Dynamic 60 ms": "0f8a8f7f06c4d44705dfc56ddbc979822fba9b805dcfa1efca23b27d3a956b53",
+      "Static 60 ms": "6706263d641750f262b04cbf22448d4891de5e5b4f40478baaa09d19580f9445"
+    },
+    "Fly4": {
+      "Zero": "5d25b7bb95c73ae27434d4651f2a79280dd4bdcdb56bd43cddbbc5d19f5cf2ae",
+      "Dynamic VNC + joints": "2989fb7860650fa630f152633eecf6e4e5a560eb2f09df8a17897928cde1732c",
+      "Static + joints": "4c76da7dfb58d005e7d393db8611868635ea357dbb832804984a587d15bbab64",
+      "No recurrence": "8ddfb9b643a2122e743f5cba0696510ecdd4a4a9f43a56accbfd650ce6f72641",
+      "Simple filter": "dc5cf3758d4623753ef0be86f34e2d17a44cdb3d79dfcf852a6254571b5770d3",
+      "Joint only": "c034eaff65fb144714d38608880d0a57a04affc7cc83584cc9495494b0794487",
+      "Neural only": "bd83461688a38d5eddb2fd519b182a3d54b9bc4572ac996eba0874a63d9e6bf4",
+      "Shifted joints": "da9fc3ad539b97150a1f3e880282c7172b4521e30b8a19968af42885eea53d81",
+      "No angle modulation": "75fdf392e6725c2c6d0e9e02ba24baf0f96a8aab4ec10f1d19e1054ed4fe2aed",
+      "Old cap": "ca5886a48c9f7babc90e502b26546e6cb31ab832c8df2705e63b46291ca8b974",
+      "DNa01 routing": "7fcddb279af96eeb637e9d200d49d578e93534327cf3f014f01a05632c1b714f",
+      "Dynamic 60 ms": "8cf369d45276e3f1a1dc9425d727fa74af7815b35dba00585f59499441120103",
+      "Static 60 ms": "2fd8775546eb0f55f4b2c2e10c6d3e5026c1030136b82740b8364ef1b531659a"
+    },
+    "Fly5": {
+      "Zero": "5d25b7bb95c73ae27434d4651f2a79280dd4bdcdb56bd43cddbbc5d19f5cf2ae",
+      "Dynamic VNC + joints": "24705f20b012f01a8ec9dd08d5609de608401293d225f4b4a758eae400e2981f",
+      "Static + joints": "55498e7daff54fa9ac7d876d328e1ec146cc890c8a286c3112652a08d253f4ea",
+      "No recurrence": "dbc34ba42d60ecbdafb9c2fab2b0fc1a79496333e738e2a21dde108dac3c3753",
+      "Simple filter": "0860caa2a2f293d7a259d9359ad249835dc6c206e21131bb11e46be59cd10aa4",
+      "Joint only": "71bc0b23bea62a4cec050be532828fdc47e910e68972f52c81141796a95fd477",
+      "Neural only": "4d464302c64c5d9dae250562351bc56dbb37921496795a3438f4a5434ab6b5c1",
+      "Shifted joints": "7d0e7f7d286ffccf24cce7348a1c1e4f6bf93443bee178d0681d10fca5aa1f0c",
+      "No angle modulation": "e765b0418f8b2434ae5fdd96087aeaff680f09c98501e6d9334de50aa7f6ff7b",
+      "Old cap": "221faf33c6baca9aa69f9313bc6f6b4c436f04f0931ac8b0b3526ae586035db6",
+      "DNa01 routing": "451489a9954c0f9d790e66bba3686ded1258792fb8a655e5a5403a84c2be9899",
+      "Dynamic 60 ms": "8e4eca9fa0a3824bd3ff40962c92f8417b292dfa0f9cd320eb603869deaa4277",
+      "Static 60 ms": "5e881e8c30dbc63434ae3b108d84f8b3cc0a822481e8c0960b181488d42317fa"
+    }
+  }
+}
