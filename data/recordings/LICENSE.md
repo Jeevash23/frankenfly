@@ -5,6 +5,7 @@ This folder holds only metadata: `downloads.json` records each recorded-fly data
 | File | Source | License |
 | --- | --- | --- |
 | `rayshubskiy2025-a2_d_{08,12,13,14}.mat` (raw data excluded from Git) | Rayshubskiy et al. 2025, Harvard Dataverse [doi:10.7910/DVN/0NCLP1](https://doi.org/10.7910/DVN/0NCLP1), version 1.2 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `rayshubskiy2025-a1_a2_d_{01,02,03,04}.mat` (raw data excluded from Git) | Rayshubskiy et al. 2025, Harvard Dataverse [doi:10.7910/DVN/0NCLP1](https://doi.org/10.7910/DVN/0NCLP1), version 1.2 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `downloads.json`, `LICENSE.md` | Project metadata | Apache-2.0, with the rest of the project |
 
 CC0 asks for nothing, but please cite the work that produced the data:
