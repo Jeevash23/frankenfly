@@ -321,7 +321,13 @@ def mean_sd(stats, fmt="{:.3f}", scale=1, unit="", with_range=False):
 def joint_study(args):
     from digitalfly import joint, vnc
     recordings = ROOT / ".cache/recordings"
-    if args.analysis == "vnc-paths":
+    if args.analysis == "cord-transfer":
+        from digitalfly import transfer
+        if args.paired and args.run:
+            raise ValueError("Simulation controls are only available for the external cohort.")
+        result = (transfer.paired_check(joint.read(recordings, i) for i in ("01", "02", "03", "04"))
+                  if args.paired else transfer.benchmark(recordings, args.run))
+    elif args.analysis == "vnc-paths":
         result = vnc.build(ROOT / ".cache/banc")
         if args.run:
             result.update(vnc.trace(result, args.run))
@@ -332,7 +338,7 @@ def joint_study(args):
         result = joint.validate(pairs, args.run, recordings if args.external else None)
     stem = output_stem(args.analysis, args.out)
     save(stem, result.get("rows", []), {"command": args.analysis, **result})
-    report = joint.markdown(args.analysis, result)
+    report = transfer.markdown(result) if args.analysis == "cord-transfer" else joint.markdown(args.analysis, result)
     write_text(toolkit.with_ending(stem, ".md"), report)
     print(report)
 
@@ -1994,11 +2000,15 @@ def main():
     d.add_argument("runs", nargs="+", help="Saved run folders (runs/<id>)")
     d.set_defaults(handler=methods)
     for name, purpose in (
+        ("cord-transfer", "Score the frozen recurrent cord on Collie recordings with no target training"),
         ("joint-calibration", "Fit spiking parameters to paired DNa01 and DNa02 on development fly 03"),
         ("validate-steering", "Check visual events and turning in the paired study and optionally Collie et al."),
         ("vnc-paths", "Rebuild the BANC v888 projection to leg motor neurons"),
     ):
         bench = commands.add_parser(name, help=purpose)
+        if name == "cord-transfer":
+            bench.add_argument("--paired", action="store_true", help="Separate four-fly development check")
+            bench.add_argument("--run", action="append", default=[], help="Optional dynamic spiking run, repeatable")
         if name == "vnc-paths":
             bench.add_argument("--run", help="Optional balanced spiking run to project onto six motor pools")
         if name == "joint-calibration":

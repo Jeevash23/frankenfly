@@ -355,6 +355,11 @@ def evidence(root, selected):
         outcomes = {}
         if key.startswith("run:"):
             outcomes = report.get("metrics", {})
+        if report.get("command") == "cord-transfer":
+            settings["protocol"] = report["protocol_sha256"]
+            cohort = "Paired" if "recordings" in report else "Frozen"
+            for label, summary in report["averages"].items():
+                outcomes[f"{cohort} {label} RMSE (°/s)"] = summary["rmse"]
         if report.get("command") == "joint-calibration":
             best = report["best"]
             settings["development"] = report["source"]
@@ -371,6 +376,8 @@ def evidence(root, selected):
             for cohort, group in report["groups"].items():
                 for label, summary in group["averages"].items():
                     outcomes[f"{cohort} {label} RMSE (°/s)"] = summary["rmse"]
+                    if "mae" in summary:
+                        outcomes[f"{cohort} {label} MAE (°/s)"] = summary["mae"]
         if report.get("command") == "calibrate-steering":
             best = report["best"]
             settings["development"] = report["recording"]["source"]
