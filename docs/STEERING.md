@@ -429,3 +429,39 @@ done
 ```
 
 The CLI writes Markdown, a per-fly CSV and JSON with estimates, sensitivity checks, data hashes and sampling diagnostics. Use the same cohort with MCP `run_toolkit`. The report works with Notebook evidence. See [data and attribution](../data/recordings/LICENSE.md).
+
+## DNa01 updates and movement confidence
+
+Can the dynamic cord beat a zero-turn forecast on both metrics? The [frame study plan](FRAME-PLAN.md) separates the four previously examined trials from four new trials. We used session one to design the comparison and committed the rules before inspecting session two yaw. Both groups come from the same four flies in the [Ramdya archive](https://doi.org/10.7910/DVN/ITSOAQ). The second group tests transfer across sessions within those flies. It does not estimate generalization to new animals. No model weights, delays or thresholds were fitted to yaw.
+
+### Why predictions were small
+
+In the first sessions the mean absolute calcium contrast was 39.93 percentage points. The earlier decoder treated each point as one Hz, an assumption. The one-second adaptation reduced the mean absolute contrast to 16.59 and the 10-unit threshold reduced it to 8.71. The DNa01 pathway had only 0.120 of DNa02's steady gain. Summing the six leg responses left 1.09 in model units. Inhibition reduced that to 0.88 and saturation left 0.87°/s versus 49.59°/s measured. The 25°/s output limit by itself precludes matching the recorded mean absolute turn speed. These stages use the same time windows, including the motor delay.
+
+Dividing the old inhibited response by the pathway's steady gain increased predicted magnitude to 5.71°/s but worsened RMSE to 75.126°/s and MAE to 50.840°/s. A stronger response also amplifies false turns.
+
+### Why shifting inhibition helped
+
+In the first sessions the average movement signal on a 0–1 scale was 0.159 at zero recorded yaw and 0.570 during turns of at least 10°/s. The old model inhibited itself most during movement. It thus allowed relatively strong false commands during stillness. The half-session shift reduced that cost from 0.0999 to 0.0867°/s of total MAE. This accounted for roughly 87% of the 0.0151°/s overall improvement. The error terms for opposite directions, overshoot and correct predictions are stored separately. Exact zero is a property of the processed yaw signal and need not imply a motionless animal.
+
+### Fixed change
+
+At each completed microscope update, compare the log of the right-to-left fluorescence ratio with the prior frame. Each side uses its own green-to-red ratio. Taking a difference cancels a fixed multiplicative bias without relying on a future baseline. Multiply by 100 as an approximate percent change, interpreted in assumed Hz. Drive the existing signed, recurrent six-pool response normalized to its DNa01 steady gain. Bound at 25°/s and weight by visible leg movement. The original speed transform is averaged over the three regions and smoothed over 30 ms. A new observation permits a 100 ms command, followed by zero until another update. The final readout delay remains 150 ms. The matched static control uses the same normalized input, saturation, motion, age cutoff and delay.
+
+All zeros count in the scores. The recordings were registered offline and imaging regions located by inspection. After that preprocessing, the main rule only uses observations through 150 ms before each evaluation time. Shifted and retrospective controls access future observations and are excluded from claims of forecasting. Motion comes from one camera and does not measure sensory neurons or individual joint angles. The rule is experimental. No default or live controller changed.
+
+### Running the comparison
+
+With the existing BANC graph and HDF5 support, use the previous synchronized-study downloads for development and these additional files for the new test.
+
+```sh
+p=backend/.venv/bin/python
+for trial in 170516_fly1_1415 170516_fly2_1605 170523_fly3_1351 170523_fly4_1503; do
+  "$p" scripts/fetch_recording.py "$trial.zip"
+done
+for cohort in frame-development frame-test; do
+  "$p" scripts/toolkit.py motor-study --cohort "$cohort" --out "runs/toolkit/$cohort"
+done
+```
+
+The CLI and MCP `run_toolkit` expose the same options. Use Notebook evidence for the two report stems. The JSON includes prediction hashes, movement and magnitude diagnostics, paired changes, and target clock sensitivities. The CSV gives individual error components. The 95% intervals use paired resampling of four flies and should be treated as descriptive.

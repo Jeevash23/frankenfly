@@ -6,6 +6,8 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+- Add frame-development and frame-test to motor-study for DNa01 updates, motion timing controls, stage magnitudes and paired zero-turn comparisons. The earlier decoder and live presets are unchanged.
+
 - Add an optional synchronized DNa01 replay with video feedback controls, per-fly errors and prediction hashes to the toolkit, Notebook and MCP.
 
 - Add opt-in stance feedback, timing and recurrence comparisons, eight DNa01 recordings and three walking examples by manifest, plus matched seed summaries in the toolkit, Notebook and MCP.
