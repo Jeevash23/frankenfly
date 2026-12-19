@@ -222,7 +222,7 @@ The graph and both recording sets are cached on the development laptop. On anoth
 ./scripts/start.sh --config steering-dynamic --open
 ```
 
-In **Workbench**, click **Run**, wait for activity and click **Pause**. Under **Connectome → Live circuit**, inspect **Leg motor pools**. Switch **Descending pathway** to **Direct readout** and click **Apply parameters** to bypass the cord. Switching back resets the cord state. For controlled comparisons start fresh runs with identical seeds. Stop the app with **Quit** or Ctrl+C.
+In **Workbench**, click **Run simulation**, wait for activity and click **Pause**. Under **Connectome → Live circuit**, inspect **Leg motor pools**. Switch **Descending pathway** to **Direct readout** and click **Apply parameters** to bypass the cord. Switching back resets the cord state. For controlled comparisons start fresh runs with identical seeds. Stop the app with **Quit** or Ctrl+C.
 
 From the project root, the first command below scores the external recordings. The second computes the separate development check. The third repeats the external test including both simulation controls using the two local run folders.
 
