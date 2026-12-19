@@ -82,3 +82,24 @@ def test_unread_labels_and_trial_reset(tmp_path):
         phase.table(p, "SS34574", True)
     with pytest.raises(ValueError):
         phase.path_for(tmp_path, "SS34574")
+
+
+def test_direction_agreement():
+    x = np.array([4., 5., -1., -3., 2.])
+    v = {phase.DYNAMIC: x, phase.STATIC: -x, "Neural only": np.array([1., -1., -2., 2., 0.]),
+         "No calcium": x, phase.ZERO: x*0}
+    gated = phase.agreement(v)
+    assert gated[phase.DYNAMIC].tolist() == [4., 0., -1., 0., 0.]
+    assert gated[phase.STATIC].tolist() == [0., -5., 0., 3., 0.]
+    assert np.array_equal(gated["Ungated "+phase.DYNAMIC], x)
+
+
+def test_twenty_hz_physical_horizon():
+    rate = phase.camera_hz("SS36118")
+    assert rate == 20
+    # A linear time ramp in seconds, sampled at interval centers.
+    for hz in (rate, 30):
+        ramp = (np.arange(140)+.5)/hz
+        i, y, _ = phase.windows(ramp, hz=hz)
+        np.testing.assert_allclose(y-i/hz, .15)
+        assert i[0] == hz*2

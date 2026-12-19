@@ -75,8 +75,8 @@ def projection(graph, aff):
     return inputs
 
 
-def kernel(recurrent=True):
-    """30 Hz input pulses held over six substeps. One column per sensory class and leg."""
+def kernel(recurrent=True, hz=30):
+    """Input pulses held across 180 Hz substeps. One column per sensory class and leg."""
     from scipy.sparse import eye
     from scipy.sparse.linalg import spsolve
     graph = cord.load()
@@ -86,8 +86,10 @@ def kernel(recurrent=True):
     state = np.zeros_like(inputs)
     h = np.empty((48, 6, 12))
     alpha = -np.expm1(-1/(180*cord.TAU))
+    if hz not in (20, 30):
+        raise ValueError("Expected a 20 or 30 Hz camera.")
     for i in range(len(h)):
-        for _ in range(6):
+        for _ in range(180//hz):
             state += alpha * (model.matrix @ state + inputs*(i == 0) - state)
         h[i] = model.pool @ state[model.n:]
     if not np.allclose(h.sum(0), steady, rtol=0, atol=1.e-10):

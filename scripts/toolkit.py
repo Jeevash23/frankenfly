@@ -323,10 +323,11 @@ def joint_study(args):
     recordings = ROOT / ".cache/recordings"
     if args.analysis == "motor-study":
         from digitalfly import motor_study
-        if args.cohort in ("phase-test", "phase-identified"):
+        if args.cohort in ("phase-test", "phase-identified", "phase-agreement"):
             from digitalfly import phase
+            follow = args.cohort == "phase-agreement"
             result = (phase.identified(recordings) if args.cohort == "phase-identified"
-                      else phase.score(recordings, phase.freeze(recordings)))
+                      else phase.score(recordings, phase.freeze(recordings, follow), follow))
         elif args.cohort == "joint-test":
             from digitalfly import population
             result = population.score(recordings, population.freeze(recordings))
@@ -365,7 +366,7 @@ def joint_study(args):
     stem = output_stem(args.analysis, args.out)
     save(stem, result.get("rows", []), {"command": args.analysis, **result})
     if args.analysis == "motor-study":
-        if args.cohort in ("phase-test", "phase-identified"):
+        if args.cohort in ("phase-test", "phase-identified", "phase-agreement"):
             report = phase.markdown(result)
         elif args.cohort == "joint-test":
             report = population.markdown(result)
@@ -2057,7 +2058,7 @@ def main():
         if name == "motor-study":
             bench.add_argument("--cohort", required=True, choices=("a1", "a2", "collie", "walks", "gait",
                                                                     "synchronized", "frame-development", "frame-test", "joint-test",
-                                                                     "phase-test", "phase-identified"))
+                                                                     "phase-test", "phase-identified", "phase-agreement"))
         if name == "single-transfer":
             bench.add_argument("--development", action="store_true", help="Previously inspected Collie trials only")
         if name == "cord-transfer":
