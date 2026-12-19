@@ -194,7 +194,7 @@ def combine_epochs(parts):
     return dict(info=info, rates=rates, valid=valid, yaw=np.concatenate([p["yaw"] for p in parts]))
 
 
-def _read_epoch(raw, path, sha, mixed, reference):
+def _read_epoch(raw, path, sha, mixed, reference, review=None):
     fs = int(raw["ephys_SR"])
     t = np.asarray(raw["t_ball"], dtype=float)
     times = raw["t_ephys"]
@@ -224,6 +224,8 @@ def _read_epoch(raw, path, sha, mixed, reference):
             traces[name, threshold] = series
             channel[str(threshold)] = dict(spike_quality(spikes, fs, duration),
                                            valid_hz=float(series[valid].mean()))
+        if review is not None:
+            review(key, indices[prominences >= (5.75 if name == "DNa01_L" else 15.)])
         if reference:
             other, _ = candidates(raw[key], fs, 15., reference=True)
             common = np.intersect1d(other, spikes)

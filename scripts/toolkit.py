@@ -318,6 +318,25 @@ def mean_sd(stats, fmt="{:.3f}", scale=1, unit="", with_range=False):
     return text + (f" ({fmt.format(stats['min'] * scale)}–{fmt.format(stats['max'] * scale)}{unit})" if with_range else "")
 
 
+def joint_study(args):
+    from digitalfly import joint, vnc
+    recordings = ROOT / ".cache/recordings"
+    if args.analysis == "vnc-paths":
+        result = vnc.build(ROOT / ".cache/banc")
+        if args.run:
+            result.update(vnc.trace(result, args.run))
+    elif args.analysis == "joint-calibration":
+        result = joint.calibrate(joint.read(recordings, "03"), args.run)
+    else:
+        pairs = [joint.read(recordings, number) for number in ("01", "02", "03", "04")]
+        result = joint.validate(pairs, args.run, recordings if args.external else None)
+    stem = output_stem(args.analysis, args.out)
+    save(stem, result.get("rows", []), {"command": args.analysis, **result})
+    report = joint.markdown(args.analysis, result)
+    write_text(toolkit.with_ending(stem, ".md"), report)
+    print(report)
+
+
 def steering_study(args):
     from digitalfly import steering
     if args.analysis == "calibrate-steering":
@@ -1974,6 +1993,21 @@ def main():
     d = commands.add_parser("methods", help="Draft a methods paragraph for a run, or for several runs (a comparison)")
     d.add_argument("runs", nargs="+", help="Saved run folders (runs/<id>)")
     d.set_defaults(handler=methods)
+    for name, purpose in (
+        ("joint-calibration", "Fit spiking parameters to paired DNa01 and DNa02 on development fly 03"),
+        ("validate-steering", "Check visual events and turning in the paired study and optionally Collie et al."),
+        ("vnc-paths", "Rebuild the BANC v888 projection to leg motor neurons"),
+    ):
+        bench = commands.add_parser(name, help=purpose)
+        if name == "vnc-paths":
+            bench.add_argument("--run", help="Optional balanced spiking run to project onto six motor pools")
+        if name == "joint-calibration":
+            bench.add_argument("--run", required=True, help="Source run folder for the six-second sensory replay")
+        elif name == "validate-steering":
+            bench.add_argument("--run", action="append", default=[], help="Optional balanced spiking run, repeatable")
+            bench.add_argument("--external", action="store_true", help="Also evaluate the cached Collie archive")
+        bench.add_argument("--out", help="Output file stem")
+        bench.set_defaults(handler=joint_study, analysis=name)
     for name, purpose in (
         ("calibrate-steering", "Fit spiking drive and synaptic strength on a fixed sensory replay"),
         ("spike-audit", "Test DNa02 spike thresholds and compare the development fly to reference processing"),

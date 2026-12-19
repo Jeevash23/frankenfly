@@ -1,0 +1,27 @@
+{
+  "description": "Joint firing fit with steering weights derived from BANC v888 leg motor paths. Engineered side pooling and delay.",
+  "config": {
+    "engine": "flygym",
+    "neural_model": "connectome",
+    "seed": 3,
+    "connectome_parameters": {
+      "circuit": "fafb783-steering-balanced",
+      "dynamics": "spiking",
+      "motor_delay_ms": 160,
+      "spiking": {
+        "input_rate_hz": 16,
+        "synapse_weight_mv": 0.275
+      },
+      "readout_weights": {
+        "DNa01": 0.5026119392686368,
+        "DNa02": 1.0,
+        "DNp09": 0.01055232677490308
+      }
+    },
+    "stimulus": {
+      "x": 12,
+      "y": 8,
+      "intensity": 1
+    }
+  }
+}

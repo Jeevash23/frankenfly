@@ -355,6 +355,22 @@ def evidence(root, selected):
         outcomes = {}
         if key.startswith("run:"):
             outcomes = report.get("metrics", {})
+        if report.get("command") == "joint-calibration":
+            best = report["best"]
+            settings["development"] = report["source"]
+            settings["input Hz"] = best["input_hz"]
+            settings["weight mV"] = best["synapse_mv"]
+            settings["DNa01 extra input Hz"] = best["dna01_drive_hz"]
+            outcomes["Joint log rate loss"] = best["loss"]
+        if report.get("command") == "vnc-paths":
+            base = report["thresholds"][0]
+            settings["minimum contacts"] = base["minimum"]
+            outcomes["VNC relays"] = base["relays"]
+            outcomes["Leg motor cells"] = base["motors"]
+        if report.get("command") == "validate-steering":
+            for cohort, group in report["groups"].items():
+                for label, summary in group["averages"].items():
+                    outcomes[f"{cohort} {label} RMSE (°/s)"] = summary["rmse"]
         if report.get("command") == "calibrate-steering":
             best = report["best"]
             settings["development"] = report["recording"]["source"]

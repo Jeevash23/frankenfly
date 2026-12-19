@@ -10,7 +10,7 @@ from digitalfly.main import create_app
 
 ROOT = Path(__file__).resolve().parents[2]
 SHIPPED = ["default", "first-experiment", "flyvis-eyes", "spiking-dna02", "steering-calibrated",
-           "steering-circuit", "steering-dual", "steering-single", "steering-triple"]
+           "steering-circuit", "steering-dual", "steering-joint", "steering-single", "steering-triple", "steering-vnc"]
 NO_FLYVIS = (False, "FlyVis is not installed.")
 
 
