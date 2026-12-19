@@ -65,7 +65,9 @@ export function configForCircuit(config: Config, circuit: string, dynamics: Dyna
       ...(same
         ? {}
         : {readout_types: null, input_types: null, speed_types: [], readout_weights: null}),
-      ...(!same || dynamics !== 'spiking' ? {dynamic_vnc: undefined} : {}),
+      ...(!same || dynamics !== 'spiking'
+        ? {dynamic_vnc: undefined, proprioception: undefined}
+        : {}),
     },
   };
 }
@@ -90,12 +92,18 @@ export const noInterventions: Intervention = {
 // leaving the connectome model with them selected also switches to rendered compound eyes (FlyVis
 // already needs the FlyGym body they use), and says so.
 export function modelSwitch(
-  config: Pick<Config, 'sensor_model'>,
+  config: Pick<Config, 'sensor_model'> & Partial<Pick<Config, 'connectome_parameters'>>,
   model: NeuralModel,
 ): {override: Partial<Config>; note: string | null} {
   const leaveFlyVis = model !== 'connectome' && config.sensor_model === 'flyvis';
   return {
-    override: {neural_model: model, ...(leaveFlyVis ? {sensor_model: 'vision' as const} : {})},
+    override: {
+      neural_model: model,
+      ...(model !== 'connectome' && config.connectome_parameters?.proprioception
+        ? {connectome_parameters: {...config.connectome_parameters, proprioception: false}}
+        : {}),
+      ...(leaveFlyVis ? {sensor_model: 'vision' as const} : {}),
+    },
     note: leaveFlyVis
       ? 'FlyVis eyes drive only the connectome model, so the sensor switched to rendered compound eyes.'
       : null,

@@ -1023,7 +1023,8 @@ class ConnectomeCircuit:
             graph = checked(data, parameters.readout_types or data.defaults["readout_types"])
             if parameters.dynamics != "spiking":
                 raise ValueError("Dynamic VNC requires spiking dynamics.")
-            cord = self.cord if self.cord is not None and self.data is data else Cord(graph)
+            same = self.cord is not None and self.data is data and self.cord.feedback == parameters.proprioception
+            cord = self.cord if same else Cord(graph, feedback=parameters.proprioception)
         if self._torch_rate is not None:  # bring the host copy up to date: the device state may go below
             self.rates = self._torch_rate.values().copy()
         fresh = data is not self.data
@@ -1495,7 +1496,7 @@ def circuit_summary(parameters: ConnectomeParameters | None = None, limit: int =
     parameters = parameters or ConnectomeParameters()
     bodiless = getattr(load_circuit(parameters.circuit), "body", "fly") != "fly"  # shown with no readout, open loop
     # This rate-only copy computes brain structure. The spiking motor path lives on the running circuit.
-    structure = parameters.model_copy(update={"dynamics": "rate", "dynamic_vnc": False})
+    structure = parameters.model_copy(update={"dynamics": "rate", "dynamic_vnc": False, "proprioception": False})
     model = ConnectomeCircuit(structure, open_loop=bodiless)
     data = model.data
     signs = transmitter_signs(data, parameters.other_transmitters)

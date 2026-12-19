@@ -398,6 +398,15 @@ class FlyGymBody:
             self.flyvis.step(*self._luminance)  # 10 ms of FlyVis with the latest eye images
         self._vision_age += 1
 
+    def tibia_angles(self, signals):
+        if not hasattr(self, "_tibia_indices"):
+            children = [d.child.name for d in self.fly.get_jointdofs_order()]
+            names = [leg + "_tibia" for leg in LEGS]
+            if any(children.count(name) != 1 for name in names):
+                raise ValueError("Expected one tibia hinge per leg.")
+            self._tibia_indices = [children.index(name) for name in names]
+        return np.asarray(signals["joint_position_rad"])[self._tibia_indices]
+
     def body_signals(self):
         if self.upstream:
             segments = self._leg_forces.segments

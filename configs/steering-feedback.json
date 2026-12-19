@@ -1,0 +1,24 @@
+{
+  "description": "Dynamic cord with assumed inhibitory feedback from each FlyGym tibia velocity. Unchanged descending inputs.",
+  "config": {
+    "engine": "flygym",
+    "neural_model": "connectome",
+    "seed": 3,
+    "connectome_parameters": {
+      "circuit": "fafb783-steering-balanced",
+      "dynamics": "spiking",
+      "motor_delay_ms": 120,
+      "spiking": {
+        "input_rate_hz": 16,
+        "synapse_weight_mv": 0.275
+      },
+      "dynamic_vnc": true,
+      "proprioception": true
+    },
+    "stimulus": {
+      "x": 12,
+      "y": 8,
+      "intensity": 1
+    }
+  }
+}

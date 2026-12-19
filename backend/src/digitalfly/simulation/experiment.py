@@ -461,6 +461,8 @@ class Experiment:
                         self.set_interventions(event.interventions, source="protocol")
                     self.protocol_applied.add(index)
         previous_x, previous_y, previous_yaw = self.body.planar()
+        if self.config.connectome_parameters.proprioception:
+            self.circuit.cord.sense_joints(self.body.tibia_angles(self.sample.body_signals), CONTROL_DT)
         sensors = self.sense()
         for _ in range(round(CONTROL_DT / NEURAL_DT)):
             self.circuit.advance(sensors, self.interventions, NEURAL_DT)
@@ -544,6 +546,8 @@ class Experiment:
         self._schedule_room("connectome_parameters")
         if self.circuit.kind != "connectome":
             raise ValueError("Connectome parameters apply when the connectome model is selected.")
+        if parameters.proprioception and self.config.engine != "flygym":
+            raise ValueError("Joint feedback requires the FlyGym body.")
         current = self.config.connectome_parameters
         fixed = ["circuit", "dynamics", "backend", "readout_types", "input_types", "speed_types"]
         if [getattr(parameters, k) for k in fixed] != [getattr(current, k) for k in fixed]:
@@ -577,6 +581,7 @@ class Experiment:
         return {"circuit": circuit.data.key, "circuit_sha256": circuit.data.sha256,
                 "dynamics": circuit.parameters.dynamics, "unit_names": circuit.unit_names,
                 "readout_types": [name for name, _, _ in circuit.readouts],
+                **({"cord_gain": circuit.cord.gain.tolist()} if circuit.cord is not None and circuit.cord.feedback else {}),
                 **({"cord_legs": circuit.cord.legs.tolist()} if circuit.cord is not None else {}),
                 "type_rates": np.round(means, 4).tolist(), "turn": circuit.turn(),
                 "motor_clipped_fraction": circuit.motor_clipped_fraction,

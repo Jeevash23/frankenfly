@@ -631,6 +631,12 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+.cord-gain {
+  display: block;
+  color: var(--ink-label);
+  font-size: 12px;
+  margin-top: 2px;
+}
 .cord-row {
   display: contents;
 }

@@ -228,14 +228,23 @@ function ParameterForm({
                 Descending pathway
                 <select
                   aria-label="Descending pathway"
-                  value={params.dynamic_vnc ? 'dynamic' : 'direct'}
+                  value={
+                    params.proprioception ? 'feedback' : params.dynamic_vnc ? 'dynamic' : 'direct'
+                  }
                   disabled={disabled}
                   onChange={(e) =>
-                    setParams({...params, dynamic_vnc: e.target.value === 'dynamic'})
+                    setParams({
+                      ...params,
+                      dynamic_vnc: e.target.value !== 'direct',
+                      proprioception: e.target.value === 'feedback',
+                    })
                   }
                 >
                   <option value="direct">Direct readout</option>
                   <option value="dynamic">Dynamic VNC · BANC</option>
+                  {state?.config.engine === 'flygym' && (
+                    <option value="feedback">Dynamic VNC + joint feedback</option>
+                  )}
                 </select>
               </label>
             )}
@@ -1129,7 +1138,9 @@ function CircuitDiagram({
             </p>
           </div>
         )}
-        {state?.connectome?.cord_legs && <LegPools values={state.connectome.cord_legs} />}
+        {state?.connectome?.cord_legs && (
+          <LegPools values={state.connectome.cord_legs} gains={state.connectome.cord_gain} />
+        )}
         <ParameterForm state={state} command={command} reset={reset} disabled={controlsDisabled} />
         <p className="panel-copy">
           {dynamics === 'spiking'
@@ -1164,12 +1175,18 @@ function CircuitDiagram({
   );
 }
 
-function LegPools({values}: {values: number[]}) {
+function LegPools({values, gains}: {values: number[]; gains?: number[] | null}) {
   const limit = Math.max(1, ...values.map(Math.abs));
   return (
     <section className="cord-pools" aria-label="Dynamic ventral nerve cord">
       <h3>Leg motor pools</h3>
       <p className="microcopy">305 relays · 363 motor cells · BANC v888</p>
+      {gains && (
+        <p className="microcopy">
+          Joint feedback is on. Faster tibia movement reduces that leg’s motor signal. The gain rule
+          is an assumption.
+        </p>
+      )}
       <div className="cord-grid">
         <span>Left</span>
         <span>Leg</span>
@@ -1195,6 +1212,7 @@ function LegPools({values}: {values: number[]}) {
                     />
                   </span>
                   {values[k].toFixed(3)}
+                  {gains && <span className="cord-gain">Joint gain ×{gains[k].toFixed(2)}</span>}
                 </span>
               ),
             )}

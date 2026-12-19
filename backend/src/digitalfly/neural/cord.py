@@ -42,7 +42,8 @@ class Cord:
     Left/right differences drive the two homologs as opposite half deviations. The
     single-channel recording experiment uses a zero change for the missing side.
     """
-    def __init__(self, graph, recurrent=True):
+    def __init__(self, graph, recurrent=True, feedback=False):
+        self.feedback = feedback
         relays, motors = graph["relays"], graph["motors"]
         nodes = {key: i for i, key in enumerate([*relays, *motors])}
         self.n = len(relays)
@@ -86,12 +87,30 @@ class Cord:
         self.baseline = None
         self.legs = np.zeros(6)
         self.turn_hz = 0.
+        self.previous_angle = None
+        self.gain = np.ones(6)
+
+    def sense_joints(self, angles, dt):
+        """Use the last completed body interval only. Six tibia angles in leg order, radians."""
+        angles = np.asarray(angles, dtype=float)
+        if not self.feedback or angles.shape != (6,) or not np.isfinite(angles).all() or not math.isfinite(dt) or dt <= 0:
+            raise ValueError("Joint feedback requires six finite tibia angles and a positive interval.")
+        if self.previous_angle is not None:
+            speed = np.abs(angles - self.previous_angle) / dt
+            # Assumed divisive inhibition. Smooth the bounded gains over 30 ms.
+            target = 1. - .4 * np.tanh(speed / 30.)
+            self.gain += -math.expm1(-dt / .030) * (target - self.gain)
+        self.previous_angle = angles.copy()
 
     def integrate(self, contrast, dt):
         """One synchronous step of the linear cord, without baseline adaptation or saturation."""
         target = self.matrix @ self.state + self.inputs @ contrast
         self.state += -math.expm1(-dt / TAU) * (target - self.state)
         self.legs = self.pool @ self.state[self.n:]
+        if self.feedback:
+            if self.previous_angle is None:
+                raise ValueError("Joint feedback needs a FlyGym observation before advancing.")
+            self.legs *= self.gain
         return float((self.legs[3:].sum() - self.legs[:3].sum()) / self.scale)
 
     def advance(self, contrast, dt):
@@ -106,7 +125,9 @@ class Cord:
         return self.turn_hz
 
     def describe(self):
-        return dict(graph_sha256=SHA, source="BANC v888 v3, doi:10.7910/DVN/7WTH1N, CC BY 4.0",
+        feedback = dict(signal="absolute tibia angular velocity", scale_rad_s=30., inhibition=.4,
+                        smoothing_ms=30., source="FlyGym previous joint states", assumed=True)
+        return dict(**({"proprioception": feedback} if self.feedback else {}), graph_sha256=SHA, source="BANC v888 v3, doi:10.7910/DVN/7WTH1N, CC BY 4.0",
                     relays=self.n, motor_cells=self.pool.shape[1], recurrent_edges=self.recurrent_edges,
                     excluded_edges=self.excluded, row_sum_bound=self.bound, tau_s=TAU, baseline_s=BASELINE_TAU,
                     limit_hz=LIMIT, steady_contrast=dict(zip(TYPES, self.gains.tolist())),

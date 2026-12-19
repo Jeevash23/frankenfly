@@ -53,6 +53,15 @@ export function SessionLog({
                 onChange={(e) =>
                   reset({
                     engine: e.target.value as Config['engine'],
+                    ...(e.target.value === 'toy' &&
+                    state?.config.connectome_parameters.proprioception
+                      ? {
+                          connectome_parameters: {
+                            ...state.config.connectome_parameters,
+                            proprioception: false,
+                          },
+                        }
+                      : {}),
                     sensor_model:
                       e.target.value === 'toy'
                         ? 'geometric'
