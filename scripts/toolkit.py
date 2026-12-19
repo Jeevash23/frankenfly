@@ -377,6 +377,13 @@ def compare(args):
                      for s in (summary["left"], summary["right"])]
             print(f"| {label} | {summary['units']} | {sides[0]} | {sides[1]} |")
     result = {"fits": fits, "filters": filters, "rates": rates}
+    if args.transfer:
+        if len(models) != 1 or not flies:
+            raise ValueError("Transfer takes one simulated run and at least one independent recording.")
+        result["transfer"] = [cmp.transfer_turning(models[0], fly, args.max_lag) for fly in flies]
+        for row in result["transfer"]:
+            print(f"Frozen turning fit on {row['test']}: RMSE {row['rmse_deg_s']:.3f} deg/s, "
+                  f"zero-turn RMSE {row['zero_turn_rmse_deg_s']:.3f} deg/s. {row['note']}")
     if len(flies) > 1:
         result["conversions"] = dict(zip(labels["fly"], conversions))
     else:
@@ -1298,14 +1305,22 @@ def open_loop_trace(args):
     def progress(done, total):
         if args.progress:
             print(f"@progress {done / max(1, total):.3f}", flush=True)
+    from digitalfly.probes import Probe, Uncertainty
     result = toolkit.open_loop_trace(p, open_manipulations(args), drive, args.measure or None, args.ms,
                                      args.average_ms, args.seed, events, args.record_every,
-                                     standing=open_standing(args, p), significant=9, on_progress=progress)
+                                     standing=open_standing(args, p), significant=9, on_progress=progress,
+                                     probe=Probe.model_validate_json(args.probe) if args.probe else None,
+                                     uncertainty=Uncertainty.model_validate_json(args.uncertainty)
+                                     if args.uncertainty else None)
     done = "; ".join(f"{i['cell_type']}{_side_text(i)} {i['effect']}" for i in result["interventions"]) or "none"
     driven = ", ".join(f"{n}{_side_text({'side': s})} at {v:g}" for n, s, v in drive) or "none"
     lines = [f"Circuit {result['circuit']} ({result['species']}), {result['dynamics']} dynamics, open loop over time, "
              f"{result['ms']} ms recorded every {result['record_every_ms']} ms ({result['samples']} samples of "
              f"{result['types_measured']} cell types). Drive from 0 ms: {driven}. Changes from 0 ms: {done}.\n"]
+    if args.uncertainty:
+        lines.append(result["labels"]["uncertainty"])
+    if args.probe:
+        lines.append(result["labels"]["probe"])
     if result["events"]:
         lines += ["| Time | Switch | Neurons | What it replaces, ends or keeps |", "| --- | --- | --- | --- |"]
         for e in result["events"]:
@@ -1390,6 +1405,8 @@ def add_open_loop_commands(commands):
     t = commands.add_parser("open-loop-trace", help="Open loop over time: each part's activity through the run, with "
                                                     "switches at chosen times (--at), against the run without the "
                                                     "manipulations")
+    t.add_argument("--uncertainty", help="Inline JSON with seed, spread and optional unknown_excitatory_probability")
+    t.add_argument("--probe", help="Inline JSON: kind (cut, gap or patch), source, target, strength")
     t.add_argument("--silence", action="append", default=[], help="TYPE or TYPE@left|right to silence from 0 ms")
     t.add_argument("--activate", action="append", default=[], help="TYPE=VALUE from 0 ms: clamped rate 0-1 (rate) "
                                                                    "or Hz (spiking)")
@@ -1811,6 +1828,22 @@ def add_fit_command(commands):
 # ---------------------------------------------------------------------------------------------------------------------
 
 
+def measure_study(args):
+    from digitalfly import studies
+    request = studies.Comparison.model_validate_json(args.comparison)
+    result = studies.compact(studies.analyze(ROOT, request))
+    stem = output_stem("study", args.out)
+    lines = ["# Trace comparison", "", result["note"], "", "| Report | Part | Mean change | Peak |",
+             "| --- | --- | --- | --- |"]
+    for row in result["rows"]:
+        lines.append(f"| {row['report_id']} | {row['cell_type']} | {row['change']:+.6g} | {row['peak']:+.6g} |")
+    print("\n".join(lines))
+    write_text(toolkit.with_ending(stem, ".md"), "\n".join(lines) + "\n")
+    columns = ("report_id", "cell_type", "side", "start_ms", "end_ms", "units", "change", "peak", "integral")
+    save(stem, [{k: r[k] for k in columns} for r in result["rows"]],
+         {"command": "study", "comparison": request.model_dump(), **result})
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -1874,6 +1907,7 @@ def main():
     m.add_argument("--recording", action="append", default=[],
                    help="Fly recording: CSV/NPZ (columns in digitalfly/compare.py) or a Rayshubskiy et al. 2025 dual .mat; "
                         "repeat it for several flies (adds their mean and spread)")
+    m.add_argument("--transfer", action="store_true", help="Test the frozen spiking-run fit against recordings")
     m.add_argument("--positive-yaw", choices=["right", "left"], default="right",
                    help="Which way the .mat file's positive yaw turns (default right, inferred; see the research guide)")
     m.add_argument("--include-stimulus", action="store_true",
@@ -1901,6 +1935,10 @@ def main():
     add_open_loop_commands(commands)
     add_edit_command(commands)
     add_fit_command(commands)
+    study = commands.add_parser("study", help="Compare and validate saved traces")
+    study.add_argument("--comparison", required=True, help="Inline JSON with measurements and optional mapping")
+    study.add_argument("--out")
+    study.set_defaults(handler=measure_study)
     args = parser.parse_args()
     try:
         args.handler(args)

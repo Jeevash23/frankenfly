@@ -971,6 +971,11 @@ class SpikingState:
         return total
 
 
+def _reported_parameters(parameters: ConnectomeParameters) -> dict:
+    """Keep the historical circuit fingerprint when the optional motor relay is off."""
+    return parameters.model_dump(exclude={"motor_inhibition"} if not parameters.motor_inhibition else set())
+
+
 class ConnectomeCircuit:
     """A connectome circuit with rate (default) or spiking dynamics and configurable populations."""
     kind = "connectome"
@@ -1316,7 +1321,10 @@ class ConnectomeCircuit:
     def command(self) -> np.ndarray:
         """The descending command [forward + turn, forward − turn] now, before the motor path and the clip."""
         turn, forward = self.turn(), self.forward()
-        return np.array([forward + turn, forward - turn])
+        command = np.array([forward + turn, forward - turn])
+        if self.parameters.motor_inhibition:
+            command -= self.parameters.motor_inhibition * np.maximum(command[::-1], 0)
+        return command
 
     def _restart_motor_path(self):
         command = self.command()
@@ -1390,10 +1398,12 @@ class ConnectomeCircuit:
         path = ([f"delayed by {p.motor_delay_ms:g} ms (in whole neural steps)"] if p.motor_delay_ms else []) + \
             ([f"low-passed with tau {p.motor_tau_ms:g} ms (each neural step: c += (1 − exp(−dt/tau)) × (input − c))"]
              if p.motor_tau_ms else [])
+        if p.motor_inhibition:
+            path.insert(0, f"subtract {p.motor_inhibition:g} × the positive opposite command (engineered)")
         motor = ("command = [forward + turn, forward − turn], " + ", then ".join(path) + "; motor = 1.4 × clip(command, 0, 1)"
                  if path else "motor = 1.4 × clip([forward + turn, forward − turn], 0, 1)")
         return {
-            "kind": self.kind, "unit_names": self.unit_names, "parameters": p.model_dump(),
+            "kind": self.kind, "unit_names": self.unit_names, "parameters": _reported_parameters(p),
             "circuit": data.key, "circuit_file": str(data.path.relative_to(ROOT)) if data.path.is_relative_to(ROOT) else data.path.name,
             "circuit_sha256": data.sha256, "circuit_name": data.name,
             "dataset": f"{prov['dataset']} {prov['release']} · {prov['specimen']}",
@@ -1508,7 +1518,7 @@ def circuit_summary(parameters: ConnectomeParameters | None = None, limit: int =
                 "synapses": amounts(np.bincount(back, weights=data.synapses[mask]))}
 
     return {
-        "name": data.key, "title": data.name, "sha256": data.sha256, "parameters": parameters.model_dump(),
+        "name": data.key, "title": data.name, "sha256": data.sha256, "parameters": _reported_parameters(parameters),
         "neurons": len(data.ids), "connections_active": int(active.sum()),
         "types_total": n_types, "types_shown": int(len(shown)),
         "readouts": [{"cell_type": name, "type_index": data.type_names.index(name),

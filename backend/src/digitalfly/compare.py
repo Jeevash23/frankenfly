@@ -363,3 +363,26 @@ def save_recording(recording: Recording, path: str | Path):
         writer.writerow(COLUMNS + ["valid"] * flagged)
         for row in zip(recording.t, recording.left, recording.right, recording.rotation, recording.valid):
             writer.writerow([f"{row[0]:.4f}", f"{row[1]:.4f}", f"{row[2]:.4f}", f"{row[3]:.4f}"] + [int(row[4])] * flagged)
+
+
+def transfer_turning(model: Recording, fly: Recording, max_lag_s: float = .5) -> dict:
+    """Freeze the simulated readout-to-turn fit and score predictions on a separate recording."""
+    if model.units != "spikes/s" or fly.units != model.units or model.readout != fly.readout:
+        raise ValueError("Transfer requires the same readout in spikes/s. Choose a spiking run.")
+    if model.bin_s != fly.bin_s or not 0 <= max_lag_s < min(len(model.t), len(fly.t)) * model.bin_s:
+        raise ValueError("Match the bin widths and choose a lag shorter than both recordings.")
+    fit = fit_turning(model, max_lag_s)
+    lag = round(fit["lag_s"] / model.bin_s)
+    keep = np.lib.stride_tricks.sliding_window_view(fly.valid, lag + 1).all(axis=1)
+    y = fly.rotation[lag:][keep]
+    if len(y) < 3:
+        raise ValueError("Too few valid recording samples for the model's lag.")
+    predicted = fit["gain"] * fly.difference[:len(keep)][keep] + fit["offset_deg_s"]
+    residual = predicted - y
+    sse = float(residual @ residual)
+    sst = float(np.sum((y - y.mean())**2))
+    return dict(train=model.source, test=fly.source, fit=fit, samples=len(y),
+                rmse_deg_s=float(np.sqrt(sse/len(y))), bias_deg_s=float(residual.mean()),
+                zero_turn_rmse_deg_s=float(np.sqrt(np.mean(y**2))), r2=1-sse/sst if sst else None,
+                note="Lag, gain and offset fixed from simulation. Only the readout-to-turn mapping is tested. "
+                     "Recorded neural activity is the input. A match cannot validate the whole brain.")

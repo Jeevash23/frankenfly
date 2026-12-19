@@ -24,6 +24,7 @@ from pydantic.fields import FieldInfo
 from digitalfly.api.models import (CellTypeIntervention, CellTypeName, CircuitName, ConnectomeParameters, Interventions,
                                    StrictModel)
 from digitalfly.data import jobs as background
+from digitalfly.probes import Probe, Uncertainty
 
 ROOT = background.ROOT
 MAX_WORKERS = 4  # as the MCP server's run_toolkit
@@ -120,6 +121,8 @@ class TraceEvent(StrictModel):
 class OpenLoopTraceRequest(OpenLoopRequest):
     """POST /api/experiments/open-loop-trace: open loop over time. Each measured part's mean activity through the run,
     with and without the manipulations, and switches at chosen times."""
+    probe: Probe | None = None
+    uncertainty: Uncertainty | None = None
     events: list[TraceEvent] = Field(default_factory=list, max_length=64)
     record_every_ms: int | None = Field(default=None, ge=1, le=10_000, description="Record every this many ms; none "
                                                                                    "for about 250 samples a run")
@@ -451,7 +454,7 @@ def _event_argument(e: TraceEvent) -> str:
     return f"--at={e.at_ms}:{e.action} {_sided(e.cell_type, e.side)}{value}"
 
 
-def submit_open_loop_trace(jobs, root: Path, request: OpenLoopTraceRequest):
+def validate_trace(request: OpenLoopTraceRequest):
     from digitalfly import toolkit
     p, data, chosen = resolve_parameters(request)
     _check_drive(data, request.drive)
@@ -460,17 +463,32 @@ def submit_open_loop_trace(jobs, root: Path, request: OpenLoopTraceRequest):
     _check_plain([e.cell_type for e in request.events], "events")
     _check_spreads(p, data)
     try:  # the timetable and the size cap, as the command will check them
-        toolkit.trace_plan(request.ms, len(request.measure) or len(data.type_names), request.record_every_ms)
+        if len(set(request.measure)) != len(request.measure):
+            raise ValueError("Measure each part once.")
+        if request.uncertainty:
+            request.uncertainty.check(p, data, request.probe is not None)
+        if request.probe:
+            request.probe.check(p, data, bool(request.events or request.manipulations or request.fitted))
+        plan = toolkit.trace_plan(request.ms, len(request.measure) or len(data.type_names), request.record_every_ms)
         toolkit.open_loop_timetable(p, data, Interventions(cell_types=request.manipulations),
                                     [(d.cell_type, d.side, d.value) for d in request.drive],
                                     [e.model_dump() for e in request.events], request.ms)
     except ValueError as exc:
         raise Refused(str(exc)) from exc
+    return p, data, chosen, plan
+
+
+def submit_open_loop_trace(jobs, root: Path, request: OpenLoopTraceRequest):
+    _, _, chosen, _ = validate_trace(request)
     _refuse_importing(jobs, request.circuit)
     arguments = _parameter_arguments(request, chosen) + _drive_arguments(request.drive) \
         + _manipulation_arguments(request.manipulations) + [f"--measure={m}" for m in request.measure] \
         + [_event_argument(e) for e in request.events] + _timing(request) + ["--top=40", "--progress"] \
         + ([f"--record-every={request.record_every_ms}"] if request.record_every_ms is not None else [])
+    if request.probe:
+        arguments.append("--probe=" + request.probe.model_dump_json())
+    if request.uncertainty:
+        arguments.append("--uncertainty=" + request.uncertainty.model_dump_json())
     switches = len(request.events)
     label = f"Open loop over time: {request.circuit}" + (
         f" ({switches} {'switch' if switches == 1 else 'switches'})" if switches else "")

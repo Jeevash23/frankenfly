@@ -1234,7 +1234,7 @@ def _significant(value: float, digits: int | None) -> float:
 def open_loop_trace(parameters: ConnectomeParameters, manipulations=None, drive=None, measure: list[str] | None = None,
                     ms: int = 500, average_ms: int = 100, seed: int = 0, events=None,
                     record_every_ms: int | None = None, path: Path | None = None, standing=None,
-                    significant: int | None = None, on_progress=None) -> dict:
+                    significant: int | None = None, on_progress=None, probe=None, uncertainty=None) -> dict:
     """Open loop over time: open_loop's experiment, with each measured part's mean activity (and its left and right
     means where it has both sides) recorded through the run, and a timetable of switches (`events`) part-way.
 
@@ -1252,8 +1252,11 @@ def open_loop_trace(parameters: ConnectomeParameters, manipulations=None, drive=
         raise ValueError("A trace takes its manipulations as cell-type items (name, side, mode, value), so that each "
                          "can be released by a switch.")
     standing = check_standing(parameters, standing, path)
-    model = _open_model(parameters, path)
+    model = open_model(parameters, path) if uncertainty else _open_model(parameters, path)
     data = model.data
+    if uncertainty:
+        uncertainty.check(parameters, data, probe is not None)
+        draw_label = uncertainty.apply(model)
     items = _drive_items(drive)
     _drive_vector(data, items)
     names = list(measure) if measure else list(data.type_names)
@@ -1275,6 +1278,11 @@ def open_loop_trace(parameters: ConnectomeParameters, manipulations=None, drive=
         if on_progress is not None:
             on_progress(done[0], 2 * ms)
     times, base, base_total = _trace_run(model, segments, standing, False, seed, ms, window, every, parts, progress)
+    if probe is not None:
+        from digitalfly.probes import ProbedCircuit
+        probe.check(parameters, data, bool(interventions.cell_types or events or standing))
+        model = ProbedCircuit(parameters, path=data.path, open_loop=True)
+        explanation = model.configure_probe(probe, seed)
     _, manipulated, manipulated_total = _trace_run(model, segments, standing, True, seed, ms, window, every, parts,
                                                    progress)
     initial = model.manipulation(interventions).items if interventions.cell_types else []
@@ -1312,6 +1320,12 @@ def open_loop_trace(parameters: ConnectomeParameters, manipulations=None, drive=
             return ""
         found, counts = np.unique(values, return_counts=True)
         return str(found[int(np.argmax(counts))])
+    if probe is not None:
+        changed.add(probe.target)
+        if probe.kind == "gap":
+            changed.add(probe.source)
+        for row in rows:
+            row["manipulated_type"] = row["cell_type"] in changed
     described, sided = [], []
     for name in names:
         members = data.type_members[name]
@@ -1330,7 +1344,15 @@ def open_loop_trace(parameters: ConnectomeParameters, manipulations=None, drive=
     labels = {**_open_labels(data, p.dynamics),
               "switches": "engineered: switches at chosen times, applied between steps without resetting the state"}
     fitted = _fit_fields(data, p, standing, labels)
-    return {"circuit": data.key, "species": data.species, "body": data.body, "dynamics": p.dynamics, "ms": ms,
+    if probe is not None:
+        labels["probe"] = "Engineered probe on the second run only. " + explanation
+    if uncertainty:
+        labels["uncertainty"] = draw_label
+        if uncertainty.unknown_excitatory_probability is not None:
+            labels["signs"] = "Assumed from transmitters, unknowns sampled. " + draw_label
+    return {**({"probe": probe.model_dump()} if probe is not None else {}),
+            **({"uncertainty": uncertainty.model_dump()} if uncertainty else {}),
+            "circuit": data.key, "species": data.species, "body": data.body, "dynamics": p.dynamics, "ms": ms,
             "average_ms": window, "seed": seed, "record_every_ms": every,
             "measured": "named" if measure else "every",
             "drive": [{"cell_type": n, "side": s, "value": v} for n, s, v in items], "interventions": initial,

@@ -1,0 +1,380 @@
+"""Versioned research notebooks and measurements on saved model traces.
+
+An observation is supplied by the researcher. The software cannot establish its
+independence, its calibration or what happened in an animal.
+"""
+import hashlib
+import json
+import math
+import sqlite3
+from contextlib import closing
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Annotated, Literal
+from uuid import uuid4
+
+import numpy as np
+from pydantic import Field, model_validator
+
+from digitalfly.api.models import StrictModel
+from digitalfly.data import reports
+
+Name = Annotated[str, Field(min_length=1, max_length=210)]
+Note = Annotated[str, Field(max_length=5000)]
+LIMIT = 32 << 20
+
+
+class Observation(StrictModel):
+    source: Name
+    units: Name
+    times: list[int] = Field(min_length=2, max_length=1000)
+    values: list[float] = Field(min_length=2, max_length=1000)
+    series: Literal["baseline", "manipulated", "change"] = "change"
+    held_out: bool = False
+
+    @model_validator(mode="after")
+    def aligned(self):
+        if not self.source.strip() or len(self.times) != len(self.values) or sorted(set(self.times)) != self.times:
+            raise ValueError("Give the source and one value per time, in strictly increasing order.")
+        if any(abs(x) > 1e12 for x in self.values):
+            raise ValueError("Check the scale of the observation.")
+        return self
+
+
+class Measurement(StrictModel):
+    report_id: Name
+    cell_type: Name
+    side: Literal["both", "left", "right"] = "both"
+    start_ms: int = Field(default=0, ge=0, lt=10000)
+    end_ms: int | None = Field(default=None, ge=1, le=10000)
+    observation: Observation | None = None
+
+
+class Comparison(StrictModel):
+    measurements: list[Measurement] = Field(min_length=1, max_length=12)
+    mapping: Note = ""
+
+
+class Notebook(StrictModel):
+    question: str = Field(min_length=1, max_length=500)
+    hypothesis: Note = ""
+    prediction: Note = ""
+    controls: Note = ""
+    evidence: Note = ""
+    conclusion: Note = ""
+    unresolved: Note = ""
+    reports: list[Name] = Field(default_factory=list, max_length=24)
+    comparison: Comparison | None = None
+    id: str | None = Field(default=None, pattern="^[0-9a-f]{32}$")
+    revision: int = Field(default=0, ge=0, le=10**9)
+
+
+def read_report(root, key, remaining=LIMIT):
+    try:
+        if key.startswith("run:"):
+            from digitalfly.data.research import saved_run_directory
+            path = saved_run_directory(key[4:], root / "runs") / "metadata.json"
+            if path.is_symlink():
+                raise ValueError("Run metadata must be a regular file.")
+        else:
+            path = reports.report_file(root, key)
+        with path.open("rb") as f:
+            raw = f.read(remaining + 1)
+    except (KeyError, OSError):
+        raise ValueError(f"Report {key} is unavailable.") from None
+    if len(raw) > remaining:
+        raise ValueError("Select fewer or smaller reports. A study can read up to 32 MiB.")
+    try:
+        obj = json.loads(raw)
+        json.dumps(obj, allow_nan=False)
+        if not isinstance(obj, dict) or not isinstance(obj.get("run_id" if key.startswith("run:") else "command"), str):
+            raise ValueError
+    except (ValueError, RecursionError):
+        raise ValueError(f"{key} is not a complete toolkit report.") from None
+    return obj, hashlib.sha256(raw).hexdigest(), len(raw)
+
+
+def load_many(root, keys):
+    remaining, data, hashes = LIMIT, {}, {}
+    for key in dict.fromkeys(keys):
+        data[key], hashes[key], size = read_report(root, key, remaining)
+        remaining -= size
+    return data, hashes
+
+
+def _series(report, item):
+    try:
+        if report.get("command") != "open-loop-trace" or not isinstance(report.get("units"), str):
+            raise ValueError
+        t = report["trace"]
+        names = [p["cell_type"] for p in t["parts"]]
+        if names.count(item.cell_type) != 1:
+            raise ValueError
+        idx = names.index(item.cell_type)
+        suffix = "" if item.side == "both" else "_" + item.side
+        arrays = [np.asarray(v, dtype=float) for v in (
+            t["t_ms"], t["baseline" + suffix][idx], t["manipulated" + suffix][idx])]
+        x, b, m = arrays
+        if (x.ndim != 1 or not 2 <= len(x) <= 1000 or x[0] != 0 or x[-1] > 10000
+                or np.any(np.diff(x) <= 0) or np.any(x != np.floor(x))
+                or any(v.shape != x.shape or not np.isfinite(v).all() or np.max(np.abs(v)) > 1e12 for v in arrays)):
+            raise ValueError
+        return x, b, m
+    except (TypeError, ValueError, IndexError, KeyError, OverflowError):
+        raise ValueError(f"{item.report_id} needs a complete trace of {item.cell_type} ({item.side}).") from None
+
+
+def measure(report, item):
+    """Right-endpoint means and integrals, including a short final step. Require actual sampled boundaries."""
+    x, b, m = _series(report, item)
+    a = item.start_ms
+    z = item.end_ms if item.end_ms is not None else int(x[-1])
+    if not a < z or a not in x or z not in x:
+        raise ValueError(f"Choose two recorded times in increasing order, from 0 to {int(x[-1])} ms "
+                         f"for {item.report_id} (interval {x[1]:g} ms, plus the last sample).")
+    use = (x > a) & (x <= z)
+    dt = np.diff(x[(x >= a) & (x <= z)])
+    d = m - b
+    def mean(v):
+        return float(np.average(v[use], weights=dt))
+
+    base, treatment, effect = mean(b), mean(m), mean(d)
+    peak_index = int(np.argmax(abs(d[use])))
+    peak = float(d[use][peak_index])
+    peak_time = int(x[use][peak_index])
+    onset = np.flatnonzero(abs(d[use]) >= abs(peak) * .1)
+    # The last excursion beyond 10% avoids credit for a transient crossing.
+    last = int(np.flatnonzero(abs(d) > .1 * abs(peak))[-1]) if peak else len(x)
+    recovery = int(x[last + 1] - z) if z < x[-1] and last + 1 < len(x) else None
+    if recovery is not None:
+        recovery = max(0, recovery)
+    result = dict(report_id=item.report_id, circuit=report.get("circuit"), cell_type=item.cell_type, side=item.side,
+                  start_ms=a, end_ms=z, units=report.get("units"), labels=report.get("labels"), seed=report.get("seed"),
+                  baseline=base, manipulated=treatment, change=effect, percent=100*effect/base if abs(base)>1e-12 else None,
+                  integral=effect*(z-a), peak=peak, peak_ms=peak_time if peak else None,
+                  latency_ms=int(x[use][onset[0]] - a) if peak else None, recovery_ms=recovery,
+                  samples=len(dt), t_ms=x[use].tolist(), baseline_series=b[use].tolist(), series=m[use].tolist())
+    if obs := item.observation:
+        if not result["units"] or obs.units != result["units"]:
+            raise ValueError(f"Match the simulation units exactly ({result['units']}).")
+        if obs.times[0] < a or obs.times[-1] > z:
+            raise ValueError("Every observation must fall inside the selected time window.")
+        series = {"baseline": b, "manipulated": m, "change": d}[obs.series]
+        predicted = np.interp(obs.times, x, series)
+        residual = predicted - obs.values
+        result["validation"] = dict(source=obs.source, held_out_by_user=obs.held_out, n=len(predicted),
+                                    rmse=float(np.sqrt(np.mean(residual**2))), bias=float(residual.mean()),
+                                    predicted=predicted.tolist(), residual=residual.tolist(), series=obs.series)
+    return result
+
+
+def _design(report, row):
+    fields = ("circuit", "species", "parameters", "dynamics", "drive", "interventions", "events", "probe", "uncertainty", "signs",
+              "fitted_state", "ms", "record_every_ms", "units", "seed")
+    design = {k: report.get(k) for k in fields}
+    prov = report.get("provenance") or {}
+    if not isinstance(prov, dict) or not isinstance(design["parameters"] or {}, dict):
+        raise ValueError("Malformed trace settings or provenance.")
+    design.update(circuits=prov.get("circuits"), git_commit=prov.get("git_commit"), git_dirty=prov.get("git_dirty"),
+                  packages=prov.get("packages"), standing=report.get("standing"),
+                  **{k: row[k] for k in ("cell_type", "side", "start_ms", "end_ms")})
+    return design
+
+
+def compare(data, request):
+    rows, designs = [], []
+    for item in request.measurements:
+        report = data[item.report_id]
+        row = measure(report, item)
+        rows.append(row)
+        designs.append(_design(report, row))
+    changes = [k for k in designs[0] if any(v[k] != designs[0][k] for v in designs[1:])]
+    if "units" in changes or "dynamics" in changes:
+        raise ValueError("Compare like units and dynamics. Keep rate and spiking experiments separate.")
+    if {"cell_type", "species", "circuit", "circuits"} & set(changes) and not request.mapping.strip():
+        raise ValueError("Explain how the parts correspond across circuits or cell types before comparing them.")
+    if {"start_ms", "end_ms"} & set(changes):
+        raise ValueError("Choose the same window for every trace.")
+    effects = [r["change"] for r in rows]
+    settings = [d["parameters"] or {} for d in designs]
+    varied = {k: [p.get(k) for p in settings] for k in sorted(set().union(*settings))
+              if any(p.get(k) != settings[0].get(k) for p in settings[1:])}
+    ci = None
+    if (changes == ["seed"] and designs[0]["dynamics"] == "spiking" and len(rows) >= 3
+            and designs[0]["circuits"] and all(isinstance(r["seed"], int) for r in rows)
+            and len({r["seed"] for r in rows}) == len(rows)):
+        from scipy.stats import t
+        margin = float(t.ppf(.975, len(rows)-1) * np.std(effects, ddof=1) / math.sqrt(len(rows)))
+        ci = [float(np.mean(effects)) + sign * margin for sign in (-1, 1)]
+    return dict(rows=rows, changed=changes, parameters=varied, mapping=request.mapping,
+                differences={k: [d[k] for d in designs] for k in changes if k != "parameters"},
+                effect_range=[min(effects), max(effects)], seed_mean_95=ci,
+                direction=("single" if len(rows) == 1 else "unchanged" if not changes else
+                           "all positive" if min(effects) > 0 else "all negative" if max(effects) < 0 else "mixed or zero"),
+                note="Model responses only. Sampling intervals and assumptions can affect estimates. "
+                     "A seed interval describes simulation noise, not biological variation.")
+
+
+def analyze(root, request):
+    data, hashes = load_many(root, [m.report_id for m in request.measurements])
+    return dict(compare(data, request), sha256=hashes)
+
+
+def _db(root: Path):
+    directory = root / "runs" / "notebooks"
+    if directory.is_symlink() or (directory / "studies.sqlite3").is_symlink():
+        raise ValueError("The notebooks folder and database must not be links.")
+    directory.mkdir(exist_ok=True, parents=True)
+    conn = sqlite3.connect(directory / "studies.sqlite3", timeout=5)
+    conn.execute("CREATE TABLE IF NOT EXISTS revisions (id TEXT, revision INTEGER, saved TEXT, "
+                 "question TEXT, content TEXT, PRIMARY KEY(id,revision))")
+    return conn
+
+
+def list_books(root):
+    with closing(_db(root)) as db:
+        return [dict(id=k, revision=r, question=q, saved=s) for k,r,q,s in db.execute(
+            "SELECT id,max(revision),question,saved FROM revisions GROUP BY id ORDER BY saved DESC")]
+
+
+def get_book(root, key, revision=None):
+    if revision is not None and not 1 <= revision <= 10**9:
+        raise ValueError("Choose a saved revision.")
+    with closing(_db(root)) as db:
+        row = db.execute("SELECT content FROM revisions WHERE id=? AND (? IS NULL OR revision=?) "
+                         "ORDER BY revision DESC LIMIT 1", (key,revision,revision)).fetchone()
+    if not row:
+        raise ValueError("No such saved notebook revision.")
+    return json.loads(row[0])
+
+
+def save_book(root, book):
+    if not book.question.strip() or bool(book.id) != bool(book.revision):
+        raise ValueError("Give the question. To revise a notebook supply its id and current revision together.")
+    if book.comparison:
+        for m in book.comparison.measurements:
+            if m.report_id not in book.reports:
+                raise ValueError("Attach every measured report to this notebook.")
+    if len(set(book.reports)) != len(book.reports):
+        raise ValueError("Attach each report only once.")
+    if book.comparison and len({m.report_id for m in book.comparison.measurements}) != len(book.comparison.measurements):
+        raise ValueError("Choose one measurement per notebook report.")
+    data, hashes = load_many(root, book.reports)
+    answer = compare(data, book.comparison) if book.comparison else None
+    key = book.id or uuid4().hex
+    saved = datetime.now(timezone.utc).isoformat()
+    draft = dict(book.model_dump(), id=key, revision=book.revision+1)
+    result = dict(book=draft, saved=saved, sha256=hashes, analysis=answer)
+    with closing(_db(root)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        previous = db.execute("SELECT revision,content FROM revisions WHERE id=? ORDER BY revision DESC LIMIT 1",
+                              (key,)).fetchone()
+        if book.revision != (previous[0] if previous else 0):
+            raise RuntimeError("The notebook changed. Reopen the latest revision or save a new copy.")
+        if previous:
+            old = json.loads(previous[1])["sha256"]
+            if any(hashes[k] != old[k] for k in hashes.keys() & old.keys()):
+                raise ValueError("An attached report changed on disk. Review it and save a new copy.")
+        db.execute("INSERT INTO revisions VALUES(?,?,?,?,?)",
+                   (key,draft["revision"],saved,book.question,json.dumps(result, allow_nan=False)))
+    return result
+
+
+def export(root, key, revision=None):
+    result = get_book(root, key, revision)
+    data, hashes = load_many(root, result["book"]["reports"])
+    if hashes != result["sha256"]:
+        raise ValueError("A report changed since this revision. Export stopped.")
+    return dict(result, format="connectarium-study-1", reports=data,
+                method="Right-endpoint integration on (start_ms, end_ms]. Latency and sustained recovery at 10% "
+                       "of absolute peak. Source digests refer to original file bytes.",
+                notice="Local study. Review notes, provenance, paths and data licences before sharing.")
+
+
+def plan(request, question=""):
+    from digitalfly.data.experiments import validate_trace
+    p, data, _, sampling = validate_trace(request)
+    controls = ["Keep the same drive and seed in both runs. The trace already includes this baseline.",
+                "Compare to rewired circuits with the same degree constraints.",
+                "Reserve independent observations before tuning any setting."]
+    warnings = []
+    if request.probe:
+        controls.append("Repeat with a different source or target of similar size.")
+    elif not request.manipulations and not any(e.action in ("activate","scale","silence") for e in request.events):
+        warnings.append("Only drive changes are set. Both traces will have the same input and no intervention.")
+    if not request.drive and not any(e.action == "drive" for e in request.events):
+        warnings.append("No external drive. Check for a silent baseline.")
+    if p.dynamics == "spiking":
+        controls.append("Repeat with at least three distinct seeds and all other settings fixed.")
+    if any(e.at_ms % sampling["record_every_ms"] for e in request.events):
+        warnings.append("Some switches are between samples. Choose a finer interval for exact window boundaries.")
+    variants = []
+    for field, value in (("other_transmitters", "excitatory" if p.other_transmitters == "excluded" else "excluded"),
+                         ("global_gain", min(1., p.global_gain * 1.2)) if p.dynamics == "rate" else
+                         ("seed", (request.seed+1) % 2**31)):
+        if field == "global_gain" and value == p.global_gain:
+            continue
+        alternative = request.model_dump(exclude_unset=True)
+        if field == "seed":
+            alternative[field] = value
+        else:
+            alternative["parameters"] = {**(alternative.get("parameters") or {}), field: value}
+        try:
+            validate_trace(type(request).model_validate(alternative))
+        except ValueError:
+            continue
+        variants.append(alternative)
+    steps = request.ms * (3 if request.probe and request.probe.kind == "patch" else 2)
+    cost = steps * len(data.ids) * (10 if p.dynamics == "spiking" else 1)
+    return dict(question=question, experiment=request.model_dump(exclude_unset=True), controls=controls,
+                variants=variants, sampling=sampling, neuron_steps=cost, warnings=warnings, circuit_sha256=data.sha256,
+                parameters=p.model_dump(), note="Check variants separately. These are engineered model contrasts.")
+
+
+def compact(result):
+    for row in result["rows"]:
+        for k in ("t_ms", "baseline_series", "series"):
+            row.pop(k, None)
+    return result
+
+
+class Evidence(StrictModel):
+    reports: list[Name] = Field(min_length=1, max_length=24)
+
+
+def evidence(root, selected):
+    """A descriptive, aligned view of reports, including embodied run metadata."""
+    data, hashes = load_many(root, selected.reports)
+    if len(set(selected.reports)) != len(selected.reports):
+        raise ValueError("Select each report once.")
+
+    def describe(key, report):
+        fields = ("circuit", "dynamics", "species", "parameters", "drive", "events", "interventions",
+                  "seed", "ms", "average_ms", "initial_config", "probe", "uncertainty", "families", "modes")
+        settings = {k: report[k] for k in fields if k in report}
+        outcomes = {}
+        if key.startswith("run:"):
+            outcomes = report.get("metrics", {})
+        if report.get("command") == "compare":
+            for i, row in enumerate(report.get("transfer", [])):
+                for k in ("rmse_deg_s", "bias_deg_s", "zero_turn_rmse_deg_s", "r2"):
+                    outcomes[f"transfer {i+1} {k}"] = row.get(k)
+        if report.get("command") in ("open-loop", "open-loop-trace"):
+            for row in report.get("rows", [])[:50]:
+                outcomes[f"{row['cell_type']} final mean change ({report.get('units', 'model units')})"] = row["change"]
+        return dict(id=key, kind=report.get("command","run"), settings=settings, outcomes=outcomes,
+                    labels=report.get("labels"), sha256=hashes[key])
+    try:
+        items = [describe(k, v) for k,v in data.items()]
+        def aligned(group):
+            columns = [r[group] for r in items]
+            keys = sorted(set().union(*columns))
+            return {k: [c.get(k) for c in columns] for k in keys}
+        fields = aligned("settings")
+        changed = {k:v for k,v in fields.items() if any(x != v[0] for x in v[1:])}
+        return {"ids": list(data), "kinds": [i["kind"] for i in items], "changed": changed,
+                "outcomes": aligned("outcomes"), "labels": [i["labels"] for i in items], "sha256": hashes,
+                "note": "Descriptive only. Check units, model, window and protocol. Open-loop reports show "
+                        "up to 50 final-window changes each. Missing entries are not zeros."}
+    except (KeyError, TypeError, AttributeError):
+        raise ValueError("One of the reports has incomplete settings or results.") from None
