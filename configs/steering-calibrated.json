@@ -1,0 +1,25 @@
+{
+  "description": "Spiking DNa02. Drive and synaptic weight fitted to fly 13 firing on replay. Engineered 160 ms motor delay. Experimental.",
+  "config": {
+    "engine": "flygym",
+    "neural_model": "connectome",
+    "seed": 3,
+    "connectome_parameters": {
+      "circuit": "fafb783-dna02",
+      "dynamics": "spiking",
+      "motor_delay_ms": 160,
+      "spiking": {
+        "input_rate_hz": 8,
+        "synapse_weight_mv": 0.2
+      },
+      "readout_weights": {
+        "DNa02": 1
+      }
+    },
+    "stimulus": {
+      "x": 12,
+      "y": 8,
+      "intensity": 1
+    }
+  }
+}

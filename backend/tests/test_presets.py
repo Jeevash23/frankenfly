@@ -9,7 +9,8 @@ from digitalfly.data import presets
 from digitalfly.main import create_app
 
 ROOT = Path(__file__).resolve().parents[2]
-SHIPPED = ["default", "first-experiment", "flyvis-eyes", "spiking-dna02", "steering-circuit"]
+SHIPPED = ["default", "first-experiment", "flyvis-eyes", "spiking-dna02", "steering-calibrated",
+           "steering-circuit", "steering-dual", "steering-single", "steering-triple"]
 NO_FLYVIS = (False, "FlyVis is not installed.")
 
 
