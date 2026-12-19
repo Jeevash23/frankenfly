@@ -142,6 +142,59 @@ def read_pair(path, mixed=False, reference=False):
         raise ValueError("The reference implementation is bounded to development fly 13.")
     sha = _verified_digest(path, mixed)
     raw = loadmat(path, squeeze_me=True)
+    chunks = split_epochs(raw)
+    parts = [_read_epoch(chunk, path, sha, mixed, reference) for chunk in chunks]
+    return combine_epochs(parts)
+
+
+def split_epochs(raw):
+    """A clock reset starts a new acquisition, never a new animal. Both clocks must agree."""
+    t, times = raw["t_ball"], raw["t_ephys"]
+    fs, ball = int(raw["ephys_SR"]), int(raw["ball_SR"])
+    if fs < 1000 or ball != 100 or len(times) != len(t) * fs // ball:
+        raise ValueError("Check paired electrode and ball recording lengths and sample rates.")
+    e_edges = np.r_[0, 1 + np.flatnonzero(np.diff(times) <= 0), len(times)]
+    b_edges = np.r_[0, 1 + np.flatnonzero(np.diff(t) <= 0), len(t)]
+    if not np.array_equal(e_edges * ball, b_edges * fs):
+        raise ValueError("Clock resets do not align between electrodes and ball tracking.")
+    if len(raw["stim"]) not in (len(times), len(t)):
+        raise ValueError("Unknown stimulus length.")
+    chunks = []
+    for a, b, c, d in zip(e_edges, e_edges[1:], b_edges, b_edges[1:]):
+        if b-a < fs or abs(times[a] - t[c]) > 1/ball:
+            raise ValueError("An epoch is too short or its clocks are misaligned.")
+        chunk = {k: raw[k][a:b] for k in ("ephys_A", "ephys_B", "t_ephys")}
+        chunk.update(t_ball=t[c:d], yaw=raw["yaw"][c:d], ephys_SR=fs, ball_SR=ball,
+                     stim=raw["stim"][a:b] if len(raw["stim"]) == len(times) else raw["stim"][c:d])
+        chunks.append(chunk)
+    return chunks
+
+
+def combine_epochs(parts):
+    """Join processed rates, excluding a boundary bin so every scored history is inside one epoch."""
+    info = parts[0]["info"]
+    durations = [p["info"]["duration_s"] for p in parts]
+    info["epoch_seconds"] = durations
+    if len(parts) == 1:
+        return parts[0]
+    valid = np.concatenate([p["valid"] for p in parts])
+    valid[np.cumsum([len(p["valid"]) for p in parts])[:-1]] = False
+    rates = {key: np.concatenate([p["rates"][key] for p in parts]) for key in parts[0]["rates"]}
+    info["duration_s"] = sum(durations)
+    info["valid_fraction"] = float(valid.mean())
+    for name, channel in info["channels"].items():
+        for level in channel:
+            stats = [p["info"]["channels"][name][level] for p in parts]
+            count = sum(s["count"] for s in stats)
+            short = sum(s["short_intervals"] for s in stats)
+            total = sum(max(0, s["count"]-1) for s in stats)
+            channel[level] = dict(count=count, mean_hz=count/sum(durations), short_intervals=short,
+                                  fraction_under_2ms=short/total if total else None,
+                                  valid_hz=float(rates[name, float(level)][valid].mean()))
+    return dict(info=info, rates=rates, valid=valid, yaw=np.concatenate([p["yaw"] for p in parts]))
+
+
+def _read_epoch(raw, path, sha, mixed, reference):
     fs = int(raw["ephys_SR"])
     t = np.asarray(raw["t_ball"], dtype=float)
     times = raw["t_ephys"]

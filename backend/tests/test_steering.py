@@ -153,3 +153,23 @@ def test_jump_uses_the_selected_preset_and_explicit_overrides(tmp_path):
     assert data["config"]["seed"] == 9
     assert data["config"]["engine"] == "toy"
     assert data["config"]["connectome_parameters"]["readout_weights"] == {"DNa02": 1., "DNa01": .5, "DNp09": 0.}
+
+
+def test_two_epochs_are_one_fly_with_no_boundary_leakage():
+    t, e = np.tile(np.arange(300)/100, 2), np.tile(np.arange(3000)/1000, 2)
+    raw = dict(t_ball=t, t_ephys=e, ephys_A=e, ephys_B=-e, stim=e*0, yaw=t, ephys_SR=1000, ball_SR=100)
+    blocks = steering.split_epochs(raw)
+    assert len(blocks) == 2 and all(len(b["t_ephys"]) == 3000 for b in blocks)
+    broken = e.copy()
+    broken[3000] = 3.
+    with pytest.raises(ValueError, match="resets"):
+        steering.split_epochs(dict(raw, t_ephys=broken))
+    epochs = [pair(i, 300) for i in (1, 2)]
+    for epoch in epochs:
+        epoch["info"].update(duration_s=3., channels={"DNa02_L": {"15.0": dict(count=3, short_intervals=1)}})
+    result = steering.combine_epochs(epochs)
+    assert result["info"]["duration_s"] == 6.
+    level = result["info"]["channels"]["DNa02_L"]["15.0"]
+    assert level["count"] == 6 and level["fraction_under_2ms"] == .5
+    _, keep = steering._history([result["yaw"]], result["valid"])
+    assert keep.sum() == 499 and not keep[250:301].any()
