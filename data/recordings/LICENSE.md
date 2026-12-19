@@ -21,3 +21,5 @@ The conversion to firing rates (`detect_spikes`, `firing_rate` and `rayshubskiy_
 `visual-events.json` contains AI visual annotations on excerpts of the CC0 mixed-pair files. Numbers are milliseconds from each indicated integer second of the first acquisition. These are review aids under the project license. No expert labels are implied.
 
 The Collie et al. [DNa02 motion-pulse archive](https://doi.org/10.5281/zenodo.15474938) is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cite [Specialized parallel pathways for adaptive control of visual object pursuit](https://doi.org/10.1016/j.neuron.2026.01.001). See `external-downloads.json` for the exact release. The analysis resamples rates and velocity and counts peaks on decimated voltage. Raw data stay outside Git.
+
+The seven `rayshubskiy2025-a2_s_{01,03,04,05,06,07,08}.mat` files are single left DNa02 recordings from the same [Rayshubskiy et al. dataset, version 1.2](https://doi.org/10.7910/DVN/0NCLP1), CC0 1.0. The manifest records both checksums. Analysis excludes stimulation, detects voltage peaks, smooths rates and compares with ball yaw. Raw files remain outside Git.

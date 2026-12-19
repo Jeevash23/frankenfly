@@ -610,3 +610,7 @@ Start with `./scripts/start.sh --config steering-joint --open`. In **Workbench**
 With the verified BANC graph installed, start `./scripts/start.sh --config steering-dynamic --open`. In **Workbench**, run and pause the fly. Open **Connectome → Live circuit** to see **Leg motor pools**. To switch between direct and dynamic steering, change **Descending pathway** under **Global parameters** and select **Apply parameters**. The initial pools are zero. They track weighted changes in neural activity.
 
 Run `backend/.venv/bin/python scripts/toolkit.py cord-transfer` for the motion-pulse recordings. Use `--paired` separately for the development flies. The same command is available via MCP `run_toolkit`. See [data requirements and controls](STEERING.md#dynamic-cord-and-frozen-transfer).
+
+## Joint feedback and single-cell testing
+
+With FlyGym and the BANC cache, start `./scripts/start.sh --config steering-feedback --open`. View the six joint gains under **Connectome → Live circuit**. Run `backend/.venv/bin/python scripts/toolkit.py single-transfer` for the seven recordings or add `--development` for Collie. See [setup, commands and results](STEERING.md#seven-unseen-flies-and-joint-feedback).

@@ -4,6 +4,8 @@ Connectarium is a local research workspace for brain models built from measured 
 
 ## Research workflows
 
+The [seven-fly test](docs/STEERING.md#seven-unseen-flies-and-joint-feedback) reduced equal-fly RMSE by 0.77% and MAE by 0.56% versus zero without refitting. The static threshold control scored slightly better. Separate optional joint feedback improved one simulated seed and worsened the other. All 47 browser scenarios passed.
+
 The 0.9–0.11 work is integrated in one local build. See the [study guide](docs/STUDIES.md) for the research notebook, 57 MCP tools in total, temporal and cross-circuit analysis, frozen prediction checks, uncertainty sampling and optional interventions. The electrical exchange and motor relay are engineered approximations. The transfer score tests one mapping from neural activity to turning. The BANC pathways support a static projection and a recurrent leg subnetwork. Independent validation of whole-animal behaviour remains open.
 
 ### Dynamic cord and frozen transfer on 19 December 2026

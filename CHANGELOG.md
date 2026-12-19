@@ -6,6 +6,8 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+- Add the optional FlyGym tibia feedback preset, live gain display, seven single DNa02 recording manifests and the frozen `single-transfer` comparison in the CLI, Notebook and MCP.
+
 - Add the opt-in `steering-dynamic` preset, a verified BANC recurrent subnetwork and live leg motor pools. Add `cord-transfer` with frozen predictions, controls, per-fly intervals, Notebook and MCP support. Correct the Live circuit form increments for 16 Hz drive and the default 100 Hz readout scale.
 
 - Add opt-in steering-joint and steering-vnc presets, paired rate fitting, AI visual spike checks, BANC leg pathways and a second-study test with separate frozen and adapted scores. Existing defaults, recorded circuits and detector behavior remain unchanged.

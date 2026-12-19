@@ -269,3 +269,9 @@ The study endpoints call `digitalfly.studies` for bounded reads, temporal measur
 `scripts/build_vnc.py` uses the BANC extraction with relay recurrence enabled. `neural/cord.py` checks the compiled graph digest, the balanced brain hash and all three readout types. Each spiking circuit owns its own adaptive baseline, relay and motor state. The live snapshot exposes six signed `cord_legs` values in left then right order, front to hind. The structural preview disables the motor path on its internal rate copy. When disabled, `dynamic_vnc` is omitted from serialized parameters for replay compatibility.
 
 `transfer.py` derives the impulse response of the linear states for 100 Hz recordings. Filtering starts over on every trial. Adaptation precedes the filter and saturation follows it. The primary score compares the resulting delayed signal to yaw after predictions have been hashed. Optional simulation-only fits and the separate paired voltage check share the reporting interface. See [model assumptions and results](STEERING.md#dynamic-cord-and-frozen-transfer).
+
+## Optional joint feedback and single-cell decoding
+
+`FlyGymBody.tibia_angles` maps joint names to six hinges. Experiment samples the most recent completed joint positions before the neural loop. `Cord.sense_joints` updates a separate gain per leg at 100 Hz. Enabling or disabling feedback constructs fresh cord state. The optional `proprioception` field is omitted when false. The body-free structure preview disables both cord options.
+
+`unseen.py` reads selected MAT fields, masks stimulation and filters independent segments. The separate scoring pass loads yaw only after all predictions are hashed. It shares the existing cord impulse response. The [recording test](STEERING.md#seven-unseen-flies-and-joint-feedback) never substitutes yaw for a missing joint signal.

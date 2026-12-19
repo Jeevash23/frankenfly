@@ -243,3 +243,66 @@ backend/.venv/bin/python scripts/toolkit.py jump --preset steering-dynamic \
 ```
 
 Each analysis saves Markdown, JSON and CSV under `runs/toolkit/`. On this laptop the two saved reports are `frozen-transfer` and `cord-paired`. Open **Reports** or compare their outcomes in **Notebook**. Agents can call `run_toolkit` with `cord-transfer`. Source files and licensing are listed in the recording and BANC manifests.
+
+## Seven unseen flies and joint feedback
+
+### Frozen recording test
+
+The primary rule beat the zero-turn baseline on both errors for all seven previously unused [Rayshubskiy et al. recordings](https://doi.org/10.7910/DVN/0NCLP1). They are new animals from a study already used for other experiments. The [authors' import notebook](https://github.com/wilson-lab/rayshubskiy_elife_102230_secondary_analysis_code/blob/7e2895349266b5cc5fa1bf53ad56e8ecc6c842e8/import_preprocess_data.ipynb) identifies all seven as single left DNa02. Check the [analysis plan](UNSEEN-PLAN.md) and [clock correction](UNSEEN-CLOCK.md). Those decisions preceded scoring. No coefficients were fitted to the new recordings.
+
+| Prediction | Mean RMSE (°/s) | Mean absolute error (°/s) | Both lower than zero on |
+| --- | ---: | ---: | ---: |
+| Zero turn | 182.456 | 100.609 | — |
+| Original dynamic VNC | 180.554 | 100.608 | 3/7 |
+| Thresholded VNC, primary | 181.044 | 100.050 | 7/7 |
+| Thresholded static | 180.890 | 99.935 | 7/7 |
+| Half-segment shift | 182.605 | 101.170 | 0/7 |
+
+The primary change was −1.412°/s RMSE (−0.77%) and −0.559°/s MAE (−0.56%). The paired 95% bootstrap intervals were [−2.079, −0.841] and [−0.937, −0.209]°/s. Each animal contributes equally. The 1,442,800 scored time points at 100 Hz represent about four hours, with seven independent units for resampling (5,000 draws, seed 42). The two smallest MAE gains were 0.023 and 0.058°/s. The original cord retained lower RMSE. A simpler static method with the same threshold beat the primary on both means. The results provide little evidence for incremental value from recurrence.
+
+**Method.** Preserve a 3 mV prominence, 3.5 ms minimum spacing and ±7 ms window in native 4 kHz voltage. Reset at each acquisition and uninterrupted valid stretch. Remove stimulation and its 0.5 s recovery margin, then omit 0.5 s of model history. Rates use 12.5 ms spike bins and Gaussian smoothing (25 ms standard deviation). Reverse raw right-positive yaw for the left DNa02 comparison using the existing ball scaling. This sign is inferred. No independent spike annotations were available on these electrodes.
+
+For signed recurrent response x after adaptation and steady-state normalization, use sign(x) × max(|x| − 10, 0) before the existing saturation and 120 ms transport delay. The static control applies the same rule directly to adapted rates with a 160 ms delay. The shift control rolls the primary prediction by half each scored stretch. The software hashes all five prediction arrays per animal before loading the yaw variable. It assumes no activity change in unobserved channels. This is offline decoding with smoothed neural activity. It cannot establish online prediction or whole-body fidelity.
+
+### Small turns
+
+The earlier [Collie trials](https://doi.org/10.5281/zenodo.15474938) informed the fixed threshold. Below 10°/s of measured yaw the prior cord predicted 8.40°/s mean magnitude against 2.87°/s observed. A running baseline converts dips in a single neuron's firing into opposite turns even without evidence from the other side. The threshold suppresses these small changes in either direction. On the development data it lowered the predicted magnitude to 3.44°/s. Mean errors fell below zero-turn errors on both metrics, with both improving on 9 of 11 flies.
+
+On the new recordings, predicted magnitude during small turns was already lower than observed (5.06 vs 7.55°/s). The error there was mainly directional. In a descriptive decomposition, wrong-way predictions or nonzero commands during stillness added 1.415°/s to overall MAE, versus 0.118°/s from same-direction overshoots beyond twice the actual turn. The threshold reduced these costs to 0.412 and 0.052°/s. Including helpful predictions, small turns still cost 0.373°/s relative to zero. Other turns saved 0.932°/s. The 10°/s behavioral cutoff is used only for diagnosis. The 10 Hz neural threshold is independent of measured yaw at prediction time.
+
+### FlyGym joint feedback
+
+The `steering-feedback` preset adds an assumed reflex to the previous `steering-dynamic` model. It uses the previous completed interval of each leg's tibia hinge motion. Absolute velocity v in rad/s sets a target multiplier of 1 − 0.4 × tanh(v / 30), smoothed over 30 ms from a starting gain of one. It scales that leg's motor output before left-right pooling and transport. The rule has no measured receptor tuning. The single-cell files lack joint measurements, so the real-fly benchmark does not apply this feedback. The soft threshold is a separate recording analysis. It stays off in both matched walks.
+
+| FlyGym seed | Mean distance without feedback | With feedback |
+| --- | ---: | ---: |
+| 3 | 10.616 mm | 43.807 mm |
+| 4 | 44.793 mm | 27.799 mm |
+| Mean | 27.705 mm | 35.803 mm |
+
+Same 30-second protocol and jump seed 11. Each jump is relative to current pose, so world trajectories can differ. Tracking worsened on average across just two seeds. The feedback remains opt-in.
+
+### Reproduce the checks
+
+The development laptop has the graph and recordings. On a new installation follow the graph setup above and fetch the additional single-cell files using this loop.
+
+```sh
+for n in 01 03 04 05 06 07 08; do
+  backend/.venv/bin/python scripts/fetch_recording.py "rayshubskiy2025-a2_s_${n}.mat"
+done
+```
+
+```sh
+./scripts/start.sh --config steering-feedback --open
+```
+
+In Workbench select **Run simulation**, then **Pause**. In **Connectome → Live circuit**, inspect **Leg motor pools** and **Joint gain**. Under **Descending pathway** choose **Dynamic VNC · BANC** and **Apply parameters** to disable the feedback. Switching back initializes new gains. Use fresh runs for matched comparisons. Quit the server with **Quit** or Ctrl+C.
+
+```sh
+p=backend/.venv/bin/python
+"$p" scripts/toolkit.py single-transfer
+"$p" scripts/toolkit.py single-transfer --development
+"$p" scripts/toolkit.py jump --preset steering-feedback --duration 30 --jump-seed 11 --set seed=3 --export-dir runs/compare
+```
+
+Repeat the jump with seed 4 and with `steering-dynamic` for both seeds. Average the `target_distance_mm` column over all 3,001 rows, including the initial row. Notebook can compare `seven-unseen` and `small-turns-development` under Reports. MCP clients can call `run_toolkit` with `single-transfer` and optionally `--development`. Preserve the distinction between cohorts.

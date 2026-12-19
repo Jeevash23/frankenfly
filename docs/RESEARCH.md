@@ -931,3 +931,7 @@ The [study guide](STUDIES.md) defines sampling, response latency, sustained reco
 ## Paired calibration and motion-pulse transfer
 
 Use the [joint steering protocol](STEERING.md#joint-calibration-and-nerve-cord-paths) to distinguish the spike event check, fixed-sensor calibration, anatomical projection, closed-loop behavior, frozen transfer and refitting within a second study. Use the complete fly as the unit of analysis. Recording filters are offline and use smoothed rates. The 160 ms simulated motor delay is independent of the lag history in these filters.
+
+## Seven unseen single-cell recordings
+
+See the [frozen test and matched walking study](STEERING.md#seven-unseen-flies-and-joint-feedback). The thresholded readout beat zero on both errors in seven new animals from a familiar study. The simpler thresholded control did slightly better. Joint feedback was tested separately in FlyGym and had mixed effects.
