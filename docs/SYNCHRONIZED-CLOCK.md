@@ -1,0 +1,7 @@
+# Optical-flow timing correction
+
+The first pass used each flow row's host timestamp. It was scored before the timestamp problem was recognized. The median timestamp spacing was roughly 4 microseconds despite about 960–970 rows per second. Gaps between batches reached 0.69–1.07 seconds. Literal timestamp windows omitted parts of the trials and grouped observations that were acquired at different times. Retain this pass as a diagnostic.
+
+For the corrected comparison, spread the ordered horizontal sensor samples uniformly from the first to last flow stamp of each recording. This follows the sample-index interpolation principle in [the authors' OpflowVectorSelection](https://github.com/NeLy-EPFL/Imaging-Drosophila-VNC-and-CC/blob/3802aa8d48765fdcb11ef45f109f627ec6b84037/ROI_selection/P4-Alignment.py). Here we use both endpoints of the complete sensor record before restricting to shared coverage, and directly average the original readings in centered 100 ms windows. Their analysis resamples the selected portion first. This is an assumption about the acquisition clock. It cannot eliminate within-trial drift.
+
+Keep the original sign, prediction grid, methods, sensitivities, and hashed predictions, including the motion controls. No choice is made by comparing resulting errors. Also report literal timestamp scores separately. The study plan is unchanged and this follow-up is recorded separately because the first scores were already known.
