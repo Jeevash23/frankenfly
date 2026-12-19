@@ -462,7 +462,8 @@ class Experiment:
                     self.protocol_applied.add(index)
         previous_x, previous_y, previous_yaw = self.body.planar()
         if self.config.connectome_parameters.proprioception:
-            self.circuit.cord.sense_joints(self.body.tibia_angles(self.sample.body_signals), CONTROL_DT)
+            signals = self.sample.body_signals
+            self.circuit.cord.sense_joints(self.body.tibia_angles(signals), CONTROL_DT, signals.get("contact"))
         sensors = self.sense()
         for _ in range(round(CONTROL_DT / NEURAL_DT)):
             self.circuit.advance(sensors, self.interventions, NEURAL_DT)

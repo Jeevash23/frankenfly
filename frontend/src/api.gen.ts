@@ -134,7 +134,7 @@ export interface ConnectomeParameters {
   readout_weights: Record<string, number> | null;
   readout_pool: 'sum' | 'mean';
   motor_delay_ms: number;
-  proprioception?: boolean;
+  proprioception?: boolean | 'stance';
   dynamic_vnc?: boolean;
   motor_inhibition: number;
   motor_tau_ms: number;
@@ -420,7 +420,7 @@ export interface ConnectomeParametersInput {
   readout_weights?: Record<string, number> | null;
   readout_pool?: 'sum' | 'mean';
   motor_delay_ms?: number;
-  proprioception?: boolean;
+  proprioception?: boolean | 'stance';
   dynamic_vnc?: boolean;
   motor_inhibition?: number;
   motor_tau_ms?: number;
@@ -447,7 +447,7 @@ export interface ConnectomeSettings {
   readout_weights?: Record<string, number> | null;
   readout_pool?: 'sum' | 'mean' | null;
   motor_delay_ms?: number | null;
-  proprioception?: boolean | null;
+  proprioception?: boolean | 'stance' | null;
   dynamic_vnc?: boolean | null;
   motor_inhibition?: number | null;
   motor_tau_ms?: number | null;

@@ -90,15 +90,23 @@ class Cord:
         self.previous_angle = None
         self.gain = np.ones(6)
 
-    def sense_joints(self, angles, dt):
+    def sense_joints(self, angles, dt, contact=None):
         """Use the last completed body interval only. Six tibia angles in leg order, radians."""
         angles = np.asarray(angles, dtype=float)
         if not self.feedback or angles.shape != (6,) or not np.isfinite(angles).all() or not math.isfinite(dt) or dt <= 0:
             raise ValueError("Joint feedback requires six finite tibia angles and a positive interval.")
+        if self.feedback == "stance":
+            contact = np.asarray(contact)
+            if contact.shape != (6,) or contact.dtype != np.bool_:
+                raise ValueError("Stance feedback requires six boolean foot contacts.")
         if self.previous_angle is not None:
             speed = np.abs(angles - self.previous_angle) / dt
             # Assumed divisive inhibition. Smooth the bounded gains over 30 ms.
-            target = 1. - .4 * np.tanh(speed / 30.)
+            if self.feedback == "stance":
+                penalty = .4 * np.tanh(speed / 30.) * contact
+                target = 1. + penalty.mean() - penalty
+            else:
+                target = 1. - .4 * np.tanh(speed / 30.)
             self.gain += -math.expm1(-dt / .030) * (target - self.gain)
         self.previous_angle = angles.copy()
 
@@ -127,6 +135,8 @@ class Cord:
     def describe(self):
         feedback = dict(signal="absolute tibia angular velocity", scale_rad_s=30., inhibition=.4,
                         smoothing_ms=30., source="FlyGym previous joint states", assumed=True)
+        if self.feedback == "stance":
+            feedback.update(mode="stance", contact="previous ground contact", centering="mean over six legs")
         return dict(**({"proprioception": feedback} if self.feedback else {}), graph_sha256=SHA, source="BANC v888 v3, doi:10.7910/DVN/7WTH1N, CC BY 4.0",
                     relays=self.n, motor_cells=self.pool.shape[1], recurrent_edges=self.recurrent_edges,
                     excluded_edges=self.excluded, row_sum_bound=self.bound, tau_s=TAU, baseline_s=BASELINE_TAU,

@@ -229,21 +229,31 @@ function ParameterForm({
                 <select
                   aria-label="Descending pathway"
                   value={
-                    params.proprioception ? 'feedback' : params.dynamic_vnc ? 'dynamic' : 'direct'
+                    params.proprioception === 'stance'
+                      ? 'stance'
+                      : params.proprioception
+                        ? 'feedback'
+                        : params.dynamic_vnc
+                          ? 'dynamic'
+                          : 'direct'
                   }
                   disabled={disabled}
                   onChange={(e) =>
                     setParams({
                       ...params,
                       dynamic_vnc: e.target.value !== 'direct',
-                      proprioception: e.target.value === 'feedback',
+                      proprioception:
+                        e.target.value === 'stance' ? 'stance' : e.target.value === 'feedback',
                     })
                   }
                 >
                   <option value="direct">Direct readout</option>
                   <option value="dynamic">Dynamic VNC · BANC</option>
                   {state?.config.engine === 'flygym' && (
-                    <option value="feedback">Dynamic VNC + joint feedback</option>
+                    <>
+                      <option value="feedback">Dynamic VNC + joint feedback</option>
+                      <option value="stance">Dynamic VNC + stance feedback</option>
+                    </>
                   )}
                 </select>
               </label>
@@ -1139,7 +1149,11 @@ function CircuitDiagram({
           </div>
         )}
         {state?.connectome?.cord_legs && (
-          <LegPools values={state.connectome.cord_legs} gains={state.connectome.cord_gain} />
+          <LegPools
+            values={state.connectome.cord_legs}
+            gains={state.connectome.cord_gain}
+            stance={parameters?.proprioception === 'stance'}
+          />
         )}
         <ParameterForm state={state} command={command} reset={reset} disabled={controlsDisabled} />
         <p className="panel-copy">
@@ -1175,7 +1189,15 @@ function CircuitDiagram({
   );
 }
 
-function LegPools({values, gains}: {values: number[]; gains?: number[] | null}) {
+function LegPools({
+  values,
+  gains,
+  stance,
+}: {
+  values: number[];
+  gains?: number[] | null;
+  stance: boolean;
+}) {
   const limit = Math.max(1, ...values.map(Math.abs));
   return (
     <section className="cord-pools" aria-label="Dynamic ventral nerve cord">
@@ -1183,8 +1205,10 @@ function LegPools({values, gains}: {values: number[]; gains?: number[] | null}) 
       <p className="microcopy">305 relays · 363 motor cells · BANC v888</p>
       {gains && (
         <p className="microcopy">
-          Joint feedback is on. Faster tibia movement reduces that leg’s motor signal. The gain rule
-          is an assumption.
+          {stance
+            ? 'Stance feedback is on. Tibia speed in legs touching the ground redistributes motor gain. The six gains average one.'
+            : 'Joint feedback is on. Faster tibia movement reduces that leg’s motor signal.'}{' '}
+          The gain rule is an assumption.
         </p>
       )}
       <div className="cord-grid">

@@ -229,7 +229,7 @@ class ConnectomeParameters(StrictModel):
     readout_weights: dict[CellTypeName, Annotated[float, Field(ge=-5, le=5)]] | None = Field(default=None, max_length=8)
     readout_pool: Literal["sum", "mean"] = "sum"
     motor_delay_ms: float = Field(default=0, ge=0, le=500)  # descending command → walking controller
-    proprioception: bool = Field(default=False, exclude_if=lambda value: not value)
+    proprioception: bool | Literal["stance"] = Field(default=False, exclude_if=lambda value: not value)
     dynamic_vnc: bool = Field(default=False, exclude_if=lambda value: not value)
     motor_inhibition: float = Field(default=0, ge=0, le=1)  # opposing motor pool, before delay and clip
     motor_tau_ms: float = Field(default=0, ge=0, le=1000)  # first-order low-pass on that command; 0 = none
