@@ -340,13 +340,13 @@ def turning_test(args):
     result = cmp.turning_benchmark(model, development, tests, alternate, args.max_lag)
     print(f"Calibrated lag {1000*result['calibrated_lag_s']:.0f} ms on {development.source}. "
           "RMSE in degrees/s, matched target times. Lower is better.")
-    print("| Held-out recording | Zero | Original | Lag only | No offset at new lag | Symmetric filter | Alternate run |")
+    print("| Held-out recording | Zero | Offset only | Original | Lag only | No offset at new lag | Symmetric filter | Alternate run |")
     print("| --- | --- | --- | --- | --- | --- | --- |")
     rows = []
     for record in result["tests"]:
         scores = record["scores"]
         cells = [f"{scores[name]['rmse_deg_s']:.3f}" if name in scores else "—"
-                 for name in ("zero", "original", "lag_only", "lag_no_offset", "symmetric_filter", "alternate_run")]
+                 for name in ("zero", "offset_only", "original", "lag_only", "lag_no_offset", "symmetric_filter", "alternate_run")]
         print("| " + " | ".join([record["source"], *cells]) + " |")
         for name, score in scores.items():
             rows.append(dict(recording=record["source"], samples=record["samples"], predictor=name, **score))

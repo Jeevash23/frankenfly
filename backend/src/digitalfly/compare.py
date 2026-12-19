@@ -458,7 +458,7 @@ def turning_benchmark(model: Recording, calibration: Recording, tests: list[Reco
         at_lag = design[:, lag]
         shifted = gain * at_lag + offset
         predictions = {
-            "zero": 0., "development_mean": mean_turn,
+            "zero": 0., "development_mean": mean_turn, "offset_only": offset,
             "original": gain * design[:, original] + offset,
             "lag_only": shifted, "lag_no_offset": shifted - offset, "symmetric_filter": design @ kernel,
         }

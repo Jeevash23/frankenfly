@@ -285,6 +285,7 @@ def test_lag_selection_and_filter_are_blind_to_test_rotation_and_duration():
     for field in ("model", "calibrated_lag_s", "filter_weights", "development"):
         assert one[field] == two[field]
     assert two["tests"][0]["scores"]["original"]["r2"] is None
+    assert two["tests"][0]["scores"]["offset_only"]["rmse_deg_s"] == pytest.approx(5)
     assert two["tests"][0]["scores"]["lag_only"]["rmse_deg_s"] > 1
     for name, stats in two["across_test_recordings"].items():
         values = [r["scores"][name]["rmse_deg_s"] for r in two["tests"]]
