@@ -538,3 +538,55 @@ done
 ```
 
 The JSON report contains per-fly results, prediction hashes, target hashes, paired intervals and leave-one-out changes. Compare `predictions_sha256` to `hashes` in the committed forecast record on the same numeric stack. Different numeric libraries can change floating-point rounding. The CSV includes all 65 rows. The Notebook reads 26 error metrics. The command is also available through `run_toolkit` using the same cohort.
+
+## Sensory pathways and gait phase at 150 ms
+
+### Question and evidence
+
+Does a gait-dependent VNC lower both mean errors against its own steady counterpart and zero turn? The dynamic model beat matched static on both errors in all nine initial animals and all five follow-up animals. It missed the zero-turn MAE comparison in both cohorts. See the [first plan](PHASE-PLAN.md) and [follow-up plan](AGREEMENT-PLAN.md).
+
+We evaluated 87 trials and 623,723 overlapping windows covering about 5.93 hours from [Chen et al.](https://doi.org/10.1038/s41593-023-01281-z), [Dataverse v1.0](https://doi.org/10.7910/DVN/MR7CH8). These are different animals from all earlier steering tests. The two samples come from the same study. Each line represents a single animal with a different pair of ascending regions. There is no replication within a line. Source files mix predictors and labels. We selected only time, identity, pose and fluorescence columns before [locking 754 forecasts](PHASE-FORECASTS.json) at commit `3816b74`. No outcomes entered parameter estimation. The nine-animal results then motivated a rule requiring agreement between the original prediction and the guarded neural direction. We [locked 435 follow-up forecasts](AGREEMENT-FORECASTS.json) at `75f0262` before reading those five animals' yaw.
+
+### Model
+
+The [BANC v888 derivative](../data/banc/LICENSE.md) contains 245 annotated femoral chordotonal afferents reaching existing relays or motor neurons via 744 connections of at least five contacts. There are two inputs per leg. Claw position is represented by absolute excursion from a 250 ms running center. Hook movement uses rectified angular velocity. Excursion and signed speed supply a phase-plane estimate assuming an 8 Hz reference. The phase modulates transmission and an additional 20–60 ms motor state. These are assumed transformations of joint angles. Sensory action potentials, stance and force were not observed.
+
+The motor pools receive 75% normalized sensory-network output and 25% proximal movement. Contact fractions drive the signed graph with 20 ms cellular kinetics and 180 Hz integration. The rightward command increases with left relative to right leg activity, with 25°/s saturation. Middle and hind movement and a guarded 100 ms difference of paired ascending fluorescence set confidence. The primary static control has identical sensory features, phase, gating and steady gain. It removes cord and motor memory. Separate controls remove one mechanism at a time. See [phase.py](../backend/src/digitalfly/phase.py) and [afferents.py](../backend/src/digitalfly/afferents.py).
+
+Each forecast uses a 100 ms target window starting 100 ms after the input. At 30 Hz it covers frames i+3 through i+5. SS36118 was recorded at 20 Hz and covers i+2 and i+3. This clock exception was detected on timestamps before scoring. Source tracking and calcium interpolation are offline operations. Consecutive windows overlap. We pool by fly and resample whole flies, with each fly weighted equally.
+
+### Results
+
+| Cohort and model | RMSE °/s | MAE °/s | Mean absolute output °/s |
+| --- | ---: | ---: | ---: |
+| Nine · zero | 54.67236 | 29.85959 | 0 |
+| Nine · static | 54.69823 | 29.94609 | 1.31869 |
+| Nine · dynamic | 54.62927 | 29.88578 | 0.99253 |
+| Five · zero | 55.75027 | 30.89990 | 0 |
+| Five · static with agreement | 55.77059 | 30.92302 | 0.67461 |
+| Five · dynamic with agreement | 55.74390 | 30.90195 | 0.51639 |
+| Five · original dynamic | 55.73000 | 30.90859 | 1.03565 |
+
+In the initial cohort, dynamic minus static was −0.06895°/s RMSE and −0.06031°/s MAE. The descriptive paired 95% intervals were [−0.08938, −0.05115] and [−0.08182, −0.04124]. The corresponding differences against zero were −0.04309 [−0.09869, +0.01131] and +0.02619 [−0.01213, +0.06778]. Only two of nine improved both against zero. Among the three published examples both errors improved in all three versus static and none versus zero. On the full nine, absolute error contributions relative to zero were +0.04906°/s below 10°/s and −0.02287°/s on larger turns.
+
+In the follow-up, dynamic minus gated static was −0.02669°/s RMSE and −0.02107°/s MAE. The corresponding differences against zero were −0.00637 [−0.02253, +0.01171] and +0.00205 [−0.00410, +0.00795]. One of five improved both against zero. Relative to the original dynamic model on these same animals, agreement improved MAE by 0.00664°/s and worsened RMSE by 0.01390°/s. One camera frame earlier, the means beat both comparators. That sensitivity check evaluates 100 or 116.7 ms. A leave-one-out reversal of the MAE sign on omitting SS46233 further limits the conclusion.
+
+### What accounts for the changes?
+
+- Removing the sensory projection or motor memory made both errors worse in every new fly. Removing phase worsened both means in each cohort. Replacing the recurrent network with one without relay recurrence changed each mean error by less than 0.0001°/s. Much of the gain against static comes from motor persistence. In a retrospective check, scaling the static commands to match each fly's average absolute dynamic output still left static behind on both means in both groups.
+- The neural-only sign was correct on average for 53.4% and 50.0% of windows with a turn of at least 30°/s after 100 ms below 10°/s. This post-outcome subgroup contains 10,385 and 4,635 overlapping windows. These are not independent events. Treating the second region as right is a hypothesis. Paired imaging of ascending cells does not identify an upcoming motor command.
+- In the five-animal cohort the half-trial-shifted neural direction gate beat both baselines. A further 99 circular offsets of 1–99% within each trial beat the aligned gate on both errors in 32 cases. Such offsets use future information. This finding weakens any interpretation of the gate as specific to correct neural timing.
+- In separate **development** data, four previously inspected bilateral DNa02 recordings gave dynamic 148.17710 / 81.62380, steady 148.23880 / 81.65533 and zero 148.69407 / 81.89376°/s for RMSE / MAE. Both differences favored dynamic in all four animals. This comparison uses offline smoothed spike rates and lacks leg inputs. It does not validate the new sensory circuit. [Yang et al.](https://doi.org/10.1016/j.cell.2024.08.033) report data available by request. The public code release alone does not supply an independent identified descending-neuron test with tracked legs.
+
+### Reproduction
+
+The development checkout has the verified source files, the cord and the afferent graph. Use these commands there.
+
+```sh
+p=backend/.venv/bin/python
+for cohort in phase-test phase-agreement phase-identified; do
+  "$p" scripts/toolkit.py motor-study --cohort "$cohort" --out "runs/toolkit/$cohort"
+done
+```
+
+For a clean installation, build the [original BANC graph](#dynamic-cord-and-frozen-transfer) first. Run `PYTHONPATH=backend/src backend/.venv/bin/python -m digitalfly.afferents` with the existing optional data dependencies. Fetch the fourteen files prefixed `chen2023-` and the four `rayshubskiy2025-a2_d_` files in [the manifest](../data/recordings/downloads.json) using `scripts/fetch_recording.py`. The fourteen new CSVs occupy 1,261,988,755 bytes. All model changes are confined to offline replays. Previous results and live defaults are unchanged.

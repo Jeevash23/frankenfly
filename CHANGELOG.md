@@ -6,6 +6,8 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+- Add optional sensory projections, phase-dependent offline VNC dynamics, two frozen 150 ms comparisons, and a separate bilateral DNa02 replay to motor-study, Notebook and MCP.
+
 - Add the optional joint-test motor study for camera-aligned leg pose, population activity, physical angular calibration and matched VNC controls.
 
 - Add frame-development and frame-test to motor-study for DNa01 updates, motion timing controls, stage magnitudes and paired zero-turn comparisons. The earlier decoder and live presets are unchanged.

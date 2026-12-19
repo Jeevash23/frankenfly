@@ -941,3 +941,5 @@ See the [frozen test and matched walking study](STEERING.md#seven-unseen-flies-a
 The [motor study](STEERING.md#timing-controls-and-stance-feedback) compares filter timing, threshold placement and recurrence on three neural cohorts. It also separates open-loop replay of measured leg signals from closed-loop performance in FlyGym. The primary DNa01 rule lowered RMSE and raised MAE versus zero. The one-sided post hoc comparison cannot establish generalization.
 
 [Independent joint replay](STEERING.md#independent-joint-replay) tests angular velocity estimated from six legs and population calcium against withheld treadmill yaw. [The plan](JOINT-PLAN.md) specifies the primary timing and the static, zero and recurrence controls.
+
+[Phase replay](STEERING.md#sensory-pathways-and-gait-phase-at-150-ms) separates the new ascending-neuron cohorts from a development-only descending-neuron analysis. Use the paired controls to distinguish motor persistence from relay recurrence.
