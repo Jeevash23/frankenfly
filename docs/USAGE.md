@@ -614,3 +614,7 @@ Run `backend/.venv/bin/python scripts/toolkit.py cord-transfer` for the motion-p
 ## Joint feedback and single-cell testing
 
 With FlyGym and the BANC cache, start `./scripts/start.sh --config steering-feedback --open`. View the six joint gains under **Connectome → Live circuit**. Run `backend/.venv/bin/python scripts/toolkit.py single-transfer` for the seven recordings or add `--development` for Collie. See [setup, commands and results](STEERING.md#seven-unseen-flies-and-joint-feedback).
+
+## Stance feedback and timing comparisons
+
+Start `./scripts/start.sh --config steering-stance --open` with the optional BANC graph installed. Run and pause the fly, then choose **Connectome → Live circuit → Descending pathway** to compare stance and speed feedback. For offline evidence run `backend/.venv/bin/python scripts/toolkit.py motor-study --cohort a1`. Use `a2`, `collie`, `gait` or `walks` for the other comparisons. See [inputs, controls and reproduction](STEERING.md#timing-controls-and-stance-feedback).

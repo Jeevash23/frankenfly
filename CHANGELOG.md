@@ -6,6 +6,8 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+- Add opt-in stance feedback, timing and recurrence comparisons, eight DNa01 recordings and three walking examples by manifest, plus matched seed summaries in the toolkit, Notebook and MCP.
+
 - Add the optional FlyGym tibia feedback preset, live gain display, seven single DNa02 recording manifests and the frozen `single-transfer` comparison in the CLI, Notebook and MCP.
 
 - Add the opt-in `steering-dynamic` preset, a verified BANC recurrent subnetwork and live leg motor pools. Add `cord-transfer` with frozen predictions, controls, per-fly intervals, Notebook and MCP support. Correct the Live circuit form increments for 16 Hz drive and the default 100 Hz readout scale.

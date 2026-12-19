@@ -4,6 +4,8 @@ Connectarium is a local research workspace for brain models built from measured 
 
 ## Research workflows
 
+[Timing controls and stance feedback](docs/STEERING.md#timing-controls-and-stance-feedback) cover 26 neural recordings, 3 walking traces and 24 matched FlyGym walks. Dynamic DNa02 timing accounted for most of the old static advantage. The new stance rule remains optional. The fixed DNa01 test missed the joint error criterion.
+
 The [seven-fly test](docs/STEERING.md#seven-unseen-flies-and-joint-feedback) reduced equal-fly RMSE by 0.77% and MAE by 0.56% versus zero without refitting. The static threshold control scored slightly better. Separate optional joint feedback improved one simulated seed and worsened the other. All 47 browser scenarios passed.
 
 The 0.9–0.11 work is integrated in one local build. See the [study guide](docs/STUDIES.md) for the research notebook, 57 MCP tools in total, temporal and cross-circuit analysis, frozen prediction checks, uncertainty sampling and optional interventions. The electrical exchange and motor relay are engineered approximations. The transfer score tests one mapping from neural activity to turning. The BANC pathways support a static projection and a recurrent leg subnetwork. Independent validation of whole-animal behaviour remains open.

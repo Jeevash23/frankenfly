@@ -275,3 +275,7 @@ The study endpoints call `digitalfly.studies` for bounded reads, temporal measur
 `FlyGymBody.tibia_angles` maps joint names to six hinges. Experiment samples the most recent completed joint positions before the neural loop. `Cord.sense_joints` updates a separate gain per leg at 100 Hz. Enabling or disabling feedback constructs fresh cord state. The optional `proprioception` field is omitted when false. The body-free structure preview disables both cord options.
 
 `unseen.py` reads selected MAT fields, masks stimulation and filters independent segments. The separate scoring pass loads yaw only after all predictions are hashed. It shares the existing cord impulse response. The [recording test](STEERING.md#seven-unseen-flies-and-joint-feedback) never substitutes yaw for a missing joint signal.
+
+## Stance and motor diagnostics
+
+With `proprioception: "stance"`, the cord takes boolean contacts in the same leg order as the tibia hinges. It centers the penalty across legs before smoothing. The existing true and false values retain their meanings. `motor_study.py` reuses the verified cohort loaders and compares a fixed set of filters. `gait.py` parses literal numeric fields from six checksum-pinned files without deserializing objects. `motor-study` exports the same evidence to CLI, Notebook and MCP. See [timing controls](STEERING.md#timing-controls-and-stance-feedback).

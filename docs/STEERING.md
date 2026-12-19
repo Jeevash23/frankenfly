@@ -306,3 +306,84 @@ p=backend/.venv/bin/python
 ```
 
 Repeat the jump with seed 4 and with `steering-dynamic` for both seeds. Average the `target_distance_mm` column over all 3,001 rows, including the initial row. Notebook can compare `seven-unseen` and `small-turns-development` under Reports. MCP clients can call `run_toolkit` with `single-transfer` and optionally `--development`. Preserve the distinction between cohorts.
+
+## Timing controls and stance feedback
+
+The fixed [motor study plan](MOTOR-PLAN.md) separates neural decoding, gain replay and walking performance. These tests answer different questions. No test retrains a model. Earlier DNa02 scores were known before the design. The new DNa01 files were unused at that point.
+
+### Why the static control had an advantage
+
+A 120 ms transport delay plus two nominal 20 ms time constants does not guarantee a 160 ms response. Direct paths, signed relays and discrete integration affect the delay. At 100 Hz the DNa02 impulse response has a signed first moment of about 12.25 ms. This puts the previous response near 132 ms. Increasing transport to 150 ms brings the first moment close to the static control. To keep computations causal each lag is rounded to the 10 ms recording clock.
+
+The old decoder subtracts 10 Hz from response magnitude after the cord, with a floor at zero. The new decoder applies that threshold to the adapted input before propagation. Both use the previous 25 Hz saturation and assumed one degree per spike. The aligned control changes only transport. A first-order control matches the DNa02 response moment without a network. The recurrence control removes relay-to-relay edges and matches steady gain. See the reports for predicted-array hashes, per-animal errors, shifted predictions and 5,000 paired whole-fly bootstrap draws with seed 42.
+
+| Cohort | Static RMSE / MAE | Old VNC | Align only | Threshold before VNC | Without recurrence |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 7 earlier single DNa02 | 180.890 / 99.935 | 181.044 / 100.050 | 180.893 / 99.936 | 180.882 / 99.919 | 180.882 / 99.918 |
+| 11 earlier Collie DNa02 | 63.269 / 36.713 | 63.545 / 36.895 | 63.258 / 36.696 | 63.249 / 36.693 | 63.245 / 36.689 |
+| 8 additional DNa01 | 105.378 / 57.366 | 105.487 / 57.351 | 105.487 / 57.351 | 105.371 / 57.381 | 105.370 / 57.383 |
+
+All entries are degrees/s, equal weight per fly. Timing explains almost all of the old static advantage on DNa02. The remaining differences are small. Removing recurrence still slightly lowers DNa02 error. The measured signal already includes upstream smoothing and a single recorded neuron cannot identify the contribution of feedback loops in the animal.
+
+### New DNa01 recordings
+
+The additional [Rayshubskiy et al. files](https://doi.org/10.7910/DVN/0NCLP1) provide six single-channel and two bilateral recordings. Following the [authors' import convention](https://github.com/wilson-lab/rayshubskiy_elife_102230_secondary_analysis_code/blob/7e2895349266b5cc5fa1bf53ad56e8ecc6c842e8/import_preprocess_data.ipynb), A is treated as left and B as right where available. The yaw sign remains inferred. The historical DNa01 detector uses normalized prominence 5.75 at the native sample rate (4 kHz single, 10 kHz bilateral). Noise normalization uses each acquisition. Rate conversion and model history reset on valid stretches after masking stimulation and 500 ms of recovery. Skip the first 500 ms of each stretch. A missing right channel contributes zero change. Use left minus right against negative scaled raw yaw. Prediction arrays are hashed before loading any yaw.
+
+The DNa01 kernel has a positive onset and negative tail. Its steady gain is only 0.120 relative to DNa02. Its signed first moment is unsuitable as a physical delay. The old output threshold therefore suppressed almost all predictions. The predeclared input threshold lowered RMSE on eight of eight animals against zero but raised mean MAE by 0.031°/s. Both measures improved on two of six single and two of two bilateral recordings. The two animals with bilateral data give little precision. There is no independent event annotation for these electrodes. All scores describe offline decoding.
+
+### Walking and real joint replay
+
+The original speed rule reduces gains even in swing and during common motion across all legs. The optional `steering-stance` preset computes each penalty as 0.4 × tanh(absolute tibia speed / 30 rad/s) for a contacting leg and zero otherwise. The target gain is one plus the six-leg mean penalty minus the local penalty. A 30 ms smoother updates each gain from the last completed 10 ms body interval. In the simulation contact is the existing threshold on MuJoCo leg forces. The six gains average one by construction. Unequal leg activities mean that net steering can still change. This engineering rule has no measured receptor parameters.
+
+For an independent input check, replay three [NeuroMechFly walking recordings](https://github.com/NeLy-EPFL/NeuroMechFly/tree/6fdc6212bcf5b71fcd47bca119876c92092c2cd6/data/joint_tracking/walking). Use FTi_pitch in radians for each of six legs, sampled every 20 entries from the authors' [0.5 ms replay grid](https://github.com/NeLy-EPFL/NeuroMechFly/blob/6fdc6212bcf5b71fcd47bca119876c92092c2cd6/scripts/kinematic_replay/run_kinematic_replay). Match positive contact labels at 100 Hz from time zero. Trim to overlap, omit the first and last frames for ±1 frame sensitivity and initialize velocity on the first remaining frame. Score 596, 597 and 597 frames. Mean swing attenuation (positive part of one minus gain on non-contact legs) fell from 18.33% to 0.46%. The reduction held for a one-frame shift either way. This metric directly reflects what the rule was designed to suppress. Neither causal behavior nor simultaneous descending-neuron activity is available in these traces.
+
+Simulate eight new seeds 5–12 with 10-second walks and target jumps every two seconds, jump seed 11. All three conditions retain the original 120 ms live pathway without the offline threshold. Average target distance over all 1,001 samples including the initial state. World targets can differ because jumps are relative to pose. Mean distance was 9.651 mm without feedback, 9.467 mm with original speed feedback and 9.589 mm with stance feedback. Stance beat speed on four of eight seeds. The paired difference was +0.122 mm with a descriptive 95% interval of −0.539 to +0.855 mm. Earlier 30-second seeds used a different duration and are excluded. Keep the new rule optional.
+
+### Exploratory follow-up
+
+The unilateral files lacked an electrode on the opposite side. Following inspection of the fixed scores, we tried replacing opposite-side predictions with zero in those files only. The bilateral predictions stay unchanged. This reduces DNa01 MAE to 57.3394°/s from the 57.3508°/s zero baseline, with RMSE 105.3874 versus 105.4874°/s. Both improve in five of eight flies, including the two bilateral cases. The descriptive MAE change interval spans zero (−0.060 to +0.045°/s). On the six single recordings alone the mean MAE still exceeds zero's error. The rule gives up predicting a direction, which is a serious limitation for a controller. It also raises DNa02 RMSE relative to the primary method. No fitted coefficients were introduced. This comparison needs new animals for confirmation. The original scores and hashes were preserved.
+
+### Commands and provenance
+
+The development laptop has the three neural cohorts, the walking files and the 24 exports cached. To try the live stance model use `./scripts/start.sh --config steering-stance --open`. Run and pause the fly. Open **Connectome → Live circuit → Leg motor pools** and switch **Descending pathway**. The timing and unilateral prediction rules apply only to the offline benchmark. Both original live pathways retain their previous settings.
+
+```sh
+p=backend/.venv/bin/python
+for cohort in a1 a2 collie gait walks; do
+  "$p" scripts/toolkit.py motor-study --cohort "$cohort"
+done
+```
+
+Reports are available as `motor-a1`, `motor-a2`, `motor-collie`, `motor-gait` and `motor-walks`. Use the same arguments with MCP `run_toolkit`. To reproduce them on another installation, first follow the earlier BANC, DNa02 and Collie setup. Then retrieve the additional public files. The gait reader checks each digest and reads only numeric literals from the pinned formats without running serialized code.
+
+```sh
+for n in s_02 s_03 s_05 s_06 s_07 s_08 d_07 d_09; do
+  backend/.venv/bin/python scripts/fetch_recording.py "rayshubskiy2025-a1_${n}.mat"
+done
+PYTHONPATH=backend/src backend/.venv/bin/python - <<'PY'
+import json
+from pathlib import Path
+from digitalfly.data.downloads import download
+folder = Path('.cache/gait')
+folder.mkdir(exist_ok=True, parents=True)
+for r in json.loads(Path('data/recordings/gait-downloads.json').read_text()):
+    path = folder / r['name']
+    if not path.exists():
+        download(r['url'], path, r['bytes'], agent='connectarium-gait')
+PY
+```
+
+For the matched walk comparison, run the following in a fresh checkout or keep the existing trial files. Each run uses a moving target. The interactive preset alone uses a stationary one.
+
+```sh
+for seed in 5 6 7 8 9 10 11 12; do
+  for mode in dynamic feedback stance; do
+    stem="runs/toolkit/stride-$mode-$seed"
+    if ! test -f "$stem.json"; then
+      backend/.venv/bin/python scripts/toolkit.py jump --preset "steering-$mode" \
+        --duration 10 --jump-seed 11 --set seed="$seed" --export-dir runs/compare --out "$stem"
+    fi
+  done
+done
+backend/.venv/bin/python scripts/toolkit.py motor-study --cohort walks
+```

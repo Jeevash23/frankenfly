@@ -935,3 +935,7 @@ Use the [joint steering protocol](STEERING.md#joint-calibration-and-nerve-cord-p
 ## Seven unseen single-cell recordings
 
 See the [frozen test and matched walking study](STEERING.md#seven-unseen-flies-and-joint-feedback). The thresholded readout beat zero on both errors in seven new animals from a familiar study. The simpler thresholded control did slightly better. Joint feedback was tested separately in FlyGym and had mixed effects.
+
+## What explains the static advantage?
+
+The [motor study](STEERING.md#timing-controls-and-stance-feedback) compares filter timing, threshold placement and recurrence on three neural cohorts. It also separates open-loop replay of measured leg signals from closed-loop performance in FlyGym. The primary DNa01 rule lowered RMSE and raised MAE versus zero. The one-sided post hoc comparison cannot establish generalization.
