@@ -323,7 +323,10 @@ def joint_study(args):
     recordings = ROOT / ".cache/recordings"
     if args.analysis == "motor-study":
         from digitalfly import motor_study
-        if args.cohort == "walks":
+        if args.cohort == "synchronized":
+            from digitalfly import synchronized
+            result = synchronized.score(synchronized.freeze(recordings))
+        elif args.cohort == "walks":
             result = motor_study.walks(ROOT)
         elif args.cohort == "gait":
             from digitalfly import gait
@@ -351,7 +354,9 @@ def joint_study(args):
     stem = output_stem(args.analysis, args.out)
     save(stem, result.get("rows", []), {"command": args.analysis, **result})
     if args.analysis == "motor-study":
-        if args.cohort == "walks":
+        if args.cohort == "synchronized":
+            report = synchronized.markdown(result)
+        elif args.cohort == "walks":
             report = motor_study.walk_report(result)
         elif args.cohort == "gait":
             report = gait.markdown(result)
@@ -2024,7 +2029,7 @@ def main():
     d.add_argument("runs", nargs="+", help="Saved run folders (runs/<id>)")
     d.set_defaults(handler=methods)
     for name, purpose in (
-        ("motor-study", "Compare fixed cord timing, gait replay or matched walks"),
+        ("motor-study", "Compare cord timing, synchronized DNa01 video, gait replay or matched walks"),
         ("single-transfer", "Score the fixed small-turn rule on seven single-cell recordings"),
         ("cord-transfer", "Score the frozen recurrent cord on Collie recordings with no target training"),
         ("joint-calibration", "Fit spiking parameters to paired DNa01 and DNa02 on development fly 03"),
@@ -2033,7 +2038,7 @@ def main():
     ):
         bench = commands.add_parser(name, help=purpose)
         if name == "motor-study":
-            bench.add_argument("--cohort", required=True, choices=("a1", "a2", "collie", "walks", "gait"))
+            bench.add_argument("--cohort", required=True, choices=("a1", "a2", "collie", "walks", "gait", "synchronized"))
         if name == "single-transfer":
             bench.add_argument("--development", action="store_true", help="Previously inspected Collie trials only")
         if name == "cord-transfer":

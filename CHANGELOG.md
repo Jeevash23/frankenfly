@@ -6,6 +6,8 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+- Add an optional synchronized DNa01 replay with video feedback controls, per-fly errors and prediction hashes to the toolkit, Notebook and MCP.
+
 - Add opt-in stance feedback, timing and recurrence comparisons, eight DNa01 recordings and three walking examples by manifest, plus matched seed summaries in the toolkit, Notebook and MCP.
 
 - Add the optional FlyGym tibia feedback preset, live gain display, seven single DNa02 recording manifests and the frozen `single-transfer` comparison in the CLI, Notebook and MCP.

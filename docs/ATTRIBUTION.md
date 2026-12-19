@@ -60,3 +60,7 @@ The spiking dynamics in `backend/src/digitalfly/neural/connectome.py` re-impleme
 
 - Bates, Phelps, Kim, Yang et al. [BANC publication data](https://doi.org/10.7910/DVN/7WTH1N), CC BY 4.0. Derived bilateral pooling weights and leg pathway scores use v888 metadata and the v3 edge list. [License and changes](../data/banc/LICENSE.md).
 - Collie et al. [motion-pulse data](https://doi.org/10.5281/zenodo.15474938), CC BY 4.0. The direction convention follows the [authors' preprocessing](https://github.com/wilson-lab/CollieWilson/blob/65d72773121ffe148b56b8ba4f594a7a51c51789/Data_Analysis_Code/pipelines/preprocess_motionpulse.m#L102-L130). [License and changes](../data/recordings/LICENSE.md).
+
+### Simultaneous DNa01 recordings
+
+Ramdya, Pavan (2018). [DNa01 neurons](https://doi.org/10.7910/DVN/ITSOAQ), Harvard Dataverse v1.0, CC0 1.0. [Chen, Hermans et al., Nature Communications](https://doi.org/10.1038/s41467-018-06857-z). See [recording provenance](../data/recordings/LICENSE.md) and the authors' [sensor calibration and timing methods](https://github.com/NeLy-EPFL/Imaging-Drosophila-VNC-and-CC/blob/3802aa8d48765fdcb11ef45f109f627ec6b84037/ROI_selection/P4-Alignment.py). Our ROI tracker, video proxy and offline scoring implementation are independent.
