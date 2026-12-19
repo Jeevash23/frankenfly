@@ -13,6 +13,7 @@ from digitalfly import compare, motor_study, steering, transfer, unseen, vnc
 from digitalfly.neural import cord
 
 PLAN = vnc.ROOT / "docs/SYNCHRONIZED-PLAN.md"
+CLOCK = vnc.ROOT / "docs/SYNCHRONIZED-CLOCK.md"
 MANIFEST = vnc.ROOT / "data/recordings/downloads.json"
 STATIC = "Static"
 VIDEO = "Static + motion"
@@ -229,6 +230,12 @@ def ball(path, epoch):
     return t, 180*(1.49*x[:, 0] + 1.43*x[:, 1])
 
 
+def sample_clock(stamps):
+    """Row stamps mark host batches. Use sample order between the two experiment endpoints."""
+    check_clock(stamps)
+    return np.linspace(stamps[0], stamps[-1], len(stamps))
+
+
 def target(t, velocity, grid, half):
     """Finite, fully supported centered target windows. Preserve the original time index."""
     check_clock(t)
@@ -284,13 +291,16 @@ def freeze(folder):
 
 def score(trials):
     cases = {"primary": ("1.0", .05, 1), "half scale": ("0.5", .05, 1), "double scale": ("2.0", .05, 1),
-             "reverse sign": ("1.0", .05, -1), "50 ms yaw": ("1.0", .025, 1)}
+             "reverse sign": ("1.0", .05, -1), "50 ms yaw": ("1.0", .025, 1),
+             "host timestamps": ("1.0", .05, 1)}
     rows, recordings = [], []
     for path, (meta, epoch, grid, bank) in trials.items():
-        t, velocity = ball(path, epoch)
-        record = dict(meta, sensor_samples=len(t), sensor_gap_max_s=float(np.diff(t).max()))
+        stamps, velocity = ball(path, epoch)
+        t = sample_clock(stamps)
+        record = dict(meta, sensor_samples=len(t), sensor_gap_max_s=float(np.diff(stamps).max()),
+                      median_stamp_step_s=float(np.median(np.diff(stamps))), sensor_hz=float(1/(t[1]-t[0])))
         for case, (scale, half, sign) in cases.items():
-            keep, yaw = target(t, velocity, grid, half)
+            keep, yaw = target(stamps if case == "host timestamps" else t, velocity, grid, half)
             if case == "primary":
                 record.update(scored=len(yaw), yaw_sha256=fingerprint(yaw), time_sha256=fingerprint(grid[keep]))
             for method, samples in bank[scale].items():
@@ -302,7 +312,7 @@ def score(trials):
         recordings.append(record)
     groups = {case: summarize([row for row in rows if row["condition"] == case]) for case in cases}
     return dict(cohort="synchronized", primary=PRIMARY, baseline=STATIC, protocol_sha256=steering.digest(PLAN),
-                graph_sha256=cord.SHA, rows=rows, recordings=recordings, averages=groups.pop("primary"),
+                clock_sha256=steering.digest(CLOCK), graph_sha256=cord.SHA, rows=rows, recordings=recordings, averages=groups.pop("primary"),
                 sensitivity=groups, source="Chen, Hermans et al., doi:10.7910/DVN/ITSOAQ, CC0 1.0",
                 assumptions="Offline calcium as activity, right minus left, one Hz per percentage point. "
                             "Video motion gates homologous pools. Joint angles and contact are unobserved.")
@@ -310,6 +320,8 @@ def score(trials):
 
 def markdown(result):
     lines = ["# Synchronized DNa01 replay", "", result["source"], "", result["assumptions"], "",
+             "The flow clock uses uniform sample spacing between host endpoints. The initial, batched timestamp "
+             "pass is a diagnostic. This correction followed first scoring. Predictions stayed frozen.", "",
              "Errors in °/s, equal weight per fly. Negative changes favor VNC + motion. "
              "Intervals are descriptive 95% resamples of whole flies.", "",
              "| Model | RMSE | MAE | VNC + motion wins both |", "| --- | ---: | ---: | ---: |"]

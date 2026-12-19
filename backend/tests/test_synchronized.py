@@ -93,3 +93,12 @@ def test_identical_support_and_tampering(monkeypatch, tmp_path):
     preds[sync.PRIMARY][0] += 1
     with pytest.raises(ValueError, match="changed"):
         sync.score(trial)
+
+
+def test_batched_host_clock_preserves_order_and_endpoints():
+    raw = np.array([3., 3.000004, 3.000008, 3.8, 3.800004])
+    uniform = sync.sample_clock(raw)
+    assert uniform[[0, -1]].tolist() == raw[[0, -1]].tolist()
+    np.testing.assert_allclose(np.diff(uniform), .200001)
+    with pytest.raises(ValueError):
+        sync.sample_clock(np.array([3., 2.9]))
