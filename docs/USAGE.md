@@ -170,6 +170,8 @@ backend/.venv/bin/python scripts/fetch_recording.py rayshubskiy2025-a2_d_13.mat
 backend/.venv/bin/python scripts/toolkit.py compare --recording .cache/recordings/rayshubskiy2025-a2_d_13.mat --run runs/YOUR_RUN_FOLDER
 ```
 
+To test timing on independent flies, use [the held-out procedure](RESEARCH.md#testing-a-delay-on-separate-flies). The same command is available through MCP `run_toolkit` with command `compare`.
+
 A download that is interrupted resumes where it stopped when you run the same command again; network errors are retried a few times first, and a failure ends with a one-line message. `compare` takes `--recording` and `--run` more than once, and then also reports the mean and spread of each fit across the recordings.
 
 Run `scripts/toolkit.py COMMAND --help` for every option, and see the [research guide](RESEARCH.md#the-research-toolkit) for what each analysis measures and for the Python API.

@@ -12,7 +12,7 @@ This guide covers DigitalFly, the embodied fly, and its brains. Other animals' b
 | Anatomy | Rotatable male/female surfaces and twelve published neuron skeletons | Structural anatomy, separate from dynamics |
 | Connectivity | Explore the whole FlyWire v783 brain or any circuit: partners, strongest and shortest paths, and a BANC-style influence score, each row one click from a Workbench manipulation or a circuit build; Neuroglancer links for any selection, path or circuit. Build circuits around any FlyWire v783 cell types or neurons, in the app or with the builder; separately, import, validate, save, search and inspect a small directed graph | Builds need the prepared FlyWire archive (once, from the cached downloads). Imports: up to 300 neurons / 3,000 edges / 2 MB; imports never drive the body |
 | Experiments | Timed stimuli, finite protocols, presets, matched-seed comparisons with custom conditions, pause/resume/cancel and automatic trial export | Sequential, one body at a time |
-| Analysis | Path length, displacement, mean speed, net turn, final target distance, contact occupancy, trajectory overlays; a research toolkit (Python and command line) for batch trials, parameter sweeps, bias curves, ablation scans, path tracing, assumption-sensitivity analysis and fits of turning against readout activity; one recorded fly (paired DNa02 with ball tracking) to compare against | Descriptive outcomes from one fly and simulations; no significance or biological-effect claims |
+| Analysis | Path length, displacement, mean speed, net turn, final target distance, contact occupancy, trajectory overlays; a research toolkit (Python and command line) for batch trials, parameter sweeps, bias curves, ablation scans, path tracing, assumption-sensitivity analysis and fits of turning against readout activity; four paired DNa02 recordings with ball tracking | One development fly and three test flies from one study. Descriptive evidence only |
 | Records | Local run library with filters, tags, notes and per-condition comparison summaries; configuration restoration, CSV/JSON/ZIP, optional per-cell-type activity, and replay | Same pinned software stack; no cross-device guarantee |
 | Closing | Quit and Save current run & quit | Requests graceful shutdown of this launcher’s server and its worker |
 
@@ -720,7 +720,7 @@ Fits of rightward turning to the right − left DNa02 rate (`scripts/toolkit.py 
 | Model, DNa02 circuit, spiking, toy body (60 s) | 0 ms | 4.18 °/s | 0.858 | 0.711 |
 | Model, steering circuit, spiking, toy body (60 s) | 0 ms | 1.79 °/s | 0.325 | 0.273 |
 
-**Not yet re-run:** the fly's fit with the stimulation epochs left out, the default since v0.6. `scripts/toolkit.py compare --recording .cache/recordings/rayshubskiy2025-a2_d_13.mat` computes it; until it is added here, read the fly row as including stimulated walking. The model rows are unaffected (runs have no stimulation channel).
+With stimulation and the following 500 ms excluded, the single-lag fit on fly 13 gives 180 ms, gain 3.78 and R² 0.048. The five-block filter score is 0.105. These are within-recording diagnostics.
 
 The model runs come from `toolkit.jumping_target_run`, which `scripts/toolkit.py jump` runs and exports (the target jumps to a random side every 2 s, `--jump-seed 11`, model `--set seed=3`). The fly's filter is biphasic, as the paper reports for DNa02: turning one way about 150–180 ms after the right − left difference, after a smaller opposite lobe at short lags.
 
@@ -731,7 +731,54 @@ What this says about the model:
 - **How much DNa02 explains.** In the fly, DNa02 predicts about 10% of held-out turning. In the DNa02 circuit it predicts 42% on FlyGym and 71% on the toy body, because the model's turning is wired to DNa02 by construction. In the steering circuit, where DNp09 does most of the steering, DNa02 predicts 7%, close to the fly, for that reason rather than a biological one.
 - **Firing rates.** The spiking model's DNa02 fire far more than the recorded ones: means of 52–143 spikes/s against 1–3, and 99th percentiles of 212–230 spikes/s against 36 (v0.5 figures over every sample; `scripts/toolkit.py compare` now prints these rates for each source, over the samples its fits use). The Poisson input (150 Hz at full sensor value, Shiu et al.'s default) drives the network much harder than walking drives this fly.
 
-One fly is one sample: none of these numbers has been checked on other recordings. The dataset holds four paired DNa02 recordings and more single ones (5.5 GB of electrophysiology in all). Only this one is in the download manifest so far, because each file is listed only once its size and hashes have been checked; `compare` already accepts several recordings, converted the same way, and reports their spread.
+#### Testing a delay on separate flies
+
+The four paired DNa02 recordings in the [Rayshubskiy dataset](https://doi.org/10.7910/DVN/0NCLP1) are separate flies. Use fly 13 for development and 08, 12 and 14 for testing. The [authors' preprocessing notebook](https://github.com/wilson-lab/rayshubskiy_elife_102230_secondary_analysis_code/blob/main/import_preprocess_data.ipynb) identifies the four left/right pairs. Apply the same conversion and sign convention to every file. No test-specific threshold, normalization or direction changes are allowed in this comparison.
+
+```sh
+py=backend/.venv/bin/python
+for id in 08 12 13 14; do
+    "$py" scripts/fetch_recording.py "rayshubskiy2025-a2_d_${id}.mat"
+done
+for delay in 0 160; do
+    "$py" scripts/toolkit.py jump --engine flygym --duration 30 --jump-seed 11 --set seed=3 \
+        --set neural_model=connectome --set connectome_parameters.circuit=fafb783-dna02 \
+        --set connectome_parameters.dynamics=spiking --set connectome_parameters.motor_delay_ms="$delay"
+done
+```
+
+Use the two printed run folders below, replacing ORIGINAL and DELAYED. The second run is optional.
+
+```sh
+backend/.venv/bin/python scripts/toolkit.py compare --run runs/ORIGINAL --alternate-run runs/DELAYED \
+    --calibrate-lag .cache/recordings/rayshubskiy2025-a2_d_13.mat \
+    --recording .cache/recordings/rayshubskiy2025-a2_d_08.mat \
+    --recording .cache/recordings/rayshubskiy2025-a2_d_12.mat \
+    --recording .cache/recordings/rayshubskiy2025-a2_d_14.mat
+```
+
+Use distinct animals. The program refuses duplicate names, identical files and repeated neural arrays, but cannot identify different segments from the same animal. It writes CSV and JSON with source hashes, fitted coefficients, sample counts, per-recording RMSE, bias (prediction minus measurement), MAE and R². Only the held-out rows enter the averages. Rates use centred smoothing and offline spike detection, so this is an offline analysis.
+
+- **Primary test.** Fit the simulated gain, offset and delay. Hold gain and offset fixed. Choose the delay with minimum squared error on fly 13 over 0–500 ms in 10 ms steps. Freeze it for all remaining recordings. Each method uses exactly the same target samples with an uninterrupted valid 500 ms history, dropping stimulation and the following 500 ms before constructing histories. For this reason the values differ slightly from `--transfer`, which only requires the fitted delay's history.
+- **Controls.** Predict zero, the mean turn on fly 13 or the original simulated intercept alone. The intercept-only control was added after the first evaluation to isolate the neural signal's contribution. No predictor was retuned. Also test removal of the simulated offset at the selected lag. The symmetric ridge filter is a separate, recording-trained predictor with no intercept. It uses all 51 right-minus-left rate lags and a penalty equal to the mean diagonal of the uncentred design cross-product. It reverses sign when left and right are swapped.
+- **Embodied check.** Add 160 ms to the simulated motor path (180 ms on the development fly minus 20 ms in the original model), rerun the same jumping target protocol and transfer its own fitted coefficients. This changes the closed-loop trajectory. All comparisons still use recorded neural activity as input. They cannot establish that the simulated brain generates the correct activity or walks better.
+
+**Matched comparisons on 19 December 2026.** Values are RMSE in degrees per second, lower is better. Each test fly contributes one score to the mean. Development fly 13 is excluded. On that fly, the original 20 ms prediction scored 149.28, the 180 ms correction scored 141.27 and zero scored 146.11 over 49,950 matched samples. The original 150.06 versus 146.77 result used 52,398 samples because it only needed 20 ms of valid history.
+
+| Held-out fly | Valid samples | Zero | Fly 13 mean | Offset only | Original | Lag only | Lag without offset | Symmetric filter | Delayed FlyGym |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 08 | 299,950 | 133.49 | 132.83 | 132.43 | 134.60 | 131.87 | 133.02 | 131.13 | 131.87 |
+| 12 | 129,950 | 223.17 | 221.89 | 221.98 | 225.91 | 222.51 | 223.98 | 219.30 | 222.53 |
+| 14 | 125,950 | 133.37 | 133.18 | 132.61 | 136.15 | 133.05 | 134.40 | 133.41 | 133.06 |
+| Equal-fly mean | — | 163.34 | 162.63 | 162.34 | 165.55 | 162.47 | 163.80 | 161.28 | 162.49 |
+
+**What failed.** The zero-delay model fitted a 20 ms lag. At that lag the correlation between right-minus-left firing and turning was negative in all three test flies (−0.148, −0.154 and −0.092 in file order). The simulation's positive gain therefore pushed predictions in the wrong direction. At 180 ms the correlations became positive but weak (0.092, 0.024 and 0.058). The averaged firing rates also differ substantially. The original simulation had left/right means of 124/104 spikes per second. Across the test recordings the corresponding means ranged from 0.52 to 1.36 on the left and 0.76 to 3.05 on the right. These are detected rates using the same preprocessing across recordings. A shared threshold may miss spikes differently across preparations.
+
+**What improved.** Changing only the delay reduced error on every test fly. The delayed FlyGym run yielded a 180 ms fitted lag and nearly the same gain (2.72 versus 2.70). Repeating the zero-delay simulation reproduced the archived readout and rotation sample for sample. The delayed animal ended farther from the final target in this one jumping-target trial (55.95 versus 15.40 mm). There is no basis here for changing the default motor controller.
+
+**How much came from neural activity?** The simulated offset alone (−16.92°/s) beat the lag correction on flies 12 and 14. The corrected prediction had positive R² only on fly 08. The recording-trained filter had the lowest average RMSE and positive R² on flies 08 and 12, but missed the zero-turn baseline on fly 14. This is a small, same-study test with three independent test animals. Neither the many time samples nor the repeated control run adds another test animal. The sign convention for yaw is inferred. All four paired recordings have now been examined. Further model selection on them is exploratory.
+
+**Next experiment.** Freeze a predictor that separates the constant bias from the time-varying neural response. Test against the constant offset and a recent-turn baseline on independent recordings with verified yaw direction, pairing neural data and behaviour from the same animal. Report both error and the change relative to these controls.
 
 Other public datasets checked from their metadata:
 
@@ -863,7 +910,7 @@ Replace `YOUR_RUN_FOLDER` with the name of a run you exported locally. The runni
 
 ## What remains before biological simulation claims
 
-v0.3 added real connectivity with documented transmitter/sign assumptions; v0.4 added any circuit up to the whole brain, published spiking dynamics, a steering circuit that reaches targets and tools to analyze them; v0.5 added FlyVis eyes and a comparison with one recorded fly; v0.6 adds per-side manipulations of any cell type, an engineered motor path, side-balanced circuits and an analysis of which results survive changes to the modelling assumptions; v0.7 adds a [validation scorecard](#validation-scorecard) of published perturbation results, which the current models mostly pass only by construction or fail. The motor readout is still engineered (its delay and low-pass are not fitted), the side biases are only partly explained by the sampling effects above, FlyVis does not yet tell the circuits where a target is, and nothing has been fitted to fly data: one recording shows the model's turning following its DNa02 activity far faster, and its spiking DNa02 firing far more, than in the fly. The next scientific step is a **validated circuit**: dynamics fitted to recorded activity, a sensory encoding grounded in the visual projection neurons' measured responses, a descending-to-motor mapping that includes the other steering neurons, and predictions tested against measured fly behavior and neural data, including held-out interventions. A larger neuron count alone does not provide this validation.
+v0.3 added real connectivity with documented transmitter/sign assumptions; v0.4 added any circuit up to the whole brain, published spiking dynamics, a steering circuit that reaches targets and tools to analyze them; v0.5 added FlyVis eyes and a comparison with one recorded fly; v0.6 adds per-side manipulations of any cell type, an engineered motor path, side-balanced circuits and an analysis of which results survive changes to the modelling assumptions; v0.7 adds a [validation scorecard](#validation-scorecard) of published perturbation results, which the current models mostly pass only by construction or fail. The default motor readout is still engineered, the side biases are only partly explained by the sampling effects above, FlyVis does not yet tell the circuits where a target is, and only the separate turning analysis has been calibrated on recorded data. One recording shows the model's turning following its DNa02 activity far faster, and its spiking DNa02 firing far more, than in the fly. The next scientific step is a **validated circuit**: dynamics fitted to recorded activity, a sensory encoding grounded in the visual projection neurons' measured responses, a descending-to-motor mapping that includes the other steering neurons, and predictions tested against measured fly behavior and neural data, including held-out interventions. A larger neuron count alone does not provide this validation.
 
 The app does not simulate the nerve cord, sex-specific behavior, flight, feeding, learning, courtship or mating. The real body supports walking and turning under the upstream leg controller. A retinotopic FlyVis bridge, fits to more recordings, measured male biomechanics, odor sensing and multi-animal experiments remain future work.
 

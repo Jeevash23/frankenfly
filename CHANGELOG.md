@@ -6,6 +6,8 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+- Add three verified paired DNa02 recordings to the download manifest and a held-out turning benchmark. `compare --calibrate-lag` selects a delay on a separate recording and scores matched samples. `--alternate-run` tests a second simulator fit. Notebook comparisons show mean errors. Simulation defaults and `--transfer` remain unchanged.
+
 ## [0.11.0] - 2026-12-19
 
 ### Research workflows

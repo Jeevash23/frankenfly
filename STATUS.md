@@ -12,6 +12,8 @@ All 46 Chromium workflows passed, including notebook history, mobile layout, mea
 
 The frozen DNa02 readout from spiking run `20261013T032804-95d78bac` predicted turns on `rayshubskiy2025-a2_d_13.mat` with RMSE 150.06°/s versus 146.77°/s for zero turn (R² −0.082, 52,398 samples). This mapping failed to beat the simple baseline on that recording. The samples are from one recording. See the [transfer procedure](docs/STUDIES.md).
 
+The timing correction beat zero on all three held-out flies. Mean RMSE fell from 165.55°/s to 162.47°/s, compared with 163.34°/s for zero and 162.34°/s for the simulated offset alone. The secondary recording-trained filter averaged 161.28°/s and beat zero on two flies. The simulated motor delay remains optional. See the [four-fly comparison](docs/RESEARCH.md#testing-a-delay-on-separate-flies) for the protocol, limits and per-fly scores.
+
 ## Implemented
 
 - Real FlyGym / MuJoCo walking and turning with the female-derived NeuroMechFly body, joints, contact and adhesion; geometric sensing or rendered compound-eye input (721 ommatidia per eye) through an engineered green-contrast encoder; optional FlyVis eyes (Lappalainen et al. 2024) whose optic-lobe cell types drive each circuit's visual projection neurons through an unsigned FlyWire v783 bridge.
@@ -19,7 +21,7 @@ The frozen DNa02 readout from spiking run `20261013T032804-95d78bac` predicted t
 - Engineered manipulations of any cell type on the left, the right or both sides (silence, scale its output, or activate it), live, as initial interventions, in protocols and in comparisons; an engineered motor path (readout weights and pooling, a delay and a low-pass) with a motor-clipping diagnostic. With both off, the default, the numbers are v0.5's.
 - A reproducible circuit builder with pinned, hash-checked sources, an optional per-side cap (`--balance-sides`), atomic writes, and builds from the command line or the app's **Build a circuit** tab, up to the whole brain (134,180 neurons at 5 synapses).
 - A research toolkit (`digitalfly.toolkit`, `scripts/toolkit.py`): parallel trials and sweeps that keep going past failed trials and dead workers, stream and resume, report Wilson and bootstrap intervals and paired differences, and record their provenance; bias curves with a mirror test; ablation scans that silence, scale or activate each cell type; path tracing; the held-target readout table; an assumption-sensitivity analysis (`robustness`); and fits of turning against readout activity in runs and recorded flies.
-- A comparison with one recorded fly (Rayshubskiy et al. 2025, CC0), downloaded with size and hash checks and converted as the authors' code does; stimulation epochs are left out of the fits by default, and several recordings and runs can be fitted together with their spread.
+- Four paired DNa02 recordings from Rayshubskiy et al. 2025 (CC0), with verified downloads, explicit stimulation masks and a [held-out turning test](docs/RESEARCH.md#testing-a-delay-on-separate-flies).
 - Experiments: timed stimulus protocols, a one-click first experiment, presets, matched-seed comparisons with custom conditions, unpaced runs, per-condition statistics, and a Workbench restored after each comparison.
 - Records: a run library with paging, filters, tags, notes and deletion; CSV/JSON/ZIP exports (schema 5, optionally share-safe and with per-cell-type activity) written off the simulation thread; exact replay from the command line or as a background job in the app, which also says whether the installed software still matches the run's.
 - Male/female anatomical surfaces and twelve published neuron skeletons, and a validated import of small connectivity graphs, which never drives the body.
@@ -137,7 +139,7 @@ These are computational results about these models, not biological validation.
 
 **Both sexes have anatomical data; only the female-derived body is simulated.** The connectome circuits and the body both come from female flies. There is no male body model, fitted sex-specific physiology or behavior, flight, feeding, learning, courtship or multi-animal interaction. The visual encoder is an engineered green-object detector. The target is a non-colliding landmark. Long trajectories can overshoot, circle or leave the bounded schematic display.
 
-The next scientific milestone is a circuit whose dynamics and motor mapping are fitted and tested against measured behavior and neural data, including held-out interventions; the per-side manipulations and the motor path are the tools for such tests, not their result. The comparison with one recorded fly shows the model turning almost instantly after its DNa02 activity where the fly lags by about 180 ms, and its spiking DNa02 firing tens of times more than the recorded ones; nothing has yet been fitted to recorded data. Methods and dataset-specific licensing are in the [research guide](docs/RESEARCH.md).
+The next scientific milestone is a circuit whose dynamics and motor mapping generalize to independent behaviour and neural data, including held-out interventions. The current comparison supplies measured firing as input and tests one mapping into turning. Methods and licensing are in the [research guide](docs/RESEARCH.md).
 
 ## Repository scope
 

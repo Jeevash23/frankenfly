@@ -37,6 +37,8 @@ backend/.venv/bin/python scripts/toolkit.py compare --transfer --readout DNa02 \
 
 Replace KEY with an exported spiking run. See [recordings and licences](RESEARCH.md) before use. For an independent assessment reserve entire recordings, avoid tuning after inspecting scores and report how recordings were selected.
 
+To select the lag on a separate development recording, see [testing a delay on separate flies](RESEARCH.md#testing-a-delay-on-separate-flies). Use `--calibrate-lag` in place of `--transfer`. Supply only test flies as `--recording` arguments.
+
 ## Uncertainty and interventions
 
 Open loop's **Over time** section adds the following options. The same settings are available to the CLI and in `POST /api/experiments/open-loop-trace`. They never edit the source circuit. Each run records the assumptions and the seed. The default computation remains unchanged.
