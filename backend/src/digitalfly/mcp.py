@@ -70,7 +70,8 @@ def _motor_summary(report, file):
     """Keep outcomes and per-group counts for large or multi-cohort replays."""
     fields = ("command", "cohort", "source", "assumptions", "primary", "averages", "pairs", "lower_all", "supported",
               "subjects", "trials", "samples", "unit", "windows", "eligible_for_auc", "protocol_sha256",
-              "lock_sha256", "graph_sha256", "counts_by_group", "contact_locks", "scale_passed", "spread_lower")
+              "lock_sha256", "graph_sha256", "counts_by_group", "contact_locks", "original_locks",
+              "scale_passed", "spread_lower")
     return {**{k: report[k] for k in fields if k in report},
             "outcomes": studies.motor_outcomes(report), "full_report": file}
 
@@ -917,7 +918,7 @@ class Toolbox:
         without a body). Returns its printed report and, when it saves one, the JSON results. Large motor-study
         replays return structured outcomes and the saved path. Use --cohort contact-test for new treadmill flies,
         overground-test for running, travel-test for pairs, correction-test for neural timing, kinetics-test for path filters,
-        persistence-test for speed contrasts and direction-test for wind-tunnel sign agreement."""
+        taper-test for leg-based speed, persistence-test for speed contrasts and direction-test for sign agreement."""
         if command not in TOOLKIT_COMMANDS and not (":" in command and command.count(":") == 1):
             raise ValueError(f"run_toolkit runs {', '.join(sorted(TOOLKIT_COMMANDS))} or a plugin command (plugin:name), "
                              f"not {command!r}.")

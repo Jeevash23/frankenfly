@@ -33,6 +33,13 @@ def forward(claw, knee, rotation, hz):
     return recent(speed, hz)
 
 
+def taper(speed):
+    """A speed magnitude in mm/s. Quiet and rapid movement reduce the fixed persistence estimate."""
+    if not np.isfinite(speed).all() or (speed < 0.).any():
+        raise ValueError("Expected nonnegative displacement speed.")
+    return np.minimum(speed, 1.)**2*np.clip((8.-speed)/5., 0., 1.)
+
+
 def fraction(speed):
     """Remaining fraction of a 1.5 mm foreleg reach after 150 ms at current forward speed."""
     return np.clip(1.-np.maximum(0., speed)*HORIZON/LEVER, 0., 1.)

@@ -86,7 +86,7 @@ def predictions(history, speeds):
         raise ValueError("Need paired speed and yaw histories of 40 bins each.")
     v = speeds[:, 0]
     recent = foothold.DECAY*history[:, 0]
-    gain = np.minimum(v*v, 1.)*np.clip((8.-v)/5., 0., 1.)
+    gain = travel.taper(v)
     points = {ZERO: np.zeros_like(v), RECENT: recent, LIMIT: recent*travel.fraction(v), TAPER: recent*gain}
     distance = abs(np.log1p(speeds)-np.log1p(v[:, None]))
     choose = distance[:, :20] <= distance[:, 20:]

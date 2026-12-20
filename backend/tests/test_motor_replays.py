@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.mark.parametrize("cohort,module", [
-    ("kinetics-test", "kinetics_study"), ("direction-test", "direction_study"),
+    ("kinetics-test", "kinetics_study"), ("direction-test", "direction_study"), ("taper-test", "taper_study"),
     ("muscle-test", "muscle_study"), ("contact-test", "foothold_study"), ("contact-session", "foothold_study"),
     ("stride-test", "stride_study"), ("correction-test", "correction_study"), ("gait-contact", "gait_contact"),
     ("overground-test", "overground_study"), ("travel-test", "travel_study"), ("persistence-test", "persistence_study"),

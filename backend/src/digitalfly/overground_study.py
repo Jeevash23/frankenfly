@@ -102,7 +102,7 @@ def speed_check(series, targets, speed):
                 scope="Post hoc on running flies. The speed split and travel rule were chosen after scoring.")
 
 
-def exploratory(path, series, targets):
+def speed_inputs(path):
     parts = {}
     with run.open_data(path) as data:
         for b, fly, ds, limbs, _ in run.catalog(data):
@@ -116,7 +116,11 @@ def exploratory(path, series, targets):
                 estimate=travel.forward(claw, knee, turn, 100)[i],
                 measured=travel.measured_speed(points[:, :4, :2], t),
                 clock=np.column_stack((np.full(len(t), b), t))))
-    return speed_check(series, targets, run.concatenate(parts))
+    return run.concatenate(parts)
+
+
+def exploratory(path, series, targets):
+    return speed_check(series, targets, speed_inputs(path))
 
 
 def replay(folder):
