@@ -319,7 +319,7 @@ def mean_sd(stats, fmt="{:.3f}", scale=1, unit="", with_range=False):
 
 
 MOTOR_REPLAYS = ("muscle-test", "contact-test", "contact-session", "stride-test", "correction-test",
-                 "gait-contact", "overground-test", "travel-test", "persistence-test")
+                 "gait-contact", "overground-test", "travel-test", "persistence-test", "direction-test", "kinetics-test")
 MOTOR_COHORTS = ("a1", "a2", "collie", "walks", "gait", "synchronized", "frame-development", "frame-test",
                  "joint-test", "phase-test", "phase-identified", "phase-agreement", *MOTOR_REPLAYS)
 
@@ -327,8 +327,15 @@ MOTOR_COHORTS = ("a1", "a2", "collie", "walks", "gait", "synchronized", "frame-d
 def motor_counts(result):
     """Distinguish overlapping samples from units of replication in machine-readable reports."""
     name = result.get("cohort")
-    if name not in MOTOR_REPLAYS or name in ("muscle-test", "persistence-test"):
+    if name not in MOTOR_REPLAYS or name == "muscle-test":
         return {}
+    if name == "kinetics-test":
+        return dict(counts_by_group={k: dict(flies=u["subjects"], windows=u["samples"])
+                                     for k, u in result["groups"].items()})
+    if name in ("persistence-test", "direction-test"):
+        groups = {k: v["main"] for k, v in result["groups"].items()}
+        return dict(counts_by_group={k: dict(flies=u["flies"], available=u["available"], windows=u["windows"],
+                                            sessions=len(u["sessions"])) for k, u in groups.items()})
     if name == "correction-test":
         return dict(unit="spontaneous recording", subjects=len(result["rows"]))
     if name == "gait-contact":
@@ -346,7 +353,11 @@ def motor_result(cohort, recordings):
     if cohort in MOTOR_REPLAYS:
         folder = recordings
         options = {}
-        if cohort == "persistence-test":
+        if cohort == "kinetics-test":
+            from digitalfly import kinetics_study as study
+        elif cohort == "direction-test":
+            from digitalfly import direction_study as study
+        elif cohort == "persistence-test":
             from digitalfly import persistence_study as study
         elif cohort == "travel-test":
             from digitalfly import travel_study as study

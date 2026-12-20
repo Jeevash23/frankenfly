@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.mark.parametrize("cohort,module", [
+    ("kinetics-test", "kinetics_study"), ("direction-test", "direction_study"),
     ("muscle-test", "muscle_study"), ("contact-test", "foothold_study"), ("contact-session", "foothold_study"),
     ("stride-test", "stride_study"), ("correction-test", "correction_study"), ("gait-contact", "gait_contact"),
     ("overground-test", "overground_study"), ("travel-test", "travel_study"), ("persistence-test", "persistence_study"),
@@ -54,7 +55,14 @@ def test_mixed_clocks_and_controls_do_not_inflate_reported_coverage():
     assert counts(dict(data, cohort="travel-test")) == dict(unit="pair", windows=16)
     assert counts(dict(data, cohort="contact-session")) == dict(unit="fly", windows=16)
     assert counts(dict(data, cohort="gait")) == {}
-    assert counts(dict(data, cohort="persistence-test")) == {}
+    view = dict(flies=2, available=4, sessions={"a": {}, "b": {}}, windows=90)
+    for cohort in ("persistence-test", "direction-test"):
+        trial = dict(cohort=cohort, groups={"a": {"main": view}, "b": {"main": view}})
+        groups = counts(trial)["counts_by_group"]
+        assert groups["b"] == {"flies": 2, "available": 4, "sessions": 2, "windows": 90}
+        assert "subjects" not in counts(trial)
+    kinetic = dict(cohort="kinetics-test", groups={"a": dict(subjects=3, samples=6)})
+    assert counts(kinetic) == {"counts_by_group": {"a": {"flies": 3, "windows": 6}}}
 
 
 def test_wind_tunnel_outcomes_preserve_the_verdict_and_cluster_unit():

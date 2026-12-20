@@ -352,7 +352,8 @@ def motor_outcomes(report):
                             ("bearing", "absolute bearing (°)"), ("swing_loss", "swing attenuation"),
                             ("auc", auc_name), ("amplitude_mv", "stride amplitude (mV)"),
                             ("partial", "partial correlation"), ("delta_r", "fast minus slow r"),
-                            ("sign_p", "one-sided sign p")):
+                            ("sign_p", "one-sided sign p"), ("delta_excess", "excess agreement difference"),
+                            ("crps", "CRPS (°/s)"), ("coverage80", "80% coverage")):
             if summary.get(field) is not None:
                 out[f"{label} {unit}"] = summary[field]
     block = report["averages"].get(primary, {})
@@ -368,6 +369,10 @@ def motor_outcomes(report):
         for label, r in ranges.items():
             out[f"Exploratory {label} distribution CRPS (°/s)"] = r["crps"]
         out["Exploratory primary 80% interval coverage"] = ranges[primary]["coverage80"]
+    if report["cohort"] == "kinetics-test":
+        for study, results in report["groups"].items():
+            controls = results["shuffles"]
+            out[f"{study} shuffled signs lower on both (fraction)"] = controls["both_lower"]/controls["draws"]
     if report["cohort"] == "correction-test":
         if "activation" in report:
             out["Event stance minus swing 20–50 ms (°/s)"] = report["activation"]["select"]["early"]["mean"]
