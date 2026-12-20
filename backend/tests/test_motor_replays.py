@@ -65,13 +65,23 @@ def test_mixed_clocks_and_controls_do_not_inflate_reported_coverage():
     assert counts(kinetic) == {"counts_by_group": {"a": {"flies": 3, "windows": 6}}}
 
 
-def test_wind_tunnel_outcomes_preserve_the_verdict_and_cluster_unit():
-    from digitalfly import mcp
+def test_wind_tunnel_outcomes_preserve_the_verdict_and_cluster_unit(tmp_path):
+    import json
+    from digitalfly import mcp, studies
     result = dict(cohort="persistence-test", unit="session", supported=False,
                   averages={"group": dict(delta_r=-.4, sign_p=.125)})
     small = mcp._motor_summary(result, "trial.json")
     assert small["supported"] is False and small["unit"] == "session"
     assert small["outcomes"] == {"group fast minus slow r": -.4, "group one-sided sign p": .125}
+    report = dict(result, command="motor-study", protocol_sha256="sha", counts_by_group={"a": dict(flies=3)})
+    folder = tmp_path/"runs/toolkit"
+    folder.mkdir(parents=True)
+    (folder/"sample.json").write_text(json.dumps(report))
+    other = dict(report, supported=True, counts_by_group={"b": dict(flies=4)})
+    (folder/"other.json").write_text(json.dumps(other))
+    note = studies.evidence(tmp_path, studies.Evidence(reports=["sample", "other"]))
+    assert note["changed"]["counts_by_group"] == [report["counts_by_group"], other["counts_by_group"]]
+    assert note["changed"]["supported"] == [False, True]
 
 
 def test_agent_summarizes_grouped_replays_even_below_the_serialized_size_limit(tmp_path, monkeypatch):

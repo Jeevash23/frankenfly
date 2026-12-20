@@ -402,7 +402,9 @@ def evidence(root, selected):
             outcomes = report.get("metrics", {})
         if report.get("command") == "motor-study":
             settings.update(cohort=report["cohort"], protocol=report["protocol_sha256"])
-            settings.update({k: report[k] for k in ("primary", "subjects", "unit") if k in report})
+            settings.update({k: report[k] for k in ("primary", "subjects", "unit", "counts_by_group",
+                                                                "supported", "lower_all", "scale_passed",
+                                                                "spread_lower") if k in report})
             outcomes.update(motor_outcomes(report))
         if report.get("command") == "single-transfer":
             settings.update(cohort=report["cohort"], protocol=report["protocol_sha256"], clock=report["clock_sha256"])
