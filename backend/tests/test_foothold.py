@@ -176,3 +176,11 @@ def test_common_intervals_match_original_clocks_and_half_frames():
     assert checks.interval(y, np.array([5]), 30, 50)[0] == pytest.approx(7.5)
     with pytest.raises(ValueError):
         checks.interval(y, np.array([0]), 100, -50)
+
+
+def test_retrospective_checks_are_printed_once(monkeypatch):
+    monkeypatch.setattr(paired_motion, "markdown", lambda *_: "Forecast\n")
+    monkeypatch.setattr(study.contact_checks, "markdown", lambda *_: "Diagnostic table\n")
+    result = {"current": {"magnitude": 2., "measured": 3.}}
+    assert "Diagnostic table" not in study.markdown(result)
+    assert study.markdown(dict(result, retrospective={})).count("Diagnostic table") == 1

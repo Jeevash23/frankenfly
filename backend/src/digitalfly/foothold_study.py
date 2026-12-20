@@ -201,4 +201,4 @@ def markdown(result):
     checks = contact_checks.markdown(result["retrospective"]) if "retrospective" in result else ""
     return (header + "\n## Separate check of recent motion\n\n"
             f'In the preceding 100 ms the mean absolute estimate was {current["magnitude"]:.3f}°/s '
-            f'against {current["measured"]:.3f}°/s measured. This is a reconstruction.\n' + checks + checks)
+            f'against {current["measured"]:.3f}°/s measured. This is a reconstruction.\n' + checks)
