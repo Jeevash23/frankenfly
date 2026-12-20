@@ -26,12 +26,13 @@ ARENA = RECORDS.with_name("arena-downloads.json")
 DIRECTION = RECORDS.with_name("direction-downloads.json")
 SOCIAL = RECORDS.with_name("social-downloads.json")
 CONSISTENCY = RECORDS.with_name("consistency-downloads.json")
+SEROTONIN = RECORDS.with_name("serotonin-downloads.json")
 VOLTAGE = RECORDS.with_name("voltage-downloads.json")
 NATIVE = (RECORDS.with_name("native-inputs.json"), RECORDS.with_name("native-targets.json"))
 GAIT = RECORDS.with_name("gait-downloads.json")
 COHORTS = ("contact-test", "contact-session", "stride-test", "correction-test", "gait-contact",
            "persistence-test", "direction-test", "kinetics-test", "social-test", "voltage-test", "consistency-test",
-           "native-test", "magnitude-test", "quiet-test")
+           "native-test", "magnitude-test", "quiet-test", "serotonin-test")
 CACHE = ROOT / ".cache/recordings"
 
 
@@ -57,6 +58,8 @@ def shown(path):
 
 
 def members(cohort, records):
+    if cohort == "serotonin-test":
+        return CACHE, json.loads(SEROTONIN.read_text())
     if cohort == "quiet-test":
         return CACHE, members("contact-test", records)[1]+members("native-test", records)[1]
     if cohort == "magnitude-test":
@@ -95,7 +98,7 @@ def members(cohort, records):
 
 
 def main(argv=None):
-    manifests = (RECORDS, *HS_RECORDS, ARENA, DIRECTION, SOCIAL, VOLTAGE, CONSISTENCY, *NATIVE)
+    manifests = (RECORDS, *HS_RECORDS, ARENA, DIRECTION, SOCIAL, VOLTAGE, CONSISTENCY, *NATIVE, SEROTONIN)
     records = {r["name"]: r for path in manifests for r in json.loads(path.read_text())}
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     group = parser.add_mutually_exclusive_group()

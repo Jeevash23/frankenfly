@@ -370,6 +370,15 @@ def motor_outcomes(report):
         for label, r in ranges.items():
             out[f"Exploratory {label} distribution CRPS (°/s)"] = r["crps"]
         out["Exploratory primary 80% interval coverage"] = ranges[primary]["coverage80"]
+    if report["cohort"] == "serotonin-test":
+        for method, r in report["ranges"].items():
+            out[f"{method} CRPS (°/s)"] = r["crps"]
+            out[f"{method} Brier score"] = r["brier"]
+            out[f"{method} 80% coverage"] = r["coverage80"]
+        for check, group in report["groups"].items():
+            for ref, comparison in group["comparisons"].items():
+                out[f"{check} green minus {ref} CRPS (°/s)"] = comparison["crps"]["change"]
+                out[f"{check} green minus {ref} Brier"] = comparison["brier"]["change"]
     if report["cohort"] == "quiet-test":
         for name, guard in report["primary_guards"].items():
             stats = report["groups"][name][guard]
@@ -452,7 +461,7 @@ def evidence(root, selected):
             outcomes = report.get("metrics", {})
         if report.get("command") == "motor-study":
             settings.update(cohort=report["cohort"], protocol=report["protocol_sha256"])
-            settings.update({k: report[k] for k in ("primary", "primary_distribution", "subjects", "unit", "counts_by_group",
+            settings.update({k: report[k] for k in ("primary", "primary_distribution", "center", "subjects", "unit", "counts_by_group",
                                                                 "supported", "lower_all", "scale_passed",
                                                                 "spread_lower", "spread_lower_long", "forward_lower") if k in report})
             outcomes.update(motor_outcomes(report))
