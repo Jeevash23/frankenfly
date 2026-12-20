@@ -93,7 +93,7 @@ The [HS analysis](STRIDE.md) uses [Fujiwara, Brotas and Chiappe, Neuron (2022)](
 
 ### Social behavior
 
-The [group-video test](SOCIAL.md) uses Kristin Branson's [FlyMABe2022 v3](https://doi.org/10.57967/hf/9656), collected by Alice Robie and Katie Schretter and processed by Robie, Adam Taylor and Branson. The [license and changes](../data/recordings/LICENSE.md#group-interaction-videos) cover extraction of the test-split landmarks and our derived forecasts. Both FlyMABe and the separate BANC graph are CC BY 4.0.
+The [group-video test](SOCIAL.md) and [travel consistency test](CONSISTENCY.md) use Kristin Branson's [FlyMABe2022 v3](https://doi.org/10.57967/hf/9656), collected by Alice Robie and Katie Schretter and processed by Robie, Adam Taylor and Branson. The [license and changes](../data/recordings/LICENSE.md#group-interaction-videos) cover extraction of the test-split landmarks and our derived forecasts. Both FlyMABe and the separate BANC graph are CC BY 4.0.
 
 ### Walking voltage
 

@@ -178,7 +178,8 @@ def test_recording_cohorts_are_scoped_and_listing_never_fetches(monkeypatch, tmp
     assert "fujiwara2022-Data2.zip" in capsys.readouterr().out
     for name, count in (("contact-test", 26), ("contact-session", 15), ("stride-test", 1),
                         ("correction-test", 2), ("gait-contact", 6), ("persistence-test", 2),
-                        ("direction-test", 2), ("kinetics-test", 41), ("social-test", 16), ("voltage-test", 2)):
+                        ("direction-test", 2), ("kinetics-test", 41), ("social-test", 16), ("voltage-test", 2),
+                        ("consistency-test", 8)):
         fetch.main(["--cohort", name, "--list"])
         summary, *files = capsys.readouterr().out.splitlines()
         assert len(files) == count and summary.startswith(f"{count} file")
