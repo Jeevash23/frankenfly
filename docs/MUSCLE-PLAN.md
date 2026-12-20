@@ -1,0 +1,21 @@
+# Muscle mechanics and predictive neural state at 150 ms
+
+20 December 2026. Freeze before reading new yaw values. This is an internal protocol lock in local git. No public preregistration. No parameter fitting or search. Earlier results informed the design. In particular, on the nine development lines in [the phase study](PHASE-PLAN.md), left minus right foreleg tibia speed averaged over five frames correlated positively with future yaw in all nine. Hind-leg differences had inconsistent signs. This motivates front propulsion with other legs providing load. These correlations are exploratory.
+
+## Unseen animals and locked inputs
+
+Take every remaining paired line in the [Chen et al. turning matrix](https://github.com/NeLy-EPFL/Ascending_neuron_screen_analysis_pipeline/blob/1dd7cbdc347f5484e22ff4ab1a5f4f132b397c76/scripts_for_public/Fig7a-turning_mat.R). Use the first listed pair in MAN, R36G04, R70H06, R85A11, SS28596, SS29579, SS40619, SS42740, SS42749, SS45363 and SS49172. Use regions 0 and 1 except 2 and 4 for R85A11. Check date and fly identity against both previous locks, check clocks, region agreement, hashes and complete trials. Keep all valid trials and document any exception before scoring. These are new animals from [the same study](https://doi.org/10.7910/DVN/MR7CH8). Imaging measures ascending activity. This cannot establish transfer to another laboratory or identified descending neurons.
+
+Parse only identity, trial, camera clock, region, dFF and the four tracked angles per leg used previously. No treadmill signals or behavior labels. Inputs were processed offline by the authors. At each frame use joint history through now and fluorescence through 100 ms ago. Archive forecast arrays and commit their hashes before a separate Yaw pass. Exclude the half-trial circular neural shift from all scientific predictions. It is a deliberately noncausal control.
+
+## Mechanism and controls
+
+Use signed BANC relay weights and gate hook movement input during activity, retaining claw position. Separate flexor and extensor recruitment by observed movement direction. Apply phase-dependent motor persistence, activation lag, force-length and force-velocity effects, then approximate stance-averaged traction. Translate net foreleg traction into yaw through a lever and viscous resistance from the other legs. Assume stronger left effort drives a positive turn. Use sustained asymmetry across a gait cycle as confidence and require middle or hind activity. Project calcium contrast forward with a damped slope. Use its absolute departure from a slowly adapting baseline for confidence because side labels are uncertain. Test this projection independently against holding the last visible contrast. Model constants are engineering assumptions. Neither muscle forces nor contacts were recorded.
+
+Primary comparison uses the full model, its steady counterpart with identical preprocessing, confidence, mechanics and neural forecast but steady VNC and instantaneous activation, and zero. Also report the previous static and dynamic phase predictors, absence of inhibitory relay outputs, hook suppression, recurrence, muscle kinetics, force modulation, neural prediction and neural information, shifted calcium, unattenuated mechanical output and fixed half and double gains. No selection among alternatives.
+
+## Endpoints
+
+Use [the original camera intervals](PHASE-PLAN.md) at 20 or 30 Hz. After 2 seconds of warmup, predict average yaw over [100, 200) ms relative to frame i in degrees/s. No past yaw input. Pool complete windows within a fly and average flies equally. The primary must strictly lower RMSE and MAE against both matched static and zero. Separately check against the earlier static. Report paired 95% descriptive fly bootstrap intervals, per-fly wins, leave-one-out averages, timing ±1 frame, small turns, onsets and opposite directions. Overlapping windows are dependent.
+
+The magnitude check requires BOTH equal-fly mean absolute prediction and mean within-fly 90th percentile of absolute prediction to be 80–125% of the corresponding observation. Report the continuous ratios too. This is a prespecified practical tolerance, independent of error success. Neither passing this scale check nor beating zero shows biological validity.
