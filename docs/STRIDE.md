@@ -59,6 +59,32 @@ In 10 of 11 activation files, at least five events in each stance state met the 
 
 In a second contrast over two seconds, the extra leftward change in fast versus slow walking in affected records relative to controls was 9.847°/s [−1.544, 21.862], adjusted p = 0.0643. Twelve affected and ten control recordings were eligible. Omitting the zero-start record gave 10.401°/s. This analysis leaves the size of the speed interaction uncertain.
 
+## How much of the stance difference occurs during ordinary walking?
+
+We revisited the activation records **after** observing the initial early difference. See the [match plan](OFFSET-PLAN.md) and [frozen matches](OFFSET-MATCHES.json) from `b301c4f`. In each recording we paired events with an earlier, unstimulated interval in the same cycle, 1–4.5 s before the event. The foreleg state had to match. Time in state had to agree within 10 ms, and preceding 500 ms and 100 ms speed means within 1 and 2 mm/s. The comparison window was free of pulses. We used neither the angular velocity nor future speed to choose matches. The annotation itself may contain offline information.
+
+858/1,115 events found matches. Nine recordings had at least five in each state, leaving 589 stance and 235 swing pairs. Mean absolute differences in the two speed measures were 0.34 and 0.63 mm/s. The average difference in capped state duration was 0.052 frames. All event and comparison columns below use these same pairs, so the original 10-recording estimate of 5.253°/s changes on this subset.
+
+| Stance minus swing (°/s) | Event | Between events | Event minus comparison, 95% interval |
+| --- | ---: | ---: | ---: |
+| Before the event | 4.29 | −1.91 | +6.20 [+0.68, +12.35] |
+| 20–50 ms | 8.74 | 9.27 | −0.53 [−5.28, +4.95] |
+| 100–200 ms | 1.77 | 2.30 | −0.53 [−10.18, +9.88] |
+
+The early difference after subtraction was positive in 4/9 recordings, two-sided sign p = 1. Using state one sample earlier, threshold-crossing event markers or a shorter comparison window gave −1.57, +0.13 or −0.79°/s. All intervals included zero. The pre-event mismatch warns that gait and speed alone did not balance prior turning. The controls are observational, so these data cannot establish equivalence or rule out a phase-dependent effect.
+
+A later response was apparent in **both** states. At 100–200 ms the rightward change relative to matched walking averaged 18.82 [9.35, 27.89]°/s in stance and 19.35 [5.17, 34.06]°/s in swing. A separate check used 4,932 intervals at whole seconds before the pulses with the speed criterion applied locally. In the 10 eligible files the average late response over both phases was 22.56 [10.33, 35.86]°/s greater during events. The early phase contrast was 5.25 during events and 10.33°/s at those comparison times. Fixed offsets do not match the state histories. These controls show why the size of an average response and a phase-specific enhancement need separate tests.
+
+### Timing depends on the response threshold
+
+The [published study, Figure 6K](https://doi.org/10.1016/j.neuron.2022.04.008) measured the first threshold crossing of the mean response. Our 20–50 ms amplitude comparison asks a different question. In an [exploratory timing check](RESPONSE-CHECK.md) we used the first post-event sample above the baseline mean plus two baseline SDs in the rightward direction. The baseline is the preceding 100 ms of each phase-average trace. The authors report seven flies. We could not establish their exact inclusion set. The released function refers to a minimum count without setting it locally, so we retained the five-event rule.
+
+- Eight of ten eligible recordings yielded both crossings within 500 ms. Stance crossed earlier in seven. The mean stance-minus-swing latency was −71.25 ms [−117.50, −31.25]. Counting a missing crossing at the observation limit gave −57.0 ms [−145, +43] across all ten. Capped times are sensitivity values.
+- Baseline SD averaged 3.90°/s in stance and 5.63°/s in swing. Using a common threshold height within each recording, twice the square root of the average baseline variance, yielded −11.25 ms [−73.75, +52.50] on the same eight pairs. Four crossed earlier in stance. The capped difference was −6 ms.
+- Between pulses the same rule also found earlier crossings in stance, with frequent non-crossings. Only three of eleven periodic-control records yielded both crossings. A crossing time can reflect rhythmic motion, baseline noise and unequal event counts. This analysis cannot assign a unique neural delay.
+
+The JSON retains the original `activation` estimate, the separate `matched` comparison and `timing` controls, with the inclusion counts and the state-specific traces.
+
 ## Reproduce
 
 Use the existing optional HDF5 support from `./scripts/setup.sh --with nwb`. It is already installed in the research checkout. The stride comparison needs Data2.zip (335 MB). The correction comparison reuses it and adds Data1.zip (776 MB). Omit `--offline` for the first download.

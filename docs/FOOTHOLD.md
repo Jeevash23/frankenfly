@@ -51,6 +51,31 @@ The following diagnostics were designed **after** scoring the primary experiment
 - A two-sample filter matched to the first dynamic coefficient reached 57.20989 / 29.56392 in Chen. Both this and the recurrence control temper the case for a circuit-specific effect.
 - The JSON `retrospective` field includes per-fly results for the common-window horizon sweep. At 50, 150 and 250 ms the mean Chen correlations were approximately 0.582, 0.289 and 0.079. The common-window subset is slightly smaller than the primary set.
 
+## Can the model estimate the range of possible turns?
+
+This **exploratory** question arose after the point forecasts were scored. A prediction of the center can legitimately be close to zero when left and right turns are both plausible. We measured whether recent motion contains information about the spread of future yaw.
+
+At each cutoff, take the last twenty non-overlapping 100 ms means of inferred support rotation, ending at that cutoff. Put one positive and one negative copy of each magnitude around the frozen forecast. These 40 equally weighted possibilities have exactly the original mean and median. Use the same offsets for zero, static, dynamic and the decayed most recent support estimate. Start afresh on each trial. No measured yaw, fitted error distribution or lookahead enters any of these forecasts.
+
+The [continuous ranked probability score](https://sites.stat.washington.edu/people/raftery/Research/PDF/Gneiting2007jasa.pdf) (CRPS) scores a full distribution. We use the mean distance of a forecast sample from the outcome minus half the mean distance between all ordered sample pairs, including self-pairs. Lower is better. For a single point the score reduces to MAE. The Brier score uses the sample fraction predicting an absolute turn ≥30°/s. Coverage uses central intervals at the midpoints between adjacent ordered samples. Magnitudes pool samples inside each animal, then average across animals.
+
+| Quantity | Chen, 26 new flies | Aymanns, 5 repeat sessions |
+| --- | ---: | ---: |
+| Zero-centered CRPS (°/s) | 25.0523 | 33.4687 |
+| Static-centered CRPS (°/s) | 24.0146 | 32.3021 |
+| Dynamic-centered CRPS (°/s) | 23.9916 | 32.3105 |
+| Dynamic distribution mean absolute / observed (°/s) | 26.60 / 30.67 | 41.61 / 40.68 |
+| Dynamic distribution 90th percentile / observed (°/s) | 78.89 / 98.10 | 133.12 / 135.96 |
+| Empirical coverage for 50%, 80%, 90% intervals | 63.5%, 79.7%, 86.0% | 53.1%, 76.2%, 84.2% |
+| Average width of 80% interval (°/s) | 84.02 | 132.23 |
+| Predicted / observed large-turn frequency | 28.4% / 28.8% | 34.8% / 32.5% |
+
+The dynamic distribution reached 86.7% and 80.4% of measured mean and 90th-percentile size in Chen, and 102.3% and 97.9% in Aymanns. These ratios describe possible outcomes across the distribution. The original point predictions, their RMSE and MAE and the missed point-scale criterion are unchanged. Zero-centered here also has a history-based range. Its CRPS is different from MAE for always predicting zero. Full coverage is uneven, particularly the inner Chen interval and the tails in both datasets. The tiny difference between static and dynamic changed sign on transfer.
+
+**Does timing matter?** With the dynamic center fixed, compare the latest history against a history ending two seconds earlier. This requires a four-second warm-up and gives 1,198,382 and 267,900 common windows, respectively. The aligned range improved CRPS in 26/26 and 5/5 flies. The mean changes were −1.718 [−2.117, −1.334] and −4.971 [−6.224, −3.717]°/s. A half-trial circular shift of the spread alone, a noncausal control, also did worse in every fly. In ascending quarters of predicted width, mean absolute center error rose from 7.37 to 19.22, 36.72 and 54.98°/s in Chen. In Aymanns it rose from 7.27 to 20.21, 55.81 and 73.49°/s. The narrowest Aymanns quarter covered just 64.2% at the nominal 80% level.
+
+The JSON stores these results under `ranges` with the displacement check under `ranges.timing`. Short overground bouts cannot usually supply the required two seconds of history. See [transfer to free walking](OVERGROUND.md) for the separate point forecast there.
+
 ## Independent check of contact estimation
 
 In three previously inspected [NeuroMechFly examples](https://github.com/NeLy-EPFL/NeuroMechFly/tree/6fdc6212bcf5b71fcd47bca119876c92092c2cd6/data/joint_tracking/walking) the continuous weight separated labeled stance from swing with mean within-leg AUROC 0.972, compared with 0.914 for low height, 0.935 for rearward speed and 0.460 after a half-trial shift. All 18 legs qualified. At offsets of −10 and +10 ms the values were 0.839 and 0.875. The [support check](SUPPORT-PLAN.md) tests ranking of contact likelihood on three examples. It cannot validate ground force, a turning prediction or a general mechanism.

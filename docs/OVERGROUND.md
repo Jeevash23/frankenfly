@@ -76,4 +76,3 @@ p=backend/.venv/bin/python
 ```
 
 Use `Full_running_dataset.h5` for the first command. The second uses `Full_courtship_dataset.h5` and `Stairs_dataset.h5`. The Markdown tables give the main comparisons and the CSV files hold per-unit errors. The JSON also records all sensitivity analyses, paired intervals and leave-one-unit-out checks. The running JSON keeps the exploratory speed analysis under `posthoc`. Neither command modifies a saved circuit or the live controller.
-
