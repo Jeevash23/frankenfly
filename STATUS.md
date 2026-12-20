@@ -8,7 +8,11 @@ Connectarium is a local research workspace for brain models built from measured 
 
 [Freely moving flies](docs/OVERGROUND.md) tested transfer in 53 new flies and then 13 courtship pairs. Dynamic improved on static, but neither test passed both comparisons against zero. [Neural controls](docs/STRIDE.md) show why leg phase, prior turning and the response threshold matter when interpreting HS recordings. These are offline analyses. See the [cohort list and local commands](docs/USAGE.md#turning-and-neural-recordings).
 
-The seven CLI replays matched the saved scores, including whole-unit intervals. Notebook comparisons and MCP replays of the running and neural studies were exercised. The full check on this branch passed the backend suite including physics (1,246 passed, 8 skipped), all 228 frontend tests, formatting, build, type generation check and TypeScript type checking.
+[Walking speed](docs/PERSISTENCE.md) changed the persistence of turn direction. In [two additional groups](docs/DIRECTION.md) the 1 to below 3 mm/s band had the highest excess sign agreement in all 18 sessions and 52 of 57 flies. A fixed speed-dependent forecast reduced both mean errors in both groups, with only 16–18% of measured mean absolute yaw. These are body-motion experiments from one wind tunnel.
+
+[Path controls](docs/KINETICS.md) found that a direct signal and one opposing relay approximate the simulated output closely. [Applying the speed rule to the legs](docs/TAPER.md) reduced the two mean errors against both references in three of four previously seen groups. The courtship MAE margin versus zero was under .001°/s. None met the size requirement.
+
+All eleven CLI replays matched their saved scores in the installed checkout. Notebook comparisons and MCP replays of the running and neural studies were exercised. At `13eeec2` the full check passed the backend suite including physics (1,278 passed, 8 skipped), all 228 frontend tests, formatting, build, type generation check and TypeScript type checking.
 
 [Muscle and neural forecasts](docs/STEERING.md#muscle-and-neural-forecasts) tested eleven more real flies at 150 ms. The dynamic model beat the previous static model on both means. Matched static scored slightly better on both, and zero had lower MAE. Predicted mean absolute speed reached only 3.4% of measured speed. The offline study includes separate checks of force scale, inhibitory relays and future fluorescence. Run `motor-study --cohort muscle-test`.
 
