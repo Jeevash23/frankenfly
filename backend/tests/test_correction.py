@@ -70,3 +70,50 @@ def test_marker_sensitivity_retains_both_definitions():
     assert list(out["times"]) == [55, 155]
     assert list(out["select"]) == [False, True]
     assert list(out["crossing"]) == [True, True]
+
+
+def test_phase_specific_early_and_pre_event_controls():
+    from digitalfly import correction_study as study
+    x = dict(select=np.ones(11, dtype=bool), stance=np.r_[np.ones(6), np.zeros(5)])
+    raw = np.zeros((11, 101))
+    raw[:6, 52:56] = 60
+    raw[:, 60:71] = 10
+    raw[6:, 42:46] = 3
+    result = study.activation(x, {"right": raw}, "select")
+    assert result["eligible"]
+    assert result["differences"] == pytest.approx(dict(early=61.2, late=1.2, pre=-3.))
+    x["select"][-1] = False
+    assert not study.activation(x, {"right": raw}, "select")["eligible"]
+
+
+def test_interaction_uses_recording_differences_and_both_speeds():
+    from digitalfly import correction_study as study
+    x = dict(times=np.arange(21), slow=np.arange(21) <= 10, fast=np.arange(21) > 10)
+    records = {}
+    for i in range(12):
+        info = dict(group=c.AFFECTED if i < 6 else c.CONTROL, starts_zero=i == 0, onsets=21)
+        y = dict(change=x["fast"]*(i < 6)*12-100, short=x["slow"]*5)
+        records[i] = study.silencing(x, y, info)
+    test = study.interaction(records, "change")
+    assert test["change_deg_s"] == 12. and test["permutation_p"] < .01
+    assert study.interaction(records, "short", True)["sizes"] == [5, 6]
+    x["fast"][-1] = False
+    assert not study.silencing(x, y, info)["eligible"]
+
+
+def test_association_regression_never_changes_fixed_forecasts():
+    from digitalfly import correction_study as study
+    rng = np.random.default_rng(7)
+    t = np.arange(300)
+    rise = rng.standard_normal(len(t))
+    x = dict(bout=t//10, rise=rise, level=rise, delayed=rise, rotated=np.roll(rise, len(t)//2),
+             forward=np.zeros(len(t)), forward_bins=rng.normal(size=(300, 5)))
+    y = dict(older=rng.normal(size=300), past=rng.normal(size=300), history=rng.normal(size=(300, 10)))
+    y["target"] = np.exp(-.210/.120)*(y["past"]+30*rise)
+    row = study.spontaneous("r", x, y)
+    assert row["partial"] == pytest.approx(1)
+    assert row["fast"] is None
+    assert study.forecast(x, y)[study.PLUS]["rmse"] == 0
+    y["history"] *= 3e3
+    assert study.forecast(x, y)[study.PLUS]["rmse"] == 0
+    assert study.positive([1, 1, 1, 0, None])["sign_p"] == .125

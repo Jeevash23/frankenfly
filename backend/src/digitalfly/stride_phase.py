@@ -59,7 +59,7 @@ def recording(vm, angle, speed):
     return result
 
 
-def compare(a, b):
+def compare(a, b, unit="mv"):
     """The alternative is smaller amplitude in a. Shuffle labels on whole recordings."""
     a, b = np.array(a), np.array(b)
     if not len(a) or not len(b):
@@ -71,8 +71,8 @@ def compare(a, b):
     null = rng.permuted(np.broadcast_to(pool, (9999, len(pool))), axis=1)
     differences = null[:, :len(a)].mean(1) - null[:, len(a):].mean(1)
     count = np.count_nonzero(differences <= delta + 1e-12)
-    return dict(change_mv=delta, interval=np.quantile(boots, [.025, .975]).tolist(),
-                permutation_p=float((1+count)/10000), sizes=[len(a), len(b)])
+    return {"change_"+unit: delta, "interval": np.quantile(boots, [.025, .975]).tolist(),
+            "permutation_p": float((1+count)/10000), "sizes": [len(a), len(b)]}
 
 
 def summarize(records):

@@ -28,9 +28,9 @@ def corr(x, y):
     return float(np.corrcoef(x.ravel(), y.ravel())[0, 1])
 
 
-def partial(score, y, past, older):
+def partial(score, y, past, older, *extra):
     """Diagnostic association after projection, never a prediction input."""
-    design = np.column_stack((np.ones(y.size), past.ravel(), older.ravel()))
+    design = np.column_stack((np.ones(y.size), past.ravel(), older.ravel(), *extra))
     observations = np.column_stack((score.ravel(), y.ravel()))
     residuals = observations - design @ np.linalg.lstsq(design, observations, rcond=None)[0]
     if np.any(residuals.std(0) <= 1e-10*np.maximum(1., observations.std(0))):
