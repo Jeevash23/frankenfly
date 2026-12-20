@@ -60,3 +60,13 @@ def test_event_indices_and_speed_groups():
         c.events(t[::-1], speed)
     with pytest.raises(ValueError):
         c.bins(v, np.array([1]), 10, 3)
+
+
+def test_marker_sensitivity_retains_both_definitions():
+    series = np.zeros(250)
+    series[55:60] = 1.01
+    series[155:160] = 1.
+    out = c.pulses(series, np.ones(250), np.full(250, 6.))
+    assert list(out["times"]) == [55, 155]
+    assert list(out["select"]) == [False, True]
+    assert list(out["crossing"]) == [True, True]

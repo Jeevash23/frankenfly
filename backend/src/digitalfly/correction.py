@@ -58,15 +58,20 @@ def walk(vm, speed, starts, stops):
 
 def pulses(events, stance, speed):
     aligned(events, stance, speed)
-    if (events[0] != 0 or events[-1] != 0 or not np.isin(events, [0, 1]).all()
+    if (events[0] != 0 or events[-1] != 0 or np.any((events < 0) | (events > 1.01))
             or not np.isin(stance, [0, 1]).all()):
-        raise ValueError("Expected binary states and complete pulses.")
-    onset = np.flatnonzero(np.diff(events.astype(float)) == 1)+1
+        raise ValueError("Expected binary stance and complete pulse markers in [0, 1.01].")
+    # The archive has excursions to 0.01 and 1.01. Reproduce exact +1 onsets
+    # and preserve the union for a separate 0.5 crossing sensitivity.
+    exact = np.r_[False, np.diff(events.astype(float)) == 1]
+    crossing = np.r_[False, (events[:-1] <= .5) & (events[1:] > .5)]
+    onset = np.flatnonzero(exact | crossing)
     t = onset[(onset >= 50) & (onset+50 < len(speed))]
     if not len(t):
         raise ValueError("No aligned activation windows.")
     velocity = bins(speed, t-1, 1, 50)[:, 0]
-    return dict(times=t, forward=velocity, stance=stance[t], select=velocity > 5)
+    return dict(times=t, forward=velocity, stance=stance[t], select=(velocity > 5) & exact[t],
+                crossing=(velocity > 5) & crossing[t])
 
 
 def events(seconds, speed):
@@ -92,7 +97,8 @@ def inputs(group, data):
     if group == PULSES:
         speed, x = get(data, "Vf"), get(data, "OptStimEvents")
         return (pulses(x, get(data, "StSwVec"), speed),
-                dict(frames=len(speed), onsets=int((np.diff(x) == 1).sum())))
+                dict(frames=len(speed), onsets=int((np.diff(x) == 1).sum()),
+                     crossings=int(((x[:-1] <= .5) & (x[1:] > .5)).sum())))
     speed, x = get(data, "VfHighSample"), get(data, "OnsetVec")
     return events(x, speed), dict(frames=len(speed), onsets=len(x), starts_zero=bool(x[0] == 0))
 
