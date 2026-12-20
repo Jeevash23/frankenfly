@@ -369,6 +369,12 @@ def motor_outcomes(report):
         for label, r in ranges.items():
             out[f"Exploratory {label} distribution CRPS (°/s)"] = r["crps"]
         out["Exploratory primary 80% interval coverage"] = ranges[primary]["coverage80"]
+    if report["cohort"] == "social-test":
+        for split, g in report["groups"].items():
+            out[f"{split} mean magnitude ratio"] = g["scale"]["ratios"]["magnitude"]
+            out[f"{split} absolute P90 ratio"] = g["scale"]["ratios"]["p90"]
+            out[f"{split} recent yaw reconstruction r"] = g["diagnostic"]["reconstructed"]["mean"]
+            out[f"{split} future yaw from support r"] = g["diagnostic"]["future"]["mean"]
     if report["cohort"] == "kinetics-test":
         for study, results in report["groups"].items():
             controls = results["shuffles"]

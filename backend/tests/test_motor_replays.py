@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.mark.parametrize("cohort,module", [
+    ("social-test", "social_study"),
     ("kinetics-test", "kinetics_study"), ("direction-test", "direction_study"), ("taper-test", "taper_study"),
     ("muscle-test", "muscle_study"), ("contact-test", "foothold_study"), ("contact-session", "foothold_study"),
     ("stride-test", "stride_study"), ("correction-test", "correction_study"), ("gait-contact", "gait_contact"),
@@ -100,3 +101,20 @@ def test_agent_summarizes_grouped_replays_even_below_the_serialized_size_limit(t
     assert small["counts_by_group"] == report["counts_by_group"] and not small["spread_lower"]
     assert "groups" not in small
     assert json.loads((tmp_path/small["full_report"]).read_text()) == report
+
+
+def test_social_units_and_unequal_acquisition_days_are_explicit():
+    from digitalfly import studies, mcp
+    group = dict(videos=7, dates=["D1", "D2"], tracks=66, windows=1500, checks={"main": {"videos": 6}},
+                 scale={"ratios": dict(magnitude=.2, p90=.25)},
+                 diagnostic=dict(reconstructed={"mean": .7}, future={"mean": .15}))
+    report = dict(cohort="social-test", primary="Dynamic legs", groups={"test2": group}, averages={},
+                  supported=True, lower_all=True, scale_passed=False, spread_lower=True)
+    counts = runpy.run_path(str(ROOT/"scripts/toolkit.py"))["motor_counts"](report)
+    assert counts["counts_by_group"]["test2"] == dict(unit="video", videos=7, dates=2, tracks=66,
+                                                      direction_videos=6, windows=1500)
+    report.update(counts)
+    assert studies.motor_outcomes(report)["test2 mean magnitude ratio"] == .2
+    small = mcp._motor_summary(report, "result.json")
+    assert small["counts_by_group"]["test2"]["unit"] == "video"
+    assert small["supported"] and small["spread_lower"] and not small["scale_passed"]

@@ -918,7 +918,8 @@ class Toolbox:
         without a body). Returns its printed report and, when it saves one, the JSON results. Large motor-study
         replays return structured outcomes and the saved path. Use --cohort contact-test for new treadmill flies,
         overground-test for running, travel-test for pairs, correction-test for neural timing, kinetics-test for path filters,
-        taper-test for leg-based speed, persistence-test for speed contrasts and direction-test for sign agreement."""
+        taper-test for leg-based speed, persistence-test for speed contrasts, direction-test for sign agreement,
+        and social-test for both FlyMABe video splits. The latter uses video-level estimates and inferred support."""
         if command not in TOOLKIT_COMMANDS and not (":" in command and command.count(":") == 1):
             raise ValueError(f"run_toolkit runs {', '.join(sorted(TOOLKIT_COMMANDS))} or a plugin command (plugin:name), "
                              f"not {command!r}.")

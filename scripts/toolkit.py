@@ -319,7 +319,8 @@ def mean_sd(stats, fmt="{:.3f}", scale=1, unit="", with_range=False):
 
 
 MOTOR_REPLAYS = ("muscle-test", "contact-test", "contact-session", "stride-test", "correction-test",
-                 "gait-contact", "overground-test", "travel-test", "persistence-test", "direction-test", "kinetics-test", "taper-test")
+                 "gait-contact", "overground-test", "travel-test", "persistence-test", "direction-test", "kinetics-test",
+                 "taper-test", "social-test")
 MOTOR_COHORTS = ("a1", "a2", "collie", "walks", "gait", "synchronized", "frame-development", "frame-test",
                  "joint-test", "phase-test", "phase-identified", "phase-agreement", *MOTOR_REPLAYS)
 
@@ -329,6 +330,11 @@ def motor_counts(result):
     name = result.get("cohort")
     if name not in MOTOR_REPLAYS or name == "muscle-test":
         return {}
+    if name == "social-test":
+        return dict(counts_by_group={k: dict(unit="video", videos=g["videos"], dates=len(g["dates"]),
+                                            tracks=g["tracks"], windows=g["windows"],
+                                            direction_videos=g["checks"]["main"]["videos"])
+                                     for k, g in result["groups"].items()})
     if name == "taper-test":
         return dict(counts_by_group={k: dict(unit=u["unit"], subjects=u["subjects"], windows=u["samples"])
                                      for k, u in result["groups"].items()})
@@ -356,7 +362,9 @@ def motor_result(cohort, recordings):
     if cohort in MOTOR_REPLAYS:
         folder = recordings
         options = {}
-        if cohort == "taper-test":
+        if cohort == "social-test":
+            from digitalfly import social_study as study
+        elif cohort == "taper-test":
             from digitalfly import taper_study as study
         elif cohort == "kinetics-test":
             from digitalfly import kinetics_study as study
