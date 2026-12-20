@@ -34,8 +34,12 @@ The frame update study adds the second session of each of the same four DNa01 fl
 
 ### Five-fly joint replay
 
-The files prefixed `aymanns2022-` are unmodified trial 001 files from [Brain_only_GAL4_population_data v1.0](https://doi.org/10.7910/DVN/QQMNQK) by Aymanns and colleagues, Harvard Dataverse, CC0 1.0. See [the publication](https://doi.org/10.7554/eLife.81527) and the per-file sizes, original names, locations and hashes in downloads.json. The simulation also uses the separate BANC graph under its own terms.
+The `aymanns2022-` and `aymanns002-` files are unmodified trial 001 and trial 002 assets, respectively, from [Brain_only_GAL4_population_data v1.0](https://doi.org/10.7910/DVN/QQMNQK) by Aymanns and colleagues, Harvard Dataverse, CC0 1.0. See [the publication](https://doi.org/10.7554/eLife.81527) and the per-file sizes, original names, locations and hashes in downloads.json. The simulation also uses the separate BANC graph under its own terms.
 
 ### Ascending neuron phase replay
 
-`chen2023-*.csv` files come from [Neural and behavior data, v1.0](https://doi.org/10.7910/DVN/MR7CH8) under CC0 1.0. Attribution to [Chen et al., Nature Neuroscience 2023](https://doi.org/10.1038/s41593-023-01281-z). No raw files are committed. See downloads.json for all 25 original names and checksums across the three cohorts.
+`chen2023-*.csv` files come from [Neural and behavior data, v1.0](https://doi.org/10.7910/DVN/MR7CH8) under CC0 1.0. Attribution to [Chen et al., Nature Neuroscience 2023](https://doi.org/10.1038/s41593-023-01281-z). No raw files are committed. See downloads.json for all 51 original names and checksums. The final 26 are the contact study.
+
+### HS voltage, phase and perturbation replays
+
+Fujiwara T., Brotas M. and Chiappe M.E. (2022), [Walking stride modulations in Drosophila HS cells, data and MATLAB analysis codes](https://doi.org/10.5281/zenodo.6365304), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The release is versioned by that specific DOI. See [hs-downloads.json](hs-downloads.json) for Data2.zip and [hs-silencing-downloads.json](hs-silencing-downloads.json) for Data1.zip. Keep the checked archives in the local cache. The replays select subsets of the recordings, align clocks, transform signals, and produce new statistical summaries. Preserve this attribution and indicate changes when sharing derived data. We use original Python routines. No MATLAB code is included.
