@@ -115,3 +115,18 @@ def test_session_and_day_tests_are_distinct_and_empty_bands_do_not_pass():
     assert m["day_contrasts"]["upper"]["sign_p"] == .5
     assert m["supported"] and not m["scale"]
     assert not study.summarize(flies, "rapid")["supported"]
+
+
+def test_gta_control_lock_is_separate_from_the_earlier_groups():
+    import json
+    first = json.loads(wind.LOCK.read_text())
+    meta = json.loads(d.LOCK.read_text())
+    original = {u["session"] for u in first["records"].values()}
+    sessions = {u["session"] for u in meta["records"].values()}
+    assert sessions.isdisjoint(original)
+    assert d.GROUPS == tuple(row["group"] for row in json.loads(d.MANIFEST.read_text()))
+    assert meta["plan"] == wind.steering.digest(d.PLAN)
+    assert meta["manifest"] == wind.steering.digest(d.MANIFEST)
+    assert all("prefix" in row for row in meta["hashes"].values())
+    assert sum(u["complete"] for u in meta["records"].values()) == 1812
+    assert len(sessions) == 18
