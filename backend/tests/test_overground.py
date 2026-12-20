@@ -76,3 +76,24 @@ def test_global_axis_scale_wrap_and_malformed_input(tmp_path):
         run.angles(np.zeros((100, 2)))
     with pytest.raises(ValueError):
         run.angles(np.array([[1, np.nan]]))
+
+
+def test_all_followup_masks_never_score_missing_late_values():
+    from digitalfly import overground_study as study
+    t = np.arange(87, 207, 8)
+    x = {run.CLOCK: np.column_stack((np.ones(len(t)), t, t > 150, 366-t))}
+    pts, _ = landmarks(367)
+    y = run.responses(pts[:, :4, :2], t)
+    for k, n in (("early", 15), ("late", 5), ("long", 5), ("dense", 0), ("clean", 7)):
+        assert len(study.select(x, y, k)[1]) == n
+    y["complete"][:] = True
+    with pytest.raises(ValueError):
+        study.select(x, y, "late")
+
+
+def test_sha_and_shape_lock_before_heading(tmp_path):
+    import json
+    meta = json.loads(run.LOCK.read_text())
+    assert len(meta["counts"]) == run.N_FLY and sum(meta["windows"].values()) == 20779
+    with pytest.raises(ValueError, match="Refusing"):
+        run.targets(tmp_path/"absent", {}, meta)
