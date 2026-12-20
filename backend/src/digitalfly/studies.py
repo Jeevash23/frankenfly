@@ -370,6 +370,12 @@ def motor_outcomes(report):
         for label, r in ranges.items():
             out[f"Exploratory {label} distribution CRPS (°/s)"] = r["crps"]
         out["Exploratory primary 80% interval coverage"] = ranges[primary]["coverage80"]
+    if report["cohort"] == "native-test":
+        for label, r in report["ranges"].items():
+            out[f"{label} CRPS (°/s)"] = r["crps"]
+            out[f"{label} Brier (absolute yaw ≥30°/s)"] = r["brier"]
+            out[f"{label} 80% coverage"] = r["coverage80"]
+        out["Time since scan start (ms)"] = report["clock"]["mean_age_ms"]
     if report["cohort"] == "consistency-test":
         for label, r in report["ranges"].items():
             out[f"{label} distribution CRPS (°/s)"] = r["crps"]
@@ -421,7 +427,7 @@ def evidence(root, selected):
             outcomes = report.get("metrics", {})
         if report.get("command") == "motor-study":
             settings.update(cohort=report["cohort"], protocol=report["protocol_sha256"])
-            settings.update({k: report[k] for k in ("primary", "subjects", "unit", "counts_by_group",
+            settings.update({k: report[k] for k in ("primary", "primary_distribution", "subjects", "unit", "counts_by_group",
                                                                 "supported", "lower_all", "scale_passed",
                                                                 "spread_lower", "spread_lower_long", "forward_lower") if k in report})
             outcomes.update(motor_outcomes(report))

@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.mark.parametrize("cohort,module", [
-    ("consistency-test", "consistency_study"),
+    ("consistency-test", "consistency_study"), ("native-test", "native_study"),
     ("social-test", "social_study"), ("voltage-test", "voltage_study"),
     ("kinetics-test", "kinetics_study"), ("direction-test", "direction_study"), ("taper-test", "taper_study"),
     ("muscle-test", "muscle_study"), ("contact-test", "foothold_study"), ("contact-session", "foothold_study"),
@@ -119,3 +119,18 @@ def test_social_units_and_unequal_acquisition_days_are_explicit():
     small = mcp._motor_summary(report, "result.json")
     assert small["counts_by_group"]["test2"]["unit"] == "video"
     assert small["supported"] and small["spread_lower"] and not small["scale_passed"]
+
+
+def test_population_and_motion_are_labeled_separately_in_agent_reports():
+    from digitalfly import mcp
+    result = dict(cohort="native-test", primary="dynamic", primary_distribution="joint", subjects=5, trials=15,
+                  unit="fly", averages={"dynamic": dict(rmse=42.)}, ranges={"joint": dict(crps=33., brier=.15,
+                                                                                        coverage80=.78)},
+                  sessions={"003": dict(windows=20), "004": dict(windows=30)}, clock=dict(mean_age_ms=90.),
+                  lower_all=True, spread_lower=False)
+    result.update(runpy.run_path(str(ROOT/"scripts/toolkit.py"))["motor_counts"](result))
+    small = mcp._motor_summary(result, "result.json")
+    assert small["primary_distribution"] == "joint" and small["primary"] == "dynamic"
+    assert small["lower_all"] and not small["spread_lower"]
+    assert small["counts_by_group"]["003"] == dict(unit="fly", flies=5, windows=20)
+    assert small["outcomes"]["joint Brier (absolute yaw ≥30°/s)"] == .15
