@@ -1,0 +1,168 @@
+{
+  "plan": "09b2d314efb4a790fb0eaea57707f9ca82c9a9ce4df00721b5b0e1070a9c5768",
+  "graph": "aed9b73f2a7a5367a9dd5baa639f6723e4bc0520818e5d7d0e9d33c30ec61cf7",
+  "trials": {
+    "Fly1-002": {
+      "fly": "Fly1",
+      "hz": 100,
+      "frames": 54000,
+      "jumps": [
+        7,
+        36,
+        4,
+        1,
+        0,
+        3
+      ]
+    },
+    "Fly2-002": {
+      "fly": "Fly2",
+      "hz": 100,
+      "frames": 54000,
+      "jumps": [
+        8,
+        8,
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    "Fly3-002": {
+      "fly": "Fly3",
+      "hz": 100,
+      "frames": 54000,
+      "jumps": [
+        12,
+        5,
+        1,
+        12,
+        0,
+        2
+      ]
+    },
+    "Fly4-002": {
+      "fly": "Fly4",
+      "hz": 100,
+      "frames": 54000,
+      "jumps": [
+        21,
+        3,
+        1,
+        4,
+        0,
+        0
+      ]
+    },
+    "Fly5-002": {
+      "fly": "Fly5",
+      "hz": 100,
+      "frames": 54000,
+      "jumps": [
+        104,
+        4,
+        4,
+        10,
+        1,
+        3
+      ]
+    }
+  },
+  "hashes": {
+    "Fly1-002": {
+      "Zero": "5d25b7bb95c73ae27434d4651f2a79280dd4bdcdb56bd43cddbbc5d19f5cf2ae",
+      "Static contact": "90b9cb57380ee8901a96d0579a97c93ef099e8fdb8ece67b058d34383b11b32f",
+      "Dynamic contact": "a1c4f181f594434d9be9b4a34520f23d532477327c580e1ab09a7ba19fb5dea3",
+      "Contact alone": "dfd9151ec891d6caa0f4202b7af94c918a2fc1043deb3b0f0036e0c795086a00",
+      "No placement": "ccd8ab521eaa21ba8a65c2b4891fb972b46a94b699fd2edac3a8c8c19eb30a9a",
+      "No recovery": "8d5c0d4d27ed386ddc6e6639426b619bf43e38d37a7dbbdb4b5d16318a5862cd",
+      "No contact": "d74242bd7e2c4e55cf5bdcd72a7d1003e284493c4a52c3c29c18e52f9dd3ee71",
+      "No jump guard": "3407bb5e712e19fdd31f4719b5ae9f850e8ba7361ddd734720905f51daaafef9",
+      "No recurrence": "50ce0d3389467f80794ff598673dce78d9d05dd76709d9d0302a46123cde5ed0",
+      "No activation lag": "0912eb8201bfb9d798a6b114da5a2c5537e4ddf722e8da0bc9383d138dda039c",
+      "DNa01 route": "e82dbda6a171df072606061cbde1076c58411121a055f01fbb6e8ca41f811234",
+      "DNa02 route": "52f00d0ec9b2fd1080b9d475b7f3fe1fc41f2c4cec9ad8211340716df3e30a48",
+      "Steady cord with activation": "a322582dabc43e19e212892affbbfb26e44a884d1cf61e919b20f44d95aa16ef",
+      "Simple 20 ms filter": "99add960e11673aa61d7add2decda649499f0f805faba45291d9ace07b195778",
+      "Unattenuated dynamics": "425206873d31dfa7792234a7f453e1629171104b4b28805a3fe900118d8efff3",
+      "Instant support rotation": "128cf6e86d18ec32c269c1446deb3091696eb5c66f5bf2cb4d99cdfc641cf32a",
+      "Shifted pose (noncausal)": "f71f7e53937999a822fa1df4038de2fa769966d191ea5b9aa946eab56bf7e716"
+    },
+    "Fly2-002": {
+      "Zero": "5d25b7bb95c73ae27434d4651f2a79280dd4bdcdb56bd43cddbbc5d19f5cf2ae",
+      "Static contact": "7724e8e414da4a836660678876360ce0d4ecc9026cf0b74b7cc4760cadc95516",
+      "Dynamic contact": "50c41cfa57a64a959fa898470e42b97ff9f1115b4da70569ab60d7b4af5e4a35",
+      "Contact alone": "57c433b9902324e3b526f35f66a5226956f7fd65fabd0500be5837e09a741b32",
+      "No placement": "1f1213d652cf4917309acbc12602f354d0d4262fbbba26d6c6da575fbb63e1b6",
+      "No recovery": "16ec024636b772cd2b5b0dba1277a7d128b654d1bbd995413707fd18ce358637",
+      "No contact": "abe2b1ecc06904df8b6503647478c87bc6b69f7e6e002a398dc6794a203c0e58",
+      "No jump guard": "2c6cec8cdac34188d8aef3b5d86cf71b7351d4dd2b46f70e7d948bdbdf5f111d",
+      "No recurrence": "45741ffc09bd2058763f73db86772b618e98c69e10158aab3853462eff2a217a",
+      "No activation lag": "19f66a12d038b24700dda48fce45434f6e72c72bda3d0f41b451a4cf1831927d",
+      "DNa01 route": "9c84fd6d7dc1f5b002b5b60c5cf1da0e9c9cea11e3916d989f2024d5215fc153",
+      "DNa02 route": "21f25902c6c5e7b7409d3b63dc2efc2eb10ca97cc8c7373c89646faeb4b2af23",
+      "Steady cord with activation": "d3d818002db826edba20abb41af5334a761a64bbaf15561ae756d5c17b31d556",
+      "Simple 20 ms filter": "2405724d68af21ab99de032ac9f8e6e9cec966c41c3531d1cab2b91553a0f2fa",
+      "Unattenuated dynamics": "e2a3ddc7910f33e869c60e29249db68d175917736e18e1f46d14ba638172e069",
+      "Instant support rotation": "6134891af01f1ff24897183ec12bdc1e8a2a0421d0389edcd76f51efeaa704ce",
+      "Shifted pose (noncausal)": "5e72a7581234fd0cf0b83db1031a1df6b38c065c302c0bf47a98267cfd63a3ec"
+    },
+    "Fly3-002": {
+      "Zero": "5d25b7bb95c73ae27434d4651f2a79280dd4bdcdb56bd43cddbbc5d19f5cf2ae",
+      "Static contact": "cd50012bcf18eda9bbc2807356e7547a487a96ae480fe85841224c80f86abeed",
+      "Dynamic contact": "90e38e2df7e4730f8e298d642a8d682d0c0bc09b199801b01e5ae1a66c5fb548",
+      "Contact alone": "23a3c23747e88e788b95e73fb031a1f20bef5a39c5bf01ad4c69d14d724dc825",
+      "No placement": "190ff53d8e0ad188d6245fccd9e332d455a4aaa61bd3563ccd1df962c3b446ab",
+      "No recovery": "25b8770839c0e5a45c146831b3809510dbfa55b147aef7d751bbef27a6fe85b5",
+      "No contact": "37c9a98da2d42abd8a52b7643ea447ed4338acc294d6686021041b0d9b659f44",
+      "No jump guard": "8bc1c2b1af67668072ba53cec6053801f4e486a93dc1d1428cbd45bf4cf10661",
+      "No recurrence": "8b841e8a8b150c91fdc8341f778ad69d633385af7af6a8fd3637af35a1ef5ac8",
+      "No activation lag": "70e6956077def3f451b0973385515adfc8f8e140ecec5c9dc246bb1cd5bfd32a",
+      "DNa01 route": "1170622697b7e70cc1def8190595da71a42a81774cc46a0807b467d426b40d97",
+      "DNa02 route": "b932d8de3212cefa492185092b59892b973dfc59c4b118ba300e7614a75b4bfb",
+      "Steady cord with activation": "9b09c1c49e25f6b237d3608ce666feb1b3191bd5998d5755ac084d0e878c92ba",
+      "Simple 20 ms filter": "e903116752d3d801fdde899dcadafe08cd8e22cc5290496bc208aa71d8309fb6",
+      "Unattenuated dynamics": "d2f616a3101461262dc3170bc71449392b4d0b24df3caf7cdbf9be5adf5524aa",
+      "Instant support rotation": "a9c2bc43d247fbaa14498d0b0aa1efa20d75df45adf62018485ef1a029eeed28",
+      "Shifted pose (noncausal)": "bcd7412eb5d239dfd40fdd94163d03e147425a26e2a11e94cfff780a15e7439c"
+    },
+    "Fly4-002": {
+      "Zero": "5d25b7bb95c73ae27434d4651f2a79280dd4bdcdb56bd43cddbbc5d19f5cf2ae",
+      "Static contact": "3eb20f85a7dcf034fda70f62e4011d422aefe06c91a92ec0681dbaff68d91f5e",
+      "Dynamic contact": "87b82bb89e3540221000e38142ff8a3436b901c2fb849c2d79ce1436cbc42643",
+      "Contact alone": "41d718d9c11aa5c8192086e40cfd68e450dc3c428877474e1df78505252ff3cd",
+      "No placement": "ca15be43faacf47abe41f1bfc4381ea8e141becd9af5a2802153a3e36e465ede",
+      "No recovery": "08636a374e9f7f5289386d4d59396b89bd5a424f9c88609c33e0b6490b34e70a",
+      "No contact": "8c6c8f571d67515620a40875b60c4044c6abe44bb27386a662c29127f20a5e29",
+      "No jump guard": "41b5335be06a5d94c6c5185ea9811b456b86519b17536a7f72f8d6a0e1ae53eb",
+      "No recurrence": "c2d4690673981a804f7a63306db46081b82c1fd7161fe08e56bf3902a28da5e8",
+      "No activation lag": "bed6044d9e733cfa33d81b754b7cd264350a7b1c7b7d2d7d49640d0fc548bad0",
+      "DNa01 route": "d213dc5f05b9d70fb131a06a4d75b9280bcc761f31f760d98549450de3b83a70",
+      "DNa02 route": "19103002d4f12e43f252bbd38f571fb91e60d7b190ab074940269a85d2a96422",
+      "Steady cord with activation": "170d9521ec1225c211b97cde586c7efc441348a60c95915baf270125aeb23eb2",
+      "Simple 20 ms filter": "fa5e40b120846c775c461a19c0816fc7a7c6ca3ff8def6e7b331475ff13e7917",
+      "Unattenuated dynamics": "f51473497a78a9f1999cb30250459c204cf01f86aa83ace899bb923b04a19d09",
+      "Instant support rotation": "8e2a5ce3f67bec8a163ec31b50ca9b0c31e52ba0a4504aefd1a5f832f95b39ad",
+      "Shifted pose (noncausal)": "4bd6017fa695cb975a19ddf890a614f999d02d3925580d2871866b186571df33"
+    },
+    "Fly5-002": {
+      "Zero": "5d25b7bb95c73ae27434d4651f2a79280dd4bdcdb56bd43cddbbc5d19f5cf2ae",
+      "Static contact": "38245856fc065f1840561562c65eef78a7d8a1587bf451e1117a58c81574181c",
+      "Dynamic contact": "7ceb06a02321a9c7ac0800a44a39c71e39a14b8ed10d3ed079b7d59b40bdbd31",
+      "Contact alone": "f8f9cd7b34bb6b5af382d1ea627e58ed0b2a7ffd18c4cf30d7fda52417a4fd62",
+      "No placement": "ec5828f666b8255523ea1b1fc88baaa839b1438ca77eb4e58ccf21612722ce05",
+      "No recovery": "dcbfafc1a131e3a99fbad2626e5f7878a99ff9df31a967a4a72aa038cecf12d5",
+      "No contact": "40b1d195406ad24f33c35512e5bb473bfbaad392c79de3038c76de26ee9ab182",
+      "No jump guard": "35cbd5f3c24ddbd5095f88e6514dee2fd669c262ccc2c30af9fd56b2d2afb57d",
+      "No recurrence": "0ec55f885851e7574d2ddb7e1df875da156c90d02902fbcbad0cd2ba4c9d93ce",
+      "No activation lag": "966a9e479d47e3b17d34c66fae2e85b2ab30a778f95f94f01dddc2b86e1b5166",
+      "DNa01 route": "db562d542f4e0c05ce238411bf5b4579f471b46c0a1d653e1ae9edb6b395f063",
+      "DNa02 route": "3af99f355a2ceabfc2a9d22eb47b209998f05a4a4012e47da751b50fc8a4a806",
+      "Steady cord with activation": "53edd807c44470553442b166228b4651ca003c5cbdc920fd646ed766601b75e8",
+      "Simple 20 ms filter": "e5c65d43f8b262abfe1788af182700342db3238c91a47af1cb302c42e96fdb10",
+      "Unattenuated dynamics": "f5dd416586bba5237c2fa09a71a793e244e6ae3bb1b4ff380b31a075059d22ef",
+      "Instant support rotation": "4dd8507fa8d754ba19497fd023628e86fefdef56a57a42f6a3706c0a91683fab",
+      "Shifted pose (noncausal)": "73ef17716df5393da0941d68e4b25eb2939255d727a80ee622bf6f6e129246ae"
+    }
+  }
+}
