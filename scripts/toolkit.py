@@ -318,54 +318,64 @@ def mean_sd(stats, fmt="{:.3f}", scale=1, unit="", with_range=False):
     return text + (f" ({fmt.format(stats['min'] * scale)}–{fmt.format(stats['max'] * scale)}{unit})" if with_range else "")
 
 
+MOTOR_REPLAYS = ("muscle-test", "contact-test", "contact-session", "stride-test", "correction-test",
+                 "gait-contact", "overground-test", "travel-test")
+MOTOR_COHORTS = ("a1", "a2", "collie", "walks", "gait", "synchronized", "frame-development", "frame-test",
+                 "joint-test", "phase-test", "phase-identified", "phase-agreement", *MOTOR_REPLAYS)
+
+
+def motor_result(cohort, recordings):
+    """Keep the scorer and renderer paired, importing optional analyses only when requested."""
+    from digitalfly import motor_study
+    if cohort in MOTOR_REPLAYS:
+        folder = recordings
+        options = {}
+        if cohort == "travel-test":
+            from digitalfly import travel_study as study
+        elif cohort == "overground-test":
+            from digitalfly import overground_study as study
+        elif cohort == "gait-contact":
+            from digitalfly import gait_contact as study
+            folder = recordings.with_name("gait")
+        elif cohort == "correction-test":
+            from digitalfly import correction_study as study
+        elif cohort == "stride-test":
+            from digitalfly import stride_study as study
+        elif cohort in ("contact-test", "contact-session"):
+            from digitalfly import foothold_study as study
+            options["repeat"] = cohort == "contact-session"
+        else:
+            from digitalfly import muscle_study as study
+        return study.replay(folder, **options), study.markdown
+    if cohort in ("phase-test", "phase-identified", "phase-agreement"):
+        from digitalfly import phase
+        follow = cohort == "phase-agreement"
+        result = (phase.identified(recordings) if cohort == "phase-identified"
+                  else phase.score(recordings, phase.freeze(recordings, follow), follow))
+        return result, phase.markdown
+    if cohort == "joint-test":
+        from digitalfly import population
+        return population.score(recordings, population.freeze(recordings)), population.markdown
+    if cohort in ("frame-test", "frame-development"):
+        from digitalfly import frame_study
+        dev = cohort == "frame-development"
+        return frame_study.score(frame_study.freeze(recordings, dev), dev), frame_study.markdown
+    if cohort == "synchronized":
+        from digitalfly import synchronized
+        return synchronized.score(synchronized.freeze(recordings)), synchronized.markdown
+    if cohort == "walks":
+        return motor_study.walks(ROOT), motor_study.walk_report
+    if cohort == "gait":
+        from digitalfly import gait
+        return gait.replay(recordings.with_name("gait")), gait.markdown
+    return motor_study.timing(recordings, cohort), motor_study.timing_report
+
+
 def joint_study(args):
     from digitalfly import joint, vnc
     recordings = ROOT / ".cache/recordings"
     if args.analysis == "motor-study":
-        from digitalfly import motor_study
-        if args.cohort == "travel-test":
-            from digitalfly import travel_study
-            result = travel_study.replay(recordings)
-        elif args.cohort == "overground-test":
-            from digitalfly import overground_study
-            result = overground_study.replay(recordings)
-        elif args.cohort == "gait-contact":
-            from digitalfly import gait_contact
-            result = gait_contact.replay(ROOT / ".cache/gait")
-        elif args.cohort == "correction-test":
-            from digitalfly import correction_study
-            result = correction_study.replay(recordings)
-        elif args.cohort == "stride-test":
-            from digitalfly import stride_study
-            result = stride_study.replay(recordings)
-        elif args.cohort in ("contact-test", "contact-session"):
-            from digitalfly import foothold_study
-            result = foothold_study.replay(recordings, args.cohort == "contact-session")
-        elif args.cohort == "muscle-test":
-            from digitalfly import muscle_study
-            result = muscle_study.replay(recordings)
-        elif args.cohort in ("phase-test", "phase-identified", "phase-agreement"):
-            from digitalfly import phase
-            follow = args.cohort == "phase-agreement"
-            result = (phase.identified(recordings) if args.cohort == "phase-identified"
-                      else phase.score(recordings, phase.freeze(recordings, follow), follow))
-        elif args.cohort == "joint-test":
-            from digitalfly import population
-            result = population.score(recordings, population.freeze(recordings))
-        elif args.cohort in ("frame-test", "frame-development"):
-            from digitalfly import frame_study
-            dev = args.cohort == "frame-development"
-            result = frame_study.score(frame_study.freeze(recordings, dev), dev)
-        elif args.cohort == "synchronized":
-            from digitalfly import synchronized
-            result = synchronized.score(synchronized.freeze(recordings))
-        elif args.cohort == "walks":
-            result = motor_study.walks(ROOT)
-        elif args.cohort == "gait":
-            from digitalfly import gait
-            result = gait.replay(ROOT / ".cache/gait")
-        else:
-            result = motor_study.timing(recordings, args.cohort)
+        result, render = motor_result(args.cohort, recordings)
     elif args.analysis == "single-transfer":
         from digitalfly import unseen
         result = unseen.run(recordings, args.development)
@@ -387,34 +397,7 @@ def joint_study(args):
     stem = output_stem(args.analysis, args.out)
     save(stem, result.get("rows", []), {"command": args.analysis, **result})
     if args.analysis == "motor-study":
-        if args.cohort == "travel-test":
-            report = travel_study.markdown(result)
-        elif args.cohort == "overground-test":
-            report = overground_study.markdown(result)
-        elif args.cohort == "gait-contact":
-            report = gait_contact.markdown(result)
-        elif args.cohort == "correction-test":
-            report = correction_study.markdown(result)
-        elif args.cohort == "stride-test":
-            report = stride_study.markdown(result)
-        elif args.cohort in ("contact-test", "contact-session"):
-            report = foothold_study.markdown(result)
-        elif args.cohort == "muscle-test":
-            report = muscle_study.markdown(result)
-        elif args.cohort in ("phase-test", "phase-identified", "phase-agreement"):
-            report = phase.markdown(result)
-        elif args.cohort == "joint-test":
-            report = population.markdown(result)
-        elif args.cohort in ("frame-test", "frame-development"):
-            report = frame_study.markdown(result)
-        elif args.cohort == "synchronized":
-            report = synchronized.markdown(result)
-        elif args.cohort == "walks":
-            report = motor_study.walk_report(result)
-        elif args.cohort == "gait":
-            report = gait.markdown(result)
-        else:
-            report = motor_study.timing_report(result)
+        report = render(result)
     elif args.analysis == "single-transfer":
         report = unseen.markdown(result)
     elif args.analysis == "cord-transfer":
@@ -2082,7 +2065,7 @@ def main():
     d.add_argument("runs", nargs="+", help="Saved run folders (runs/<id>)")
     d.set_defaults(handler=methods)
     for name, purpose in (
-        ("motor-study", "Compare cord timing, synchronized DNa01 video, gait replay or matched walks"),
+        ("motor-study", "Test steering, foot contact, measured neural signals, cord timing and matched walks"),
         ("single-transfer", "Score the fixed small-turn rule on seven single-cell recordings"),
         ("cord-transfer", "Score the frozen recurrent cord on Collie recordings with no target training"),
         ("joint-calibration", "Fit spiking parameters to paired DNa01 and DNa02 on development fly 03"),
@@ -2091,12 +2074,7 @@ def main():
     ):
         bench = commands.add_parser(name, help=purpose)
         if name == "motor-study":
-            bench.add_argument("--cohort", required=True, choices=("a1", "a2", "collie", "walks", "gait",
-                                                                    "synchronized", "frame-development", "frame-test", "joint-test",
-                                                                     "phase-test", "phase-identified", "phase-agreement",
-                                                                     "muscle-test", "contact-test", "contact-session",
-                                                                     "stride-test", "correction-test", "gait-contact",
-                                                                     "overground-test", "travel-test"))
+            bench.add_argument("--cohort", required=True, choices=MOTOR_COHORTS)
         if name == "single-transfer":
             bench.add_argument("--development", action="store_true", help="Previously inspected Collie trials only")
         if name == "cord-transfer":
