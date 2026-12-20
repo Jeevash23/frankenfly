@@ -38,4 +38,4 @@ The files prefixed `aymanns2022-` are unmodified trial 001 files from [Brain_onl
 
 ### Ascending neuron phase replay
 
-`chen2023-*.csv` files come from [Neural and behavior data, v1.0](https://doi.org/10.7910/DVN/MR7CH8) under CC0 1.0. Attribution to [Chen et al., Nature Neuroscience 2023](https://doi.org/10.1038/s41593-023-01281-z). No raw files are committed. See downloads.json for the nine original names and checksums.
+`chen2023-*.csv` files come from [Neural and behavior data, v1.0](https://doi.org/10.7910/DVN/MR7CH8) under CC0 1.0. Attribution to [Chen et al., Nature Neuroscience 2023](https://doi.org/10.1038/s41593-023-01281-z). No raw files are committed. See downloads.json for all 25 original names and checksums across the three cohorts.
