@@ -78,3 +78,39 @@ def test_untouched_video_hashes_checked_before_scoring(monkeypatch, tmp_path):
     with pytest.raises(ValueError, match="development"):
         list(model.verified(tmp_path))
     assert seen == [True]
+
+
+def test_equal_video_weights_date_effects_and_diagnostic_partition(monkeypatch):
+    from digitalfly import consistency_study as study, studies
+    monkeypatch.setattr(model, "SPLITS", {"testtrain": (3, 1500)})
+
+    def video(k, length, observed):
+        y = np.full(length, float(observed))
+        s = {key: np.zeros(length) for key in model.POINTS}
+        s.update(time=np.arange(length), speed=np.arange(length)*.75, column=np.zeros(length, dtype=int),
+                 history=np.ones(length+39), long=np.ones(length+39), consistency=np.full(length, .5))
+        s[model.DYNAMIC] += 1.
+        s[model.RAW] += 2.
+        meta = dict(split="testtrain", windows=length, tracks=1, day="D1" if k < 2 else "D2")
+        return str(k), meta, s, y
+
+    stream = [video(0, 8, 3), video(1, 10, 2), video(2, 2, -1)]
+    report = study.score(stream)
+    assert report["dates"] == {"D1": 2, "D2": 1}
+    assert report["subjects"] == 3 and report["windows"] == 20
+    assert report["averages"][pose.ZERO]["mae"] == 2.
+    assert report["pairs"][pose.ZERO]["mae"]["change"] == pytest.approx(-1./3.)
+    assert report["differences"][pose.ZERO]["days"]["mae"]["mean"] == pytest.approx(0.)
+    assert report["differences"][pose.ZERO]["mae"]["leave_one_out"] == [-1., 0.]
+    assert report["pairs"][pose.ZERO]["mae"]["sign_p_holm"] == 1.
+    assert report["bands"]["upper"]["videos"] == 2
+    assert sum(v["change_total"] for v in report["bands"].values()) == pytest.approx(1./3.)
+    assert "Recent 40 ms distribution CRPS (°/s)" in studies.motor_outcomes(report)
+    assert "Each video" in study.markdown(dict(report, assumptions="simulated", source="toy"))
+    assert json.dumps(report, allow_nan=False)
+    with pytest.raises(ValueError, match="Incomplete"):
+        study.score(stream[:2])
+    with pytest.raises(ValueError, match="duplicate"):
+        study.score([stream[0], stream[0]])
+    with pytest.raises(ValueError, match="finite"):
+        study.one_video(stream[0][2], np.full(8, np.nan))

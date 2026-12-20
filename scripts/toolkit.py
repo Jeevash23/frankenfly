@@ -320,7 +320,7 @@ def mean_sd(stats, fmt="{:.3f}", scale=1, unit="", with_range=False):
 
 MOTOR_REPLAYS = ("muscle-test", "contact-test", "contact-session", "stride-test", "correction-test",
                  "gait-contact", "overground-test", "travel-test", "persistence-test", "direction-test", "kinetics-test",
-                 "taper-test", "social-test", "voltage-test")
+                 "taper-test", "social-test", "voltage-test", "consistency-test")
 MOTOR_COHORTS = ("a1", "a2", "collie", "walks", "gait", "synchronized", "frame-development", "frame-test",
                  "joint-test", "phase-test", "phase-identified", "phase-agreement", *MOTOR_REPLAYS)
 
@@ -330,6 +330,10 @@ def motor_counts(result):
     name = result.get("cohort")
     if name not in MOTOR_REPLAYS or name == "muscle-test":
         return {}
+    if name == "consistency-test":
+        counts = dict(unit="video", videos=result["subjects"], dates=len(result["dates"]),
+                      tracks=result["tracks"], windows=result["windows"])
+        return dict(counts_by_group={"testtrain": counts})
     if name == "voltage-test":
         return dict(counts_by_group={k: dict(unit="FlyID", available=g["stats"]["ids"],
                                             ids=g["matched"]["voltage"]["ids"],
@@ -367,7 +371,9 @@ def motor_result(cohort, recordings):
     if cohort in MOTOR_REPLAYS:
         folder = recordings
         options = {}
-        if cohort == "voltage-test":
+        if cohort == "consistency-test":
+            from digitalfly import consistency_study as study
+        elif cohort == "voltage-test":
             from digitalfly import voltage_study as study
         elif cohort == "social-test":
             from digitalfly import social_study as study

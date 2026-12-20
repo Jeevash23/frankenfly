@@ -370,6 +370,12 @@ def motor_outcomes(report):
         for label, r in ranges.items():
             out[f"Exploratory {label} distribution CRPS (°/s)"] = r["crps"]
         out["Exploratory primary 80% interval coverage"] = ranges[primary]["coverage80"]
+    if report["cohort"] == "consistency-test":
+        for label, r in report["ranges"].items():
+            out[f"{label} distribution CRPS (°/s)"] = r["crps"]
+            out[f"{label} distribution 80% coverage"] = r["coverage80"]
+        for band, r in report["bands"].items():
+            out[f"{band} contribution to change in MAE (°/s)"] = r["change_total"]
     if report["cohort"] == "voltage-test":
         for group, g in report["groups"].items():
             main = g["matched"]["voltage"]
@@ -417,7 +423,7 @@ def evidence(root, selected):
             settings.update(cohort=report["cohort"], protocol=report["protocol_sha256"])
             settings.update({k: report[k] for k in ("primary", "subjects", "unit", "counts_by_group",
                                                                 "supported", "lower_all", "scale_passed",
-                                                                "spread_lower", "forward_lower") if k in report})
+                                                                "spread_lower", "spread_lower_long", "forward_lower") if k in report})
             outcomes.update(motor_outcomes(report))
         if report.get("command") == "single-transfer":
             settings.update(cohort=report["cohort"], protocol=report["protocol_sha256"], clock=report["clock_sha256"])
