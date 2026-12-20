@@ -321,7 +321,7 @@ def mean_sd(stats, fmt="{:.3f}", scale=1, unit="", with_range=False):
 MOTOR_REPLAYS = ("muscle-test", "contact-test", "contact-session", "stride-test", "correction-test",
                  "gait-contact", "overground-test", "travel-test", "persistence-test", "direction-test", "kinetics-test",
                  "taper-test", "social-test", "voltage-test", "consistency-test", "native-test", "magnitude-test", "quiet-test",
-                 "serotonin-test")
+                 "serotonin-test", "scene-test")
 MOTOR_COHORTS = ("a1", "a2", "collie", "walks", "gait", "synchronized", "frame-development", "frame-test",
                  "joint-test", "phase-test", "phase-identified", "phase-agreement", *MOTOR_REPLAYS)
 
@@ -352,10 +352,11 @@ def motor_counts(result):
     if name == "native-test":
         return dict(counts_by_group={k: dict(unit="fly", flies=result["subjects"], windows=v["windows"])
                                      for k, v in result["sessions"].items()})
-    if name == "consistency-test":
+    if name in ("consistency-test", "scene-test"):
         counts = dict(unit="video", videos=result["subjects"], dates=len(result["dates"]),
                       tracks=result["tracks"], windows=result["windows"])
-        return dict(counts_by_group={"testtrain": counts})
+        split = "testtrain" if name == "consistency-test" else "usertrain"
+        return dict(counts_by_group={split: counts})
     if name == "voltage-test":
         return dict(counts_by_group={k: dict(unit="FlyID", available=g["stats"]["ids"],
                                             ids=g["matched"]["voltage"]["ids"],
@@ -393,7 +394,9 @@ def motor_result(cohort, recordings):
     if cohort in MOTOR_REPLAYS:
         folder = recordings
         options = {}
-        if cohort == "serotonin-test":
+        if cohort == "scene-test":
+            from digitalfly import scene_study as study
+        elif cohort == "serotonin-test":
             from digitalfly import serotonin_study as study
         elif cohort == "quiet-test":
             from digitalfly import quiet_study as study

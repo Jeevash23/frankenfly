@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
     ("consistency-test", "consistency_study"), ("native-test", "native_study"),
     ("magnitude-test", "magnitude_study"), ("quiet-test", "quiet_study"),
     ("serotonin-test", "serotonin_study"),
+    ("scene-test", "scene_study"),
     ("social-test", "social_study"), ("voltage-test", "voltage_study"),
     ("kinetics-test", "kinetics_study"), ("direction-test", "direction_study"), ("taper-test", "taper_study"),
     ("muscle-test", "muscle_study"), ("contact-test", "foothold_study"), ("contact-session", "foothold_study"),

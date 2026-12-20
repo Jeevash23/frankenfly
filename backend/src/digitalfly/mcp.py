@@ -919,7 +919,8 @@ class Toolbox:
         replays return structured outcomes and the saved path. Use --cohort contact-test for new treadmill flies,
         overground-test for running, travel-test for pairs, correction-test for neural timing, kinetics-test for path filters,
         taper-test for leg-based speed, persistence-test for speed contrasts, direction-test for sign agreement,
-        social-test and consistency-test for distinct FlyMABe videos, voltage-test for DopaMeander and MDN,
+        social-test and consistency-test for distinct FlyMABe videos, scene-test for the arena correction,
+        voltage-test for DopaMeander and MDN,
         native-test for three sessions per fly with native calcium clocks and 3D foot positions,
         magnitude-test for bounds on rescaling earlier predictions, quiet-test for conditional widths,
         and serotonin-test for guarded motion and green vs red optical controls."""

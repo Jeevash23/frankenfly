@@ -410,6 +410,17 @@ def motor_outcomes(report):
             out[f"{label} Brier (absolute yaw ≥30°/s)"] = r["brier"]
             out[f"{label} 80% coverage"] = r["coverage80"]
         out["Time since scan start (ms)"] = report["clock"]["mean_age_ms"]
+    if report["cohort"] == "scene-test":
+        for name, r in report["ranges"].items():
+            out[f"{name} CRPS (°/s)"] = r["crps"]
+            out[f"{name} Brier (absolute yaw ≥30°/s)"] = r["brier"]
+            out[f"{name} 80% coverage"] = r["coverage80"]
+            out[f"{name} mean coverage error across speed bands"] = report["coverage_error"][name]
+        out["Fraction receiving the wall correction"] = report["wall_fraction"]
+        out["Videos lower on all four comparisons"] = report["joint"]
+        out["Dates lower on all four comparisons"] = report["daily"]["joint"]
+        out["Videos lower using legs alone"] = report["leg_joint"]
+        out["Videos lower using the antenna axis"] = report["alternate_joint"]
     if report["cohort"] == "consistency-test":
         for label, r in report["ranges"].items():
             out[f"{label} distribution CRPS (°/s)"] = r["crps"]

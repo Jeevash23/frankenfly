@@ -35,18 +35,18 @@ def check_inputs(folder, *, manifest=MANIFEST, plan=PLAN, splits=SPLITS):
                 inputs={r["name"]: r["sha256"] for r in records})
 
 
-def arrays(folder, split, *, splits=SPLITS):
+def arrays(folder, split, *, splits=SPLITS, slots=11):
     number, length = splits[split]
     def path(name):
         return Path(folder)/f"mabe-{split}-{name}"
     data = {k: np.load(path(k+".npy"), mmap_mode="r", allow_pickle=False) for k in INPUTS}
     kp = data["kpnames"]
     if (kp.shape != (21,) or tuple(kp[[2, 5, 6, 7, 13, 14, 15, 16, 17, 18]]) != IDENTITY
-            or data["expdirs"].shape != (number,) or data["ids"].shape != (length, 11)
+            or data["expdirs"].shape != (number,) or data["ids"].shape != (length, slots)
             or data["frames"].shape != (length, 1) or data["videoidx"].shape != (length, 1)):
         raise ValueError("Unexpected recording geometry, clock or landmark names.")
     for k, (start, stop) in SLICES.items():
-        data[k] = np.memmap(path(k+".bin"), mode="r", dtype="<f4", shape=(stop-start, 2, length, 11))
+        data[k] = np.memmap(path(k+".bin"), mode="r", dtype="<f4", shape=(stop-start, 2, length, slots))
     return data
 
 
@@ -126,11 +126,11 @@ def target(video, data):
     return pose.yaw(start, end), pose.yaw(head_start, head_end)
 
 
-def forecasts(folder, *, splits=SPLITS, previous=(), predictor=pose.prepare):
+def forecasts(folder, *, splits=SPLITS, previous=(), predictor=pose.prepare, slots=11):
     bank = pose.kernels()
     seen = set(previous)
     for split in splits:
-        for name, day, video in videos(arrays(folder, split, splits=splits)):
+        for name, day, video in videos(arrays(folder, split, splits=splits, slots=slots)):
             if name in seen:
                 raise ValueError("Repeated video identifier across test sets.")
             seen.add(name)
