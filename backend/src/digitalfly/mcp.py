@@ -67,7 +67,7 @@ RECIPES = ROOT / "data/connectomes/recipes"
 
 
 def _motor_summary(report, file):
-    """Keep structured outcomes when the complete replay exceeds the agent response budget."""
+    """Keep outcomes and per-group counts for large or multi-cohort replays."""
     fields = ("command", "cohort", "source", "assumptions", "primary", "averages", "pairs", "lower_all", "supported",
               "subjects", "trials", "samples", "unit", "windows", "eligible_for_auc", "protocol_sha256",
               "lock_sha256", "graph_sha256", "counts_by_group", "contact_locks", "scale_passed", "spread_lower")
@@ -977,7 +977,7 @@ class Toolbox:
                 if isinstance(report.get("trace"), dict):  # the series stay in the files
                     report["trace"] = _trace_pointer(report["trace"], f"{saved.relative_to(ROOT)} and the CSV beside it")
                 text = json.dumps(report, default=str)
-                if report.get("command") == "motor-study" and len(text) > 200_000:
+                if report.get("command") == "motor-study" and (len(text) > 200_000 or "counts_by_group" in report):
                     report = _motor_summary(report, str(saved.relative_to(ROOT)))
                     text = json.dumps(report, default=str)
                 result["report"] = report if len(text) <= 200_000 else f"{len(text)} characters; see the saved file"

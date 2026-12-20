@@ -72,3 +72,21 @@ def test_wind_tunnel_outcomes_preserve_the_verdict_and_cluster_unit():
     small = mcp._motor_summary(result, "trial.json")
     assert small["supported"] is False and small["unit"] == "session"
     assert small["outcomes"] == {"group fast minus slow r": -.4, "group one-sided sign p": .125}
+
+
+def test_agent_summarizes_grouped_replays_even_below_the_serialized_size_limit(tmp_path, monkeypatch):
+    import json
+    import sys
+    from digitalfly import mcp
+    monkeypatch.setattr(mcp, "ROOT", tmp_path)
+    stem = tmp_path/"experiment"
+    report = dict(command="motor-study", cohort="direction-test", unit="session", supported=True, spread_lower=False,
+                  counts_by_group={"a": dict(flies=3, sessions=2)}, averages={"a": dict(crps=12.)},
+                  groups={"a": {"raw": list(range(100))}})
+    stem.with_suffix(".json").write_text(json.dumps(report))
+    result = mcp.Toolbox._run_process(None, [sys.executable, "-c", "pass"], 30, stem)
+    small = result["report"]
+    assert small["outcomes"] == {"a CRPS (°/s)": 12.}
+    assert small["counts_by_group"] == report["counts_by_group"] and not small["spread_lower"]
+    assert "groups" not in small
+    assert json.loads((tmp_path/small["full_report"]).read_text()) == report
