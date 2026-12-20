@@ -53,6 +53,19 @@ def difference(x):
     return np.diff(x, axis=0, prepend=x[:1])
 
 
+def support_weight(claw, velocity, hz):
+    x, y, z = claw.transpose(2, 0, 1)
+    # Low feet on a spherical treadmill, moving backwards relative to the fly, are likely loaded.
+    height = z+(x*x+y*y)/10.
+    width = hz//2
+    floor = minimum_filter1d(height, width, axis=0, origin=(width-1)//2, mode="nearest")
+    support = np.exp(-(height-floor)/.15)
+    support[z > -.4] = 0.
+    support = np.minimum(support, support[np.maximum(np.arange(len(x))-1, 0)])
+    support *= np.exp(-np.maximum(velocity[:, :, 0], 0.)/5.)
+    return support
+
+
 def signals(claw, knee, hz, *, quality=True):
     """Current support rotation, signed foreleg recovery motion and placement. No ball data."""
     if (hz not in (20, 30, 100) or claw.ndim != 3 or claw.shape[1:] != (6, 3)
@@ -62,14 +75,7 @@ def signals(claw, knee, hz, *, quality=True):
     x, y, z = claw.transpose(2, 0, 1)
     delta = difference(claw)
     velocity = hz*delta
-    # Low feet on a spherical treadmill, moving backwards relative to the fly, are likely loaded.
-    height = z+(x*x+y*y)/10.
-    width = hz//2
-    floor = minimum_filter1d(height, width, axis=0, origin=(width-1)//2, mode="nearest")
-    support = np.exp(-(height-floor)/.15)
-    support[z > -.4] = 0.
-    support = np.minimum(support, support[np.maximum(np.arange(len(x))-1, 0)])
-    support *= np.exp(-np.maximum(velocity[:, :, 0], 0.)/5.)
+    support = support_weight(claw, velocity, hz)
     motion = abs(difference(knee))
     jump = motion > 1. if quality else np.zeros_like(motion, dtype=bool)
     reliability = smooth(jump.astype(float), .25, hz)

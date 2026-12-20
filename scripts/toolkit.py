@@ -323,7 +323,10 @@ def joint_study(args):
     recordings = ROOT / ".cache/recordings"
     if args.analysis == "motor-study":
         from digitalfly import motor_study
-        if args.cohort == "correction-test":
+        if args.cohort == "gait-contact":
+            from digitalfly import gait_contact
+            result = gait_contact.replay(ROOT / ".cache/gait")
+        elif args.cohort == "correction-test":
             from digitalfly import correction_study
             result = correction_study.replay(recordings)
         elif args.cohort == "stride-test":
@@ -378,7 +381,9 @@ def joint_study(args):
     stem = output_stem(args.analysis, args.out)
     save(stem, result.get("rows", []), {"command": args.analysis, **result})
     if args.analysis == "motor-study":
-        if args.cohort == "correction-test":
+        if args.cohort == "gait-contact":
+            report = gait_contact.markdown(result)
+        elif args.cohort == "correction-test":
             report = correction_study.markdown(result)
         elif args.cohort == "stride-test":
             report = stride_study.markdown(result)
@@ -2080,7 +2085,7 @@ def main():
                                                                     "synchronized", "frame-development", "frame-test", "joint-test",
                                                                      "phase-test", "phase-identified", "phase-agreement",
                                                                      "muscle-test", "contact-test", "contact-session",
-                                                                     "stride-test", "correction-test"))
+                                                                     "stride-test", "correction-test", "gait-contact"))
         if name == "single-transfer":
             bench.add_argument("--development", action="store_true", help="Previously inspected Collie trials only")
         if name == "cord-transfer":

@@ -15,11 +15,16 @@ def direction(score, yaw):
     if (score.shape != yaw.shape or not score.size or not np.isfinite([score, yaw]).all()):
         raise ValueError("Expected finite and aligned scores and motion.")
     use = abs(yaw) >= 30.
-    left = yaw[use] > 0
-    n, m = int(left.sum()), int((~left).sum())
+    return binary_auc(score[use], yaw[use] > 0)
+
+
+def binary_auc(score, positive):
+    if positive.dtype.kind != "b" or score.shape != positive.shape or not np.isfinite(score).all():
+        raise ValueError("Expected aligned finite scores and binary labels.")
+    n, m = int(positive.sum()), int((~positive).sum())
     if min(n, m) < 10:
         return None
-    return float((rankdata(score[use])[left].sum()-n*(n+1)/2)/(n*m))
+    return float((rankdata(score, axis=None).reshape(score.shape)[positive].sum()-n*(n+1)/2)/(n*m))
 
 
 def corr(x, y):

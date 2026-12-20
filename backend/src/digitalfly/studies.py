@@ -357,10 +357,11 @@ def evidence(root, selected):
             outcomes = report.get("metrics", {})
         if report.get("command") == "motor-study":
             settings.update(cohort=report["cohort"], protocol=report["protocol_sha256"])
+            auc_name = "contact AUROC" if report["cohort"] == "gait-contact" else "turn AUROC"
             for label, summary in report["averages"].items():
                 for field, unit in (("rmse", "RMSE (°/s)"), ("mae", "MAE (°/s)"), ("distance", "distance (mm)"),
                                     ("bearing", "absolute bearing (°)"), ("swing_loss", "swing attenuation"),
-                                    ("auc", "turn AUROC"), ("amplitude_mv", "stride amplitude (mV)"),
+                                    ("auc", auc_name), ("amplitude_mv", "stride amplitude (mV)"),
                                     ("partial", "partial correlation")):
                     if summary.get(field) is not None:
                         outcomes[f"{label} {unit}"] = summary[field]
