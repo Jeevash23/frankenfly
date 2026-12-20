@@ -90,3 +90,7 @@ The [HS analysis](STRIDE.md) uses [Fujiwara, Brotas and Chiappe, Neuron (2022)](
 ### Wind-tunnel locomotion
 
 [Gattuso et al., PNAS 2025](https://doi.org/10.1073/pnas.2407626122). The [Nagel, Gattuso, van Hassel and Freed data release](https://doi.org/10.5281/zenodo.15047774) uses [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We extracted the four empty-driver control files and derived histories, angle increments, error scores, speed comparisons and trial-conditioned direction statistics from the no-light trials. [Original MATLAB code](https://github.com/nagellab/Gattusoetal2025/tree/c72b9e31ecd5df22749b7ca76ba89cafed7239ad) informed naming, units and speed bands. The Python forecasts and tests are additional analyses. See [recording metadata](../data/recordings/LICENSE.md), [persistence](PERSISTENCE.md) and [turn direction](DIRECTION.md).
+
+### Social behavior
+
+The [group-video test](SOCIAL.md) uses Kristin Branson's [FlyMABe2022 v3](https://doi.org/10.57967/hf/9656), collected by Alice Robie and Katie Schretter and processed by Robie, Adam Taylor and Branson. The [license and changes](../data/recordings/LICENSE.md#group-interaction-videos) cover extraction of the test-split landmarks and our derived forecasts. Both FlyMABe and the separate BANC graph are CC BY 4.0.

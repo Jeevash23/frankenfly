@@ -178,7 +178,7 @@ def test_recording_cohorts_are_scoped_and_listing_never_fetches(monkeypatch, tmp
     assert "fujiwara2022-Data2.zip" in capsys.readouterr().out
     for name, count in (("contact-test", 26), ("contact-session", 15), ("stride-test", 1),
                         ("correction-test", 2), ("gait-contact", 6), ("persistence-test", 2),
-                        ("direction-test", 2), ("kinetics-test", 41)):
+                        ("direction-test", 2), ("kinetics-test", 41), ("social-test", 16)):
         fetch.main(["--cohort", name, "--list"])
         summary, *files = capsys.readouterr().out.splitlines()
         assert len(files) == count and summary.startswith(f"{count} file")
@@ -218,3 +218,26 @@ def test_only_the_pinned_member_is_read_and_both_digests_are_required(tmp_path, 
         fetch.fetch(tmp_path, dict(entry, name="range.mat", offset=-1), offline=False)
     with pytest.raises(SystemExit, match="SHA-256 differs"):
         fetch.fetch(tmp_path, dict(entry, name="bad.mat", sha256="0"*64), offline=False)
+
+
+def test_recording_range_resumes_without_reading_the_remaining_archive(tmp_path, monkeypatch):
+    fetch = load_script("fetch_recording")
+    archive = b"leading" + DATA + b"unused"
+    r = dict(name="subset.bin", url="memory", offset=7, archive_bytes=len(archive), bytes=len(DATA),
+             sha256=hashlib.sha256(DATA).hexdigest())
+    calls = []
+    def read(url, start, end, **options):
+        calls.append((start, end))
+        return archive[start:end]
+    monkeypatch.setattr(fetch, "fetch_bytes", read)
+    (tmp_path/"subset.bin.part").write_bytes(DATA[:120])
+    fetch.fetch(tmp_path, r, offline=False)
+    assert (tmp_path/"subset.bin").read_bytes() == DATA
+    assert calls == [(127, 7+len(DATA))]
+    with pytest.raises(SystemExit, match="byte range"):
+        fetch.fetch(tmp_path, dict(r, name="past.bin", offset=len(archive)), offline=False)
+    with pytest.raises(SystemExit, match="SHA-256 differs"):
+        fetch.fetch(tmp_path, dict(r, name="wrong.bin", offset=0), offline=False)
+    monkeypatch.setattr(fetch, "fetch_bytes", lambda *args, **kwargs: DATA[:12])
+    with pytest.raises(SystemExit, match="Unexpected number"):
+        fetch.fetch(tmp_path, dict(r, name="short.bin"), offline=False)

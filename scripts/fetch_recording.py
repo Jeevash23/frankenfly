@@ -24,9 +24,10 @@ RECORDS = ROOT / "data/recordings/downloads.json"
 HS_RECORDS = (RECORDS.with_name("hs-downloads.json"), RECORDS.with_name("hs-silencing-downloads.json"))
 ARENA = RECORDS.with_name("arena-downloads.json")
 DIRECTION = RECORDS.with_name("direction-downloads.json")
+SOCIAL = RECORDS.with_name("social-downloads.json")
 GAIT = RECORDS.with_name("gait-downloads.json")
 COHORTS = ("contact-test", "contact-session", "stride-test", "correction-test", "gait-contact",
-           "persistence-test", "direction-test", "kinetics-test")
+           "persistence-test", "direction-test", "kinetics-test", "social-test")
 CACHE = ROOT / ".cache/recordings"
 
 
@@ -52,6 +53,8 @@ def shown(path):
 
 
 def members(cohort, records):
+    if cohort == "social-test":
+        return CACHE, json.loads(SOCIAL.read_text())
     if cohort == "kinetics-test":
         return CACHE, members("contact-test", records)[1]+members("contact-session", records)[1]
     if cohort == "direction-test":
@@ -77,7 +80,7 @@ def members(cohort, records):
 
 
 def main(argv=None):
-    records = {r["name"]: r for path in (RECORDS, *HS_RECORDS, ARENA, DIRECTION) for r in json.loads(path.read_text())}
+    records = {r["name"]: r for path in (RECORDS, *HS_RECORDS, ARENA, DIRECTION, SOCIAL) for r in json.loads(path.read_text())}
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     group = parser.add_mutually_exclusive_group()
     group.add_argument("name", nargs="?", choices=sorted(records), metavar="RECORDING")
@@ -104,22 +107,28 @@ def main(argv=None):
             fetch(folder, item, args.offline)
 
 
-def member(record, part):
-    """Read only the pinned raw DEFLATE payload of one public ZIP member. Never extract archive paths."""
-    total, offset = record["compressed_bytes"], record["offset"]
+def byte_range(record, part, total):
+    """Resume a stored range without requiring the complete source archive."""
+    offset = record["offset"]
     if total <= 0 or offset < 0 or offset+total > record["archive_bytes"]:
         raise DownloadError("Invalid member byte range.")
-    compressed = part.with_suffix(".deflate.part")
-    done = compressed.stat().st_size if compressed.is_file() else 0
+    done = part.stat().st_size if part.is_file() else 0
     if done > total:
-        raise DownloadError(f"Compressed partial file is too long. Check {shown(compressed)}.")
-    with compressed.open("ab") as stream:
+        raise DownloadError(f"Partial file is too long. Check {shown(part)}.")
+    with part.open("ab") as stream:
         while done < total:
             end = min(total, done+16*1024*1024)
             data = fetch_bytes(record["url"], offset+done, offset+end, agent="digitalfly-fetch-recording")
+            if len(data) != end-done:
+                raise DownloadError("Unexpected number of bytes in a recording range.")
             stream.write(data)
             done = end
-            print(f"  {done:,} of {total:,} compressed bytes", flush=True)
+
+
+def member(record, part):
+    """Read only the pinned raw DEFLATE payload of one public ZIP member. Never extract archive paths."""
+    compressed = part.with_suffix(".deflate.part")
+    byte_range(record, compressed, record["compressed_bytes"])
     with compressed.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != record["compressed_sha256"]:
             raise DownloadError(f"Compressed SHA-256 differs. Check {shown(compressed)}.")
@@ -159,6 +168,8 @@ def fetch(folder, record, offline):
     try:
         if "compressed_bytes" in record:
             member(record, part)
+        elif "offset" in record:
+            byte_range(record, part, record["bytes"])
         else:
             download(record["url"], part, record["bytes"], agent="digitalfly-fetch-recording")
     except DownloadError as exc:
