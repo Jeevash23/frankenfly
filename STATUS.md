@@ -4,6 +4,12 @@ Connectarium is a local research workspace for brain models built from measured 
 
 ## Research workflows
 
+[Steering from foot motion](docs/FOOTHOLD.md) passed the two error comparisons on 26 previously unused Chen flies. The static margin was small and the prediction scale failed. Five separate sessions improved on zero but missed the RMSE comparison with static. Recent support helped place uncertainty around the point estimate in both datasets. The range analysis is exploratory.
+
+[Freely moving flies](docs/OVERGROUND.md) tested transfer in 53 new flies and then 13 courtship pairs. Dynamic improved on static, but neither test passed both comparisons against zero. [Neural controls](docs/STRIDE.md) show why leg phase, prior turning and the response threshold matter when interpreting HS recordings. These are offline analyses. See the [cohort list and local commands](docs/USAGE.md#turning-and-neural-recordings).
+
+The seven CLI replays matched the saved scores, including whole-unit intervals. Notebook comparisons and MCP replays of the running and neural studies were exercised. The full check on this branch passed the backend suite including physics (1,246 passed, 8 skipped), all 228 frontend tests, formatting, build, type generation check and TypeScript type checking.
+
 [Muscle and neural forecasts](docs/STEERING.md#muscle-and-neural-forecasts) tested eleven more real flies at 150 ms. The dynamic model beat the previous static model on both means. Matched static scored slightly better on both, and zero had lower MAE. Predicted mean absolute speed reached only 3.4% of measured speed. The offline study includes separate checks of force scale, inhibitory relays and future fluorescence. Run `motor-study --cohort muscle-test`.
 
 [Sensory and phase replay](docs/STEERING.md#sensory-pathways-and-gait-phase-at-150-ms) adds BANC afferents, phase-dependent motor state and three 150 ms checks. Dynamic improved both errors against matched static in all nine initial and five follow-up animals. Zero retained slightly lower average MAE in both. The bilateral DNa02 check uses four older flies without joint tracking.

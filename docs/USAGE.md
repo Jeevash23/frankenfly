@@ -624,3 +624,29 @@ For a five-animal replay of tracked joints and population activity, use `backend
 Run `motor-study` with `--cohort phase-test` for the original nine-animal sensory check, `phase-agreement` for the separate five-animal comparison or `phase-identified` for earlier bilateral DNa02 data. [Preparation and interpretation](STEERING.md#sensory-pathways-and-gait-phase-at-150-ms) apply to CLI and MCP. The Notebook exposes RMSE and MAE by model.
 
 Run `backend/.venv/bin/python scripts/toolkit.py motor-study --cohort muscle-test --out runs/toolkit/muscle-test` to reproduce the [muscle study](STEERING.md#muscle-and-neural-forecasts). The paired errors, magnitude ratios and fluorescence check are in the JSON and Markdown reports. The CSV has one row per animal and method.
+
+## Turning and neural recordings
+
+Start with an existing local report under **Reports** or select it for comparison in the **Research Notebook**. To reproduce a report, run these commands from the repository root. Replace the cohort with any entry below. The example checks the small gait cohort already in the cache. Omit `--offline` for the first download. Use a new output name to keep previous files.
+
+```bash
+p=backend/.venv/bin/python
+cohort=gait-contact
+"$p" scripts/fetch_recording.py --cohort "$cohort" --list
+"$p" scripts/fetch_recording.py --cohort "$cohort" --offline
+"$p" scripts/toolkit.py motor-study --cohort "$cohort" --out "runs/toolkit/$cohort"
+```
+
+| Cohort | Question | Required local inputs |
+| --- | --- | --- |
+| [gait-contact](FOOTHOLD.md#independent-check-of-contact-estimation) | Can inferred support distinguish labeled stance and swing? | Six NeuroMechFly annotation and angle files |
+| [contact-test](FOOTHOLD.md) | Can the frozen model beat static and zero in 26 previously unused flies? | 26 Chen CSVs and the BANC graph |
+| [contact-session](FOOTHOLD.md) | Does it transfer to the same five Aymanns flies on trial 002? | 15 camera, pose and FicTrac files and the BANC graph |
+| [stride-test](STRIDE.md) | Can a voltage contrast predict turn direction? | Fujiwara Data2 archive, HDF5 support |
+| [correction-test](STRIDE.md) | How do prior motion and phase affect the neural comparison? | Fujiwara Data1 and Data2, HDF5 support |
+| [overground-test](OVERGROUND.md) | Does tethered performance hold during free running? | Local running HDF5 and BANC graph |
+| [travel-test](OVERGROUND.md) | Does reducing gain at high speed help in pairs? | Local pair and stair HDF5 files and BANC graph |
+
+The final two cohorts require the [external files](OVERGROUND.md#reproduce-locally). Skip both fetch commands for those two and run the toolkit directly. See [cord setup](STEERING.md#dynamic-cord-and-frozen-transfer) and `./scripts/setup.sh --with nwb` for optional HDF5 support. No live app is required to run the toolkit.
+
+An agent can call `run_toolkit` with `{"command":"motor-study","arguments":["--cohort","contact-test"]}`. MCP chooses the output name and never downloads missing recordings. Use `list_reports` and `get_report` to find the saved Markdown and `compare_evidence` to compare outcome columns. For large files the tool returns summary metrics and the full JSON path. Inspect the cohort name, unit, sample counts and protocol hashes before comparing scores. Prediction intervals and retrospective controls have different interpretations from locked point errors.

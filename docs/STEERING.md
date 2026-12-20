@@ -644,3 +644,10 @@ done
 ```
 
 The CLI reproduces the locked comparisons. The additional timing, trial omission and gain calculations live in the accompanying research archive. No active simulation settings or existing cohort definitions changed.
+
+## Contact, ground transfer and neural controls
+
+1. [Steering from contact and recovery](FOOTHOLD.md) tested 26 unused treadmill flies and five new sessions. Compare locked errors with the independent contact check, the global gain bound and the separate prediction-range diagnostic.
+2. [Free walking](OVERGROUND.md) tested 53 running flies, then a speed-dependent hypothesis in 13 pairs and one stair example. Recent motion and future turning behave differently.
+3. [Stride and course correction](STRIDE.md) tested archived HS recordings, phase contrasts, naturally occurring movement between events and a response threshold sensitivity. These visual interneurons differ from the simulated descending routes.
+4. [Local replay commands](USAGE.md#turning-and-neural-recordings) cover all seven analyses and access through MCP.

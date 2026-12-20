@@ -945,3 +945,9 @@ The [motor study](STEERING.md#timing-controls-and-stance-feedback) compares filt
 [Phase replay](STEERING.md#sensory-pathways-and-gait-phase-at-150-ms) separates the new ascending-neuron cohorts from a development-only descending-neuron analysis. Use the paired controls to distinguish motor persistence from relay recurrence.
 
 [Muscle and neural forecasts](STEERING.md#muscle-and-neural-forecasts) separate held-out turn errors, the scale of predicted motion and the ability to predict fluorescence. [The protocol](MUSCLE-PLAN.md) records the descriptive development checks that motivated the mechanism.
+
+## Steering beyond the treadmill
+
+The [contact study](FOOTHOLD.md) gives each fly a single vote and preserves the static and zero controls. It distinguishes a point forecast from a distribution of possible turns. The [ground study](OVERGROUND.md) tests generalization to running, uses speed to diagnose why it failed, then tests an attenuated forecast on separate paired recordings. Its unit is the pair. The stair example is one animal.
+
+The [neural analysis](STRIDE.md) asks whether prior movement explains apparent changes in the sign of HS associations. It also compares responses with matched periods of natural walking and checks the timing threshold. These are archived cell recordings. The descending drive in the contact experiment is simulated. See the [replay commands](USAGE.md#turning-and-neural-recordings).

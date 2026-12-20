@@ -6,6 +6,9 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+- Add seven opt-in `motor-study` replays for support, 150 ms steering, free walking, neural timing and archived perturbations. Include animal-level comparisons, early-response controls, prediction intervals and local forecast fingerprints. Existing simulation defaults are unchanged.
+- Verify or list recording cohorts in `scripts/fetch_recording.py`. Preserve sample counts, scientific labels and structured results in Notebook comparisons and oversized agent responses.
+
 - Add an offline muscle and neural forecast study with verified inputs, separate amplitude criteria, held-calcium controls and paired animal-level errors.
 
 - Add optional sensory projections, phase-dependent offline VNC dynamics, two frozen 150 ms comparisons, and a separate bilateral DNa02 replay to motor-study, Notebook and MCP.
