@@ -137,3 +137,42 @@ def test_dc_and_circuit_controls():
     assert not np.allclose(bank["mixed"], bank["cut"])
     assert not np.allclose(bank["mixed"], bank["neural"])
     np.testing.assert_allclose(bank["mixed"], (2*bank["a2"]+bank["a1"])/3)
+
+
+def test_convexity_rules_out_only_gains_in_the_scale_range():
+    from digitalfly import contact_checks as checks
+    x = np.array([-1., 1., -1., 1.])
+    for n in (1, 4):
+        results = checks.scale_test([(x, -x*4)]*n)
+        assert results["lower"] == pytest.approx(3.2)
+        assert results["upper"] == pytest.approx(5.)
+        assert all(results["cannot_beat_zero"].values())
+        assert results["subgradient"]["mae"] == 1.
+        good = checks.scale_test([(x, x*4)]*n)
+        assert not any(good["cannot_beat_zero"].values())
+    assert not checks.scale_test([(x*0, x)])["feasible"]
+
+
+def test_held_filter_matches_long_hand_and_each_phase_is_causal():
+    from digitalfly import contact_checks as checks
+    h = np.array([.3, .4, .2, .15, -.05])
+    command = np.random.default_rng(10).normal(size=80)
+    for stride in (1, 2, 3, 5):
+        out = checks.held(command, h, stride)
+        for t in range(len(command)):
+            known = command[t::-stride][::-1].repeat(stride)
+            assert out[t] == pytest.approx(np.convolve(known, h)[len(known)-1])
+    with pytest.raises(ValueError):
+        checks.aggregate_kernel(h, 0)
+
+
+def test_common_intervals_match_original_clocks_and_half_frames():
+    from digitalfly import contact_checks as checks
+    y = np.arange(1000.)
+    for hz in (20, 30, 100):
+        i, future, recent, _ = study.windows(y, hz)
+        np.testing.assert_allclose(checks.interval(y, i, hz, 100), future)
+        np.testing.assert_allclose(checks.interval(y, i, hz, -100), recent)
+    assert checks.interval(y, np.array([5]), 30, 50)[0] == pytest.approx(7.5)
+    with pytest.raises(ValueError):
+        checks.interval(y, np.array([0]), 100, -50)

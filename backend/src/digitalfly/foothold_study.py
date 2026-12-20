@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from digitalfly import foothold, paired_motion, phase, population, steering, synchronized
+from digitalfly import contact_checks, foothold, paired_motion, phase, population, steering, synchronized
 from digitalfly.foothold import DYNAMIC, STATIC, ZERO
 
 PLAN = phase.PLAN.with_name("FOOTHOLD-PLAN.md")
@@ -189,12 +189,16 @@ def score(yaw, series, meta, repeat=False):
 
 def replay(folder, repeat=False):
     series, meta = freeze(folder, repeat)
-    return score(targets(folder, series, meta, repeat), series, meta, repeat)
+    yaw = targets(folder, series, meta, repeat)
+    result = score(yaw, series, meta, repeat)
+    result["retrospective"] = contact_checks.diagnostics(yaw, series, meta["trials"], windows)
+    return result
 
 
 def markdown(result):
     header = paired_motion.markdown(result, "Contact and recovery at 150 ms")
     current = result["current"]
+    checks = contact_checks.markdown(result["retrospective"]) if "retrospective" in result else ""
     return (header + "\n## Separate check of recent motion\n\n"
             f'In the preceding 100 ms the mean absolute estimate was {current["magnitude"]:.3f}°/s '
-            f'against {current["measured"]:.3f}°/s measured. This is a reconstruction.\n')
+            f'against {current["measured"]:.3f}°/s measured. This is a reconstruction.\n' + checks + checks)
