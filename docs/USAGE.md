@@ -650,6 +650,11 @@ cohort=gait-contact
 | [direction-test](DIRECTION.md) | Is turn direction most predictable at intermediate speeds? | Two different wind-tunnel GtACR control files |
 | [kinetics-test](KINETICS.md) | How much of the result needs specific paths and signs? | Both treadmill cohorts and the BANC graph |
 | [taper-test](TAPER.md) | Does the speed rule help leg-based forecasts? | Both treadmill cohorts, local running, pair and stair archives, and the BANC graph |
+| [social-test](SOCIAL.md) | Does moderate-speed direction agreement transfer to interacting flies? | Two FlyMABe test splits, 16 verified ranges and the BANC graph |
+| [consistency-test](CONSISTENCY.md) | Does weighting by consistent travel improve a short leg forecast? | 33 other FlyMABe videos, 8 verified ranges and the BANC graph |
+| [voltage-test](VOLTAGE.md) | Does voltage add to the prediction from recent motion? | Two walking CSV streams from Liessem et al. |
+
+The three additional fetches select about 2.41 GB, 1.64 GB and 2.05 GB respectively. Voltage replay checks both compressed streams. When a verified reduction is absent, it processes the source CSVs in memory blocks without storing the expanded files.
 
 The overground, travel and taper studies require [external files](OVERGROUND.md#reproduce-locally). For these three, prepare the files directly and skip both fetch commands. For the taper study also fetch the two treadmill datasets with the kinetics cohort. See [cord setup](STEERING.md#dynamic-cord-and-frozen-transfer) and `./scripts/setup.sh --with nwb` for optional HDF5 support. No live app is required to run the toolkit.
 

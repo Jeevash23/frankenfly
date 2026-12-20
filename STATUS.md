@@ -12,7 +12,9 @@ Connectarium is a local research workspace for brain models built from measured 
 
 [Path controls](docs/KINETICS.md) found that a direct signal and one opposing relay approximate the simulated output closely. [Applying the speed rule to the legs](docs/TAPER.md) reduced the two mean errors against both references in three of four previously seen groups. The courtship MAE margin versus zero was under .001°/s. None met the size requirement.
 
-All eleven CLI replays matched their saved scores in the installed checkout. Notebook comparisons and MCP replays of the running and neural studies were exercised. At `13eeec2` the full check passed the backend suite including physics (1,278 passed, 8 skipped), all 228 frontend tests, formatting, build, type generation check and TypeScript type checking.
+[Social recordings](docs/SOCIAL.md) reproduced the moderate-speed direction advantage in 48 videos. On [another 33 videos](docs/CONSISTENCY.md), the consistency-weighted rule improved both average errors against matched static and zero. A measured-motion forecast beat it on both. The [voltage test](docs/VOLTAGE.md) missed its joint criterion, with a different sensitivity to event threshold between cell populations.
+
+The first eleven CLI replays matched their saved scores in the installed checkout. Notebook comparisons and MCP replays of the running and neural studies were exercised. At `13eeec2` the full check passed the backend suite including physics (1,278 passed, 8 skipped), all 228 frontend tests, formatting, build, type generation check and TypeScript type checking.
 
 [Muscle and neural forecasts](docs/STEERING.md#muscle-and-neural-forecasts) tested eleven more real flies at 150 ms. The dynamic model beat the previous static model on both means. Matched static scored slightly better on both, and zero had lower MAE. Predicted mean absolute speed reached only 3.4% of measured speed. The offline study includes separate checks of force scale, inhibitory relays and future fluorescence. Run `motor-study --cohort muscle-test`.
 

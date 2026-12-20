@@ -953,3 +953,7 @@ The [contact study](FOOTHOLD.md) gives each fly a single vote and preserves the 
 The [neural analysis](STRIDE.md) asks whether prior movement explains apparent changes in the sign of HS associations. It also compares responses with matched periods of natural walking and checks the timing threshold. These are archived cell recordings. The descending drive in the contact experiment is simulated. See the [replay commands](USAGE.md#turning-and-neural-recordings).
 
 The [wind-tunnel study](PERSISTENCE.md) tests recent yaw at a 150 ms horizon in two groups. The [direction study](DIRECTION.md) uses separate files to compare agreement with a within-trial direction control. These estimates concern recorded behavior. The [leg speed transfer](TAPER.md) applies the same speed rule to previously scored pose recordings. The [signed path analysis](KINETICS.md) separates numerical timing from the roles of relay signs and recurrence. All four are offline replays.
+
+## Testing movement and voltage forecasts
+
+[Social videos](SOCIAL.md) test whether the same behavior pattern appears at another laboratory. [Consistency](CONSISTENCY.md) keeps the original static and dynamic references alongside the shorter leg model. Each video has one vote. A separate [voltage test](VOLTAGE.md) matches recent movement before comparing forward changes. Its sampling unit is the recording ID in each cell population. Keep these cohorts separate. Recorded neural signals and an assumed BANC filter answer different questions.

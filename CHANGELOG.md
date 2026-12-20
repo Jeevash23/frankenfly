@@ -6,6 +6,8 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+- Add `social-test`, `consistency-test` and `voltage-test` to `motor-study`. Preserve video and date counts in the group analyses and distinguish forward from angular speed in the Notebook and agent tools. Fetch selected archive ranges with integrity checks.
+
 - Add eleven opt-in `motor-study` replays for support, 150 ms steering, free walking, neural timing, wind-tunnel behavior, relay signs and archived perturbations. Include animal-level comparisons, early-response controls, prediction intervals and local forecast fingerprints. Existing simulation defaults are unchanged.
 - Verify or list recording cohorts in `scripts/fetch_recording.py`. Preserve sample counts, scientific labels and structured results in Notebook comparisons and oversized agent responses.
 

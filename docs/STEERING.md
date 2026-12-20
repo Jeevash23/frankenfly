@@ -652,4 +652,6 @@ The CLI reproduces the locked comparisons. The additional timing, trial omission
 3. [Stride and course correction](STRIDE.md) tested archived HS recordings, phase contrasts, naturally occurring movement between events and a response threshold sensitivity. These visual interneurons differ from the simulated descending routes.
 4. [Speed in wind tunnels](PERSISTENCE.md) and [turn direction](DIRECTION.md) use different empty-driver recordings to separate kinematic persistence from a leg-based simulation.
 5. [Signed paths](KINETICS.md) test time steps, transmitter signs and compressed motor filters. [Leg speed transfer](TAPER.md) checks the same change of speed gain against constant shrinkage in four known cohorts.
-6. [Local replay commands](USAGE.md#turning-and-neural-recordings) cover all eleven analyses and access through MCP.
+6. [Group videos](SOCIAL.md) test the wind-tunnel pattern on two FlyMABe splits. A [travel consistency check](CONSISTENCY.md) in 33 separate videos improved both mean errors against matched static and zero. Measured motion was stronger. The predicted mean turn size was 3.62% of observed.
+7. [Walking voltage](VOLTAGE.md) separates the effect of matching movement from the predictive value of voltage and thresholded events.
+8. [Local replay commands](USAGE.md#turning-and-neural-recordings) include data verification and agent access through MCP.
