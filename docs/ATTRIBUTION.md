@@ -106,3 +106,7 @@ The [native timing study](NATIVE.md) derives population signals, foot movements,
 ### Walking and optical control
 
 [Howard and colleagues](https://doi.org/10.1016/j.cub.2019.10.042) provided green activity, red fluorescence and ball velocities in [Zenodo 3497587](https://doi.org/10.5281/zenodo.3497587), CC BY 4.0. The [timing plan](SEROTONIN-PLAN.md) accounts for the published processing window. See [the authors and transformations](../data/recordings/LICENSE.md#serotonergic-activity-and-motion).
+
+### Treadmill motion in the dark
+
+The [speed transfer test](BALL-PLAN.md) uses four FicTrac fields from [Brezovec, Berger, Druckmann and Clandinin, DANDI 000727](https://doi.org/10.48324/dandi.000727/0.240106.0043) under CC BY 4.0. See [the source and changes](../data/recordings/LICENSE.md#ball-motion-in-darkness). The ball motion controls come from a separate tracking system from the arena landmarks.
