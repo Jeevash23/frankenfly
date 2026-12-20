@@ -101,7 +101,7 @@ def members(cohort, records):
 
 
 def main(argv=None):
-    manifests = (RECORDS, *HS_RECORDS, ARENA, DIRECTION, SOCIAL, VOLTAGE, CONSISTENCY, *NATIVE, SEROTONIN)
+    manifests = (RECORDS, *HS_RECORDS, ARENA, DIRECTION, SOCIAL, VOLTAGE, CONSISTENCY, *NATIVE, SEROTONIN, SCENE)
     records = {r["name"]: r for path in manifests for r in json.loads(path.read_text())}
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     group = parser.add_mutually_exclusive_group()

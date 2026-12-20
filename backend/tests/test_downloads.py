@@ -175,7 +175,10 @@ def test_recording_cohorts_are_scoped_and_listing_never_fetches(monkeypatch, tmp
     with pytest.raises(SystemExit):
         fetch.main([])
     fetch.main(["--list"])
-    assert "fujiwara2022-Data2.zip" in capsys.readouterr().out
+    text = capsys.readouterr().out
+    assert "fujiwara2022-Data2.zip" in text and "mabe-usertrain-tips.bin" in text
+    fetch.main(["mabe-usertrain-tips.bin", "--list"])
+    assert "1,701,958,080 bytes" in capsys.readouterr().out
     for name, count in (("contact-test", 26), ("contact-session", 15), ("stride-test", 1),
                         ("correction-test", 2), ("gait-contact", 6), ("persistence-test", 2),
                         ("direction-test", 2), ("kinetics-test", 41), ("social-test", 16), ("voltage-test", 2),
