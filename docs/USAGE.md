@@ -658,6 +658,7 @@ cohort=gait-contact
 | [quiet-test](QUIET.md) | Does an activity update during quiet motion transfer? | The contact and native inputs and the BANC graph |
 | [serotonin-test](SEROTONIN.md) | Does green activity add information beyond red and measured motion? | 37 compressed Howard recordings and the BANC graph for the motion control |
 | [scene-test](SCENE.md) | How much does the arena contribute beyond the legs? | 69 additional FlyMABe videos, 8 verified ranges and the BANC graph |
+| [ball-test](BALL.md) | Does the speed adjustment transfer to ball walking in darkness? | 9 verified behavior ranges, 85.5 MB, NumPy and SciPy |
 
 The social, consistency, voltage and scene fetches select about 2.41 GB, 1.64 GB, 2.05 GB and 3.18 GB respectively. Native and serotonin select about 1.9 GB and 402 MB. The magnitude and quiet replays reuse earlier downloads. Voltage replay checks both compressed streams. When a verified reduction is absent, it processes the source CSVs in memory blocks without storing the expanded files.
 

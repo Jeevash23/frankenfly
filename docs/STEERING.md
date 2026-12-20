@@ -657,4 +657,5 @@ The CLI reproduces the locked comparisons. The additional timing, trial omission
 8. [Native clocks](NATIVE.md) test 15 later sessions from five flies. [Turn size limits](MAGNITUDE.md) bound the benefit of monotone rescaling across six recorded groups.
 9. [Quiet periods](QUIET.md) test when neural changes help in two preparations. [Optical controls](SEROTONIN.md) compare activity, red fluorescence and motion in 37 other recordings.
 10. [The arena comparison](SCENE.md) asks how much of a forecast comes from location, movement, or a simulated leg filter in 69 further videos.
-11. [Local replay commands](USAGE.md#turning-and-neural-recordings) include data verification and agent access through MCP.
+11. [Treadmill transfer](BALL.md) tests the arena uncertainty rule using ball yaw in nine other flies.
+12. [Local replay commands](USAGE.md#turning-and-neural-recordings) include data verification and agent access through MCP.

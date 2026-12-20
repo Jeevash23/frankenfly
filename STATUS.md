@@ -4,6 +4,8 @@ Connectarium is a local research workspace for brain models built from measured 
 
 ## Research workflows
 
+A [motion-only transfer test](docs/BALL.md) applied the arena speed correction to another lab’s nine ball recordings. All nine flies improved on event probability and conditional 80% coverage. The overall distribution score improved in seven, with a paired interval spanning zero. The gains came from near-rest periods. Neither point forecast reproduced observed sizes.
+
 The [arena study](docs/SCENE.md) held the wall correction fixed across leg models in 69 separate videos. Dynamic lowered both mean errors versus matched static and zero, including all seven date averages. Measured motion with the same wall cue scored better. The primary point reached 12.57% of mean size. Speed-dependent intervals covered 79.99% at a nominal 80%, although event rates remained too high.
 
 The [native-clock study](docs/NATIVE.md) beat matched static and zero on both errors in 15 later sessions of five previously tested flies. A simple 30 ms filter lowered both means further. [Calibration limits](docs/MAGNITUDE.md) show why rescaling alone is insufficient. A [quiet-only update](docs/QUIET.md) did not transfer to Chen. Across 37 [Howard recordings](docs/SEROTONIN.md), green fluorescence slightly improved range forecasts against motion, red and older optical controls. The effect is small after movement matching and the five-fly sign tests are inconclusive after adjustment.

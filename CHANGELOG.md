@@ -6,6 +6,8 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+- Add `ball-test` to the download, replay, agent and Notebook commands. It checks whether the fixed speed correction predicts large turns and interval coverage in another lab’s recordings.
+
 - Add `native-test`, `magnitude-test`, `quiet-test`, `serotonin-test` and `scene-test` for measured camera clocks, turn size limits, optical controls and prediction near the arena boundary. Expose scores, sampling units and whole-recording comparisons in local reports, the Research Notebook and structured agent results.
 
 - Add `social-test`, `consistency-test` and `voltage-test` to `motor-study`. Preserve video and date counts in the group analyses and distinguish forward from angular speed in the Notebook and agent tools. Fetch selected archive ranges with integrity checks.
