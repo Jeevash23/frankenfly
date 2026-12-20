@@ -48,3 +48,21 @@ def test_matched_lock_rejects_missing_fields_before_extraction(tmp_path):
     assert len(meta["hashes"]) == len(n.RULES)*11
     with pytest.raises(ValueError, match="Refusing"):
         n.targets(tmp_path/"no-file", {}, dict(meta, source="wrong"))
+
+
+def test_natural_phase_contrast_cancels_but_shared_response_survives():
+    from digitalfly import correction_study as study
+    state = np.repeat([0, 1], 5)
+    data = dict(event=np.arange(10), eligible=np.arange(10), exposed=np.zeros((10, 3)),
+                comparison=np.zeros((10, 3)), stance=state)
+    natural = np.zeros((10, 101))
+    natural[:, 52:56] = 8*state[:, None]
+    y = dict(event=natural.copy(), reference=natural)
+    y["event"][:, 60:71] += 15.
+    r = study.matched_record(data, y)
+    assert r["eligible"] and r["event"]["differences"]["early"] == pytest.approx(8.)
+    assert r["residual"]["differences"]["early"] == 0.
+    assert r["residual"]["stance"]["late"] == r["residual"]["swing"]["late"] == 15.
+    y["reference"] = y["reference"][1:]
+    with pytest.raises(ValueError):
+        study.matched_record(data, y)

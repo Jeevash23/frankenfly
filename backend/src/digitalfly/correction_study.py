@@ -2,7 +2,7 @@
 import numpy as np
 from scipy.stats import binomtest
 
-from digitalfly import correction as c, phase, steering, stride_phase, stride_study
+from digitalfly import correction as c, event_control, phase, steering, stride_phase, stride_study
 from digitalfly.stride_phase import estimate
 from digitalfly.stride_study import corr, describe, direction, partial
 
@@ -153,10 +153,72 @@ def score(series, targets, meta):
                 "Only the separate fixed forecasts use recent yaw as a predictor. No new intervention was performed.")
 
 
+def matched_record(x, y):
+    n = len(x["event"])
+    if (any(a.shape != (n, 101) or not np.isfinite(a).all() for a in y.values())
+            or any(x[k].shape != (n, 3) for k in ("exposed", "comparison"))
+            or not np.isin(x["stance"], (0, 1)).all() or x["stance"].shape != (n,)):
+        raise ValueError("Inconsistent matched walking intervals.")
+    keep = dict(stance=x["stance"], all=np.ones(n, dtype=bool))
+    def response(arr):
+        return activation(keep, {"right": arr}, "all")
+    event = response(y["event"])
+    natural = response(y["reference"])
+    net = response(y["event"]-y["reference"])
+    balance = abs(x["exposed"]-x["comparison"])
+    return dict(eligible=net["eligible"], candidates=len(x["eligible"]), matches=n,
+                event=event, reference=natural, residual=net,
+                balance={k: float(v.mean()) if n else None for k, v in zip(event_control.FIELDS, balance.T)})
+
+
+def matched_summary(series, targets, meta):
+    if series.keys() != targets.keys() or series.keys() != meta["records"].keys():
+        raise ValueError("Incomplete matched responses.")
+    result = dict(protocol_sha256=steering.digest(event_control.PLAN), lock_sha256=steering.digest(event_control.LOCK),
+                  target_sha256=phase.hashes(targets), archive_sha256=meta["source"])
+    for rule in event_control.RULES:
+        records = {k: matched_record(x, targets[k]) for k, x in series.items() if k.startswith(rule+"-")}
+        units = [d for d in records.values() if d["eligible"]]
+        stats = {key: {m: estimate(d[key]["differences"][m] for d in units) for m in ("early", "late", "pre")}
+                 for key in ("event", "reference", "residual")}
+        values = [d["residual"]["differences"]["early"] for d in units]
+        n = sum(v != 0 for v in values)
+        wins = sum(v > 0 for v in values)
+        stats["residual"]["early"].update(positive=wins, non_ties=n,
+                                           sign_p=float(binomtest(wins, n).pvalue) if n else 1.)
+        result[rule] = dict(**stats, records=records, candidates=sum(r["candidates"] for r in records.values()),
+                            matches=sum(r["matches"] for r in records.values()),
+                            analyzed=sum(r["matches"] for r in units), included=len(units),
+                            excluded=[k for k, r in records.items() if not r["eligible"]],
+                            counts={k: sum(d["event"][k]["n"] for d in units) for k in ("stance", "swing")},
+                            balance={k: estimate(d["balance"][k] for d in units) for k in event_control.FIELDS})
+    return result
+
+
+def matched_text(check):
+    r = check["main"]
+    lines = ["## Retrospective natural walking comparison", "",
+             f'{r["matches"]} of {r["candidates"]} archived events had a matched interval without a pulse. '
+             f'{r["analyzed"]} contributed in {r["included"]} recordings with at least five pairs per state. '
+             "Each cell is a stance-minus-swing change in degrees/s. The last column subtracts the comparison "
+             "within the same recording. Intervals resample complete recordings.", "",
+             "| Time | At event | Between events | Difference |", "| --- | ---: | ---: | ---: |"]
+    for field, title in (("pre", "Before"), ("early", "20–50 ms"), ("late", "100–200 ms")):
+        lines.append("| "+" | ".join([title]+[describe(r[k][field]) for k in ("event", "reference", "residual")])+" |")
+    early = r["residual"]["early"]
+    lines += ["", f'The early difference was positive in {early["positive"]}/{early["non_ties"]} '
+              f'non-tied recordings. Two-sided sign p = {early["sign_p"]:.4g}. '
+              "These controls reuse the activation files and cannot substitute for random assignment.", ""]
+    return lines
+
+
 def replay(folder):
     paths = c.archives(folder)
     series, meta = c.freeze(paths)
-    return score(series, c.targets(paths, series, meta), meta)
+    matches, lock = event_control.freeze(paths[0])
+    results = score(series, c.targets(paths, series, meta), meta)
+    results["matched"] = matched_summary(matches, event_control.targets(paths[0], matches, lock), lock)
+    return results
 
 
 def markdown(result):
@@ -194,4 +256,6 @@ def markdown(result):
               f'{speed["change_deg_s"]:.4f} [{lo:.4f}, {hi:.4f}]°/s over two seconds, '
               f'adjusted p = {speed["p_holm"]:.4g}. Both contrasts reference known published results. '
               "They do not establish that a voltage measurement predicts a subsequent turn.", ""]
+    if "matched" in result:
+        lines += matched_text(result["matched"])
     return "\n".join(lines)
