@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "backend/src"))
 from digitalfly.data.downloads import DownloadError, download  # noqa: E402
 
 RECORDS = ROOT / "data/recordings/downloads.json"
-HS_RECORDS = RECORDS.with_name("hs-downloads.json")
+HS_RECORDS = (RECORDS.with_name("hs-downloads.json"), RECORDS.with_name("hs-silencing-downloads.json"))
 CACHE = ROOT / ".cache/recordings"
 
 
@@ -44,7 +44,7 @@ def shown(path):
 
 
 def main(argv=None):
-    records = {r["name"]: r for path in (RECORDS, HS_RECORDS) for r in json.loads(path.read_text())}
+    records = {r["name"]: r for path in (RECORDS, *HS_RECORDS) for r in json.loads(path.read_text())}
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("name", choices=sorted(records))
     parser.add_argument("--offline", action="store_true", help="Only verify an existing copy")

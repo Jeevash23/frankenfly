@@ -1,0 +1,15 @@
+[
+  {
+    "name": "fujiwara2022-Data1.zip",
+    "dataset": "Fujiwara T., Brotas M. and Chiappe M.E. (2022). Walking stride modulations in Drosophila HS cells, data and MATLAB analysis codes",
+    "dataset_doi": "doi:10.5281/zenodo.6365304",
+    "paper_doi": "doi:10.1016/j.neuron.2022.04.008",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source": "Data1.zip",
+    "url": "https://zenodo.org/api/records/6365304/files/Data1.zip/content",
+    "bytes": 775894995,
+    "md5": "8c850f7dcb6450f17786e200477a1d6c",
+    "sha256": "12cfe3c0217b70e216440c8e28be59a5f1827a347c6f03934f67293231ee61f9"
+  }
+]
