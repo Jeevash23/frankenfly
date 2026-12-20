@@ -410,6 +410,14 @@ def motor_outcomes(report):
             out[f"{label} Brier (absolute yaw ≥30°/s)"] = r["brier"]
             out[f"{label} 80% coverage"] = r["coverage80"]
         out["Time since scan start (ms)"] = report["clock"]["mean_age_ms"]
+    if report["cohort"] == "ball-test":
+        for name, r in report["ranges"].items():
+            out[f"{name} CRPS (°/s)"] = r["crps"]
+            out[f"{name} Brier (absolute yaw ≥30°/s)"] = r["brier"]
+            out[f"{name} 80% coverage"] = r["coverage80"]
+            out[f"{name} mean coverage error across speed bands"] = r["coverage_error"]
+        out["Flies lower on all three contrasts"] = report["changes"]["wins"]
+        out["Dates lower on all three contrasts"] = report["daily_changes"]["wins"]
     if report["cohort"] == "scene-test":
         for name, r in report["ranges"].items():
             out[f"{name} CRPS (°/s)"] = r["crps"]

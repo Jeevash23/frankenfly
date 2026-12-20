@@ -70,11 +70,11 @@ def predictions(rate, bank, bilateral=False):
     return result
 
 
-def paired_delta(values):
+def paired_delta(values, *, seed=42):
     delta = np.asarray(values, dtype=float)
     if delta.ndim != 1 or not len(delta) or not np.isfinite(delta).all():
         raise ValueError("Expected finite paired results.")
-    boot = np.random.default_rng(42).choice(delta, size=(5000, len(delta))).mean(axis=1)
+    boot = np.random.default_rng(seed).choice(delta, size=(5000, len(delta))).mean(axis=1)
     return dict(change=float(delta.mean()), interval=np.percentile(boot, [2.5, 97.5]).tolist(),
                 wins=int((delta < 0).sum()), n=len(delta))
 

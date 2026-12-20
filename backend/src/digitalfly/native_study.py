@@ -54,7 +54,7 @@ def average(items):
                 clock=contact_checks.means([x["clock"] for x in items]))
 
 
-def paired(units, section, method, controls, metrics, *, adjust=False):
+def paired(units, section, method, controls, metrics, *, adjust=False, seed=42):
     """Changes, non-tied exact signs and sensitivity to dropping whole flies."""
     if len(units) < 2:
         raise ValueError("Need at least two flies to compute omission checks.")
@@ -63,7 +63,7 @@ def paired(units, section, method, controls, metrics, *, adjust=False):
         delta = np.array([[v[section][method][k]-v[section][ref][k] for k in metrics] for v in units])
         stats = dict(wins=int((delta < 0.).all(1).sum()), lower_both=bool((delta.mean(0) < 0.).all()))
         for key, change in zip(metrics, delta.T):
-            entry = motor_study.paired_delta(change)
+            entry = motor_study.paired_delta(change, seed=seed)
             omitted = (change.sum()-change)/(len(change)-1)
             n = int(np.count_nonzero(change))
             p = binomtest(entry["wins"], n, alternative="greater").pvalue if n else 1.

@@ -920,7 +920,7 @@ class Toolbox:
         overground-test for running, travel-test for pairs, correction-test for neural timing, kinetics-test for path filters,
         taper-test for leg-based speed, persistence-test for speed contrasts, direction-test for sign agreement,
         social-test and consistency-test for distinct FlyMABe videos, scene-test for the arena correction,
-        voltage-test for DopaMeander and MDN,
+        ball-test for the speed rule on a spherical treadmill, voltage-test for DopaMeander and MDN,
         native-test for three sessions per fly with native calcium clocks and 3D foot positions,
         magnitude-test for bounds on rescaling earlier predictions, quiet-test for conditional widths,
         and serotonin-test for guarded motion and green vs red optical controls."""

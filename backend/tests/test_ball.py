@@ -92,3 +92,61 @@ def test_manifest_and_frozen_forecast_lock(tmp_path):
             ball.read(tmp_path, row)
     with pytest.raises(ValueError, match="clock"):
         ball.read(tmp_path, dict(data[0], rate_hz=51))
+
+
+def test_history_offsets_and_exact_horizon_are_separate(monkeypatch, tmp_path):
+    records = json.loads(ball.MANIFEST.read_text())
+    h = np.zeros(215)
+    h[[3, 5, 98, 100, 195, 198, 200, 205, 210]] = np.arange(1, 10)*.01
+    channels = dict(AnimalHeading=h[:, None], Position=np.zeros((len(h), 2)))
+    t = ball.cutoffs(h, channels["Position"])
+    assert t.tolist() == [200]
+    s = ball.prepare(*ball.channels(channels), t)
+    assert s["recent"][0, 0] == pytest.approx(np.degrees(.01)*25)
+    assert s["long"][0, 0] == pytest.approx(np.degrees(.02)*10)
+    np.testing.assert_allclose(s["older"][0, [0, -1]], np.degrees(.01)*25)
+    lock = json.loads(ball.LOCK.read_text())
+    lock["records"][records[0]["subject"]]["hashes"] = ball.marks(s)
+    monkeypatch.setattr(ball, "read", lambda *a: channels)
+    monkeypatch.setattr(ball, "forecasts", lambda _: lock)
+    path = tmp_path/"lock.json"
+    path.write_text(json.dumps(lock))
+    monkeypatch.setattr(ball, "LOCK", path)
+    _, _, y = next(ball.verified(None))
+    assert y[0] == pytest.approx(np.degrees(.01)*10)
+    channels["AnimalHeading"][200, 0] += .003
+    with pytest.raises(ValueError, match="changed during replay"):
+        next(ball.verified(None))
+
+
+def test_joint_changes_include_ties_date_means_and_agent_labels():
+    from digitalfly import ball_study as study, mcp
+    n = 10
+    s = dict(speed=np.zeros(n), gain=np.full(n, .3))
+    for key in ball.POINTS:
+        s[key] = np.zeros(n)
+    for key in ("recent", "long", "older"):
+        s[key] = np.full((n, 20), 50.)
+    stream = [(dict(subject=k, date=str(i % 2)), s, np.zeros(n)) for i, k in enumerate(ball.FLIES)]
+    r = study.score(stream)
+    assert not r["supported"] and r["changes"]["wins"] == 0
+    assert r["changes"]["brier"]["change"] == -1.
+    assert r["changes"]["crps"]["change"] == pytest.approx(-17.5)
+    assert r["changes"]["coverage_error"]["non_ties"] == 0
+    assert r["changes"]["coverage_error"]["sign_p_holm"] == 1.
+    assert r["bands"]["quiet"]["flies"] == 9 and r["bands"]["upper"]["averages"] == {}
+    assert r["daily_changes"]["brier"]["n"] == 2
+    assert r["changes"]["brier"]["sign_p_holm"] == pytest.approx(3/512)
+    assert r["changes"]["brier"]["leave_one_out"] == [-1., -1.]
+    assert len(r["rows"]) == 81 and r["windows"] == 90
+    brief = mcp._motor_summary(r, "study.json")
+    assert brief["supported"] is False
+    assert brief["outcomes"]["Speed width Brier (absolute yaw ≥30°/s)"] == 0.
+    assert brief["outcomes"]["Dates lower on all three contrasts"] == 0
+    assert "criterion failed" in study.markdown(dict(r, source="test", assumptions="test"))
+    with pytest.raises(ValueError, match="Repeated"):
+        study.score(stream+stream[:1])
+    with pytest.raises(ValueError, match="multiple dates"):
+        study.score(stream[1:])
+    with pytest.raises(ValueError, match="history"):
+        study.one_fly(dict(s, older=s["older"][:1]), np.zeros(n))
