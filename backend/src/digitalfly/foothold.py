@@ -53,10 +53,10 @@ def difference(x):
     return np.diff(x, axis=0, prepend=x[:1])
 
 
-def support_weight(claw, velocity, hz):
+def support_weight(claw, velocity, hz, *, flat=False):
     x, y, z = claw.transpose(2, 0, 1)
     # Low feet on a spherical treadmill, moving backwards relative to the fly, are likely loaded.
-    height = z+(x*x+y*y)/10.
+    height = z if flat else z+(x*x+y*y)/10.
     width = hz//2
     floor = minimum_filter1d(height, width, axis=0, origin=(width-1)//2, mode="nearest")
     support = np.exp(-(height-floor)/.15)
@@ -66,16 +66,16 @@ def support_weight(claw, velocity, hz):
     return support
 
 
-def signals(claw, knee, hz, *, quality=True):
+def signals(claw, knee, hz, *, quality=True, short=False, flat=False):
     """Current support rotation, signed foreleg recovery motion and placement. No ball data."""
     if (hz not in (20, 30, 100) or claw.ndim != 3 or claw.shape[1:] != (6, 3)
-            or len(claw) < 2*hz or knee.shape != claw.shape[:2]
+            or len(claw) < (11 if short and hz == 100 else 2*hz) or knee.shape != claw.shape[:2]
             or not np.isfinite(claw).all() or not np.isfinite(knee).all()):
         raise ValueError("Expected synchronized finite tips and knee angles on a supported clock.")
     x, y, z = claw.transpose(2, 0, 1)
     delta = difference(claw)
     velocity = hz*delta
-    support = support_weight(claw, velocity, hz)
+    support = support_weight(claw, velocity, hz, flat=flat)
     motion = abs(difference(knee))
     jump = motion > 1. if quality else np.zeros_like(motion, dtype=bool)
     reliability = smooth(jump.astype(float), .25, hz)
@@ -126,15 +126,15 @@ def kernels(hz):
             "a1": impulse(graph, hz, 0), "a2": impulse(graph, hz, 1)}
 
 
-def forecast(claw, knee, hz, bank):
+def forecast(claw, knee, hz, bank, *, short=False):
     """Causal camera replay, except the explicitly marked circular control."""
-    contact, swing, pose, jumps = signals(claw, knee, hz)
+    contact, swing, pose, jumps = signals(claw, knee, hz, short=short)
     speed = .5*(contact+swing)
     command = speed+pose
     def route(x, name="mixed"):
         return DECAY*lfilter(bank[name], [1.], x)
     dynamic = route(command)
-    unfiltered = signals(claw, knee, hz, quality=False)[:3]
+    unfiltered = signals(claw, knee, hz, quality=False, short=short)[:3]
     return {
         ZERO: np.zeros_like(contact),
         STATIC: DECAY*command,

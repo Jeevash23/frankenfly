@@ -1,0 +1,78 @@
+import numpy as np
+import pytest
+
+from digitalfly import foothold, overground as run
+
+
+def landmarks(n=408):
+    rng = np.random.default_rng(8)
+    pts = rng.normal(size=(n, 50, 3))*.05
+    pts[:, 0] = [-.07, 0, 0]
+    pts[:, 1] = [0, .04, 0]
+    pts[:, 2] = [0, -.04, 0]
+    pts[:, 3] = [.08, 0., 0.]
+    legs = np.arange(4, 28).reshape(6, 4)
+    pts[:, legs[:, 3], :] = np.array([[.12, .06, -.15], [0., .1, -.15], [-.11, .1, -.15],
+                                     [.12, -.06, -.15], [0., -.1, -.15], [-.11, -.1, -.15]])
+    return pts, legs
+
+
+def move(pts, yaw):
+    rot = np.stack([np.cos(yaw), np.sin(yaw), -np.sin(yaw), np.cos(yaw)], axis=1).reshape(-1, 2, 2)
+    out = pts.copy()
+    out[:, :, :2] = pts[:, :, :2] @ rot
+    return out + np.random.default_rng(3).normal(size=(len(pts), 1, 3))
+
+
+def test_pose_is_independent_of_global_motion():
+    pts, legs = landmarks()
+    expected = run.body_inputs(pts, legs)
+    rotated = move(pts, np.random.default_rng(6).normal(size=len(pts)))
+    calculated = run.body_inputs(rotated, legs)
+    np.testing.assert_allclose(calculated[0], expected[0], atol=1.e-12)
+    np.testing.assert_allclose(calculated[1], expected[1], atol=1.e-12)
+    np.testing.assert_allclose(calculated[0][0, 0], [1.2, -.6, -1.5])
+    pts[1, 3] = pts[1, 0]
+    with pytest.raises(ValueError, match="anterior"):
+        run.body_inputs(pts, legs)
+
+
+def test_heading_estimate_across_branch_cut_and_complete_intervals():
+    pts, _ = landmarks()
+    t = np.arange(len(pts))/800
+    for velocity in (0., 360., -180.):
+        raw = move(pts, np.deg2rad(179.+t*velocity))
+        stamp = np.arange(87, len(pts)-160, 8)
+        y = run.responses(raw[:, :4, :2], stamp)
+        for name in ("primary", "wing", "smoothed", "current", "early"):
+            np.testing.assert_allclose(y[name], velocity, atol=1.e-10)
+        assert y["complete"].sum() == 11
+        np.testing.assert_allclose(y["late"][y["complete"]], velocity, atol=1.e-10)
+        assert y["quiet"].all() == (velocity == 0.)
+        with pytest.raises(ValueError):
+            run.responses(raw[:, :4, :2], np.array([len(pts)-160]))
+
+
+def test_short_bouts_are_opt_in_and_ignore_future_frames():
+    pts, legs = landmarks()
+    pts[:, legs[:, 3], :2] += np.random.default_rng(8).normal(size=(len(pts), 6, 2))*.02
+    bank = {name: np.array([.55, .25, .2]) for name in ("mixed", "cut", "neural", "a1", "a2")}
+    limited = run.body_inputs(pts[:88], legs)
+    with pytest.raises(ValueError):
+        foothold.signals(*limited, 100)
+    t, first = run.predictions(*limited, bank)
+    assert list(t) == [10]
+    _, full = run.predictions(*run.body_inputs(pts, legs), bank)
+    for k in set(full)-{foothold.SHIFT}:
+        assert first[k][0] == pytest.approx(full[k][0])
+    with pytest.raises(ValueError):
+        run.body_inputs(pts[:87], legs)
+
+
+def test_global_axis_scale_wrap_and_malformed_input(tmp_path):
+    with pytest.raises(ValueError):
+        run.open_data(tmp_path/"missing")
+    with pytest.raises(ValueError):
+        run.angles(np.zeros((100, 2)))
+    with pytest.raises(ValueError):
+        run.angles(np.array([[1, np.nan]]))
