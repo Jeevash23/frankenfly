@@ -320,7 +320,7 @@ def mean_sd(stats, fmt="{:.3f}", scale=1, unit="", with_range=False):
 
 MOTOR_REPLAYS = ("muscle-test", "contact-test", "contact-session", "stride-test", "correction-test",
                  "gait-contact", "overground-test", "travel-test", "persistence-test", "direction-test", "kinetics-test",
-                 "taper-test", "social-test", "voltage-test", "consistency-test", "native-test", "magnitude-test")
+                 "taper-test", "social-test", "voltage-test", "consistency-test", "native-test", "magnitude-test", "quiet-test")
 MOTOR_COHORTS = ("a1", "a2", "collie", "walks", "gait", "synchronized", "frame-development", "frame-test",
                  "joint-test", "phase-test", "phase-identified", "phase-agreement", *MOTOR_REPLAYS)
 
@@ -330,6 +330,16 @@ def motor_counts(result):
     name = result.get("cohort")
     if name not in MOTOR_REPLAYS or name == "muscle-test":
         return {}
+    if name == "quiet-test":
+        counts = {}
+        for k, guard in result["primary_guards"].items():
+            g = result["groups"][k][guard]
+            windows = g["averages"]
+            counts[k] = dict(unit="fly", flies=len(g["flies"]),
+                             input_timing="completed scan" if guard == "completed" else f"{guard} frames at 30 Hz",
+                             windows=windows["all"]["windows"], quiet_windows=windows["quiet"]["windows"],
+                             control_windows=windows["common"]["windows"])
+        return dict(counts_by_group=counts)
     if name == "magnitude-test":
         return dict(counts_by_group={k: dict(unit=g["unit"], units=g["units"], windows=g["windows"])
                                      for k, g in result["groups"].items()})
@@ -377,7 +387,9 @@ def motor_result(cohort, recordings):
     if cohort in MOTOR_REPLAYS:
         folder = recordings
         options = {}
-        if cohort == "magnitude-test":
+        if cohort == "quiet-test":
+            from digitalfly import quiet_study as study
+        elif cohort == "magnitude-test":
             from digitalfly import magnitude_study as study
         elif cohort == "native-test":
             from digitalfly import native_study as study

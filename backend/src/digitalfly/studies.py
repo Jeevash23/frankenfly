@@ -370,6 +370,19 @@ def motor_outcomes(report):
         for label, r in ranges.items():
             out[f"Exploratory {label} distribution CRPS (°/s)"] = r["crps"]
         out["Exploratory primary 80% interval coverage"] = ranges[primary]["coverage80"]
+    if report["cohort"] == "quiet-test":
+        for name, guard in report["primary_guards"].items():
+            stats = report["groups"][name][guard]
+            for band in ("quiet", "moving", "all"):
+                label = f"{name} {band}"
+                diff = stats["contrasts"][band]["Motion alone"]
+                out[f"{label} change in CRPS (°/s)"] = diff["crps"]["change"]
+                out[f"{label} change in Brier score"] = diff["brier"]["change"]
+                out[f"{label} flies lower on both"] = diff["wins"]
+            out[f"{name} quiet minus moving CRPS change (°/s)"] = stats["interaction"]["change"]
+            for ref, v in stats["contrasts"]["common"].items():
+                out[f"{name} CRPS change vs {ref} (°/s)"] = v["crps"]["change"]
+                out[f"{name} Brier change vs {ref}"] = v["brier"]["change"]
     if report["cohort"] == "magnitude-test":
         for group, g in report["groups"].items():
             for method, stats in g["methods"].items():

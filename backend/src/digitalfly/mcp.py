@@ -921,7 +921,7 @@ class Toolbox:
         taper-test for leg-based speed, persistence-test for speed contrasts, direction-test for sign agreement,
         social-test and consistency-test for distinct FlyMABe videos, voltage-test for DopaMeander and MDN,
         native-test for three sessions per fly with native calcium clocks and 3D foot positions,
-        and magnitude-test for bounds on recalibrating the size of the earlier predictions."""
+        magnitude-test for bounds on rescaling earlier predictions, and quiet-test for conditional widths."""
         if command not in TOOLKIT_COMMANDS and not (":" in command and command.count(":") == 1):
             raise ValueError(f"run_toolkit runs {', '.join(sorted(TOOLKIT_COMMANDS))} or a plugin command (plugin:name), "
                              f"not {command!r}.")

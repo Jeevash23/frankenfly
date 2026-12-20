@@ -184,6 +184,8 @@ def markdown(result):
         for ref, comp in r["contrasts"]["common"].items():
             lines.append(f'- Quiet-only rule minus {ref} on common cutoffs yielded CRPS '
                          f'{comp["crps"]["change"]:+.6f} and Brier {comp["brier"]["change"]:+.6f}.')
-    lines += ["", "These are separate optical and motor preparations. The 100 ms Chen guard is the main "
+    verdict = "met" if result["spread_lower"] else "missed"
+    lines += ["", f"The 100 ms guard in Chen {verdict} the criterion of reducing both quiet-period losses.",
+              "", "These are separate optical and motor preparations. The 100 ms Chen guard is the main "
               "transfer test. Alternative guards and Aymanns results do not determine that result.", ""]
     return "\n".join(lines)

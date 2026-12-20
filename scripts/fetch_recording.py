@@ -31,7 +31,7 @@ NATIVE = (RECORDS.with_name("native-inputs.json"), RECORDS.with_name("native-tar
 GAIT = RECORDS.with_name("gait-downloads.json")
 COHORTS = ("contact-test", "contact-session", "stride-test", "correction-test", "gait-contact",
            "persistence-test", "direction-test", "kinetics-test", "social-test", "voltage-test", "consistency-test",
-           "native-test", "magnitude-test")
+           "native-test", "magnitude-test", "quiet-test")
 CACHE = ROOT / ".cache/recordings"
 
 
@@ -57,6 +57,8 @@ def shown(path):
 
 
 def members(cohort, records):
+    if cohort == "quiet-test":
+        return CACHE, members("contact-test", records)[1]+members("native-test", records)[1]
     if cohort == "magnitude-test":
         studies = ("contact-test", "contact-session", "native-test", "social-test", "consistency-test")
         return CACHE, [item for title in studies for item in members(title, records)[1]]
