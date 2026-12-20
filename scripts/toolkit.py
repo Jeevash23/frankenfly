@@ -323,7 +323,10 @@ def joint_study(args):
     recordings = ROOT / ".cache/recordings"
     if args.analysis == "motor-study":
         from digitalfly import motor_study
-        if args.cohort in ("phase-test", "phase-identified", "phase-agreement"):
+        if args.cohort == "muscle-test":
+            from digitalfly import muscle_study
+            result = muscle_study.replay(recordings)
+        elif args.cohort in ("phase-test", "phase-identified", "phase-agreement"):
             from digitalfly import phase
             follow = args.cohort == "phase-agreement"
             result = (phase.identified(recordings) if args.cohort == "phase-identified"
@@ -366,7 +369,9 @@ def joint_study(args):
     stem = output_stem(args.analysis, args.out)
     save(stem, result.get("rows", []), {"command": args.analysis, **result})
     if args.analysis == "motor-study":
-        if args.cohort in ("phase-test", "phase-identified", "phase-agreement"):
+        if args.cohort == "muscle-test":
+            report = muscle_study.markdown(result)
+        elif args.cohort in ("phase-test", "phase-identified", "phase-agreement"):
             report = phase.markdown(result)
         elif args.cohort == "joint-test":
             report = population.markdown(result)
@@ -2058,7 +2063,8 @@ def main():
         if name == "motor-study":
             bench.add_argument("--cohort", required=True, choices=("a1", "a2", "collie", "walks", "gait",
                                                                     "synchronized", "frame-development", "frame-test", "joint-test",
-                                                                     "phase-test", "phase-identified", "phase-agreement"))
+                                                                     "phase-test", "phase-identified", "phase-agreement",
+                                                                     "muscle-test"))
         if name == "single-transfer":
             bench.add_argument("--development", action="store_true", help="Previously inspected Collie trials only")
         if name == "cord-transfer":

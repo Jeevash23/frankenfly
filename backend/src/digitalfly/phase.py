@@ -38,7 +38,7 @@ def path_for(folder, line):
     return path
 
 
-def table(path, line, target=False):
+def table(path, line, target=False, *, pair=None, hz=None):
     """Parse only selected numeric fields. No regressors, behavior tags or velocities in predictor mode."""
     with path.open() as f:
         header = next(csv.reader(f))
@@ -50,12 +50,15 @@ def table(path, line, target=False):
     if len(ids) != 1 or not np.isfinite(data).all():
         raise ValueError(f"Check identities and missing values in {line}.")
     result = {}
-    a, b = (PAIRS | FOLLOW)[line]
+    a, b = (PAIRS | FOLLOW)[line] if pair is None else pair
+    hz = camera_hz(line) if hz is None else hz
+    if a == b or hz not in (20, 30):
+        raise ValueError("Expected two distinct regions and a supported camera rate.")
     for trial in np.unique(data[:, 2]):
         group = data[data[:, 2] == trial]
         left, right = [group[group[:, 3] == roi, 4:] for roi in (a, b)]
         if (len(left) < 90 or not np.array_equal(left[:, 0], right[:, 0])
-                or np.max(abs(np.diff(left[:, 0])-1/camera_hz(line))) > .003):
+                or np.max(abs(np.diff(left[:, 0])-1/hz)) > .003):
             raise ValueError(f"Check camera timestamps and paired regions in {line} trial {trial}.")
         name = (line, *map(int, ids[0]), int(trial))
         if target:

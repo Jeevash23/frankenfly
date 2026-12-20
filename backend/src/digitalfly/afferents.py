@@ -75,12 +75,16 @@ def projection(graph, aff):
     return inputs
 
 
-def kernel(recurrent=True, hz=30):
+def kernel(recurrent=True, hz=30, *, inhibition=True):
     """Input pulses held across 180 Hz substeps. One column per sensory class and leg."""
     from scipy.sparse import eye
     from scipy.sparse.linalg import spsolve
     graph = cord.load()
     model = cord.Cord(graph, recurrent=recurrent)
+    if not inhibition:
+        # Remove negative relay outputs without changing the remaining synapse fractions.
+        model.matrix.data[model.matrix.data < 0] = 0.
+        model.matrix.eliminate_zeros()
     inputs = projection(graph, load())
     steady = model.pool @ spsolve(eye(len(inputs), format="csr")-model.matrix, inputs)[model.n:]
     state = np.zeros_like(inputs)
