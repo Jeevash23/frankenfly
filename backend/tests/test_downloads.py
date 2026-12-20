@@ -177,7 +177,7 @@ def test_recording_cohorts_are_scoped_and_listing_never_fetches(monkeypatch, tmp
     fetch.main(["--list"])
     assert "fujiwara2022-Data2.zip" in capsys.readouterr().out
     for name, count in (("contact-test", 26), ("contact-session", 15), ("stride-test", 1),
-                        ("correction-test", 2), ("gait-contact", 6)):
+                        ("correction-test", 2), ("gait-contact", 6), ("persistence-test", 2)):
         fetch.main(["--cohort", name, "--list"])
         summary, *files = capsys.readouterr().out.splitlines()
         assert len(files) == count and summary.startswith(f"{count} file")
@@ -185,3 +185,35 @@ def test_recording_cohorts_are_scoped_and_listing_never_fetches(monkeypatch, tmp
             fetch.main(["--cohort", name, "--offline"])
         capsys.readouterr()
     assert not list(tmp_path.iterdir())
+
+
+def test_only_the_pinned_member_is_read_and_both_digests_are_required(tmp_path, monkeypatch):
+    import zlib
+    fetch = load_script("fetch_recording")
+    compressor = zlib.compressobj(wbits=-15)
+    raw = compressor.compress(DATA)+compressor.flush()
+    archive = b"unused"+raw+b"not downloaded"
+    entry = dict(name="test.mat", compressed_bytes=len(raw), offset=6, archive_bytes=len(archive),
+                 url="memory", bytes=len(DATA), compressed_sha256=hashlib.sha256(raw).hexdigest(),
+                 sha256=hashlib.sha256(DATA).hexdigest())
+    requested = []
+
+    def read(url, start, end, agent):
+        requested.append((start, end))
+        return archive[start:end]
+
+    monkeypatch.setattr(fetch, "fetch_bytes", read)
+    (tmp_path/"test.mat.deflate.part").write_bytes(raw[:10])
+    fetch.fetch(tmp_path, entry, offline=False)
+    assert requested == [(16, len(raw)+6)]
+    assert (tmp_path/"test.mat").read_bytes() == DATA
+    assert not list(tmp_path.glob("*.part"))
+    with pytest.raises(SystemExit, match="SHA-256 differs"):
+        fetch.fetch(tmp_path, dict(entry, name="other.mat", compressed_sha256="0"*64), offline=False)
+    assert not (tmp_path/"other.mat").exists()
+    with pytest.raises(SystemExit, match="bounds"):
+        fetch.fetch(tmp_path, dict(entry, name="oversize.mat", bytes=1), offline=False)
+    with pytest.raises(SystemExit, match="byte range"):
+        fetch.fetch(tmp_path, dict(entry, name="range.mat", offset=-1), offline=False)
+    with pytest.raises(SystemExit, match="SHA-256 differs"):
+        fetch.fetch(tmp_path, dict(entry, name="bad.mat", sha256="0"*64), offline=False)

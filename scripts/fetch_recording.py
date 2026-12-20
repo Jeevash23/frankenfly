@@ -13,16 +13,18 @@ import argparse
 import hashlib
 import json
 import sys
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend/src"))
-from digitalfly.data.downloads import DownloadError, download  # noqa: E402
+from digitalfly.data.downloads import DownloadError, download, fetch_bytes  # noqa: E402
 
 RECORDS = ROOT / "data/recordings/downloads.json"
 HS_RECORDS = (RECORDS.with_name("hs-downloads.json"), RECORDS.with_name("hs-silencing-downloads.json"))
+ARENA = RECORDS.with_name("arena-downloads.json")
 GAIT = RECORDS.with_name("gait-downloads.json")
-COHORTS = ("contact-test", "contact-session", "stride-test", "correction-test", "gait-contact")
+COHORTS = ("contact-test", "contact-session", "stride-test", "correction-test", "gait-contact", "persistence-test")
 CACHE = ROOT / ".cache/recordings"
 
 
@@ -48,6 +50,8 @@ def shown(path):
 
 
 def members(cohort, records):
+    if cohort == "persistence-test":
+        return CACHE, json.loads(ARENA.read_text())
     if cohort == "gait-contact":
         return CACHE.with_name("gait"), json.loads(GAIT.read_text())
     if cohort == "contact-test":
@@ -67,7 +71,7 @@ def members(cohort, records):
 
 
 def main(argv=None):
-    records = {r["name"]: r for path in (RECORDS, *HS_RECORDS) for r in json.loads(path.read_text())}
+    records = {r["name"]: r for path in (RECORDS, *HS_RECORDS, ARENA) for r in json.loads(path.read_text())}
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     group = parser.add_mutually_exclusive_group()
     group.add_argument("name", nargs="?", choices=sorted(records), metavar="RECORDING")
@@ -94,6 +98,42 @@ def main(argv=None):
             fetch(folder, item, args.offline)
 
 
+def member(record, part):
+    """Read only the pinned raw DEFLATE payload of one public ZIP member. Never extract archive paths."""
+    total, offset = record["compressed_bytes"], record["offset"]
+    if total <= 0 or offset < 0 or offset+total > record["archive_bytes"]:
+        raise DownloadError("Invalid member byte range.")
+    compressed = part.with_suffix(".deflate.part")
+    done = compressed.stat().st_size if compressed.is_file() else 0
+    if done > total:
+        raise DownloadError(f"Compressed partial file is too long. Check {shown(compressed)}.")
+    with compressed.open("ab") as stream:
+        while done < total:
+            end = min(total, done+16*1024*1024)
+            data = fetch_bytes(record["url"], offset+done, offset+end, agent="digitalfly-fetch-recording")
+            stream.write(data)
+            done = end
+            print(f"  {done:,} of {total:,} compressed bytes", flush=True)
+    with compressed.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != record["compressed_sha256"]:
+            raise DownloadError(f"Compressed SHA-256 differs. Check {shown(compressed)}.")
+        stream.seek(0)
+        decoder = zlib.decompressobj(-15)
+        written = 0
+        with part.open("wb") as output:
+            while chunk := stream.read(1 << 20):
+                try:
+                    block = decoder.decompress(chunk, min(16 << 20, record["bytes"]-written+1))
+                except zlib.error as exc:
+                    raise DownloadError("Invalid compressed recording stream.") from exc
+                if decoder.unconsumed_tail or decoder.unused_data or written+len(block) > record["bytes"]:
+                    raise DownloadError("Recording exceeds expected size or compression bounds.")
+                written += output.write(block)
+        if not decoder.eof or written != record["bytes"]:
+            raise DownloadError("Incomplete compressed recording.")
+    compressed.unlink()
+
+
 def fetch(folder, record, offline):
     path = folder / record["name"]
     if path.is_file():
@@ -106,15 +146,19 @@ def fetch(folder, record, offline):
         sys.exit(f"{shown(path)} is missing. Run without --offline to download {record['bytes'] / 1e6:.1f} MB.")
     folder.mkdir(parents=True, exist_ok=True)
     part = path.with_suffix(path.suffix + ".part")
-    done = part.stat().st_size if part.is_file() else 0
+    resume = part.with_suffix(".deflate.part") if "compressed_bytes" in record else part
+    done = resume.stat().st_size if resume.is_file() else 0
     print(f"Downloading {record['bytes'] / 1e6:.1f} MB from {record['url']}"
           + (f", resuming after {done / 1e6:.1f} MB" if done else "") + " …", flush=True)
     try:
-        download(record["url"], part, record["bytes"], agent="digitalfly-fetch-recording")
+        if "compressed_bytes" in record:
+            member(record, part)
+        else:
+            download(record["url"], part, record["bytes"], agent="digitalfly-fetch-recording")
     except DownloadError as exc:
-        kept = part.stat().st_size if part.is_file() else 0
+        kept = resume.stat().st_size if resume.is_file() else 0
         sys.exit(f"Download failed: {exc}."
-                 + (f" {kept / 1e6:.1f} MB are kept in {shown(part)}; run the command again to resume." if kept else ""))
+                 + (f" {kept / 1e6:.1f} MB are kept in {shown(resume)}; run the command again to resume." if kept else ""))
     problems = verify(part, record)
     if problems:
         part.unlink()

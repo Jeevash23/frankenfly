@@ -47,3 +47,7 @@ Fujiwara T., Brotas M. and Chiappe M.E. (2022), [Walking stride modulations in D
 ### External overground recordings
 
 The optional [running, paired and stair comparisons](../../docs/OVERGROUND.md) use three HDF5 files accompanying [Ispizua et al. (2026)](https://doi.org/10.64898/2026.05.03.722293). We did not find a dataset redistribution license on the authors’ public folder. These are local inputs only. No original or transformed tracks are included in the project or its download manifests. The [running protocol](../../docs/OVERGROUND-PLAN.md) and [travel protocol](../../docs/TRAVEL-PLAN.md) record release details, names, sizes and SHA-256 checksums. The loader checks the exact files before reading data.
+
+### Wind-tunnel behavior
+
+`arena-downloads.json` describes two raw MATLAB files inside the public [Nagel, Gattuso, van Hassel and Freed release](https://doi.org/10.5281/zenodo.15047774), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [Gattuso et al., PNAS 2025](https://doi.org/10.1073/pnas.2407626122). The downloader reads only the specified compressed byte ranges. The upstream ZIP MD5 value is metadata. Checks apply to each member before and after decompression. We derive speed, angular-velocity histories, forecast errors and session contrasts from the two no-light conditions. Neither raw file is in git.
