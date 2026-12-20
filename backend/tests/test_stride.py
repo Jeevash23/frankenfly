@@ -82,3 +82,80 @@ def test_stride_archive_has_labelled_license_and_bounds():
     assert row["license"] == "CC BY 4.0"
     assert len(row["sha256"]) == 64
     assert sum(s.SIDES.values()) == 30
+
+
+def test_harmonic_and_band_eligibility():
+    from digitalfly import stride_phase as sp
+    angle = np.tile(sp.CENTERS, 60)
+    vm = 2.5+3*np.cos(angle+.3)
+    speed = np.repeat(np.tile([8., 10., 15.], 20), 12)
+    result = sp.recording(vm, angle, speed)
+    assert result["amplitude_mv"] == pytest.approx(3.)
+    assert result["phase_rad"] == pytest.approx(2*np.pi-.3)
+    assert result["split_agreement"] == pytest.approx(1.)
+    assert result["equal_bands_mv"] == pytest.approx(3.)
+    assert result["normalized"] == pytest.approx(np.sqrt(2))
+    assert result["bands"][sp.BANDS[1]]["n"] == 240
+    vm[len(vm)//2:] *= -1
+    assert sp.recording(vm, angle, speed)["split_agreement"] == pytest.approx(-1.)
+    angle[::12] = -1
+    angle[1] = 0.
+    angle[2] = 2*np.pi
+    speed[3] = 5.
+    speed[4] = np.nan
+    sparse = sp.recording(vm, angle, speed)
+    assert sparse["n"] == 656
+    assert sparse["amplitude_mv"] is sparse["equal_bands_mv"] is None
+    assert sp.recording(vm*0., angle*0+.2, speed)["phase_rad"] is None
+    with pytest.raises(ValueError):
+        sp.recording(vm[:-1], angle, speed)
+
+
+def test_permutation_direction_and_holm():
+    from digitalfly import stride_phase as sp
+    assert sp.compare([1]*6, [1]*4)["permutation_p"] == 1.
+    assert sp.estimate([None]) == dict(n=0, mean=None, interval=None)
+    records = {}
+    for g, n in sp.GROUPS.items():
+        amp = 1 if g in {"LegTNT", "ANKir"} else 2
+        for i in range(n):
+            records[g+str(i)] = dict(group=g, amplitude_mv=amp, normalized=None, split_agreement=0.,
+                                     equal_bands_mv=amp, bands={k: {"amplitude_mv": amp} for k in sp.BANDS})
+    result = sp.summarize(records)
+    for v in result["contrasts"].values():
+        assert v["change_mv"] == -1.
+        assert 0 < v["permutation_p"] <= v["permutation_p_holm"] < .05
+
+
+def test_auc_ties_clips_and_partial_control():
+    from digitalfly import stride_study as study
+    x = np.repeat([-30., 30.], 10)
+    assert study.direction(x, x) == 1.
+    assert study.direction(-x, x) == 0.
+    assert study.direction(x*0, x) == .5
+    assert study.direction(x[1:], x[1:]) is None
+    assert study.direction(x, x*.99) is None
+    x[9] = 30.
+    assert study.direction(x, np.repeat([-30., 30.], 10)) == .95
+    additive = np.arange(len(x))
+    assert study.partial(additive, x, additive, x) is None
+    assert study.partial(x, 3*x+additive, additive, additive*0) == pytest.approx(1.)
+    labels = np.array([-40, -50, 70, 60, 50])*np.ones((10, 5))
+    assert np.all(study.rotation_scores(labels, labels) == 1.)
+    with pytest.raises(ValueError):
+        study.direction(x, x[:-1])
+
+
+def test_testing_unit_is_a_recording_and_exclusion_is_explicit():
+    from digitalfly import stride_study as study
+    clips = np.repeat([-50., 50.], 8)[:, None]*np.ones((16, 100))
+    y = {"a": clips, "b": clips[:4]}
+    predictions = {k: {s.HS: v[:, :4]} for k, v in y.items()}
+    records = {k: dict(side="Right") for k in y}
+    rows, summary, null = study.turning(y, predictions, records)
+    assert summary["150"][s.HS]["auc"]["mean"] == 1.
+    assert summary["150"][s.HS]["excluded"] == ["b"]
+    assert summary["150"][s.HS]["correlation"]["n"] == 1
+    assert summary["150"][s.HS]["sides"]["Left"]["mean"] is None
+    assert null["p"] == .001
+    assert len(rows) == 16

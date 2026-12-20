@@ -359,7 +359,8 @@ def evidence(root, selected):
             settings.update(cohort=report["cohort"], protocol=report["protocol_sha256"])
             for label, summary in report["averages"].items():
                 for field, unit in (("rmse", "RMSE (°/s)"), ("mae", "MAE (°/s)"), ("distance", "distance (mm)"),
-                                    ("bearing", "absolute bearing (°)"), ("swing_loss", "swing attenuation")):
+                                    ("bearing", "absolute bearing (°)"), ("swing_loss", "swing attenuation"),
+                                    ("auc", "turn AUROC"), ("amplitude_mv", "stride amplitude (mV)")):
                     if field in summary:
                         outcomes[f"{label} {unit}"] = summary[field]
         if report.get("command") == "single-transfer":
