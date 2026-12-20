@@ -51,3 +51,5 @@ The optional [running, paired and stair comparisons](../../docs/OVERGROUND.md) u
 ### Wind-tunnel behavior
 
 `arena-downloads.json` describes two raw MATLAB files inside the public [Nagel, Gattuso, van Hassel and Freed release](https://doi.org/10.5281/zenodo.15047774), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [Gattuso et al., PNAS 2025](https://doi.org/10.1073/pnas.2407626122). The downloader reads only the specified compressed byte ranges. The upstream ZIP MD5 value is metadata. Checks apply to each member before and after decompression. We derive speed, angular-velocity histories, forecast errors and session contrasts from the two no-light conditions. Neither raw file is in git.
+
+The same [release](https://doi.org/10.5281/zenodo.15047774) and CC BY 4.0 license apply to the two empty-driver GtACR control files in `direction-downloads.json`. We use the no-light conditions for a separate comparison of turn direction, conditional spread and speed bands. Both manifests retain the original names, byte coordinates, source archive identity, sizes and hashes.

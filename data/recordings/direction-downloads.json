@@ -1,0 +1,42 @@
+[
+  {
+    "name": "empty_gtacriii.mat",
+    "group": "Gal4",
+    "dataset_doi": "10.5281/zenodo.15047774",
+    "release": "Zenodo 15047774",
+    "license": "CC BY 4.0",
+    "retrieved_utc": "2026-12-20",
+    "citation": "Nagel, Gattuso, van Hassel and Freed (2025). Data from Gattuso et al. 2025.",
+    "archive": "behavior data.zip",
+    "url": "https://zenodo.org/api/records/15047774/files/behavior%20data.zip/content",
+    "inner_file": "behavior data/empty_gtacriii.mat",
+    "bytes": 689770764,
+    "crc32": "a0bc1f40",
+    "offset": 768997211,
+    "compressed_bytes": 688774570,
+    "archive_bytes": 9429495138,
+    "archive_md5": "ea616999bc45c5c93ed31731edee1bc6",
+    "sha256": "eab95765114b32b59034eb57c4d47e7d28957e976b9bc9440d19cf3906687974",
+    "compressed_sha256": "c0bfc9e13b661a0cc2418f068e713cf5bbd978cf4d8f6fb004d08208f039fcc0"
+  },
+  {
+    "name": "emptysplit_gtacriii.mat",
+    "group": "Split",
+    "dataset_doi": "10.5281/zenodo.15047774",
+    "release": "Zenodo 15047774",
+    "license": "CC BY 4.0",
+    "retrieved_utc": "2026-12-20",
+    "citation": "Nagel, Gattuso, van Hassel and Freed (2025). Data from Gattuso et al. 2025.",
+    "archive": "behavior data.zip",
+    "url": "https://zenodo.org/api/records/15047774/files/behavior%20data.zip/content",
+    "inner_file": "behavior data/emptysplit_gtacriii.mat",
+    "bytes": 600503897,
+    "crc32": "f171d43d",
+    "offset": 2029268021,
+    "compressed_bytes": 599335123,
+    "archive_bytes": 9429495138,
+    "archive_md5": "ea616999bc45c5c93ed31731edee1bc6",
+    "sha256": "bb0bc70d648a23547ba3304ab8d007aa82478a156f16e3088a967d2ac30ee07b",
+    "compressed_sha256": "ea7c63503d47d0c57b66c3c4c971bb864d554cd8c194d136a63d204949b5779d"
+  }
+]

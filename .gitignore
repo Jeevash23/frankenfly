@@ -45,6 +45,7 @@ __pycache__/
 !/data/recordings/external-downloads.json
 !/data/recordings/gait-downloads.json
 !/data/recordings/arena-downloads.json
+!/data/recordings/direction-downloads.json
 !/data/recordings/hs-downloads.json
 !/data/recordings/hs-silencing-downloads.json
 !/data/recordings/visual-events.json

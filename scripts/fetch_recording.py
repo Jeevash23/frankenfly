@@ -23,8 +23,10 @@ from digitalfly.data.downloads import DownloadError, download, fetch_bytes  # no
 RECORDS = ROOT / "data/recordings/downloads.json"
 HS_RECORDS = (RECORDS.with_name("hs-downloads.json"), RECORDS.with_name("hs-silencing-downloads.json"))
 ARENA = RECORDS.with_name("arena-downloads.json")
+DIRECTION = RECORDS.with_name("direction-downloads.json")
 GAIT = RECORDS.with_name("gait-downloads.json")
-COHORTS = ("contact-test", "contact-session", "stride-test", "correction-test", "gait-contact", "persistence-test")
+COHORTS = ("contact-test", "contact-session", "stride-test", "correction-test", "gait-contact",
+           "persistence-test", "direction-test", "kinetics-test")
 CACHE = ROOT / ".cache/recordings"
 
 
@@ -50,6 +52,10 @@ def shown(path):
 
 
 def members(cohort, records):
+    if cohort == "kinetics-test":
+        return CACHE, members("contact-test", records)[1]+members("contact-session", records)[1]
+    if cohort == "direction-test":
+        return CACHE, json.loads(DIRECTION.read_text())
     if cohort == "persistence-test":
         return CACHE, json.loads(ARENA.read_text())
     if cohort == "gait-contact":
@@ -71,7 +77,7 @@ def members(cohort, records):
 
 
 def main(argv=None):
-    records = {r["name"]: r for path in (RECORDS, *HS_RECORDS, ARENA) for r in json.loads(path.read_text())}
+    records = {r["name"]: r for path in (RECORDS, *HS_RECORDS, ARENA, DIRECTION) for r in json.loads(path.read_text())}
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     group = parser.add_mutually_exclusive_group()
     group.add_argument("name", nargs="?", choices=sorted(records), metavar="RECORDING")
