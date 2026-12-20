@@ -56,7 +56,7 @@ def coefficients(graph, draws=DRAWS, seed=SEED):
 
 def basis(hz, rate=None):
     """Response of each path to one held camera frame, including activation after its last neural state."""
-    if hz not in (20, 30, 100) or (rate is not None and (not isinstance(rate, int) or rate < hz or rate % hz)):
+    if hz not in (20, 30, 50, 100) or (rate is not None and (not isinstance(rate, int) or rate < hz or rate % hz)):
         raise ValueError("Require an integer number of internal updates per camera frame.")
     n = TERMS
     bank = np.empty((int(np.ceil(2.5*hz)), n))
