@@ -60,3 +60,41 @@ def test_trimmed_raw_clock_still_gives_exact_smoothed_endpoints():
         return np.angle(np.mean(np.exp(1j*angle[end-7:end+1])))
     expected = np.degrees([average(j+160)-average(j+80) for j in stamp])*10
     np.testing.assert_allclose(y["smoothed"], expected, atol=1e-9)
+
+
+def test_pair_scores_count_pairs_and_exclude_the_single_stair_case():
+    import json
+    from digitalfly import travel_study as study
+    meta = json.loads(tr.LOCK.read_text())
+    series, outcomes = {}, {}
+    for key in meta["sizes"]:
+        n = meta["sizes"][key]
+        t = np.arange(n)
+        speed = t/n*20.
+        g = travel.fraction(speed)
+        clock = np.zeros((n, 6), dtype=int)
+        clock[:, tr.BOUT] = t%11
+        clock[:, tr.SEX] = t%2
+        clock[:, tr.BOTH] = 1
+        x = {k: g for k in study.METHODS}
+        x[tr.ZERO] = np.zeros_like(t)
+        x[travel.STEADY] = 2*g
+        x.update({travel.CLOCK: clock, travel.TRANSLATION: speed, run.CURRENT: t})
+        series[key] = x
+        target = g if key != "Stairs" else t*50
+        outcomes[key] = dict(primary=target, wing=target, smoothed=target, late=target, early=target,
+                             speed=speed, current=t, quiet=t < 1, complete=t%2 == 1)
+    result = study.score(series, outcomes, meta)
+    assert result["subjects"] == 13
+    assert result["averages"][travel.GATED]["mae"] == 0.
+    assert result["stairs"]["primary"]["subjects"] == 1
+    assert result["stairs"]["primary"]["averages"][travel.GATED]["mae"] > 0.
+    assert result["sensitivity"]["strict"]["subjects"] == 0
+    assert result["sensitivity"]["active"]["samples"] < sum(meta["sizes"].values())
+    assert "single stair fly" in study.markdown(result)
+
+
+def test_trial_lock_rejects_change_before_reading(tmp_path):
+    import json
+    with pytest.raises(ValueError, match="Refusing"):
+        tr.targets(tmp_path, {}, json.loads(tr.LOCK.read_text()))
