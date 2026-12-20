@@ -1,0 +1,2107 @@
+{
+  "plan": "2bbcd1517ded5976f4e50c58c58bb3f5a8a3bce3801da3034bddc4b7fd746c26",
+  "sources": [
+    "8cdb81b4530e455445412f6e0e0df7f74c5124cf504577eec803421493b17a62",
+    "12cfe3c0217b70e216440c8e28be59a5f1827a347c6f03934f67293231ee61f9"
+  ],
+  "records": {
+    "Treadmill-RightHS-01": {
+      "frames": 338504,
+      "bouts": 89,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell1.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          6280
+        ],
+        "bout": [
+          6280
+        ],
+        "level": [
+          6280
+        ],
+        "rise": [
+          6280
+        ],
+        "delayed": [
+          6280
+        ],
+        "rotated": [
+          6280
+        ],
+        "forward": [
+          6280
+        ],
+        "forward_bins": [
+          6280,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-02": {
+      "frames": 116769,
+      "bouts": 34,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell2.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          2152
+        ],
+        "bout": [
+          2152
+        ],
+        "level": [
+          2152
+        ],
+        "rise": [
+          2152
+        ],
+        "delayed": [
+          2152
+        ],
+        "rotated": [
+          2152
+        ],
+        "forward": [
+          2152
+        ],
+        "forward_bins": [
+          2152,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-03": {
+      "frames": 164881,
+      "bouts": 71,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell3.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          2913
+        ],
+        "bout": [
+          2913
+        ],
+        "level": [
+          2913
+        ],
+        "rise": [
+          2913
+        ],
+        "delayed": [
+          2913
+        ],
+        "rotated": [
+          2913
+        ],
+        "forward": [
+          2913
+        ],
+        "forward_bins": [
+          2913,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-04": {
+      "frames": 116864,
+      "bouts": 49,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell4.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          2071
+        ],
+        "bout": [
+          2071
+        ],
+        "level": [
+          2071
+        ],
+        "rise": [
+          2071
+        ],
+        "delayed": [
+          2071
+        ],
+        "rotated": [
+          2071
+        ],
+        "forward": [
+          2071
+        ],
+        "forward_bins": [
+          2071,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-05": {
+      "frames": 438842,
+      "bouts": 82,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell5.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          8330
+        ],
+        "bout": [
+          8330
+        ],
+        "level": [
+          8330
+        ],
+        "rise": [
+          8330
+        ],
+        "delayed": [
+          8330
+        ],
+        "rotated": [
+          8330
+        ],
+        "forward": [
+          8330
+        ],
+        "forward_bins": [
+          8330,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-06": {
+      "frames": 97912,
+      "bouts": 52,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell6.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          1671
+        ],
+        "bout": [
+          1671
+        ],
+        "level": [
+          1671
+        ],
+        "rise": [
+          1671
+        ],
+        "delayed": [
+          1671
+        ],
+        "rotated": [
+          1671
+        ],
+        "forward": [
+          1671
+        ],
+        "forward_bins": [
+          1671,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-07": {
+      "frames": 198569,
+      "bouts": 44,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell7.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          3729
+        ],
+        "bout": [
+          3729
+        ],
+        "level": [
+          3729
+        ],
+        "rise": [
+          3729
+        ],
+        "delayed": [
+          3729
+        ],
+        "rotated": [
+          3729
+        ],
+        "forward": [
+          3729
+        ],
+        "forward_bins": [
+          3729,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-08": {
+      "frames": 185405,
+      "bouts": 50,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell8.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          3436
+        ],
+        "bout": [
+          3436
+        ],
+        "level": [
+          3436
+        ],
+        "rise": [
+          3436
+        ],
+        "delayed": [
+          3436
+        ],
+        "rotated": [
+          3436
+        ],
+        "forward": [
+          3436
+        ],
+        "forward_bins": [
+          3436,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-09": {
+      "frames": 94879,
+      "bouts": 34,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell9.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          1708
+        ],
+        "bout": [
+          1708
+        ],
+        "level": [
+          1708
+        ],
+        "rise": [
+          1708
+        ],
+        "delayed": [
+          1708
+        ],
+        "rotated": [
+          1708
+        ],
+        "forward": [
+          1708
+        ],
+        "forward_bins": [
+          1708,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-10": {
+      "frames": 87686,
+      "bouts": 16,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell10.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          1665
+        ],
+        "bout": [
+          1665
+        ],
+        "level": [
+          1665
+        ],
+        "rise": [
+          1665
+        ],
+        "delayed": [
+          1665
+        ],
+        "rotated": [
+          1665
+        ],
+        "forward": [
+          1665
+        ],
+        "forward_bins": [
+          1665,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-11": {
+      "frames": 143004,
+      "bouts": 29,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell11.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          2700
+        ],
+        "bout": [
+          2700
+        ],
+        "level": [
+          2700
+        ],
+        "rise": [
+          2700
+        ],
+        "delayed": [
+          2700
+        ],
+        "rotated": [
+          2700
+        ],
+        "forward": [
+          2700
+        ],
+        "forward_bins": [
+          2700,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-12": {
+      "frames": 93491,
+      "bouts": 26,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell12.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          1725
+        ],
+        "bout": [
+          1725
+        ],
+        "level": [
+          1725
+        ],
+        "rise": [
+          1725
+        ],
+        "delayed": [
+          1725
+        ],
+        "rotated": [
+          1725
+        ],
+        "forward": [
+          1725
+        ],
+        "forward_bins": [
+          1725,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-13": {
+      "frames": 83555,
+      "bouts": 15,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell13.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          1590
+        ],
+        "bout": [
+          1590
+        ],
+        "level": [
+          1590
+        ],
+        "rise": [
+          1590
+        ],
+        "delayed": [
+          1590
+        ],
+        "rotated": [
+          1590
+        ],
+        "forward": [
+          1590
+        ],
+        "forward_bins": [
+          1590,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-14": {
+      "frames": 45942,
+      "bouts": 17,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell14.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          825
+        ],
+        "bout": [
+          825
+        ],
+        "level": [
+          825
+        ],
+        "rise": [
+          825
+        ],
+        "delayed": [
+          825
+        ],
+        "rotated": [
+          825
+        ],
+        "forward": [
+          825
+        ],
+        "forward_bins": [
+          825,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-15": {
+      "frames": 101565,
+      "bouts": 30,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell15.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          1868
+        ],
+        "bout": [
+          1868
+        ],
+        "level": [
+          1868
+        ],
+        "rise": [
+          1868
+        ],
+        "delayed": [
+          1868
+        ],
+        "rotated": [
+          1868
+        ],
+        "forward": [
+          1868
+        ],
+        "forward_bins": [
+          1868,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-16": {
+      "frames": 280038,
+      "bouts": 123,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell16.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          4924
+        ],
+        "bout": [
+          4924
+        ],
+        "level": [
+          4924
+        ],
+        "rise": [
+          4924
+        ],
+        "delayed": [
+          4924
+        ],
+        "rotated": [
+          4924
+        ],
+        "forward": [
+          4924
+        ],
+        "forward_bins": [
+          4924,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-17": {
+      "frames": 97372,
+      "bouts": 27,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell17.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          1799
+        ],
+        "bout": [
+          1799
+        ],
+        "level": [
+          1799
+        ],
+        "rise": [
+          1799
+        ],
+        "delayed": [
+          1799
+        ],
+        "rotated": [
+          1799
+        ],
+        "forward": [
+          1799
+        ],
+        "forward_bins": [
+          1799,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-18": {
+      "frames": 149538,
+      "bouts": 53,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell18.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          2701
+        ],
+        "bout": [
+          2701
+        ],
+        "level": [
+          2701
+        ],
+        "rise": [
+          2701
+        ],
+        "delayed": [
+          2701
+        ],
+        "rotated": [
+          2701
+        ],
+        "forward": [
+          2701
+        ],
+        "forward_bins": [
+          2701,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-19": {
+      "frames": 408054,
+      "bouts": 89,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell19.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          7672
+        ],
+        "bout": [
+          7672
+        ],
+        "level": [
+          7672
+        ],
+        "rise": [
+          7672
+        ],
+        "delayed": [
+          7672
+        ],
+        "rotated": [
+          7672
+        ],
+        "forward": [
+          7672
+        ],
+        "forward_bins": [
+          7672,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-20": {
+      "frames": 468292,
+      "bouts": 82,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell20.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          8914
+        ],
+        "bout": [
+          8914
+        ],
+        "level": [
+          8914
+        ],
+        "rise": [
+          8914
+        ],
+        "delayed": [
+          8914
+        ],
+        "rotated": [
+          8914
+        ],
+        "forward": [
+          8914
+        ],
+        "forward_bins": [
+          8914,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-21": {
+      "frames": 522679,
+      "bouts": 199,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell21.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          9363
+        ],
+        "bout": [
+          9363
+        ],
+        "level": [
+          9363
+        ],
+        "rise": [
+          9363
+        ],
+        "delayed": [
+          9363
+        ],
+        "rotated": [
+          9363
+        ],
+        "forward": [
+          9363
+        ],
+        "forward_bins": [
+          9363,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-22": {
+      "frames": 911963,
+      "bouts": 178,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell22.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          17262
+        ],
+        "bout": [
+          17262
+        ],
+        "level": [
+          17262
+        ],
+        "rise": [
+          17262
+        ],
+        "delayed": [
+          17262
+        ],
+        "rotated": [
+          17262
+        ],
+        "forward": [
+          17262
+        ],
+        "forward_bins": [
+          17262,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-23": {
+      "frames": 179750,
+      "bouts": 45,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell23.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          3349
+        ],
+        "bout": [
+          3349
+        ],
+        "level": [
+          3349
+        ],
+        "rise": [
+          3349
+        ],
+        "delayed": [
+          3349
+        ],
+        "rotated": [
+          3349
+        ],
+        "forward": [
+          3349
+        ],
+        "forward_bins": [
+          3349,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-24": {
+      "frames": 437236,
+      "bouts": 96,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell24.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          8220
+        ],
+        "bout": [
+          8220
+        ],
+        "level": [
+          8220
+        ],
+        "rise": [
+          8220
+        ],
+        "delayed": [
+          8220
+        ],
+        "rotated": [
+          8220
+        ],
+        "forward": [
+          8220
+        ],
+        "forward_bins": [
+          8220,
+          5
+        ]
+      }
+    },
+    "Treadmill-RightHS-25": {
+      "frames": 921213,
+      "bouts": 148,
+      "group": "Treadmill-RightHS",
+      "member": "Treadmill-RightHS/Cell25.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          17618
+        ],
+        "bout": [
+          17618
+        ],
+        "level": [
+          17618
+        ],
+        "rise": [
+          17618
+        ],
+        "delayed": [
+          17618
+        ],
+        "rotated": [
+          17618
+        ],
+        "forward": [
+          17618
+        ],
+        "forward_bins": [
+          17618,
+          5
+        ]
+      }
+    },
+    "OptogeneticHSActivation-01": {
+      "frames": 154457,
+      "onsets": 254,
+      "crossings": 257,
+      "group": "OptogeneticHSActivation",
+      "member": "OptogeneticHSActivation/Cell1.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          257
+        ],
+        "forward": [
+          257
+        ],
+        "stance": [
+          257
+        ],
+        "select": [
+          257
+        ],
+        "crossing": [
+          257
+        ]
+      }
+    },
+    "OptogeneticHSActivation-02": {
+      "frames": 36661,
+      "onsets": 57,
+      "crossings": 61,
+      "group": "OptogeneticHSActivation",
+      "member": "OptogeneticHSActivation/Cell2.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          61
+        ],
+        "forward": [
+          61
+        ],
+        "stance": [
+          61
+        ],
+        "select": [
+          61
+        ],
+        "crossing": [
+          61
+        ]
+      }
+    },
+    "OptogeneticHSActivation-03": {
+      "frames": 144841,
+      "onsets": 234,
+      "crossings": 241,
+      "group": "OptogeneticHSActivation",
+      "member": "OptogeneticHSActivation/Cell3.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          241
+        ],
+        "forward": [
+          241
+        ],
+        "stance": [
+          241
+        ],
+        "select": [
+          241
+        ],
+        "crossing": [
+          241
+        ]
+      }
+    },
+    "OptogeneticHSActivation-04": {
+      "frames": 126210,
+      "onsets": 204,
+      "crossings": 210,
+      "group": "OptogeneticHSActivation",
+      "member": "OptogeneticHSActivation/Cell4.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          210
+        ],
+        "forward": [
+          210
+        ],
+        "stance": [
+          210
+        ],
+        "select": [
+          210
+        ],
+        "crossing": [
+          210
+        ]
+      }
+    },
+    "OptogeneticHSActivation-05": {
+      "frames": 56494,
+      "onsets": 90,
+      "crossings": 94,
+      "group": "OptogeneticHSActivation",
+      "member": "OptogeneticHSActivation/Cell5.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          94
+        ],
+        "forward": [
+          94
+        ],
+        "stance": [
+          94
+        ],
+        "select": [
+          94
+        ],
+        "crossing": [
+          94
+        ]
+      }
+    },
+    "OptogeneticHSActivation-06": {
+      "frames": 75726,
+      "onsets": 122,
+      "crossings": 126,
+      "group": "OptogeneticHSActivation",
+      "member": "OptogeneticHSActivation/Cell6.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          126
+        ],
+        "forward": [
+          126
+        ],
+        "stance": [
+          126
+        ],
+        "select": [
+          126
+        ],
+        "crossing": [
+          126
+        ]
+      }
+    },
+    "OptogeneticHSActivation-07": {
+      "frames": 158063,
+      "onsets": 257,
+      "crossings": 263,
+      "group": "OptogeneticHSActivation",
+      "member": "OptogeneticHSActivation/Cell7.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          263
+        ],
+        "forward": [
+          263
+        ],
+        "stance": [
+          263
+        ],
+        "select": [
+          263
+        ],
+        "crossing": [
+          263
+        ]
+      }
+    },
+    "OptogeneticHSActivation-08": {
+      "frames": 56494,
+      "onsets": 94,
+      "crossings": 94,
+      "group": "OptogeneticHSActivation",
+      "member": "OptogeneticHSActivation/Cell8.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          94
+        ],
+        "forward": [
+          94
+        ],
+        "stance": [
+          94
+        ],
+        "select": [
+          94
+        ],
+        "crossing": [
+          94
+        ]
+      }
+    },
+    "OptogeneticHSActivation-09": {
+      "frames": 39065,
+      "onsets": 63,
+      "crossings": 65,
+      "group": "OptogeneticHSActivation",
+      "member": "OptogeneticHSActivation/Cell9.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          65
+        ],
+        "forward": [
+          65
+        ],
+        "stance": [
+          65
+        ],
+        "select": [
+          65
+        ],
+        "crossing": [
+          65
+        ]
+      }
+    },
+    "OptogeneticHSActivation-10": {
+      "frames": 63105,
+      "onsets": 104,
+      "crossings": 105,
+      "group": "OptogeneticHSActivation",
+      "member": "OptogeneticHSActivation/Cell10.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          105
+        ],
+        "forward": [
+          105
+        ],
+        "stance": [
+          105
+        ],
+        "select": [
+          105
+        ],
+        "crossing": [
+          105
+        ]
+      }
+    },
+    "OptogeneticHSActivation-11": {
+      "frames": 81736,
+      "onsets": 133,
+      "crossings": 136,
+      "group": "OptogeneticHSActivation",
+      "member": "OptogeneticHSActivation/Cell11.mat",
+      "file": 0,
+      "shapes": {
+        "times": [
+          136
+        ],
+        "forward": [
+          136
+        ],
+        "stance": [
+          136
+        ],
+        "select": [
+          136
+        ],
+        "crossing": [
+          136
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-01": {
+      "frames": 2640000,
+      "onsets": 410,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing",
+      "member": "ChemogeneticHSSilencing/Cell1.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          410
+        ],
+        "forward": [
+          410
+        ],
+        "slow": [
+          410
+        ],
+        "fast": [
+          410
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-02": {
+      "frames": 1140000,
+      "onsets": 143,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing",
+      "member": "ChemogeneticHSSilencing/Cell2.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          143
+        ],
+        "forward": [
+          143
+        ],
+        "slow": [
+          143
+        ],
+        "fast": [
+          143
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-03": {
+      "frames": 2160000,
+      "onsets": 184,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing",
+      "member": "ChemogeneticHSSilencing/Cell3.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          184
+        ],
+        "forward": [
+          184
+        ],
+        "slow": [
+          184
+        ],
+        "fast": [
+          184
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-04": {
+      "frames": 1680000,
+      "onsets": 201,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing",
+      "member": "ChemogeneticHSSilencing/Cell4.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          200
+        ],
+        "forward": [
+          200
+        ],
+        "slow": [
+          200
+        ],
+        "fast": [
+          200
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-05": {
+      "frames": 2340000,
+      "onsets": 335,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing",
+      "member": "ChemogeneticHSSilencing/Cell5.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          335
+        ],
+        "forward": [
+          335
+        ],
+        "slow": [
+          335
+        ],
+        "fast": [
+          335
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-06": {
+      "frames": 1680000,
+      "onsets": 104,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing",
+      "member": "ChemogeneticHSSilencing/Cell6.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          104
+        ],
+        "forward": [
+          104
+        ],
+        "slow": [
+          104
+        ],
+        "fast": [
+          104
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-07": {
+      "frames": 2880000,
+      "onsets": 228,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing",
+      "member": "ChemogeneticHSSilencing/Cell7.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          228
+        ],
+        "forward": [
+          228
+        ],
+        "slow": [
+          228
+        ],
+        "fast": [
+          228
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-08": {
+      "frames": 2640000,
+      "onsets": 204,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing",
+      "member": "ChemogeneticHSSilencing/Cell8.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          204
+        ],
+        "forward": [
+          204
+        ],
+        "slow": [
+          204
+        ],
+        "fast": [
+          204
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-09": {
+      "frames": 2340000,
+      "onsets": 286,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing",
+      "member": "ChemogeneticHSSilencing/Cell9.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          286
+        ],
+        "forward": [
+          286
+        ],
+        "slow": [
+          286
+        ],
+        "fast": [
+          286
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-10": {
+      "frames": 2220000,
+      "onsets": 227,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing",
+      "member": "ChemogeneticHSSilencing/Cell10.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          227
+        ],
+        "forward": [
+          227
+        ],
+        "slow": [
+          227
+        ],
+        "fast": [
+          227
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-11": {
+      "frames": 1800000,
+      "onsets": 236,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing",
+      "member": "ChemogeneticHSSilencing/Cell11.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          236
+        ],
+        "forward": [
+          236
+        ],
+        "slow": [
+          236
+        ],
+        "fast": [
+          236
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-12": {
+      "frames": 3120000,
+      "onsets": 181,
+      "starts_zero": true,
+      "group": "ChemogeneticHSSilencing",
+      "member": "ChemogeneticHSSilencing/Cell12.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          180
+        ],
+        "forward": [
+          180
+        ],
+        "slow": [
+          180
+        ],
+        "fast": [
+          180
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-Ctl-01": {
+      "frames": 1920000,
+      "onsets": 191,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing-Ctl",
+      "member": "ChemogeneticHSSilencing-Ctl/Cell1.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          190
+        ],
+        "forward": [
+          190
+        ],
+        "slow": [
+          190
+        ],
+        "fast": [
+          190
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-Ctl-02": {
+      "frames": 1440000,
+      "onsets": 161,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing-Ctl",
+      "member": "ChemogeneticHSSilencing-Ctl/Cell2.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          161
+        ],
+        "forward": [
+          161
+        ],
+        "slow": [
+          161
+        ],
+        "fast": [
+          161
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-Ctl-03": {
+      "frames": 1380000,
+      "onsets": 124,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing-Ctl",
+      "member": "ChemogeneticHSSilencing-Ctl/Cell3.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          124
+        ],
+        "forward": [
+          124
+        ],
+        "slow": [
+          124
+        ],
+        "fast": [
+          124
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-Ctl-04": {
+      "frames": 2340000,
+      "onsets": 228,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing-Ctl",
+      "member": "ChemogeneticHSSilencing-Ctl/Cell4.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          228
+        ],
+        "forward": [
+          228
+        ],
+        "slow": [
+          228
+        ],
+        "fast": [
+          228
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-Ctl-05": {
+      "frames": 1440000,
+      "onsets": 101,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing-Ctl",
+      "member": "ChemogeneticHSSilencing-Ctl/Cell5.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          101
+        ],
+        "forward": [
+          101
+        ],
+        "slow": [
+          101
+        ],
+        "fast": [
+          101
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-Ctl-06": {
+      "frames": 2820000,
+      "onsets": 177,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing-Ctl",
+      "member": "ChemogeneticHSSilencing-Ctl/Cell6.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          177
+        ],
+        "forward": [
+          177
+        ],
+        "slow": [
+          177
+        ],
+        "fast": [
+          177
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-Ctl-07": {
+      "frames": 2820000,
+      "onsets": 193,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing-Ctl",
+      "member": "ChemogeneticHSSilencing-Ctl/Cell7.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          193
+        ],
+        "forward": [
+          193
+        ],
+        "slow": [
+          193
+        ],
+        "fast": [
+          193
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-Ctl-08": {
+      "frames": 1980000,
+      "onsets": 234,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing-Ctl",
+      "member": "ChemogeneticHSSilencing-Ctl/Cell8.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          234
+        ],
+        "forward": [
+          234
+        ],
+        "slow": [
+          234
+        ],
+        "fast": [
+          234
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-Ctl-09": {
+      "frames": 2340000,
+      "onsets": 118,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing-Ctl",
+      "member": "ChemogeneticHSSilencing-Ctl/Cell9.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          118
+        ],
+        "forward": [
+          118
+        ],
+        "slow": [
+          118
+        ],
+        "fast": [
+          118
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-Ctl-10": {
+      "frames": 1260000,
+      "onsets": 135,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing-Ctl",
+      "member": "ChemogeneticHSSilencing-Ctl/Cell10.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          135
+        ],
+        "forward": [
+          135
+        ],
+        "slow": [
+          135
+        ],
+        "fast": [
+          135
+        ]
+      }
+    },
+    "ChemogeneticHSSilencing-Ctl-11": {
+      "frames": 2940000,
+      "onsets": 239,
+      "starts_zero": false,
+      "group": "ChemogeneticHSSilencing-Ctl",
+      "member": "ChemogeneticHSSilencing-Ctl/Cell11.mat",
+      "file": 1,
+      "shapes": {
+        "times": [
+          239
+        ],
+        "forward": [
+          239
+        ],
+        "slow": [
+          239
+        ],
+        "fast": [
+          239
+        ]
+      }
+    }
+  },
+  "hashes": {
+    "Treadmill-RightHS-01": {
+      "times": "3ec7af4154408fc2526afc14254998e186f43d8a26ead62a98c25cfc6e8aca42",
+      "bout": "140e2371e73226a6b9a2e972f89af52a2ceee81204d2ef0fce169a0f9f1f1460",
+      "level": "6d56e2c76496cdea576f99ee015dd50e12ba0f97f1df5e7f4092c39e93466018",
+      "rise": "67bc55eab2ce72278e09cdc70c5fcebf11ba8cd7ef0cf761ce7f667cfa85e282",
+      "delayed": "606c5e79e80192288e6ae74743552609d4f16048fe3a4db87a0558ac04b08294",
+      "rotated": "41ad992fff0c1f34b2896e8abe4b37d845ef0eeab1f657208772118a82b421fe",
+      "forward": "cc6e3389ae4b2f7b868f5768d7f7dc818f6512782ad54b1bfe376d9f5f9d627f",
+      "forward_bins": "6954267c9372be047ce07bdd2d1c0010d7d28fda1af100d39397ef9b4f1c8632"
+    },
+    "Treadmill-RightHS-02": {
+      "times": "bf12bb0a9b3dcf4eda084db05ffa2dee1fbe26acc17aab25d4a288df16dfa940",
+      "bout": "0b679d1de4a7ac94f5ac4dd0cf5b0391e1c0f9e0210acc03136a34e3c1a8396d",
+      "level": "6db5f39ef00cd45139499efb5efc8e5956214ebd9af802355b52b9c2fa650e45",
+      "rise": "8239eb077f6c4fcc2699ed81a12e30b16843ab87cd495d959f3bb47557c66f21",
+      "delayed": "20a37c914d36e63b52a9a2d9a2dbd7f7ef3b49e4ca4e349563c42527daf50aa6",
+      "rotated": "cac29516a17ef5f84e329ea21f7549dc9844d3f6f0172941b9f1213eadaf188d",
+      "forward": "375b76039a9c87e362364dc0147a8cfac963269511e3ff523008ce299fea1666",
+      "forward_bins": "eef334cefb2c4f39d075e2f52ff6cf54890c377f7e5139b572a70d2be825f1ef"
+    },
+    "Treadmill-RightHS-03": {
+      "times": "6318a029ea61e716fbf02e6341bc3ffccd252b0c67515c3f865090b25d534b02",
+      "bout": "526d44d7dbba57e5d6317d77519819675d468fd839e60d0876a1e7120529b877",
+      "level": "a1d63480f5d66970eb0d26a3faa1cb31963d71f85002209152416234de03baa9",
+      "rise": "14ec2527dba2179e1a60031380a0a454fd7ff0c0a69d06632d6d257c6a01cd09",
+      "delayed": "06879bf693362b627710be5f9fce06f3e3f965bb8719337012a2167a3d7d6378",
+      "rotated": "6a72e657a05125b32871f31c2a45eabb13bfe064ed50c39c9a3788a615d334f9",
+      "forward": "57e09ce23045a08fe23491caeee0df40f8e82011829c132d0aea418403fd292f",
+      "forward_bins": "79cb32649e59190c49122f591787da5ab64d56297f71d8b55b4d1819f841ff96"
+    },
+    "Treadmill-RightHS-04": {
+      "times": "b32fbee0802f30e36f4eb3db534a27da8a44b523c3f2d8f5aa380ae222b9fd59",
+      "bout": "802fbac306f0675569cc6285d0973401f2ccc8cf3385e1618f7462cb1b3dd71d",
+      "level": "03b78a73de123bc2b0d585c37f8c93ef750fe5e0f10f84544e4da09f6b2886e5",
+      "rise": "4c758e6f43cc52c8de5752d7b699a525e34e86f1537e452c6d2a742c05f6d794",
+      "delayed": "8a01bc142c05c0ac108871c2cdca78bd7fc95af127277831f3e67cda8f34a5ad",
+      "rotated": "60bfb5c36488592d36c917170a8ffbc98db32a78042b5f828f54ffe2e078976b",
+      "forward": "054d14931da703b78d7ab3aa52eaa102bfb2268208982eb0fc4b7be4a223906a",
+      "forward_bins": "643a5ee47564152f5a4c4140d8db82a72af6c9bc5a9eccd305190b262ed5f8d8"
+    },
+    "Treadmill-RightHS-05": {
+      "times": "a0e1ed66a7fe985738da3728bd67c05034db2133650617e40e6039679983169b",
+      "bout": "9dbb173320ea9ea555fbaa46306a87f5d50c8526630daf3f6e5b7115f97ac00b",
+      "level": "3b07c820a1beabdb1bac7f336307f5a97be6182b5770bb7fb8ab0d9394fcd71a",
+      "rise": "a3a15a3abfb873b7934479da4f7b1f9c86db8d9853f8ca2d2adf1178844f29af",
+      "delayed": "8f26cd2ee9ecd07481800406dfc8b9bc9ab9b58c6d31eb2eed6be721b2b272c5",
+      "rotated": "476b34f56d45c2bd77aeb37478570b52a03e88fbb1b8782d769e76326ec2e37d",
+      "forward": "bbda017b8510eec72aee6fe18f89e13685e135693e3aed797f17712c0dcceaa5",
+      "forward_bins": "e877b3c9d06905db6afb23a030e4cc147871a94c45d4c0bf640414998cc2d1b4"
+    },
+    "Treadmill-RightHS-06": {
+      "times": "444fd8cf1e6d7e16d52a51738773d1194822e0f5a6c82b8ef1db7c47624ea906",
+      "bout": "f5759e31d5158b72918644eebf512727ddf47ef536735140bffe847a826af52d",
+      "level": "d9f9673afbb1afb9eb42cf853188d01d3ce4b2daf2a63aba5e0393e1b00293fb",
+      "rise": "955c25fbf7ce1cec188006254314922477bac7396c3f7be89ce7719f0c39ace9",
+      "delayed": "4e4e41941a17ab30b00a63f3b4696bf6dfcebc887ef20ce8757d942b634ca0b6",
+      "rotated": "0cf1524eb1a9c84b22c5bd56983893a6ad93c6eba8814000fa92b58682fe416a",
+      "forward": "b4cca86603eb1e0e9d854af288f053b49487005ad813a7962c82ff87f1c8735f",
+      "forward_bins": "c05ac1a3aa805a1c03b2da397470444514708a6d42ee2a871b57c17436c61aca"
+    },
+    "Treadmill-RightHS-07": {
+      "times": "a6eae66ff789f2d2289bc5f67dab2f7424b0f1c1c13c6f2a08500fe3634e7222",
+      "bout": "093c4fdaff96bc6f4ac80b0d56624bbe463ef52b922affd11c6560f99452c554",
+      "level": "3b65a2e7c27c75990a69d8b02c7b1637655827ec98bfd3f40c1890f2ec104182",
+      "rise": "518c3146d42a2843deab36fd262f09573983a4c39945644c561e20de2803aa83",
+      "delayed": "39dab91d191ea79a250f2b99bf1d7e17675db4834cf681f54c1d3dff87f3e1ac",
+      "rotated": "5e1bf7bb03b3019a3d48277ed3bb85bda827b28e58519d7e5ded4ff36e0f9c5f",
+      "forward": "3eb49ae4d2f84da033dfc8a33c7c7b8b975eddb33df4f57f843905f042106760",
+      "forward_bins": "3e27dce5237ad819bbec92078019195c5b32bb6686934e9e8b4402b7d7c8bfef"
+    },
+    "Treadmill-RightHS-08": {
+      "times": "5d6fb06d79521e983b91eb183801e43689b0599f4e6da06ee45326b2097803c2",
+      "bout": "803c978c76272ab2e481775349dba4780a5fa7fb5bf84e64f8791063c024bc8a",
+      "level": "bb43e3d496d37c6cafcc28b6009ff858156947fb7b0a86e2184a3b44773cdae9",
+      "rise": "a6990ef9fad30eb4bac82cd0413588009732886da5bd5ac78a6ccee6401ea0e2",
+      "delayed": "ec743371d560c7d506d979d04f012272b4fe3649324e178b070fdd4131eadeaf",
+      "rotated": "d4f2f72de273492c5ef6669acb8929a41ff44f764970cacb54154072dc82e8cb",
+      "forward": "64a6da0855d879000778054e50fc14fa48bd72076b5665cbb7c4779deeedf319",
+      "forward_bins": "7e51d3f32d0d6ce20666ff291392c6d418a3ca1bb09ecb0c94c023099c095cb8"
+    },
+    "Treadmill-RightHS-09": {
+      "times": "995fd4bf16b3af951372b07af99bba503ad4c5635f45563cf21d7c5ff3697ae9",
+      "bout": "1c5a4857dfc4bb28a0b2e98674571d8cd9267769376f98ca0c35df764a888844",
+      "level": "cec24556cca96aa48f17524248a31c49af7694e34fd4dc2a2da4c2ea72f9efc3",
+      "rise": "722be326751eafe05fe143a4dd3d0ec77fda9da43125a72093b4a8d79661b3eb",
+      "delayed": "cf93b36f822d70d90dbbbca1e3550bbc45c82ff784f70ba257595a51066baf25",
+      "rotated": "60a15e7154b3a6b08c1ffdcc4e52a1214b94887a3630a898ec481754d8e15342",
+      "forward": "d04172bf5c24312d5373b996abb965ed7a63a07f0220ca3d2f32dc63c199e2ec",
+      "forward_bins": "0bd85c3c26803f668ee28da0b67399845229b209278bf62ddf35a9fa95a375dc"
+    },
+    "Treadmill-RightHS-10": {
+      "times": "cdeeb757f8f9dd771639f2123764ce13328a85ff540a196dc42283c1465956fe",
+      "bout": "81f69e4f063cf1fe3ce0e62cab5864da1e3e0bc978b773fa109047b4a1bbdf2a",
+      "level": "e7c41ca26b5086cc11baa1fba502cbbbb712d81be3ed41098d14878f789a93cb",
+      "rise": "5b0045493bca75059c01e76c2bf7d596233fc67f81075a52d52e5e10c941c203",
+      "delayed": "6b2ea443ab58aedf00324c3783486bf67936111c9999a46fb05168891499fdb3",
+      "rotated": "f4646f5e9fdea74c32dbd257d8df6080a6b25a0b3226971f6e2c3b0cab746e1e",
+      "forward": "6890c08ab05c602aa3b15bbecc93377998e02fee0312bd6db1eb3e29b92b5744",
+      "forward_bins": "afae6f184d47c0f0738e02a67ec6d6167d4633add1a397a576d5ec8238f2bd4d"
+    },
+    "Treadmill-RightHS-11": {
+      "times": "1a7977e8a70ca3c6d2f6cb74b38372a41897fff47c24da9fd3fd4702cb6a5e57",
+      "bout": "81700b8ddda5bdf201012da1c5ea9766082ddcc730685c21e8699a0a8ed376d2",
+      "level": "ca5ba44a0b0aad66cd7fc9335353f4b8ea375ab403f7a9012d00a37117817c3a",
+      "rise": "4259c504b614d6c50f3bb0cb89868f729e3bf6b7ea0e367901680f5fc1a3bb47",
+      "delayed": "20c45818e7e4f27b031f8a8d398ca042df4623db3786dc096d0e7e323cc63fbd",
+      "rotated": "2d37d315b52474457b9ddd1583e78aad896608338c8c14644e4de30c9481ae0c",
+      "forward": "0576843d8ddce0f7dcfabcf2de3c0c7ed4533ad089fefe2b8ab227b74be838ff",
+      "forward_bins": "2d4c395e3cc44fb4a68dfffa02bb5bd20589c289a62618945bedfaf8fbfa48aa"
+    },
+    "Treadmill-RightHS-12": {
+      "times": "0d344c1041bd5ea0555bfc36cb5e431c0e853b71f7c26b16c77637fb5a178475",
+      "bout": "16fd37a1715d76d7b9e1b9d7272047b9e33bb82d8fc8be5d4daf6a335d01f69f",
+      "level": "018b144cd7eab8ba5eae1b73ea24d488297b0e5b1bd3581fe64cf6c85bcc8e91",
+      "rise": "9262e7bf2bb1d9b720aad79c68d940c918dc09d8962d077dbed4b3e7deca65c3",
+      "delayed": "68a3e5db373dac915f3de45f557bdc2508075305602b711d96229da4f6f00a3d",
+      "rotated": "9cddb44e455e35789f2cbcb6f2f9761c57f4c3337323fb95d405a26a20f25c38",
+      "forward": "ed5ccf18361264fd602e7a8502a6a5ea13afe92df136ec8f80940a7224dc8fa1",
+      "forward_bins": "105c85b3f7ad78518fe4216584787fc5d22d9d69e6128e6257827aa390a9546e"
+    },
+    "Treadmill-RightHS-13": {
+      "times": "1bfa343c34079186332038d101e037e0acd0c123652c1714d7179fe70d9fe8df",
+      "bout": "c779c68ecb4f232d9c2c463b3405298841cd8406d911236c89e46d09f19e8401",
+      "level": "dd983c1035a446ab25990beef50439fcac2d710a016136755178200d86eec561",
+      "rise": "0ffbb1319d9b7b96079714f07b7eb426bc83580a9d1337d5beb4eae62b8e12c7",
+      "delayed": "dcbba17e6e66fb56e83e247554502d8f20ef2bf80f1c9c3760ac75a9bd32385e",
+      "rotated": "32ab0997a33d6aa5a10cd7167ae6e2bae1b7cd882a88ae1c3a109906cd9cd092",
+      "forward": "e4d0cd8e03e8e78d60bf6e0861dad8774ed644e920f65c4fb2f7727bfba9c017",
+      "forward_bins": "96ce59e240cd582e64fc3ce00b953a34ddd53118de73d7e4d9c6a553c15eaf99"
+    },
+    "Treadmill-RightHS-14": {
+      "times": "3056323c248b5311015af82fc108bd084f5b7dc93fca56a4e01486abb7a10beb",
+      "bout": "0409204e7065e93adead4d18e7041dff9b57d2b6a4ca0aca27d47325754069f2",
+      "level": "819493955e0285c297cef5fbe1ebeb88d5986874da4016153a1a0cc13eeca7ef",
+      "rise": "f61a2eda95b8038a910a08e9b24b955dfdc5b843d6cffbc362626483daeb050e",
+      "delayed": "8e4a84296ca4b647016a6b9ae95e03e84fc7a8429dd50d3c8a6d16c1cd8a6762",
+      "rotated": "7fc5896d7d97e2fea4a0b0fe5b44f96c3e47b382938c8a96640cc4f02c23de7b",
+      "forward": "e0028755eb383e507a31ed6ae0da5d73e7009c84946656a3b82fcbfefc5b8827",
+      "forward_bins": "a7fa78af8b25e86a8339c370bfa51472a7a088a1275138b25fbcfdae9e2cb4d3"
+    },
+    "Treadmill-RightHS-15": {
+      "times": "7d41fa938d7ebed535cd1df9e41aee1a0e660281cb526c999e93fd89bcf41c1a",
+      "bout": "87dfc937e9c7e7b682d3ff8ba5c75e2a9a1828fdf2167a20986fd5f8e08d9edd",
+      "level": "540edf6984cda2e8ef970a32f47bb73e1726b2a8a4e5e0cb13e518e056d8876a",
+      "rise": "27fbcebd524ba37ac3355ff53d191f03a2ce750d433f88a7b77f9fae4d06e128",
+      "delayed": "cb02f32209167b445a9caeba12624a7ca7135cd140f8a77e73ee8d7eebb719de",
+      "rotated": "fd8cdbb58fc8bb43e8e6d7e986bdeaa114b3332b2c0fd804ca8c73ee7376b952",
+      "forward": "b574b72853a4d21dc1b6246de7a22b62e72af8bbd618805116c2e19602e423cb",
+      "forward_bins": "828f0085a676f42e2d546036005bbe53b04c23d925999f544f95d0d0ccf8297d"
+    },
+    "Treadmill-RightHS-16": {
+      "times": "d1d198d5eb76171ef9da2c1af6110ac9a965065cec8568cabe5004002d91c45f",
+      "bout": "e648e4fb410718ea2864a3983a42366ab47748cbd40a58206d9eed18b4730206",
+      "level": "d2180a7713f781cdf91bf661092154025c2bebf21d23f8d207c12f9efc1c27bb",
+      "rise": "d58cd31e57345fd749eadc9988ce9e5019aedc6193799f25fe4a11531756a172",
+      "delayed": "7e42057a4334384cc1986961e505a8ff35a19936178caf7ffdb18e345a33db11",
+      "rotated": "15f7c62c27934e414f77682332e4bcaa2670d5670f57776cfcb82af2e29895f8",
+      "forward": "5075aa980cc7856a6afc64d7eeb0f99f0d5748ca435b34c3aca3079535a64ee7",
+      "forward_bins": "9e4c721867eb263a9effad3fb0df6ff241370d84edb29ebd4636f3a245ba62a0"
+    },
+    "Treadmill-RightHS-17": {
+      "times": "0f7f9b91f7234167403437695d8344edbb4074b13675bc8dd413bfa63fb84753",
+      "bout": "d5a21f8932b278970073f0e67f5839ef07aa34c1ac3419fb3ca076fe5d8f0def",
+      "level": "591e1c527cf342fd1e7810270ea30c236ab280d1b9f9262ac5270179d88b4915",
+      "rise": "ab2b0e309279c94a547a544613dbe9f254643957da59f62bab2b08e0e0ca85d2",
+      "delayed": "66a283ccbc59e72dff2d57788bb57d15c2525a47a7ca045bd2f03b661edcdae7",
+      "rotated": "3a0dd5a8c69cfc637e0ef861dd974af4a1486fb867c29cbefc4da5dca4f48e38",
+      "forward": "dc0b0b819c698ce0407e0b1a7e16afc0226b59360516be3df6029632f9c7c246",
+      "forward_bins": "16b7627f51ffff116801b704202cd462693e4b2a62e2e2fe1abc37e3cd59aa47"
+    },
+    "Treadmill-RightHS-18": {
+      "times": "ac7b082e4645753c5a86cb7c6e679f3fccb5d4b3ae29d0d28132581fe00844c9",
+      "bout": "daa55200cb439c143de91c159445e483102482578299b5fa165e3815ced6e2f1",
+      "level": "ba5d2eefa943f46e090e2665234ed8edf6a812676944181c19e875077d9f2d5b",
+      "rise": "09a8c403c50994955e26673d6f547e95a207b3502533da9057c27da079012c1c",
+      "delayed": "1046bd71150de61fda4a97013d04e9340e206e5fc95b98588a10b2c21f3fed58",
+      "rotated": "b344a55cc2d3043832fd36b04031a4798139ea4d78db4675678b1a403674b640",
+      "forward": "3598449970cb3ead52622f232f1fe917fd9c7bf455eb72e9bf5a13faf939715c",
+      "forward_bins": "f9132a2cd67fe86843c9bfd5e7e6541c95d4647b6e40de97d4fe61ff0f959ae5"
+    },
+    "Treadmill-RightHS-19": {
+      "times": "14b80c5554a481f702dce74e0eb2808f7cf47a785ff4838b4998784885d98abf",
+      "bout": "d00f9e8a05c1de7bfc8c3837ca5ef7e19b454be06bb433d68604a0ca59f57bc0",
+      "level": "a50798402a772fc819d9ad2c1f163f8c8eaec38d478ad8ae8757b6e719bfc1f0",
+      "rise": "96c588bace8ca7ae14970233d22602bc9f8794b29e79a89839cf832f59874a71",
+      "delayed": "51693e11930f529bcfc63149fd26bac617c1b884c2e22bb432ddeb05d36760a1",
+      "rotated": "97ad7311c810bf17cc75719e719bdeb53804b4ba1a36828b696972b3252f25f7",
+      "forward": "446fcd7d028c2953647f4a6d35ff254be2aa37f2325970e33afdbed202ed3610",
+      "forward_bins": "cef1e3ecc4155b582da17129931634937a422616952fae01f8e9c43f561accd8"
+    },
+    "Treadmill-RightHS-20": {
+      "times": "13121cfb40e04fb9f33ace408f4d54e53c57a84256ea7b726cb6c4bf0bb61f52",
+      "bout": "1beac1664186235571dcd629148e79d3da187db4cfbd99174a693274aff6df1f",
+      "level": "16c1985fb819c84aa606284d6093d63aad9b24a228c322bf169241da1dfa611d",
+      "rise": "78099f6638921468983fa34deb23ff63902b6c0d6db2ad3896097083c99e8bc9",
+      "delayed": "9a52e6d7e7dff3544b1e6a9c2c1c19c6cbacad8fc94e7cec66ee8dccd367290f",
+      "rotated": "f2be2a064dad5a0090f20ac3035a2c1fa58a0caf8000c50023919a734158d739",
+      "forward": "9ac48ae65c0a0012485af76d2d9de557c16a73719d5f0517a6116e5ca77333d0",
+      "forward_bins": "611bf2b03bde0759f035570b1c0662212dfdb38e78d7f24b21638d71287806b3"
+    },
+    "Treadmill-RightHS-21": {
+      "times": "f0a1ef989aadbb21480a32212c0cef3b96b453782c9295909e3bc8a535787ca8",
+      "bout": "798de1eae46da87897d47da3bd3d9991f9cb1ca66d42c7e2759aa262268893ac",
+      "level": "556344c59707130f5ea1a1467d6ed93253725c65f5130b42fdb89d533db4f88b",
+      "rise": "94f326ccdc7d3d29253b6b52eeb6ce5615dc341bac7b86d60e159fb9984467af",
+      "delayed": "23f9ed84c2b1d7e82ce319cabc9e146eaecf6f4a2b40566d00a0e911194e76e3",
+      "rotated": "c311e785145dbc55bff47a6ec7a9acdeea1df0fc469f2b6860f9a31a30e3a940",
+      "forward": "9a6acab1bf31a44733c7aae2954a4202bb6a3151def39a84ed4faec0a1a851c9",
+      "forward_bins": "5e4e604fe2c6bee5e293a4e4e33ce8cc3137e001509e17c2edfb6d829daf64df"
+    },
+    "Treadmill-RightHS-22": {
+      "times": "558a448d01951e4b88694922d9c9ee4b6ded2fd6e3cb1589e3324439974a3eb8",
+      "bout": "ad9265c0712ee8666220d34674f57500d96f9c78a7286f63eec94958d8391c42",
+      "level": "883d8948e6bee33a8cff83d985fa2ca1ba95c049c12a25f3560d970ad3c0bc8a",
+      "rise": "4d86a0b8a1d586a6305e99cda213bba7f01872da9096e34edb2ebd98ebec68ce",
+      "delayed": "a71753bdfc5f39fbe95836e04ca2577e23de5c7b31c1cc35e1fc05b2a0253020",
+      "rotated": "e89487cc49536774c600c878a14dc8d387f47640b83c4e888efdb6a8d09b169e",
+      "forward": "2c5c3aa0b4ece2dcdd7856fb17773266de6688e704d9a22946347e53a0c88d00",
+      "forward_bins": "6b0b516b587292d0309b295e174ed519d20182c52edbc79a398daf282bcfbc70"
+    },
+    "Treadmill-RightHS-23": {
+      "times": "02932391a010de02207ea04afaf82f99005f33fd0b3995ccce383192cbca428a",
+      "bout": "b03e863297f381663d0586d5c84ea8f9c92c231420052812ade4bf6a7884e644",
+      "level": "5f7f718e3dda1317d953cea53ceb9c21c0fde76ca8653aac3fea89783000f832",
+      "rise": "a421ee15eca5b140b2b57133ca1649b922d75394f4740e09c0e070c16f030442",
+      "delayed": "91da3a02a05a0d3f7013a38d0f4b8b522ccfad7e2296e510e061ff3871128b40",
+      "rotated": "c024dce2c89c9f033a77fa02fa3369e839bc612efa79568d587f91e536b954f4",
+      "forward": "108ef6c1812f83206bf283d740203bca1ba816ff2a5572b478e20ced80b843ff",
+      "forward_bins": "804f71ea4b794a0302d19765788781867d8e875d51e38d14bc940c2c19375bfb"
+    },
+    "Treadmill-RightHS-24": {
+      "times": "01315f68f582b3f461345c34b5d75aa92b1de34165813e9021823b98da8b35d2",
+      "bout": "d27d9e422fe8309f7c328b00d0c2757e5cc1bd09f6771ef4583a6cd66c264f10",
+      "level": "f8121750bb60aade2c659ff1d26c3a9cddc2adf05aa29209bd3d2765491c973c",
+      "rise": "9b8da20c536200aef60ab63370da48a93ac8bad026d6fcf2c0d2e0346e6aeefa",
+      "delayed": "a8d58129fbe9c180982c2a253153891afd38640476c06f54d603461c04a121b5",
+      "rotated": "d5daf4eb214a52b501c0883732a0b2cfaf508208309d140e91b269e1871c8916",
+      "forward": "f1bbcc347a8dbd89a6b5d39486f22025213d84d221483ca9ccaeae4d3d1f887c",
+      "forward_bins": "a96152328451895c3eda063511e3080f68f3885cd6a58d800c13bf88636f2478"
+    },
+    "Treadmill-RightHS-25": {
+      "times": "7100bf57fa92b007754dde91fee2758066e4cee70cecdede19b7c1220f7bd210",
+      "bout": "eca0a47c70ae9a7002ef92e7b00e120712112650a737215934d3d0af9b4bb5e0",
+      "level": "edcbfdd6232ba263e39837d13d46414262cc511c66cf519d8e6edfc9ed47d56d",
+      "rise": "b24cc92d6f97e35a549bacf1838021286246b62f3f27a435a0397746e6f0e048",
+      "delayed": "58a18f0a9d5efb4a0f03732b44fc782830b8f13e2fff80bc0559b8bdc6635c00",
+      "rotated": "b5f90ec59d0ab702e40e43115bad2ee9fa25beca43f3127e6e69320e157aed6c",
+      "forward": "00fe1ffdc674530de3419c544eaeb2ceb383559c24458b6478eb6651d89e98dc",
+      "forward_bins": "bf451c384bc52ae5904b8293c55a4d1f1d8d3480f962b2b27e05eb2bd7daac72"
+    },
+    "OptogeneticHSActivation-01": {
+      "times": "8fc9fd20705c8de3d29ec6167e96548a804963e2a3901aa8fab48fc93fa1f7fc",
+      "forward": "fce46bccc5a227a33cd76a872f80d8ccf99d502f930fb9711888e600e9219bf0",
+      "stance": "daebe5eb3b4e3013d58421cea4b4ca11d6081c6387583509157669afdc0f9430",
+      "select": "fa4cca12fec6b5cd1f1256ac820e39ce24116d767e735eb5031b33c1f160bac1",
+      "crossing": "c21ba2b59b31c6c786f7dab073a2726e97065ed3717e7bee350d7fa33b687a11"
+    },
+    "OptogeneticHSActivation-02": {
+      "times": "98379c12e109ea6cb6a95cc8e981f320d48971e257af8df7e0945e507a73c5aa",
+      "forward": "6c22b98f670cd8676da2c9219062bed650df46af7c757d409345e191f114ca1e",
+      "stance": "a57a6f6fc0bb2d424254f7c9c6a39af3ef206ec2c943e3f377d7e72f227525f8",
+      "select": "3980eb7dba027ee2074cd030abd28c677c5c9e1122292c41f70cd593b92cbe63",
+      "crossing": "3980eb7dba027ee2074cd030abd28c677c5c9e1122292c41f70cd593b92cbe63"
+    },
+    "OptogeneticHSActivation-03": {
+      "times": "9bac45da7e1bdfe5823a4f1b9fd151a3a931bc5f5087d695ce92d6bb761c387e",
+      "forward": "2013f6ac0102e6f64d0433316090598b6c611f97d4ddfd238ce744432e9f69c8",
+      "stance": "6309d56baf4726cddb352b8ec41a5d929ec5cfb33aa656f153d2342abe560d24",
+      "select": "b5b17b48fb424eca99dc449a44251aebcc9aca1c6bcfe932257fbd31cbe9dfab",
+      "crossing": "290538c49c62e6594a6a6fc6e3be82deca47f7809bfa2d0c014c8da60c700fca"
+    },
+    "OptogeneticHSActivation-04": {
+      "times": "db1146b883a9320988a308f25a2eaff98e7f5eeae466984296102e4440c8d092",
+      "forward": "e547062a60f792a87b543e48e89a8b0aea7466b6c1b7d6fd80c670489ca868c8",
+      "stance": "7586b2caabe2dde9b00669572c2b0e787181465a48b5f2f1c2e2e2f8e1465569",
+      "select": "903fd1a6980cb0c480cb73753ab5c77f631bdc61dc2e8d0de8d7661bbf8a296f",
+      "crossing": "e67011735da92c1f2e57461a308b5e5a9d8fec95196ea1a1475e0a695ed30962"
+    },
+    "OptogeneticHSActivation-05": {
+      "times": "fe2656a7064364702cf9502770e9461b329e035152e3eba36566febfffd88ab4",
+      "forward": "0fe02e4bad9c58d96252d7b133cb283f09d4183844d3e92c11d1f802ba7b8f48",
+      "stance": "833a9113b310aa27d06d5b0fc77cdeeb43d2c5c685e4a1960bc2d2ac086920ca",
+      "select": "fd481a5cf17cfccd0830ce3316b4ace7b4c59b106afdf25f7d671fe7829cc2d0",
+      "crossing": "04e0deecde99f38aeef703c740721ba8f8b6cbbe701bfc034c5a7320b8dc87a0"
+    },
+    "OptogeneticHSActivation-06": {
+      "times": "de16a86fa94059025ee2b76ccc12e1e6b86c171caefeda5bbce320e3fa5d7e0c",
+      "forward": "e3caf19f1dd91e1ddb1cdbcb9f2d3b1517cef74d1a452993abf25b187b6bbff8",
+      "stance": "20abdb3f7e9ce8e21691bccd82f6898b1083bd5abdb90f84767b785400b57f97",
+      "select": "2caf428ad11b6882d050b0eba47901a5833928428d0b9935f587ed097c1774ce",
+      "crossing": "ed01a0f96a3b333d2629f978962a2c152dd7c701f0d37927659d1798f98ce9c7"
+    },
+    "OptogeneticHSActivation-07": {
+      "times": "cc49efcc7281a1d7aa5aadb905c77def055f5e67ce9679a1b014061530166702",
+      "forward": "6f0c3eb4479885e893212eef396f94993ab1dae5a4f114e23bf5059f827e594d",
+      "stance": "b934ad199fdaf17ea99cb10870a9fec0a1ba9a2f7919675078c85246d4456433",
+      "select": "b9d76145676fd0962ae246dabee95cde2b8819a69de6e89d5045b1dfbd2e4c5a",
+      "crossing": "5fa708047760fb01831d7599602fd8b5ad3a5b2231ef488744d97cee4e26e44b"
+    },
+    "OptogeneticHSActivation-08": {
+      "times": "fe2656a7064364702cf9502770e9461b329e035152e3eba36566febfffd88ab4",
+      "forward": "c4621c3260dccb50fcb77ae5fad9730570370bfd35070eff711b24f98886eccc",
+      "stance": "b68f9bb0d6fd274dd63be81b99a150be73ccee7de04914b869bb75241f47e406",
+      "select": "157366d9b7ba64892e580e6f99e014176443586f464ae630892808cab567bdd0",
+      "crossing": "157366d9b7ba64892e580e6f99e014176443586f464ae630892808cab567bdd0"
+    },
+    "OptogeneticHSActivation-09": {
+      "times": "01cb3e2f99615542d88bacccd329fc61a934ee365acb8d4fad8e50af6c8aa311",
+      "forward": "b6fccf4c2d3c9b40a95b89861a713a0736e4febc3e65f1e8f4d0edb3b0af8349",
+      "stance": "34c76ef70eb090645ca24e84d742a1b64bde91d881b8bbe08b856c38099df5fe",
+      "select": "ca2058c54efce92d32309100d31c0f6b4cac8f793b574e32d029be92504b9200",
+      "crossing": "5c5d43ca1879cacf47319e426d2c5a260c5844bb673cbda3487dad32ee0217cd"
+    },
+    "OptogeneticHSActivation-10": {
+      "times": "ccc351345bb1c97290d4b0e728a79aacf1886d48858f8b0b105ec1139a9c297f",
+      "forward": "60cf0e8700cfafd48cc7e9d8c1e57cc6ac51b3040d8da57af5b870081a0c87bb",
+      "stance": "6a3449b3e86cace3034723be80dd19a92f60bc31a86339ec702b81902b8a5f98",
+      "select": "4c32ac5f0ea6d427229ba268ab834d5585b61fca3c348c749a2eb23bc042848c",
+      "crossing": "4c32ac5f0ea6d427229ba268ab834d5585b61fca3c348c749a2eb23bc042848c"
+    },
+    "OptogeneticHSActivation-11": {
+      "times": "1451ba40d07ec1799a05549b5c864f9ec56c3ace2f4005cd5b2fa6a1430a67bd",
+      "forward": "fa211d27adcec739c90eafc33c150dc9b81830ebb2512fa21915c03173668a0c",
+      "stance": "753d9e76cfa3f2242348da3a3c609b4e0e8c9280c4d5a74a7a095505daa6141b",
+      "select": "4878a4d72e52254780839f6bd851ecc098a7901a0065608f086420f42886cedd",
+      "crossing": "c5d42b7ba0cc359f804acc9ee6a80365858cc5c7bab2d296a04b718148348298"
+    },
+    "ChemogeneticHSSilencing-01": {
+      "times": "0337f552fbffbf645ae89ecefc470006f40433f9a8808818e84677c569dfe9b9",
+      "forward": "240f5ba822abfd989273858d371f2b117036e625fa27f4a661d8416e02c77c8d",
+      "slow": "93d822464904c82703a0ba96bbf8a4770f1baba212dbdf25cbfec379dd6ad10a",
+      "fast": "82b0f678407c2aff29b67f91cf05c61f03f0ee1370b79d2badc5d34e81f1bf8e"
+    },
+    "ChemogeneticHSSilencing-02": {
+      "times": "054b6e9642cabb0248f04ce2520a1fea82456a16f303258d01647961438c401a",
+      "forward": "a09cd751d464b6b3b013ed6cd3ac01c39b60ef3ace7629a17b9f153664ea5244",
+      "slow": "eb2f42c49173461b22bdacba7205ccbe5bc258a0e59dff424f6fdc2eb91e0ff9",
+      "fast": "6cb841046b40b4863faff8efba5e2c251f6467aa3d8681bada243c5f918116dd"
+    },
+    "ChemogeneticHSSilencing-03": {
+      "times": "856ba72a726998a1446f09fd0feb94f5c8421b3c3cda5e23255b77aeb349d1ef",
+      "forward": "56f7c8ff6edca6b8c52253e0b9ad8e402a0736fe202e7fe8bd08443d01a33e6b",
+      "slow": "b4b39b8035e2397c6885afb4eef302e9aaef03dfc98ffbab7881a0446ae48d2e",
+      "fast": "2b29bb86455e1b0ac0fa96e95385fafd4c703dc85547a6d37752e7a8cf1cd3db"
+    },
+    "ChemogeneticHSSilencing-04": {
+      "times": "b8f1bf23c75877332ce06fe2965de965a10d5fc2e508237b5705811b809e5dce",
+      "forward": "c7945fadb76d543faa2e1a81eb9cd23cd5bf52939f619b9f97e28eb01b6e6874",
+      "slow": "1c040091b4ae6282f043c4d75f9a2f41b2660470820a72ee9d5703d7682d4b2e",
+      "fast": "5e2a59c616223514587bc93024861ee8b73d75c15642de40eef77a14b7778e50"
+    },
+    "ChemogeneticHSSilencing-05": {
+      "times": "154ad1d5ee351300da1385d730de218b4f416882cfa31c5fcd47f7bf8c339e80",
+      "forward": "430293610bca9c591d370ea2a8a0ce8270509d0d86a1dede290ce1fcb4016994",
+      "slow": "2294c24db0560bda5d9a92b62afd584edb591745f3642c0f4686c210877dfe47",
+      "fast": "38920f28c5df42e6bf721c78526c58db82fd7a4aff4f1840b265e2b66984720b"
+    },
+    "ChemogeneticHSSilencing-06": {
+      "times": "69a918a250bb6b1efb226de3049301e994676e1e21591fa153fc18538074e594",
+      "forward": "afb38697000d61a09b203d6cfaf5c5c6935cac2f10a97be7491e42711fdd2427",
+      "slow": "77cdaa505d359eaec30c3ef828e93444d21701bdf5cad3210eb33ae477a9a981",
+      "fast": "6434893ca2eae7ef586423d682e4e483498ede20c19c6dc1301c502e0bdb25cc"
+    },
+    "ChemogeneticHSSilencing-07": {
+      "times": "5d6bd641bac47a0b21be51c03b4651a01c17c6a71263449256dccbcbcce1d8dd",
+      "forward": "bdea6fa47f9b15dd353637f7d5554f68f9cc7ae982b868432299be3b66e33216",
+      "slow": "afe50903838bddf2152c49eb5ca38938ccb398af8b7633aae702aa6f32214827",
+      "fast": "2a7902e696f0680b03b6f00ead43e9f7bb07d23709d3cf0c911e61b78c311c6e"
+    },
+    "ChemogeneticHSSilencing-08": {
+      "times": "ac7ce17d23e00e78a6e76144ff3ba5bbadb148c4f4fc969d93e8c45840e44499",
+      "forward": "09361d48bb60a141d4f31802d07f183cae6d8696c669fd7320a224eaa13edd6a",
+      "slow": "213b019d09e6830e845d4058bc724532e113fbc11eb02ce58f8089229fe35123",
+      "fast": "6b370a23e226891fe3c958f4e20b84f94467f377a7b00d39b93f6f6e4fbc730c"
+    },
+    "ChemogeneticHSSilencing-09": {
+      "times": "1f5494f9bc7a4ab20897edd56ff425386b8c3c14ae82840461b0abf4519add33",
+      "forward": "19bcfe0fdc174b83cfeb7c3b49ebad49c90f9146ca67a87ce74ffd5b4821f463",
+      "slow": "a33dd6d3a13ad83200a9c1b652512a7fdc3b0b08c1f43315c603ff7dc7426b23",
+      "fast": "4702a62e19ae60a27f2ca6ef45e180128d94e34946f16f60290bc8a5a7afe3db"
+    },
+    "ChemogeneticHSSilencing-10": {
+      "times": "087ca75976c6c58dbbd11bda3a1f5d9a7919fddc1e81c4ac421ec299e0118cb9",
+      "forward": "d85273311a072cd007e4867c4f7ff5bf66723d4cadb9d459edf5ad7d103ee44f",
+      "slow": "0916220b12468a496c333cc0e6dfe2a4ea0ae7bc06169393d8e27bd16e677b8d",
+      "fast": "59f773b34f098710e1cbef21022aee202f0af72dc0e0d6778b4df9b230c9991e"
+    },
+    "ChemogeneticHSSilencing-11": {
+      "times": "1c1853cf1534c8e913b55f07ba1c58a053a24aa8578e916183fad77e3c6564d5",
+      "forward": "42a82944c2366c3c52f2302102a8d8e3dee56c830573511ebb30721af2e9ff4b",
+      "slow": "9c0765d6f208fec9e868bb207cc398430aadd12feb833547560b05ac4aa2ea27",
+      "fast": "09d87efee37a9d2699dfe1d33a51a4bd90c386a3ffdc7a396609c5e34456c7ee"
+    },
+    "ChemogeneticHSSilencing-12": {
+      "times": "1031e7641c422446f68de75b094619f7f04d150cbf68fc933d84bb523110623e",
+      "forward": "0eee3d48dc1e98e90379586240758cffac92065c84eab25fc36b3ebebf4203b3",
+      "slow": "2516b04536ca00fc6551be53d5b4cd2d96e8e8d1fdb3305c0aa3ad7dda9d2581",
+      "fast": "8c2a4cd2871a53b1e09ecd2e61508e539970a7b55bb23237780cbeaf52a58ec4"
+    },
+    "ChemogeneticHSSilencing-Ctl-01": {
+      "times": "70ff4a37752cc2e06f7b7adbf92ca8b2b18a4d4ffade271460249db2c6047c9c",
+      "forward": "11137fab06631bd1b7d2d582e4a35b535c90e23787e59c80c379ed34be746c38",
+      "slow": "d81bac5328af4a1b254d7a620ab812c98c3bc01f75a3485ed40a05f8f18f04f1",
+      "fast": "bb9e3bbe1cdc8d833e3b1093dc8078269d705edf2c5b9b1f99186a33f9d71c7e"
+    },
+    "ChemogeneticHSSilencing-Ctl-02": {
+      "times": "da6464f11bbd97f4e6132d95232c9854a8cc8d182bdad446ec62b32e875521e4",
+      "forward": "630f58105713650eed138efc4b8bccb16901d6e8933a848de47619c91a3cf0cc",
+      "slow": "8df5ad03dcefa99646cfc07fe7e21c6465d6aaa07c38571bbb4c6e35132d6139",
+      "fast": "85b60a5402a24d158822334bcc819b0c9b23471f77d70db61ba5faa46dc241f1"
+    },
+    "ChemogeneticHSSilencing-Ctl-03": {
+      "times": "cc17e0cb30f9a6f93b3ce5a537df09777fe85f91e0dc820b1d8f25c752192022",
+      "forward": "603786a8540b85bb8597a033d1605a30860fc82e5e0c992ae70a5129ca7727d8",
+      "slow": "7fbef5baf6f270d32358c19cc9a70c08ab73f726134244775206132c43d26ca1",
+      "fast": "a9c402b89ac1cc5e40002942df2a38a632c8f3c3f772a268fce3243481f69cad"
+    },
+    "ChemogeneticHSSilencing-Ctl-04": {
+      "times": "11164ce38c36134aae00c85f29b9a629c05c14d33e5ded1db01f57113604c262",
+      "forward": "b7799f25b5c226c6441db129479d434bee1fd59592d2f3622c9a689eccd427f9",
+      "slow": "904cf607308ca7d9477f8cd607235a14f79811d1c62d53b237eb98e9f835910e",
+      "fast": "d3869810f741ef6ccd529e912d9f17520efb822a2e760606d5d664c2e9816a50"
+    },
+    "ChemogeneticHSSilencing-Ctl-05": {
+      "times": "f911c119ea36c74593593c679e01bc0aa3eaf15a1568158598006fa9b4171134",
+      "forward": "5a9b56af20ad0deb4cce171806f0a00cd28af819f14f7a024aecee05f9045166",
+      "slow": "d80c166e3b73434506a91c6d9bc9abcb3476f83fddc687eec37a4ccce306304a",
+      "fast": "6b0bb028f454664d04050a8f87b4717448714a88d6740699c94d7dd019b15e23"
+    },
+    "ChemogeneticHSSilencing-Ctl-06": {
+      "times": "76523c9f72a69fa5f9dc5609d146041b583304f445886a05acccaec377c77397",
+      "forward": "b452714ca3950fa3d5273a63eed7d5f2667d62eb1053d9623a544faec41849dc",
+      "slow": "8057c469b159fc9a9beddf64af29ef05f312309de193b116962820b44ab50e53",
+      "fast": "4523573752b3172314635f9da337d7b50eea4f147d4834c570648146c1dee068"
+    },
+    "ChemogeneticHSSilencing-Ctl-07": {
+      "times": "76e97bfa9c3e6bb19176c7469d19b7731b8034c6cf4e1fe52eb4206346287443",
+      "forward": "89d5de081441bc563bd7a2bfa01526707405c0d81f647ec43b754792f2c9780e",
+      "slow": "6fbbaec12ba6fe77a42dbb80810b8ea16d0db69534765703f340d103ac21aea2",
+      "fast": "abb6069b47815c901ce4aae6a0d57a0623dd76a4d883aefb5b35d9bee0afc961"
+    },
+    "ChemogeneticHSSilencing-Ctl-08": {
+      "times": "8fb8357775f8c9f45cc6e12975be1c221d04acb1f82655f8baf2ddb7b25d36f7",
+      "forward": "362e9a5226e54fea11b554de578eab264be20495582b144d97c8ebb95c9ee600",
+      "slow": "80725a96818f7fc368f5675bb1e9e8966a2062029c70524e1007e75c46ef70a0",
+      "fast": "9c7726942a8bf36e4fd6637dab488db0708e16a1a774dfef3ba8e4d976805b67"
+    },
+    "ChemogeneticHSSilencing-Ctl-09": {
+      "times": "52e437734d210e979f6e5fcb2d0e07790caa8533a988e2c39ef7184e4152edbb",
+      "forward": "7fa85822913dd50b08a3e2aba05cfd2462888c292cd32637f6baf808596e51c0",
+      "slow": "b095c4fcd40dab408e718a4736dde2be50263df68226af71f30029dce9b5938b",
+      "fast": "37ce8d6153ab4264643fb4b46d57231e9849110c46d448936e2230e1ffeb965d"
+    },
+    "ChemogeneticHSSilencing-Ctl-10": {
+      "times": "39455913acbd956aa06622f47b578d2092069027b0d995e5c905a89293b580e4",
+      "forward": "d2114dc3cd6b9140be5c57060cc070d7a2ec8d3ace3cb7ca3dd88cdeeeb5baf1",
+      "slow": "288ffa5d299fa3223a18f9f8ac3f31d1cf22d69537c4d50d57fe5c69331836ba",
+      "fast": "f304d318aca320afdd3ff5a8730d24e8de36678663697df59c1cc98bfa23e229"
+    },
+    "ChemogeneticHSSilencing-Ctl-11": {
+      "times": "65f421e22663ab0076c1d3385de1a1f56bcd88205d010c730ae145b4b2f68ce5",
+      "forward": "fc411a0590acb6d18d84952d56109d7b43f9281e0a3b00ada4764b35397980f6",
+      "slow": "b7d402ca30c5763cfab1c0eb14b5f5be11d142b3e5f7a4e17e578c6aafb1309d",
+      "fast": "45b753ebad45a38f646551e9d2a1629aa2085491ad16aa3d110d5e3a46346e47"
+    }
+  }
+}
