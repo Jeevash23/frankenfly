@@ -58,7 +58,15 @@ def records(path):
             yield condition, key, c
 
 
-def check_file(path, group):
+def initial_speeds(x, y, columns):
+    """Nonoverlapping displacement speeds preceding the first 100 ms cutoff bin in each trial."""
+    frames = np.arange(0, WARM, STEP)
+    dx = np.diff(x[frames, :][:, columns], axis=0)
+    dy = np.diff(y[frames, :][:, columns], axis=0)
+    return (10.*np.hypot(dx, dy)).T
+
+
+def check_file(path, group, *, include_prefix=False):
     parts, info = {}, {}
     dates, times, positions = set(), set(), set()
     for condition, key, c in records(path):
@@ -75,6 +83,8 @@ def check_file(path, group):
             positions.add(fingerprint)
         dates.add(session)
         row = sample_index(c.x, c.y, c.time, c.theta)
+        if include_prefix:
+            row["prefix"] = initial_speeds(c.x, c.y, np.unique(row["column"]))
         parts[record] = row
         info[record] = dict(group=group, condition=condition, session=session, frames=len(c.x), trials=c.x.shape[1],
                             complete=len(np.unique(row["column"])), windows=len(row["time"]),
@@ -82,37 +92,41 @@ def check_file(path, group):
     return parts, info, dates
 
 
-def files(folder):
-    checked = vnc.verified(folder, MANIFEST)
-    items = json.loads(MANIFEST.read_text())
+def files(folder, manifest, groups):
+    checked = vnc.verified(folder, manifest)
+    items = json.loads(manifest.read_text())
     by_group = {item["group"]: checked[item["name"]] for item in items}
-    if len(items) != len(GROUPS) or set(by_group) != set(GROUPS):
+    if len(items) != len(groups) or set(by_group) != set(groups):
         raise ValueError("Expected both control groups.")
     return by_group
 
 
-def freeze(folder):
-    paths = files(folder)
-    series, info, seen = {}, {}, set()
+def freeze(folder, *, plan=PLAN, manifest=MANIFEST, groups=GROUPS, previous=(), include_prefix=False):
+    paths = files(folder, manifest, groups)
+    series, info, seen = {}, {}, set(previous)
     for group, path in paths.items():
-        parts, details, dates = check_file(path, group)
+        parts, details, dates = check_file(path, group, include_prefix=include_prefix)
         if dates & seen:
             raise ValueError("Check for shared session identities between groups.")
         seen.update(dates)
         series.update(parts)
         info.update(details)
-    meta = dict(plan=steering.digest(PLAN), manifest=steering.digest(MANIFEST),
+    meta = dict(plan=steering.digest(plan), manifest=steering.digest(manifest),
                 inputs={k: steering.digest(p) for k, p in paths.items()}, records=info, hashes=phase.hashes(series))
     return series, meta
 
 
-def verified(folder, series, meta):
-    if (meta != json.loads(LOCK.read_text()) or meta["plan"] != steering.digest(PLAN)
-            or meta["manifest"] != steering.digest(MANIFEST) or meta["hashes"] != phase.hashes(series)
-            or any(v.shape != (meta["records"][key]["windows"],) for key, row in series.items()
-                   for v in row.values())):
+def verified(folder, series, meta, *, plan=PLAN, lock=None, manifest=MANIFEST, groups=GROUPS):
+    def expected(key, field):
+        info = meta["records"][key]
+        if field == "prefix":
+            return info["complete"], BINS-1
+        return (info["windows"],)
+    if (meta != json.loads((lock or LOCK).read_text()) or meta["plan"] != steering.digest(plan)
+            or meta["manifest"] != steering.digest(manifest) or meta["hashes"] != phase.hashes(series)
+            or any(v.shape != expected(key, field) for key, row in series.items() for field, v in row.items())):
         raise ValueError("Changed motion clocks, positions or protocol. Refusing the persistence replay.")
-    for group, path in files(folder).items():
+    for group, path in files(folder, manifest, groups).items():
         for condition, fly, c in records(path):
             key = "-".join((group, condition, *fly))
             yield key, c, series[key]
