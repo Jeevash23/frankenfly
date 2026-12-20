@@ -180,7 +180,7 @@ def test_recording_cohorts_are_scoped_and_listing_never_fetches(monkeypatch, tmp
                         ("correction-test", 2), ("gait-contact", 6), ("persistence-test", 2),
                         ("direction-test", 2), ("kinetics-test", 41), ("social-test", 16), ("voltage-test", 2),
                         ("consistency-test", 8), ("native-test", 105), ("magnitude-test", 170), ("quiet-test", 131),
-                        ("serotonin-test", 37)):
+                        ("serotonin-test", 37), ("scene-test", 8)):
         fetch.main(["--cohort", name, "--list"])
         summary, *files = capsys.readouterr().out.splitlines()
         assert len(files) == count and summary.startswith(f"{count} file")

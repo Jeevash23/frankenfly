@@ -27,12 +27,13 @@ DIRECTION = RECORDS.with_name("direction-downloads.json")
 SOCIAL = RECORDS.with_name("social-downloads.json")
 CONSISTENCY = RECORDS.with_name("consistency-downloads.json")
 SEROTONIN = RECORDS.with_name("serotonin-downloads.json")
+SCENE = RECORDS.with_name("scene-downloads.json")
 VOLTAGE = RECORDS.with_name("voltage-downloads.json")
 NATIVE = (RECORDS.with_name("native-inputs.json"), RECORDS.with_name("native-targets.json"))
 GAIT = RECORDS.with_name("gait-downloads.json")
 COHORTS = ("contact-test", "contact-session", "stride-test", "correction-test", "gait-contact",
            "persistence-test", "direction-test", "kinetics-test", "social-test", "voltage-test", "consistency-test",
-           "native-test", "magnitude-test", "quiet-test", "serotonin-test")
+           "native-test", "magnitude-test", "quiet-test", "serotonin-test", "scene-test")
 CACHE = ROOT / ".cache/recordings"
 
 
@@ -58,6 +59,8 @@ def shown(path):
 
 
 def members(cohort, records):
+    if cohort == "scene-test":
+        return CACHE, json.loads(SCENE.read_text())
     if cohort == "serotonin-test":
         return CACHE, json.loads(SEROTONIN.read_text())
     if cohort == "quiet-test":
