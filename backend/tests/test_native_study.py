@@ -13,7 +13,7 @@ def sample(fly, trial, length, level):
     issued.update(history=np.zeros((length, 20)), age=np.full(length, .08))
     recent = np.zeros(length)
     response = recent+level
-    return (fly+"-"+trial, dict(fly=fly, trial=trial, windows=length), issued,
+    return (fly+"-"+trial, dict(fly=fly, trial=trial, windows=length, frames=500), issued,
             dict(future=response, recent=recent, frames=response), None)
 
 
@@ -35,6 +35,8 @@ def test_scoring_averages_without_weighting_long_recordings(monkeypatch):
     stream = [sample("f", "x", 8, 15.), sample("f", "y", 12, 18.),
               sample("g", "x", 9, 24.), sample("g", "y", 100, 27.)]
     report = study.score(stream)
+    assert report["records"]["f-x"]["camera_frames"] == 500
+    assert model.DYNAMIC in report["records"]["f-x"]["frames"]
     assert report["subjects"] == 2 and report["trials"] == 4 and report["windows"] == 129
     assert report["averages"][model.ZERO]["mae"] == 21.
     assert report["averages"][model.DYNAMIC]["mae"] == 9.

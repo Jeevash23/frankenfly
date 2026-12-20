@@ -119,6 +119,7 @@ def score(stream):
         if name in records or len(y["future"]) != meta["windows"] or name != meta["fly"]+"-"+meta["trial"]:
             raise ValueError("Repeated or misidentified session or unexpected cutoff count.")
         unit = {k: v for k, v in meta.items() if k != "hashes"}
+        unit["camera_frames"] = unit.pop("frames")
         unit.update(one_trial(series, y))
         records[name] = unit
         targets[name] = {k: synchronized.fingerprint(v) for k, v in y.items()}
