@@ -646,7 +646,11 @@ cohort=gait-contact
 | [correction-test](STRIDE.md) | How do prior motion and phase affect the neural comparison? | Fujiwara Data1 and Data2, HDF5 support |
 | [overground-test](OVERGROUND.md) | Does tethered performance hold during free running? | Local running HDF5 and BANC graph |
 | [travel-test](OVERGROUND.md) | Does reducing gain at high speed help in pairs? | Local pair and stair HDF5 files and BANC graph |
+| [persistence-test](PERSISTENCE.md) | Does recent yaw predict turns less well at higher speed? | Two wind-tunnel Chrimson control files |
+| [direction-test](DIRECTION.md) | Is turn direction most predictable at intermediate speeds? | Two different wind-tunnel GtACR control files |
+| [kinetics-test](KINETICS.md) | How much of the result needs specific paths and signs? | Both treadmill cohorts and the BANC graph |
+| [taper-test](TAPER.md) | Does the speed rule help leg-based forecasts? | Both treadmill cohorts, local running, pair and stair archives, and the BANC graph |
 
-The final two cohorts require the [external files](OVERGROUND.md#reproduce-locally). Skip both fetch commands for those two and run the toolkit directly. See [cord setup](STEERING.md#dynamic-cord-and-frozen-transfer) and `./scripts/setup.sh --with nwb` for optional HDF5 support. No live app is required to run the toolkit.
+The overground, travel and taper studies require [external files](OVERGROUND.md#reproduce-locally). For these three, prepare the files directly and skip both fetch commands. For the taper study also fetch the two treadmill datasets with the kinetics cohort. See [cord setup](STEERING.md#dynamic-cord-and-frozen-transfer) and `./scripts/setup.sh --with nwb` for optional HDF5 support. No live app is required to run the toolkit.
 
 An agent can call `run_toolkit` with `{"command":"motor-study","arguments":["--cohort","contact-test"]}`. MCP chooses the output name and never downloads missing recordings. Use `list_reports` and `get_report` to find the saved Markdown and `compare_evidence` to compare outcome columns. For large files the tool returns summary metrics and the full JSON path. Inspect the cohort name, unit, sample counts and protocol hashes before comparing scores. Prediction intervals and retrospective controls have different interpretations from locked point errors.

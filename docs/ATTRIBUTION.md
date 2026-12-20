@@ -86,3 +86,7 @@ The [HS analysis](STRIDE.md) uses [Fujiwara, Brotas and Chiappe, Neuron (2022)](
 ### Local 3D walking tracks
 
 [Ispizua et al. (2026), Whole-body 3D kinematics of freely behaving Drosophila](https://doi.org/10.64898/2026.05.03.722293), preprint. The [authors’ archive](https://drive.google.com/drive/folders/1flBiyFmJYWPA6EIN4Xoh_2Lc5VT2_AoV?usp=sharing) and [processing repository](https://github.com/elliottabe/3d_tracking_dataset/tree/d346fcc50bc67e41ef57f98a44c0f53bebb2ab8f) supply the original coordinate conventions for the [overground analysis](OVERGROUND.md). We use independent code for body coordinates, contacts, signed forecasts, speed and heading measurements. Source files remain local. The download did not identify a dataset redistribution license.
+
+### Wind-tunnel locomotion
+
+[Gattuso et al., PNAS 2025](https://doi.org/10.1073/pnas.2407626122). The [Nagel, Gattuso, van Hassel and Freed data release](https://doi.org/10.5281/zenodo.15047774) uses [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We extracted the four empty-driver control files and derived histories, angle increments, error scores, speed comparisons and trial-conditioned direction statistics from the no-light trials. [Original MATLAB code](https://github.com/nagellab/Gattusoetal2025/tree/c72b9e31ecd5df22749b7ca76ba89cafed7239ad) informed naming, units and speed bands. The Python forecasts and tests are additional analyses. See [recording metadata](../data/recordings/LICENSE.md), [persistence](PERSISTENCE.md) and [turn direction](DIRECTION.md).

@@ -650,4 +650,6 @@ The CLI reproduces the locked comparisons. The additional timing, trial omission
 1. [Steering from contact and recovery](FOOTHOLD.md) tested 26 unused treadmill flies and five new sessions. Compare locked errors with the independent contact check, the global gain bound and the separate prediction-range diagnostic.
 2. [Free walking](OVERGROUND.md) tested 53 running flies, then a speed-dependent hypothesis in 13 pairs and one stair example. Recent motion and future turning behave differently.
 3. [Stride and course correction](STRIDE.md) tested archived HS recordings, phase contrasts, naturally occurring movement between events and a response threshold sensitivity. These visual interneurons differ from the simulated descending routes.
-4. [Local replay commands](USAGE.md#turning-and-neural-recordings) cover all seven analyses and access through MCP.
+4. [Speed in wind tunnels](PERSISTENCE.md) and [turn direction](DIRECTION.md) use different empty-driver recordings to separate kinematic persistence from a leg-based simulation.
+5. [Signed paths](KINETICS.md) test time steps, transmitter signs and compressed motor filters. [Leg speed transfer](TAPER.md) checks the same change of speed gain against constant shrinkage in four known cohorts.
+6. [Local replay commands](USAGE.md#turning-and-neural-recordings) cover all eleven analyses and access through MCP.
