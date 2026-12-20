@@ -166,3 +166,22 @@ def test_the_circuit_builder_fetch_retries_and_exits_in_one_line(server, waits, 
     with pytest.raises(SystemExit) as failed:
         builder.fetch(server.url)
     assert str(failed.value.code).startswith("Download failed: ") and "\n" not in str(failed.value.code)
+
+
+def test_recording_cohorts_are_scoped_and_listing_never_fetches(monkeypatch, tmp_path, capsys):
+    fetch = load_script("fetch_recording")
+    monkeypatch.setattr(fetch, "CACHE", tmp_path/"recordings")
+    monkeypatch.setattr(fetch, "download", lambda *a, **kw: pytest.fail("offline request fetched a file"))
+    with pytest.raises(SystemExit):
+        fetch.main([])
+    fetch.main(["--list"])
+    assert "fujiwara2022-Data2.zip" in capsys.readouterr().out
+    for name, count in (("contact-test", 26), ("contact-session", 15), ("stride-test", 1),
+                        ("correction-test", 2), ("gait-contact", 6)):
+        fetch.main(["--cohort", name, "--list"])
+        summary, *files = capsys.readouterr().out.splitlines()
+        assert len(files) == count and summary.startswith(f"{count} file")
+        with pytest.raises(SystemExit, match="is missing"):
+            fetch.main(["--cohort", name, "--offline"])
+        capsys.readouterr()
+    assert not list(tmp_path.iterdir())
