@@ -105,3 +105,24 @@ def test_unchanged_heading_does_not_create_artificial_evidence():
     result = study.animal(idx, wind.components(a, clock, idx))
     assert set(result) == set(study.CHECKS)
     assert all(not v["eligible"] for v in result.values())
+
+
+def test_lock_and_sources_and_the_clock_are_checked_before_scoring(monkeypatch, tmp_path):
+    import json
+    meta = json.loads(wind.LOCK.read_text())
+    assert wind.steering.digest(wind.PLAN) == meta["plan"]
+    assert wind.steering.digest(wind.MANIFEST) == meta["manifest"]
+    assert {r["group"]: r["sha256"] for r in json.loads(wind.MANIFEST.read_text())} == meta["inputs"]
+    assert meta["records"].keys() == meta["hashes"].keys()
+    assert sum(r["trials"] for r in meta["records"].values()) == 2011
+    monkeypatch.setattr(wind, "files", lambda path: pytest.fail("opened sources before verifying clocks"))
+    with pytest.raises(ValueError, match="Refusing"):
+        list(wind.verified(tmp_path, {}, meta))
+    example = {"fly": dict(time=np.array([11]), column=np.array([0]), speed=np.array([1.]))}
+    test = dict(meta, hashes=wind.phase.hashes(example), records={"fly": {"windows": 1}})
+    local = tmp_path/"lock.json"
+    local.write_text(json.dumps(test))
+    monkeypatch.setattr(wind, "LOCK", local)
+    example["fly"]["speed"] += .1
+    with pytest.raises(ValueError, match="Refusing"):
+        list(wind.verified(tmp_path, example, test))
