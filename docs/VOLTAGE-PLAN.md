@@ -1,0 +1,29 @@
+# Can voltage changes distinguish upcoming movements under similar recent behavior?
+
+20 December 2026. [Liessem et al.](https://doi.org/10.1016/j.cub.2026.06.045) report opposing roles in locomotion for DopaMeander cells and moonwalker descending neurons (MDNs), and ipsiversive turning in DopaMeander recordings. This analysis tests a specific 150 ms horizon in their [public data](https://doi.org/10.6084/m9.figshare.29625239.v1). We inspected archive structure, the authors' code, the CSV header, the first FlyID and one second of voltage per file to check units. Downloads began before this plan. No movement outcome has been examined. Neural observations here are independent of our leg analyses.
+
+## Inputs and boundaries
+
+Read only DopaMeander_data.csv and MDN_data.csv from the walking figures in RAW_DATA.zip. Keep compressed payloads in the local cache. Verify compressed and expanded length and SHA-256. Expected columns are FlyID, VM, VelocX, VelocZ and VelocY. The files lack cell side, timestamps, manual spike labels and trial markers. Do not deduce laterality from the outcomes. Use the authors' `walking_activity_correlation` conventions of 20 kHz, VelocX × 8.79 mm/s forward and VelocZ × 158.9°/s turning. These are assumptions about the exported columns. We cannot detect unmarked joins.
+
+Split at every change of FlyID or gap in voltage, VelocX or VelocZ. Require integer IDs. Reduce complete non-overlapping 100 ms bins to median membrane voltage (mV), mean forward speed and mean signed yaw. Keep full available recordings. Do not apply the authors' spike-amplitude exclusion without verified manual labels. Reset every operation within a contiguous segment and pool by FlyID within a file. Files can have overlapping numerical IDs. A FlyID is a recording unit, with no inference about independence across conditions.
+
+At each cutoff use five bins ending there. Voltage rise is the last bin's median minus the mean of the four preceding medians. Also compare a brief-event proxy. Average voltage over successive 1 ms blocks and count local maxima with prominence at least 6 mV, minimum separation 5 ms, and a 7 ms search on each side, restricted to each complete 100 ms bin. Repeat at 3 and 9 mV. Convert counts to rates. These operational detections can miss boundary events or count artifacts. There is no expert ground truth. They do not drive the primary analysis.
+
+## Matched movement contrast
+
+Take disjoint one-second epochs from the start of each segment. Use the cutoff at 600 ms within each epoch. Inputs occupy 100–600 ms, the endpoint 700–800 ms. Use the mean forward speed and signed yaw of each of the last 100 ms and the preceding 400 ms. Match within the same segment and the same elapsed minute. Compute Euclidean distance on these four variables after dividing forward speed by 2 mm/s and yaw by 45°/s. Greedily take the nearest unused pair at distance ≤2, breaking ties by earlier indices. Never reuse an epoch. Match without voltage, future velocity or future labels.
+
+Order the members by voltage rise and retain differences of at least 1 mV. Compare the change in forward speed from recent to future between the higher-rise and lower-rise observations. Obtain one mean per ID with ≥20 retained pairs. Predict a positive difference for DopaMeander and negative for MDN. For an overall positive verdict require the predicted mean direction and an exact one-sided sign p < .05 across non-tied IDs in each group. Report 95% percentile intervals from 5,000 whole-ID resamples, seed 42. Show pre-existing differences as well as future levels. Report contrasts under the tighter distance ≤1, using the same pairs. These are observational contrasts. A movement match need not remove state differences.
+
+Report the same contrasts on the change in absolute value of mean yaw. Check for larger future absolute turns following DopaMeander rises. For signed yaw the labeled side is unknown. Compare signs of the high-minus-low signed yaw change in alternating elapsed minutes with ≥10 pairs per part, reporting the count of agreeing non-tied IDs. This tests stability of association, without estimating or applying a direction label. Inspect rate-change contrasts with the same behavior matches oriented by rate difference, omitting rate ties. These checks are secondary to the forward comparison.
+
+## Forecast checks
+
+Use all 100 ms cutoffs with sufficient history and an outcome. At a bin ending at t, target the mean in [t+100, t+200) ms. Keep complete segments from IDs qualifying for the main contrast. The forward references are zero and current forward speed f. For the neural update add s × tanh(rise / 3 mV) mm/s to f, with s = +1 for DopaMeander and −1 for MDN. This is an engineered transfer rule with no fitting.
+
+Use a separate yaw forecast without a cell-side assumption. Compare zero, recent yaw x times exp(−150/120), and that decayed x multiplied by 1 + 0.5 × tanh(rise / 3 mV). This tests whether a depolarizing change can usefully strengthen continuation of an existing turn. Also report the same adjustment with an older voltage rise ending 500 ms earlier, using identical cutoffs after 1 s of history for every point forecast.
+
+For each signed forecast require lower mean RMSE **and** MAE than both its behavior-only reference and zero, in each group. Use equal ID means after pooling windows within ID. Report whole-ID paired intervals, individual wins and predicted versus observed mean and 90th percentile absolute yaw. Evaluate 80–125% of measured yaw size separately. No training, sign selection, preferred time shift or recalibration on these recordings.
+
+Lock the plan and software locally before pairing movement and voltage. Save hashes of the decoded inputs, clocks, matches and issued forecasts before evaluating differences or future errors. These data are public and the historical signals can contain earlier outcomes. The lock is a local record of processing order.
