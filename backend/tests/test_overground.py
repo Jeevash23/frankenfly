@@ -97,3 +97,26 @@ def test_sha_and_shape_lock_before_heading(tmp_path):
     assert len(meta["counts"]) == run.N_FLY and sum(meta["windows"].values()) == 20779
     with pytest.raises(ValueError, match="Refusing"):
         run.targets(tmp_path/"absent", {}, meta)
+
+
+def test_speed_comparison_separates_same_window_reconstruction_from_forecasting():
+    from digitalfly import overground_study as study, travel
+    t = np.arange(180)
+    slow = t % 3 == 0
+    current = (t//3 % 10-5.).astype(float)
+    future = np.where(slow, current, -current)
+    stamp = np.column_stack((t//30, t))
+    series = {"A": {run.CLOCK: stamp, run.CURRENT: current, foothold.STATIC: current,
+                    foothold.DYNAMIC: .5*current, foothold.ZERO: np.zeros_like(current)}}
+    targets = {"A": dict(current=current, primary=future, quiet=slow)}
+    speed = {"A": dict(measured=10.*(t % 3), estimate=10.*(t % 3), clock=stamp.copy())}
+    result = study.speed_check(series, targets, speed)
+    assert result["speed"]["eligible"] == 1
+    effects = result["speed"]["effects"]
+    assert effects["persistence"]["fast_minus_slow"]["mean"] == pytest.approx(-2.)
+    assert effects["reconstructed"]["fast_minus_slow"]["mean"] == pytest.approx(0.)
+    assert result["validation"]["fraction_zero"]["mean"] == pytest.approx(2/3)
+    assert result["averages"][travel.GATED]["mae"] < result["averages"][foothold.ZERO]["mae"]
+    speed["A"]["clock"][0, 1] += 1
+    with pytest.raises(ValueError, match="clocks"):
+        study.speed_check(series, targets, speed)

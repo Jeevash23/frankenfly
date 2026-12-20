@@ -3,7 +3,8 @@ from pathlib import Path
 
 import numpy as np
 
-from digitalfly import contact_checks, overground as run, paired_motion, phase, steering
+from digitalfly import contact_checks, foothold, overground as run, paired_motion, phase, steering
+from digitalfly import stride_phase, stride_study, travel
 from digitalfly.foothold import DECAY, DYNAMIC, STATIC, ZERO
 
 PAST = "Decayed recent yaw (behavior reference)"
@@ -78,10 +79,53 @@ def score(series, targets, meta):
                             "No measured neural inputs. The rotated control is noncausal. Prior yaw is privileged.")
 
 
+def speed_check(series, targets, speed):
+    """Disentangle recent reconstruction from forecasting. The rule was selected on these flies."""
+    splits, checks, tests = {}, {}, []
+    for fly, x in series.items():
+        y, v = targets[fly], speed[fly]
+        clock = x[run.CLOCK]
+        if not np.array_equal(v["clock"], clock[:, :2]):
+            raise ValueError("Speed and heading clocks disagree.")
+        splits[fly] = travel.strata(v["measured"], clock[:, 0], y["current"], y["primary"],
+                                    x[run.CURRENT], x[DYNAMIC])
+        checks[fly] = dict(correlation=stride_study.corr(v["estimate"], v["measured"]),
+                           fraction_zero=float(np.mean(travel.fraction(v["estimate"]) == 0.)))
+        methods = travel.gate(x[DYNAMIC], x[STATIC], x[run.CURRENT], v["estimate"])
+        methods.pop(travel.TRANSLATION)
+        methods[ZERO] = x[ZERO]
+        tests.extend(paired_motion.measures(fly, y["primary"], methods, y["quiet"]))
+    return dict(speed=travel.summarize(splits), flies=checks,
+                validation={k: stride_phase.estimate(c[k] for c in checks.values())
+                            for k in ("correlation", "fraction_zero")},
+                averages=phase.summarize(tests), rows=tests,
+                scope="Post hoc on running flies. The speed split and travel rule were chosen after scoring.")
+
+
+def exploratory(path, series, targets):
+    parts = {}
+    with run.open_data(path) as data:
+        for b, fly, ds, limbs, _ in run.catalog(data):
+            n = (len(ds)-run.LOOKAHEAD)//run.BLOCK*run.BLOCK
+            points = ds[:n].astype(float).reshape(-1, 50, 3)
+            claw, knee = run.body_inputs(points, limbs)
+            turn = foothold.signals(claw, knee, 100, short=True)[0]
+            i = np.arange(run.WARM, len(claw))
+            t = (i+1)*run.BLOCK-1
+            parts.setdefault(fly, []).append(dict(
+                estimate=travel.forward(claw, knee, turn, 100)[i],
+                measured=travel.measured_speed(points[:, :4, :2], t),
+                clock=np.column_stack((np.full(len(t), b), t))))
+    return speed_check(series, targets, run.concatenate(parts))
+
+
 def replay(folder):
     path = Path(folder)/run.FILE
     series, meta = run.freeze(path)
-    return score(series, run.targets(path, series, meta), meta)
+    targets = run.targets(path, series, meta)
+    report = score(series, targets, meta)
+    report["posthoc"] = exploratory(path, series, targets)
+    return report
 
 
 def markdown(result):
@@ -101,4 +145,25 @@ def markdown(result):
     parts += ["", "Wing uses the bilateral hinge axis. Smoothed uses eight-frame endpoint blocks. "
               "Early and late centers are 50 and 250 ms. Clean requires unchanged source spans. "
               "Long uses 200 ms of history. Dense requires 100 eligible windows per fly.", ""]
+    if "posthoc" in result:
+        extra = result["posthoc"]
+        rates = extra["speed"]["effects"]
+        parts.extend(["## Exploratory speed split", "", extra["scope"], "",
+                      "Within-fly thirds of measured speed. Each extreme requires at least 30 windows "
+                      "and 3 bouts. Intervals resample whole flies.", "",
+                      "| Quantity | Slow | Fast | Fast minus slow (95% interval) |",
+                      "| --- | ---: | ---: | ---: |"])
+        for name in ("speed", "movement", "reconstructed", "persistence", "predicted", "excess_mae"):
+            item = rates[name]
+            if item["fast_minus_slow"]["n"]:
+                parts.append(f'| {name} | {item["slow"]["mean"]:.3f} | {item["fast"]["mean"]:.3f} | '
+                             f'{stride_study.describe(item["fast_minus_slow"])} |')
+        parts += ["", "Speed is in mm/s. Movement and excess MAE against zero are in degrees/s. "
+                  "The three correlations compare estimated and recorded recent yaw, recent and future yaw, "
+                  "and predicted and future yaw, respectively.", "",
+                  "The travel rule below is a development result. See travel-test for its independent test.", ""]
+        for name in (travel.GATED, travel.STEADY, ZERO):
+            stats = extra["averages"][name]
+            parts.append(f'- {name} had RMSE {stats["rmse"]:.3f} and MAE {stats["mae"]:.3f}°/s.')
+        parts.append("")
     return "\n".join(parts)
