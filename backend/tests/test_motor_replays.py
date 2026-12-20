@@ -21,3 +21,36 @@ def test_frozen_cohort_routing(cohort, module, monkeypatch, tmp_path):
     result, formatter = cli["motor_result"](cohort, tmp_path/"recordings")
     assert result == ("gait" if cohort == "gait-contact" else "recordings", cohort == "contact-session")
     assert formatter is backend.markdown
+
+
+def test_prediction_and_interval_outcomes_have_distinct_labels(tmp_path):
+    import json
+    from digitalfly import mcp, studies
+    folder = tmp_path/"runs/toolkit"
+    folder.mkdir(parents=True)
+    result = dict(command="motor-study", cohort="contact-test", subjects=26, source="toy",
+                  assumptions="engineered", protocol_sha256="digest", lower_all=False, primary="A",
+                  averages={"A": dict(rmse=3., mae=2., magnitude=4., measured=5., p90=6., measured_p90=7.)},
+                  current=dict(correlation=.9), ranges=dict(averages={"A": dict(crps=1., coverage80=.75)}))
+    (folder/"toy.json").write_text(json.dumps(result))
+    comparison = studies.evidence(tmp_path, studies.Evidence(reports=["toy"]))
+    assert comparison["outcomes"]["A MAE (°/s)"] == [2.]
+    assert comparison["outcomes"]["Exploratory A distribution CRPS (°/s)"] == [1.]
+    assert comparison["outcomes"]["Recent yaw reconstruction r"] == [.9]
+    small = mcp._motor_summary(dict(result, rows=["large"]*10000), "toy.json")
+    assert small["lower_all"] is False and small["subjects"] == 26
+    assert small["source"] == "toy" and small["assumptions"] == "engineered"
+    assert small["outcomes"]["Measured absolute yaw P90 (°/s)"] == 7.
+    assert small["full_report"] == "toy.json" and "rows" not in small
+    gait = dict(cohort="gait-contact", averages={"Weight": dict(auc=.97)})
+    assert studies.motor_outcomes(gait) == {"Weight contact AUROC": .97}
+
+
+def test_mixed_clocks_and_controls_do_not_inflate_reported_coverage():
+    counts = runpy.run_path(str(ROOT/"scripts/toolkit.py"))["motor_counts"]
+    trial = dict(predictor="X", samples=8, horizon_ms=150, auc=None)
+    data = dict(primary="X", rows=[trial, dict(trial, auc=.4), dict(trial, horizon_ms=50), dict(trial, predictor="Y")])
+    assert counts(dict(data, cohort="stride-test")) == dict(unit="recording", subjects=2, eligible_for_auc=1, windows=16)
+    assert counts(dict(data, cohort="travel-test")) == dict(unit="pair", windows=16)
+    assert counts(dict(data, cohort="contact-session")) == dict(unit="fly", windows=16)
+    assert counts(dict(data, cohort="gait")) == {}

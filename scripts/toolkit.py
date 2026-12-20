@@ -324,6 +324,22 @@ MOTOR_COHORTS = ("a1", "a2", "collie", "walks", "gait", "synchronized", "frame-d
                  "joint-test", "phase-test", "phase-identified", "phase-agreement", *MOTOR_REPLAYS)
 
 
+def motor_counts(result):
+    """Distinguish overlapping samples from units of replication in machine-readable reports."""
+    name = result.get("cohort")
+    if name not in MOTOR_REPLAYS or name == "muscle-test":
+        return {}
+    if name == "correction-test":
+        return dict(unit="spontaneous recording", subjects=len(result["rows"]))
+    if name == "gait-contact":
+        return dict(unit="gait recording", subjects=len(result["averages"][result["primary"]]["recordings"]))
+    rows = [r for r in result["rows"] if r["predictor"] == result["primary"] and r.get("horizon_ms", 150) == 150]
+    if name == "stride-test":
+        return dict(unit="recording", subjects=len(rows), eligible_for_auc=sum(r["auc"] is not None for r in rows),
+                    windows=sum(row["samples"] for row in rows))
+    return dict(unit="pair" if name == "travel-test" else "fly", windows=sum(row["samples"] for row in rows))
+
+
 def motor_result(cohort, recordings):
     """Keep the scorer and renderer paired, importing optional analyses only when requested."""
     from digitalfly import motor_study
@@ -376,6 +392,7 @@ def joint_study(args):
     recordings = ROOT / ".cache/recordings"
     if args.analysis == "motor-study":
         result, render = motor_result(args.cohort, recordings)
+        result.update(motor_counts(result))
     elif args.analysis == "single-transfer":
         from digitalfly import unseen
         result = unseen.run(recordings, args.development)

@@ -66,6 +66,15 @@ REFUSED_FOR = {"nulls": {"--score": "a score file is code that would run on this
 RECIPES = ROOT / "data/connectomes/recipes"
 
 
+def _motor_summary(report, file):
+    """Keep structured outcomes when the complete replay exceeds the agent response budget."""
+    fields = ("command", "cohort", "source", "assumptions", "primary", "averages", "pairs", "lower_all",
+              "subjects", "trials", "samples", "unit", "windows", "eligible_for_auc", "protocol_sha256",
+              "lock_sha256", "graph_sha256")
+    return {**{k: report[k] for k in fields if k in report},
+            "outcomes": studies.motor_outcomes(report), "full_report": file}
+
+
 def _trace_pointer(trace: dict, where: str) -> dict:
     """An open-loop trace's size and where its series are, in place of the series (up to megabytes)."""
     times, parts = trace.get("t_ms"), trace.get("parts")
@@ -905,7 +914,9 @@ class Toolbox:
         open-loop-scan, and open-loop-trace for activity over time with switches at chosen times, --at "200:silence
         TYPE" and --at "350:release TYPE"); and shuffled-wiring comparisons (nulls, with the built-in scores and the open-loop score of
         --open-measure, --open-drive and --open-silence, --open-scale or --open-activate, which needs no code and works
-        without a body). Returns its printed report and, when it saves one, the JSON results."""
+        without a body). Returns its printed report and, when it saves one, the JSON results. Large motor-study
+        replays return structured outcomes and the saved path. Use --cohort contact-test for new treadmill flies,
+        overground-test for running, travel-test for pairs, and correction-test for neural timing."""
         if command not in TOOLKIT_COMMANDS and not (":" in command and command.count(":") == 1):
             raise ValueError(f"run_toolkit runs {', '.join(sorted(TOOLKIT_COMMANDS))} or a plugin command (plugin:name), "
                              f"not {command!r}.")
@@ -965,6 +976,9 @@ class Toolbox:
                 if isinstance(report.get("trace"), dict):  # the series stay in the files
                     report["trace"] = _trace_pointer(report["trace"], f"{saved.relative_to(ROOT)} and the CSV beside it")
                 text = json.dumps(report, default=str)
+                if report.get("command") == "motor-study" and len(text) > 200_000:
+                    report = _motor_summary(report, str(saved.relative_to(ROOT)))
+                    text = json.dumps(report, default=str)
                 result["report"] = report if len(text) <= 200_000 else f"{len(text)} characters; see the saved file"
                 result["saved"] = [str(p.relative_to(ROOT)) for p in sorted(stem.parent.glob(stem.name + ".*"))]
         if process.returncode:

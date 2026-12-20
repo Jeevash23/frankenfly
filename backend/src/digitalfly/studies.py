@@ -342,6 +342,45 @@ class Evidence(StrictModel):
     reports: list[Name] = Field(min_length=1, max_length=24)
 
 
+def motor_outcomes(report):
+    """Comparable units, with reconstruction, prediction and exploratory checks named separately."""
+    out = {}
+    primary = report.get("primary")
+    auc_name = "contact AUROC" if report["cohort"] == "gait-contact" else "turn AUROC"
+    for label, summary in report["averages"].items():
+        for field, unit in (("rmse", "RMSE (°/s)"), ("mae", "MAE (°/s)"), ("distance", "distance (mm)"),
+                            ("bearing", "absolute bearing (°)"), ("swing_loss", "swing attenuation"),
+                            ("auc", auc_name), ("amplitude_mv", "stride amplitude (mV)"),
+                            ("partial", "partial correlation")):
+            if summary.get(field) is not None:
+                out[f"{label} {unit}"] = summary[field]
+    block = report["averages"].get(primary, {})
+    if "measured_p90" in block:
+        out["Measured mean absolute yaw (°/s)"] = block["measured"]
+        out["Primary mean absolute yaw (°/s)"] = block["magnitude"]
+        out["Measured absolute yaw P90 (°/s)"] = block["measured_p90"]
+        out["Primary absolute yaw P90 (°/s)"] = block["p90"]
+        if "current" in report:
+            out["Recent yaw reconstruction r"] = report["current"]["correlation"]
+    if report["cohort"] in ("contact-test", "contact-session") and "ranges" in report:
+        ranges = report["ranges"]["averages"]
+        for label, r in ranges.items():
+            out[f"Exploratory {label} distribution CRPS (°/s)"] = r["crps"]
+        out["Exploratory primary 80% interval coverage"] = ranges[primary]["coverage80"]
+    if report["cohort"] == "correction-test":
+        if "activation" in report:
+            out["Event stance minus swing 20–50 ms (°/s)"] = report["activation"]["select"]["early"]["mean"]
+        if "matched" in report:
+            main = report["matched"]["main"]
+            out["Matched stance contrast after natural motion 20–50 ms (°/s)"] = main["residual"]["early"]["mean"]
+            out["Matched pre-event contrast (°/s)"] = main["residual"]["pre"]["mean"]
+        if "timing" in report:
+            data = report["timing"]["latency"]["all_events"]
+            for rule in ("2sd", "shared"):
+                out[f"Exploratory {rule} stance minus swing latency (ms)"] = data[rule]["difference"]["mean"]
+    return out
+
+
 def evidence(root, selected):
     """A descriptive, aligned view of reports, including embodied run metadata."""
     data, hashes = load_many(root, selected.reports)
@@ -357,14 +396,8 @@ def evidence(root, selected):
             outcomes = report.get("metrics", {})
         if report.get("command") == "motor-study":
             settings.update(cohort=report["cohort"], protocol=report["protocol_sha256"])
-            auc_name = "contact AUROC" if report["cohort"] == "gait-contact" else "turn AUROC"
-            for label, summary in report["averages"].items():
-                for field, unit in (("rmse", "RMSE (°/s)"), ("mae", "MAE (°/s)"), ("distance", "distance (mm)"),
-                                    ("bearing", "absolute bearing (°)"), ("swing_loss", "swing attenuation"),
-                                    ("auc", auc_name), ("amplitude_mv", "stride amplitude (mV)"),
-                                    ("partial", "partial correlation")):
-                    if summary.get(field) is not None:
-                        outcomes[f"{label} {unit}"] = summary[field]
+            settings.update({k: report[k] for k in ("primary", "subjects", "unit") if k in report})
+            outcomes.update(motor_outcomes(report))
         if report.get("command") == "single-transfer":
             settings.update(cohort=report["cohort"], protocol=report["protocol_sha256"], clock=report["clock_sha256"])
             for label, summary in report["averages"].items():

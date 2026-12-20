@@ -119,6 +119,10 @@ def markdown(result):
         r = data["2sd"]
         lines.append(f'| {k} | {r["difference"]["n"]} | {r["missing"]} | {fmt(r["difference"]["mean"])} | '
                      f'{fmt(r["capped"]["mean"])} |')
+    shared = result["latency"]["all_events"]["shared"]
+    lines += ["", "With a common threshold height for both states on the original events, "
+              f'the difference was {fmt(shared["difference"]["mean"])} ms '
+              f'in {shared["difference"]["n"]} complete pairs.']
     return lines+["", "Event, reference and residual refer to matched intervals. All events and periodic controls "
                   "use their own speed and phase thresholds. A timing difference and a change in mean magnitude "
                   "answer separate questions.", ""]
