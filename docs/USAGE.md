@@ -653,8 +653,13 @@ cohort=gait-contact
 | [social-test](SOCIAL.md) | Does moderate-speed direction agreement transfer to interacting flies? | Two FlyMABe test splits, 16 verified ranges and the BANC graph |
 | [consistency-test](CONSISTENCY.md) | Does weighting by consistent travel improve a short leg forecast? | 33 other FlyMABe videos, 8 verified ranges and the BANC graph |
 | [voltage-test](VOLTAGE.md) | Does voltage add to the prediction from recent motion? | Two walking CSV streams from Liessem et al. |
+| [native-test](NATIVE.md) | Does a change in leg support help on the actual camera clock? | 15 Aymanns trials with 90 inputs, 15 motion records and the BANC graph |
+| [magnitude-test](MAGNITUDE.md) | Can a monotone change in size preserve the error advantage? | The contact, session, native, social and consistency inputs and the BANC graph |
+| [quiet-test](QUIET.md) | Does an activity update during quiet motion transfer? | The contact and native inputs and the BANC graph |
+| [serotonin-test](SEROTONIN.md) | Does green activity add information beyond red and measured motion? | 37 compressed Howard recordings and the BANC graph for the motion control |
+| [scene-test](SCENE.md) | How much does the arena contribute beyond the legs? | 69 additional FlyMABe videos, 8 verified ranges and the BANC graph |
 
-The three additional fetches select about 2.41 GB, 1.64 GB and 2.05 GB respectively. Voltage replay checks both compressed streams. When a verified reduction is absent, it processes the source CSVs in memory blocks without storing the expanded files.
+The social, consistency, voltage and scene fetches select about 2.41 GB, 1.64 GB, 2.05 GB and 3.18 GB respectively. Native and serotonin select about 1.9 GB and 402 MB. The magnitude and quiet replays reuse earlier downloads. Voltage replay checks both compressed streams. When a verified reduction is absent, it processes the source CSVs in memory blocks without storing the expanded files.
 
 The overground, travel and taper studies require [external files](OVERGROUND.md#reproduce-locally). For these three, prepare the files directly and skip both fetch commands. For the taper study also fetch the two treadmill datasets with the kinetics cohort. See [cord setup](STEERING.md#dynamic-cord-and-frozen-transfer) and `./scripts/setup.sh --with nwb` for optional HDF5 support. No live app is required to run the toolkit.
 

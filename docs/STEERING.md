@@ -654,4 +654,7 @@ The CLI reproduces the locked comparisons. The additional timing, trial omission
 5. [Signed paths](KINETICS.md) test time steps, transmitter signs and compressed motor filters. [Leg speed transfer](TAPER.md) checks the same change of speed gain against constant shrinkage in four known cohorts.
 6. [Group videos](SOCIAL.md) test the wind-tunnel pattern on two FlyMABe splits. A [travel consistency check](CONSISTENCY.md) in 33 separate videos improved both mean errors against matched static and zero. Measured motion was stronger. The predicted mean turn size was 3.62% of observed.
 7. [Walking voltage](VOLTAGE.md) separates the effect of matching movement from the predictive value of voltage and thresholded events.
-8. [Local replay commands](USAGE.md#turning-and-neural-recordings) include data verification and agent access through MCP.
+8. [Native clocks](NATIVE.md) test 15 later sessions from five flies. [Turn size limits](MAGNITUDE.md) bound the benefit of monotone rescaling across six recorded groups.
+9. [Quiet periods](QUIET.md) test when neural changes help in two preparations. [Optical controls](SEROTONIN.md) compare activity, red fluorescence and motion in 37 other recordings.
+10. [The arena comparison](SCENE.md) asks how much of a forecast comes from location, movement, or a simulated leg filter in 69 further videos.
+11. [Local replay commands](USAGE.md#turning-and-neural-recordings) include data verification and agent access through MCP.

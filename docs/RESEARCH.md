@@ -957,3 +957,9 @@ The [wind-tunnel study](PERSISTENCE.md) tests recent yaw at a 150 ms horizon in 
 ## Testing movement and voltage forecasts
 
 [Social videos](SOCIAL.md) test whether the same behavior pattern appears at another laboratory. [Consistency](CONSISTENCY.md) keeps the original static and dynamic references alongside the shorter leg model. Each video has one vote. A separate [voltage test](VOLTAGE.md) matches recent movement before comparing forward changes. Its sampling unit is the recording ID in each cell population. Keep these cohorts separate. Recorded neural signals and an assumed BANC filter answer different questions.
+
+## Recorded clocks, turn sizes and optical controls
+
+The [native scans](NATIVE.md) follow five previously tested animals into three additional sessions. Read the support, matched static, simple filter and recurrence controls together. [Size bounds](MAGNITUDE.md) ask whether changing only amplitude can retain an error advantage in six previously scored groups. [Conditional updates](QUIET.md) contrast low and high recent turning in two different imaging preparations. [Green and red fluorescence](SEROTONIN.md) add an independent optical control and a matched movement diagnostic. A change in forecast width alone cannot establish directional prediction.
+
+[The arena test](SCENE.md) uses distinct acquisitions from the same source as the earlier group videos. It gives the same wall information to both models, separates measured yaw from leg support, and checks whether video means, date means, and the second heading axis agree. The acquisition is the unit of replication. Individual identity numbers can recur across acquisitions.

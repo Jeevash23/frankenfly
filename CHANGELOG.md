@@ -6,6 +6,8 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+- Add `native-test`, `magnitude-test`, `quiet-test`, `serotonin-test` and `scene-test` for measured camera clocks, turn size limits, optical controls and prediction near the arena boundary. Expose scores, sampling units and whole-recording comparisons in local reports, the Research Notebook and structured agent results.
+
 - Add `social-test`, `consistency-test` and `voltage-test` to `motor-study`. Preserve video and date counts in the group analyses and distinguish forward from angular speed in the Notebook and agent tools. Fetch selected archive ranges with integrity checks.
 
 - Add eleven opt-in `motor-study` replays for support, 150 ms steering, free walking, neural timing, wind-tunnel behavior, relay signs and archived perturbations. Include animal-level comparisons, early-response controls, prediction intervals and local forecast fingerprints. Existing simulation defaults are unchanged.
