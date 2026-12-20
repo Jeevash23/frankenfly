@@ -51,6 +51,7 @@ __pycache__/
 !/data/recordings/consistency-downloads.json
 !/data/recordings/native-inputs.json
 !/data/recordings/native-targets.json
+!/data/recordings/serotonin-downloads.json
 !/data/recordings/hs-downloads.json
 !/data/recordings/hs-silencing-downloads.json
 !/data/recordings/visual-events.json

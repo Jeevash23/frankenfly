@@ -102,3 +102,7 @@ The [voltage study](VOLTAGE.md) uses [Liessem et al. (2026)](https://doi.org/10.
 ### Treadmill neural timing
 
 The [native timing study](NATIVE.md) derives population signals, foot movements, angular velocities and forecast comparisons from [Aymanns, Chen and Ramdya (2022)](https://doi.org/10.7554/eLife.81527), [Harvard Dataverse v1.0](https://doi.org/10.7910/DVN/QQMNQK), CC0. See [recording details](../data/recordings/LICENSE.md#native-scans-and-treadmill-sessions). The source images do not identify the simulated DNa01 and DNa02 pathways.
+
+### Walking and optical control
+
+[Howard and colleagues](https://doi.org/10.1016/j.cub.2019.10.042) provided green activity, red fluorescence and ball velocities in [Zenodo 3497587](https://doi.org/10.5281/zenodo.3497587), CC BY 4.0. The [timing plan](SEROTONIN-PLAN.md) accounts for the published processing window. See [the authors and transformations](../data/recordings/LICENSE.md#serotonergic-activity-and-motion).
