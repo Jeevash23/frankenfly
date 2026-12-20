@@ -25,9 +25,10 @@ HS_RECORDS = (RECORDS.with_name("hs-downloads.json"), RECORDS.with_name("hs-sile
 ARENA = RECORDS.with_name("arena-downloads.json")
 DIRECTION = RECORDS.with_name("direction-downloads.json")
 SOCIAL = RECORDS.with_name("social-downloads.json")
+VOLTAGE = RECORDS.with_name("voltage-downloads.json")
 GAIT = RECORDS.with_name("gait-downloads.json")
 COHORTS = ("contact-test", "contact-session", "stride-test", "correction-test", "gait-contact",
-           "persistence-test", "direction-test", "kinetics-test", "social-test")
+           "persistence-test", "direction-test", "kinetics-test", "social-test", "voltage-test")
 CACHE = ROOT / ".cache/recordings"
 
 
@@ -53,6 +54,8 @@ def shown(path):
 
 
 def members(cohort, records):
+    if cohort == "voltage-test":
+        return CACHE, json.loads(VOLTAGE.read_text())
     if cohort == "social-test":
         return CACHE, json.loads(SOCIAL.read_text())
     if cohort == "kinetics-test":
@@ -80,7 +83,7 @@ def members(cohort, records):
 
 
 def main(argv=None):
-    records = {r["name"]: r for path in (RECORDS, *HS_RECORDS, ARENA, DIRECTION, SOCIAL) for r in json.loads(path.read_text())}
+    records = {r["name"]: r for path in (RECORDS, *HS_RECORDS, ARENA, DIRECTION, SOCIAL, VOLTAGE) for r in json.loads(path.read_text())}
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     group = parser.add_mutually_exclusive_group()
     group.add_argument("name", nargs="?", choices=sorted(records), metavar="RECORDING")

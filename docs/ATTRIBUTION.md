@@ -94,3 +94,7 @@ The [HS analysis](STRIDE.md) uses [Fujiwara, Brotas and Chiappe, Neuron (2022)](
 ### Social behavior
 
 The [group-video test](SOCIAL.md) uses Kristin Branson's [FlyMABe2022 v3](https://doi.org/10.57967/hf/9656), collected by Alice Robie and Katie Schretter and processed by Robie, Adam Taylor and Branson. The [license and changes](../data/recordings/LICENSE.md#group-interaction-videos) cover extraction of the test-split landmarks and our derived forecasts. Both FlyMABe and the separate BANC graph are CC BY 4.0.
+
+### Walking voltage
+
+The [voltage study](VOLTAGE.md) uses [Liessem et al. (2026)](https://doi.org/10.1016/j.cub.2026.06.045), [Figshare release 1](https://doi.org/10.6084/m9.figshare.29625239.v1), CC BY 4.0. See [license and transformations](../data/recordings/LICENSE.md#dopameander-and-mdn-voltage). We used the investigators' walking analysis scripts to identify units. The Python event counter, comparisons and forecasts are our own.

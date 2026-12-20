@@ -348,7 +348,8 @@ def motor_outcomes(report):
     primary = report.get("primary")
     auc_name = "contact AUROC" if report["cohort"] == "gait-contact" else "turn AUROC"
     for label, summary in report["averages"].items():
-        for field, unit in (("rmse", "RMSE (°/s)"), ("mae", "MAE (°/s)"), ("distance", "distance (mm)"),
+        speed_unit = "mm/s" if summary.get("units") == "mm/s" else "°/s"
+        for field, unit in (("rmse", f"RMSE ({speed_unit})"), ("mae", f"MAE ({speed_unit})"), ("distance", "distance (mm)"),
                             ("bearing", "absolute bearing (°)"), ("swing_loss", "swing attenuation"),
                             ("auc", auc_name), ("amplitude_mv", "stride amplitude (mV)"),
                             ("partial", "partial correlation"), ("delta_r", "fast minus slow r"),
@@ -369,6 +370,12 @@ def motor_outcomes(report):
         for label, r in ranges.items():
             out[f"Exploratory {label} distribution CRPS (°/s)"] = r["crps"]
         out["Exploratory primary 80% interval coverage"] = ranges[primary]["coverage80"]
+    if report["cohort"] == "voltage-test":
+        for group, g in report["groups"].items():
+            main = g["matched"]["voltage"]
+            out[f"{group} matched forward change (mm/s)"] = main["forward"]["mean"]
+            out[f"{group} matched one-sided sign p"] = main["forward"]["sign_p"]
+            out[f"{group} matched absolute yaw change (°/s)"] = main["abs_yaw"]["mean"]
     if report["cohort"] == "social-test":
         for split, g in report["groups"].items():
             out[f"{split} mean magnitude ratio"] = g["scale"]["ratios"]["magnitude"]
@@ -410,7 +417,7 @@ def evidence(root, selected):
             settings.update(cohort=report["cohort"], protocol=report["protocol_sha256"])
             settings.update({k: report[k] for k in ("primary", "subjects", "unit", "counts_by_group",
                                                                 "supported", "lower_all", "scale_passed",
-                                                                "spread_lower") if k in report})
+                                                                "spread_lower", "forward_lower") if k in report})
             outcomes.update(motor_outcomes(report))
         if report.get("command") == "single-transfer":
             settings.update(cohort=report["cohort"], protocol=report["protocol_sha256"], clock=report["clock_sha256"])

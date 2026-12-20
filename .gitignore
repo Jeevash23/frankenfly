@@ -47,6 +47,7 @@ __pycache__/
 !/data/recordings/arena-downloads.json
 !/data/recordings/direction-downloads.json
 !/data/recordings/social-downloads.json
+!/data/recordings/voltage-downloads.json
 !/data/recordings/hs-downloads.json
 !/data/recordings/hs-silencing-downloads.json
 !/data/recordings/visual-events.json
