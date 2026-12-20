@@ -19,23 +19,24 @@ IDENTITY = ("antennae_midpoint", "left_front_thorax", "right_front_thorax", "bas
             "left_back_leg_tip", "left_middle_leg_tip", "left_front_leg_tip")
 
 
-def check_inputs(folder):
-    """Only use the sixteen expected ranges and names from the pinned manifest."""
-    records = json.loads(MANIFEST.read_text())
-    expected = {f"mabe-{split}-{key}.npy" for split in SPLITS for key in INPUTS}
-    expected.update(f"mabe-{split}-{key}.bin" for split in SPLITS for key in SLICES)
+def check_inputs(folder, *, manifest=MANIFEST, plan=PLAN, splits=SPLITS):
+    """Only use the expected ranges and names from the pinned manifest."""
+    records = json.loads(manifest.read_text())
+    expected = {f"mabe-{split}-{key}.npy" for split in splits for key in INPUTS}
+    expected.update(f"mabe-{split}-{key}.bin" for split in splits for key in SLICES)
     if len(records) != len(expected) or {r["name"] for r in records} != expected:
         raise ValueError("Incomplete FlyMABe range manifest.")
     for r in records:
         path = Path(folder)/r["name"]
         if not path.is_file() or path.stat().st_size != r["bytes"] or steering.digest(path) != r["sha256"]:
-            raise ValueError(f"Missing or mismatched {path.name}. Use scripts/fetch_recording.py --cohort social-test.")
-    return dict(plan=steering.digest(PLAN), manifest=steering.digest(MANIFEST), graph=cord.SHA,
+            cohort = manifest.stem.removesuffix("-downloads")+"-test"
+            raise ValueError(f"Missing or mismatched {path.name}. Use scripts/fetch_recording.py --cohort {cohort}.")
+    return dict(plan=steering.digest(plan), manifest=steering.digest(manifest), graph=cord.SHA,
                 inputs={r["name"]: r["sha256"] for r in records})
 
 
-def arrays(folder, split):
-    number, length = SPLITS[split]
+def arrays(folder, split, *, splits=SPLITS):
+    number, length = splits[split]
     def path(name):
         return Path(folder)/f"mabe-{split}-{name}"
     data = {k: np.load(path(k+".npy"), mmap_mode="r", allow_pickle=False) for k in INPUTS}
@@ -86,7 +87,7 @@ def segments(ids, frames, valid):
             yield slice(a, b)
 
 
-def prepare(video, bank):
+def prepare(video, bank, *, predictor=pose.prepare):
     """Forecast one video at a time. A slot switch or missing measurement resets the full history."""
     pieces = []
     for slot, ids in enumerate(video["ids"].T):
@@ -97,7 +98,7 @@ def prepare(video, bank):
         valid = (np.isfinite(pos).all(1) & np.isfinite(axis).all(1) & np.isfinite(antenna).all(1)
                  & np.isfinite(tips).all((1, 2)) & (pose.norm(axis) > 0.) & (pose.norm(antenna) > 0.))
         for run in segments(ids, video["frames"], valid):
-            part = pose.prepare(pos[run], axis[run], antenna[run], tips[run], bank)
+            part = predictor(pos[run], axis[run], antenna[run], tips[run], bank)
             t = part["time"]
             part.update(column=np.full_like(t, len(pieces)), slot=np.full_like(t, slot),
                         index=run.start+t, identity=ids[run][t])
@@ -125,15 +126,15 @@ def target(video, data):
     return pose.yaw(start, end), pose.yaw(head_start, head_end)
 
 
-def forecasts(folder):
+def forecasts(folder, *, splits=SPLITS, previous=(), predictor=pose.prepare):
     bank = pose.kernels()
-    seen = set()
-    for split in SPLITS:
-        for name, day, video in videos(arrays(folder, split)):
+    seen = set(previous)
+    for split in splits:
+        for name, day, video in videos(arrays(folder, split, splits=splits)):
             if name in seen:
                 raise ValueError("Repeated video identifier across test sets.")
             seen.add(name)
-            series = prepare(video, bank)
+            series = prepare(video, bank, predictor=predictor)
             meta = dict(split=split, day=day, frames=len(video["frames"]), windows=len(series["time"]),
                         tracks=int(series["column"].max()+1), ids=int(len(np.unique(series["identity"]))),
                         hashes=audit(series))
