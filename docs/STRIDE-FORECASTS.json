@@ -1,0 +1,404 @@
+{
+  "plan": "2013c9224ebfbb10c75233c6e08d0e19a76b5c13d25a4df31daaf3e27388f780",
+  "archive": "8cdb81b4530e455445412f6e0e0df7f74c5124cf504577eec803421493b17a62",
+  "times": [
+    40,
+    50,
+    60,
+    70
+  ],
+  "records": {
+    "Left-01": {
+      "side": "Left",
+      "clips": 121,
+      "member": "OptRunsLeftLegsLeftHS/Cell1.mat"
+    },
+    "Left-02": {
+      "side": "Left",
+      "clips": 60,
+      "member": "OptRunsLeftLegsLeftHS/Cell2.mat"
+    },
+    "Left-03": {
+      "side": "Left",
+      "clips": 54,
+      "member": "OptRunsLeftLegsLeftHS/Cell3.mat"
+    },
+    "Left-04": {
+      "side": "Left",
+      "clips": 37,
+      "member": "OptRunsLeftLegsLeftHS/Cell4.mat"
+    },
+    "Left-05": {
+      "side": "Left",
+      "clips": 161,
+      "member": "OptRunsLeftLegsLeftHS/Cell5.mat"
+    },
+    "Left-06": {
+      "side": "Left",
+      "clips": 35,
+      "member": "OptRunsLeftLegsLeftHS/Cell6.mat"
+    },
+    "Left-07": {
+      "side": "Left",
+      "clips": 85,
+      "member": "OptRunsLeftLegsLeftHS/Cell7.mat"
+    },
+    "Left-08": {
+      "side": "Left",
+      "clips": 167,
+      "member": "OptRunsLeftLegsLeftHS/Cell8.mat"
+    },
+    "Left-09": {
+      "side": "Left",
+      "clips": 188,
+      "member": "OptRunsLeftLegsLeftHS/Cell9.mat"
+    },
+    "Left-10": {
+      "side": "Left",
+      "clips": 144,
+      "member": "OptRunsLeftLegsLeftHS/Cell10.mat"
+    },
+    "Left-11": {
+      "side": "Left",
+      "clips": 133,
+      "member": "OptRunsLeftLegsLeftHS/Cell11.mat"
+    },
+    "Right-01": {
+      "side": "Right",
+      "clips": 103,
+      "member": "OptRunsLeftLegsRightHS/Cell1.mat"
+    },
+    "Right-02": {
+      "side": "Right",
+      "clips": 99,
+      "member": "OptRunsLeftLegsRightHS/Cell2.mat"
+    },
+    "Right-03": {
+      "side": "Right",
+      "clips": 113,
+      "member": "OptRunsLeftLegsRightHS/Cell3.mat"
+    },
+    "Right-04": {
+      "side": "Right",
+      "clips": 43,
+      "member": "OptRunsLeftLegsRightHS/Cell4.mat"
+    },
+    "Right-05": {
+      "side": "Right",
+      "clips": 54,
+      "member": "OptRunsLeftLegsRightHS/Cell5.mat"
+    },
+    "Right-06": {
+      "side": "Right",
+      "clips": 81,
+      "member": "OptRunsLeftLegsRightHS/Cell6.mat"
+    },
+    "Right-07": {
+      "side": "Right",
+      "clips": 145,
+      "member": "OptRunsLeftLegsRightHS/Cell7.mat"
+    },
+    "Right-08": {
+      "side": "Right",
+      "clips": 112,
+      "member": "OptRunsLeftLegsRightHS/Cell8.mat"
+    },
+    "Right-09": {
+      "side": "Right",
+      "clips": 131,
+      "member": "OptRunsLeftLegsRightHS/Cell9.mat"
+    },
+    "Right-10": {
+      "side": "Right",
+      "clips": 90,
+      "member": "OptRunsLeftLegsRightHS/Cell10.mat"
+    },
+    "Right-11": {
+      "side": "Right",
+      "clips": 175,
+      "member": "OptRunsLeftLegsRightHS/Cell11.mat"
+    },
+    "Right-12": {
+      "side": "Right",
+      "clips": 55,
+      "member": "OptRunsLeftLegsRightHS/Cell12.mat"
+    },
+    "Right-13": {
+      "side": "Right",
+      "clips": 21,
+      "member": "OptRunsLeftLegsRightHS/Cell13.mat"
+    },
+    "Right-14": {
+      "side": "Right",
+      "clips": 68,
+      "member": "OptRunsLeftLegsRightHS/Cell14.mat"
+    },
+    "Right-15": {
+      "side": "Right",
+      "clips": 222,
+      "member": "OptRunsLeftLegsRightHS/Cell15.mat"
+    },
+    "Right-16": {
+      "side": "Right",
+      "clips": 40,
+      "member": "OptRunsLeftLegsRightHS/Cell16.mat"
+    },
+    "Right-17": {
+      "side": "Right",
+      "clips": 57,
+      "member": "OptRunsLeftLegsRightHS/Cell17.mat"
+    },
+    "Right-18": {
+      "side": "Right",
+      "clips": 222,
+      "member": "OptRunsLeftLegsRightHS/Cell18.mat"
+    },
+    "Right-19": {
+      "side": "Right",
+      "clips": 234,
+      "member": "OptRunsLeftLegsRightHS/Cell19.mat"
+    }
+  },
+  "hashes": {
+    "Left-01": {
+      "HS rise": "cc715b41cb8e3f414dd17c5d0cc920dac67ef3f7170c75d03c4c2c1c1b6fbb7a",
+      "Left foreleg": "ac1d6679acdebc4c2f7e40e29618f6fba158615fdf8778f458b9bcbeee655c3a",
+      "HS and leg": "f8ecd16678376bdd3404439ac4a89509a470c298e6f43173e33b600f3342d5e6",
+      "HS 120 ms guard": "0bc503e3d1f7623a274a9897eab41fd147596678d920acbb5bad84ce5127d69b",
+      "Reversed HS": "5498f40b3d75234a659e863415c97ef8f46f8bee116aef728d52841876e8c7df",
+      "Rotated HS (noncausal)": "05d6bbd794049e93c35abbf4d59d098113ac03521b259af9cbde7488f173bec0"
+    },
+    "Left-02": {
+      "HS rise": "da32e883f0c29ca7b60a39a6bb91cf055a22e393df0a19fdf9e51528ad646967",
+      "Left foreleg": "82eef8f660b140ff8a5364aec3884a14965788c7d578f764111f49ce3d2a39d6",
+      "HS and leg": "b4a4a39286454cd7a1c95e84a8f83144e8a0655e49b86d8d8428207be26729c9",
+      "HS 120 ms guard": "df23959738f2028388af4e32a117666e4ec40de1ee5adb9303ffb4a3899e62eb",
+      "Reversed HS": "d554573f56cbe7ccbf0eab9a0350fe8cbe83e21db099bf58e209e5bc183aab01",
+      "Rotated HS (noncausal)": "c8c144cab57f783fb50438beb5fe43e0231bb005e8e6c97ea5c9d1ec70d7564b"
+    },
+    "Left-03": {
+      "HS rise": "7d0977eb577884ea26d0aea8e6ae58cdbd1226f223bfb7d0b3522711b40cb0d7",
+      "Left foreleg": "dc18b638e1c21008fdd72fbe72c26c817e1554d10e9c9c52e2aace52c2629767",
+      "HS and leg": "7096fe36478d997bd00dc001a93e77345ecc2c1f296bc3d498ace4d53e46a55e",
+      "HS 120 ms guard": "37a5709b421f60f7d38dcee5e610782cc509aac5da36fec17f3a5b4816f4aea7",
+      "Reversed HS": "91bfd9cceae9b11ae5643f6bd1868597c4af0fa13b7c6f85e1a8654ef41ff3ed",
+      "Rotated HS (noncausal)": "e9a1df36db8782012f629851064dae0af8e2056b84b911c6346c9b51d70474fc"
+    },
+    "Left-04": {
+      "HS rise": "81da9096e8d48e3e909944b3f8aa6ccae006d5465013967266b326201ee13893",
+      "Left foreleg": "b94c2a44db6fcad0bcb785f75b2dd82e3083c195bddee18556f6018dc6c71c06",
+      "HS and leg": "9f2397c056eb5f0b2726fa5d627a9b8285ff97471eb982af096d8c7c309044b4",
+      "HS 120 ms guard": "13e279bc94f621aa15884bca2178781e0daa313c741ef1c5feba43dd4a09d868",
+      "Reversed HS": "a10ca0c036e0890d9b84da9a225c1027d80f61070cb05fb9e8383eed0626dec2",
+      "Rotated HS (noncausal)": "c04ca2923da73de4e522b391db9992a40b80f10694abb7b9cb523a4996acba62"
+    },
+    "Left-05": {
+      "HS rise": "bb189a36872fe6693eb6bfc5443acbb5b3cca13f2a6561891bf17b70a7d079e1",
+      "Left foreleg": "7d237652ee13e17a42bcb13ca8d263e1409e9582025498c3c3eb4ad5eb9cfb70",
+      "HS and leg": "1ba1436cd963b786609c0df08792c1fdeb70698446eac5697cc9c219e4ddef68",
+      "HS 120 ms guard": "6ec59a88a33499b8f25b8d7a3b6a11a03c2d36aaaf0ca1fac2891386eb9572ca",
+      "Reversed HS": "533e2f67260b712dcc128c252109fc1e813eef6656f24f9a35cb7db8d2173538",
+      "Rotated HS (noncausal)": "a87a9b6a93d306219f43c911f8765f67c1b01e802acf330249c5d03dd24831da"
+    },
+    "Left-06": {
+      "HS rise": "999c848e3d3565f9313e0bc45780a087dea2ca27e1564588c9d01ca7c87f71cf",
+      "Left foreleg": "282656662e427e79afdd2e929224a3f319d73c6f56a516fd22f0f3e94622ed70",
+      "HS and leg": "78d8920ef9563e60a9997dcb54dbacf230c36d6005dbfa296e3c812efbf04b19",
+      "HS 120 ms guard": "48bda7299b5e53fa23c21718570c8472be737a74f5533c5f3514e4f3d90d80c4",
+      "Reversed HS": "7698caf7ca6b08e62154bda0f8baead5374acecf0ebbfdb57a80c02afab7f0ad",
+      "Rotated HS (noncausal)": "a0d54d1c9ef7711e8f7504578800ac3e65148a6ccb780233390ad95e2585128c"
+    },
+    "Left-07": {
+      "HS rise": "217e2f0b9abbe2bc1977adb53291fe34f41836d1986c75dc8a1bea810afbf133",
+      "Left foreleg": "7bc519c23950a99d3c76cadde1263b29524e6c0a812936b045d18c6cb51d595c",
+      "HS and leg": "fc646989a16de0518f7501a4bd50014e34a6954a0e5880729fdce4b276678965",
+      "HS 120 ms guard": "2a313f1cd9eaf3c7c49c6a7268f075be48279576b9a750664ac3c4387bb0f209",
+      "Reversed HS": "c74cd7f29e592125dca076c37690bb51b75491f2951ca59d6f1cc5a8d9259eb2",
+      "Rotated HS (noncausal)": "ea565263c837b47d6c703d0463b3362b545c8de1f9c1fa80439746aead8bf8fe"
+    },
+    "Left-08": {
+      "HS rise": "50643d7c7a391b3dca3aa6e8b11320647a6ddc5df0cdb8c0c7d0a1e6654ef010",
+      "Left foreleg": "c1b45473007e10e8cd4382d22686073700a302176d1438e04c00c35f9336fc26",
+      "HS and leg": "61437a471564a8584048d08c7a95397ec234df6208ac5f86e571b88f6c746e98",
+      "HS 120 ms guard": "b7f4b4f2874765a3c13b9ec00488d79ca9a4b37a4280afe3b51125d6cce10236",
+      "Reversed HS": "50ea438d60741d1da7d0ccb6007bbcad2d02238f6ec0cd0a683b284fc71a12d6",
+      "Rotated HS (noncausal)": "75765abe311c7e3d1e82419b782d05b036111f7644aa27b87ecc19591292adfa"
+    },
+    "Left-09": {
+      "HS rise": "9a3d16351a896972d8bda87db312cab36f6f831f379ce6891603da128aaeac9d",
+      "Left foreleg": "9a8313dc34f3aa2992f6f1d995d2c1f97e7cf273c768185576201b176aa545c1",
+      "HS and leg": "0c78df95ff155c072b2dae67c4232603192d3637c6cc4e3405f30adbd03c6e4b",
+      "HS 120 ms guard": "7336cc40bbc95b2d5de3423e95d5726dfaa5b969b3e4ead1cd95beb52a71b2f4",
+      "Reversed HS": "0a272d122fd99c8e00570f516cc1aadd3b2c1468a6825b461255207ac68105d4",
+      "Rotated HS (noncausal)": "c75f4bbeb9930d245c95e5e1b5e781e970163d9f8b11bb31e2c33d0b352b2a0e"
+    },
+    "Left-10": {
+      "HS rise": "6dff543a6b459d18109ecfc9b2a02b8fbe70ec3d88f0fc086b839b70b61f6a84",
+      "Left foreleg": "5e11390c4661af4ff4f197aa4a847680dcb4628e3ba777317f8862f691255d47",
+      "HS and leg": "925558bfb88e59263f2baba00d271afa221db3fa7b89352208c68752fb7c3310",
+      "HS 120 ms guard": "4e2e9dfd891e46ef088edabf02c5d3b261bcbe04e3e97a8e28c1e32133026460",
+      "Reversed HS": "647c35215550aae7c47aa7948ca8b22e976d7ded7f10d87df842a050f21323e4",
+      "Rotated HS (noncausal)": "f715d468f3d31854eb775a6e1e37cdd32fae34ef25de5f9679703d9b9ed3c821"
+    },
+    "Left-11": {
+      "HS rise": "b79cc6ca1dbe5203e0ebc9466f1c60880a41f508b6b052290f49d9f8a93c0548",
+      "Left foreleg": "9feca637dcce9072984dd75c465b67f54b8c6044cccfd893b8448bf4bd122baf",
+      "HS and leg": "4dfdcdd989d93ba4dd7ca83c39a7459db34ccae3fae8fd1dde949d0770e26978",
+      "HS 120 ms guard": "216eaa2f0ed1c874b9056c97625ce42ba1a87c05bcc685dda92b1e37646489c5",
+      "Reversed HS": "9dd4daa9ec3fe7d6825527099a38f40a3000443497145fc07f7dc721dc451c8c",
+      "Rotated HS (noncausal)": "2a676ade83121b447eba820bcbeb0b83a382ae5176852cf498e0d84c13f7abac"
+    },
+    "Right-01": {
+      "HS rise": "4384101f0044fa48a43ece52b49e71fa712bed96ae966724c5d7ac06cfcb501f",
+      "Left foreleg": "157ef9f433f2cdf423f094ead4080a5949af17d14d01eea9fb4b188f1b10110d",
+      "HS and leg": "63a4366ddd025481892bf6d1f408052aa17ee882b667a77e8792015f7cc2d8e4",
+      "HS 120 ms guard": "f88c0be08367f3d71a4597e6fe95b984641d8d866833fc6e4fcf3e8599b8a33d",
+      "Reversed HS": "6df40811f57591b19c793e7c5f133cfb1df4569af5394b06da96c70c8ba3976e",
+      "Rotated HS (noncausal)": "4accdc7136d26ce7eac9dec4783743c5d247c7e47b51270c88295833e71444dd"
+    },
+    "Right-02": {
+      "HS rise": "574181769aaa82dae6ec860625251d22213a53d26705b9ab44853531b54a783f",
+      "Left foreleg": "d1e2b7d4080d0dae81eeccd14cebf08d38f861df506dc2d01cfdbf78489a3dc9",
+      "HS and leg": "d4c546fa58d5b144b725f991de7b0127e045d50331f3732da301c2faab2ea929",
+      "HS 120 ms guard": "292eef3e00b1b92d1168baead91556052a36c3c5d3a73541d622607c5e48c866",
+      "Reversed HS": "b06d03353e77630129a0390a8376773330163ef5f63f52fe3fe73310a7a7f60f",
+      "Rotated HS (noncausal)": "e2f9662c27b7fa3b2fa71db76bf17feee3f8895c7a96d2fecb8706601cb5610d"
+    },
+    "Right-03": {
+      "HS rise": "bb8b32fab138a67e587d6f5b8911b45078988f1d4e05d3dcfb56bcfb09a7dec3",
+      "Left foreleg": "9e759da2b27565e70ed7bdb1249833d3b56cd36ebf2250f9e705e4048c6397a4",
+      "HS and leg": "a073ca1ea95d1466c8fd9a5de0bf9c488e7f8a7f5fcc63d6a9d66cb55505ae06",
+      "HS 120 ms guard": "d5d0b0c800da6a2a2e6ea4ac6b695ba8944e6190d3945ddaea5633f9bef95379",
+      "Reversed HS": "1a9744598d7b55d9154483b04bc5a4679ccc728972ecfa6417e2b40c7850ac36",
+      "Rotated HS (noncausal)": "7550588e953f9d638a7301060c131f9053d13dc60c7363daa56c0352e82a6828"
+    },
+    "Right-04": {
+      "HS rise": "565d801efdc844b30668d80c1343db967518d06234b2647be7cecfeefe771bbf",
+      "Left foreleg": "2d534bc0426d8a3271b6e13796831e9bc1289a0d65c94d528399c36cda1b0833",
+      "HS and leg": "32135e08da888ae85ad139b943252fce1b0cf8e91bd30e2eb104ca1a5ae750c3",
+      "HS 120 ms guard": "730fc9dd9e3353affcd3326a55b9316d3c5ac9c24bae609597717024a5a16b1c",
+      "Reversed HS": "617b27849ff426ade61194ef58b1e709b1376559b0b89a009b08b3cd349eff69",
+      "Rotated HS (noncausal)": "6d5bc452701ec9d2cf34b9679f02da84fbc6232b56c65d6bb54457e119bc1c3d"
+    },
+    "Right-05": {
+      "HS rise": "49a1635cf52a5b47216cc676c467b255352802378223945e8b77babc6a49c461",
+      "Left foreleg": "94752faab3e60915cd74cffe727db25bb54ad6025b8b7040f10cdb5703211e62",
+      "HS and leg": "f7410361c8d8d671844cfdb01ce057e336e62cf452389c31f2243d3b29e8b63f",
+      "HS 120 ms guard": "19542aff8fc50064710e5067c8068c7ffc1e5124605aaa0c4569eca91c63d6e0",
+      "Reversed HS": "627046f7de6a29d8c8e7125e01c67f8d20d6760d5444d748b31a3970a22c0804",
+      "Rotated HS (noncausal)": "54ddb774ff405dd55498861dda658ea5e7b42f21ef4c371647ebcbe102320732"
+    },
+    "Right-06": {
+      "HS rise": "a6f18700b07e38d47d7332587bfbb8aa5eff8568c86bb60c339a6ea00b35bdb3",
+      "Left foreleg": "5ea2eff2cf328437d81a38b102bbbb69a7ecb75bec88ab11be4293c667583c27",
+      "HS and leg": "a8f95674d2fcfd185e32a0975bc42fa842b20f9977340bde42ac18fe1a833cfb",
+      "HS 120 ms guard": "112bb375d55db089122dfe02019faa5b7bc33184f542389cb28cde36d1f82aee",
+      "Reversed HS": "d57f2bbd52f2de243488ec6edf5555958b74148328fbf1990d73bec9d12fed52",
+      "Rotated HS (noncausal)": "45d1d498790a67389560930f8daca9249cedbb175ccd6c1e2bb51b3615353947"
+    },
+    "Right-07": {
+      "HS rise": "d034b5cf08c3c5f1247f7ed855214b23d2a029bc164cea185e8d535dfbddaf9f",
+      "Left foreleg": "73f26100066fc80f5473feb1acb89b2c8b59a5e566cc7665215e2eea58e08b3b",
+      "HS and leg": "027cfa2cdc92e2ef8c81f21c058ac04b66932ead5e96b5fc6362b7dbc9f81b63",
+      "HS 120 ms guard": "f806e5c6487c7245705d0db5d78478eb8113b423315ae07b3184762d8f2cd364",
+      "Reversed HS": "ab43f7e52879774b3528f623784f934aec2b8f25b5b90038474c7641c24cc256",
+      "Rotated HS (noncausal)": "1c68ca5010fe7734a486329a913734d6b79256b6dde26a02f40319badc59790c"
+    },
+    "Right-08": {
+      "HS rise": "db617b5dcb3773c5a0cc7a8862ea50a62b5b5d4230ca51d737b943c8c5dc0af3",
+      "Left foreleg": "34e32ad6fdb606de8f5a56379bce3bbefe53e13b1c3b7d4478bf1260bda96d8e",
+      "HS and leg": "89744ed435aeb977508f4240761c63cd76bdef32fe32707c165e876520bf360a",
+      "HS 120 ms guard": "7a32291645f8a7af592581b6543f05c01ffeeb051bf7cdf1bc885b1a2eb9e7da",
+      "Reversed HS": "b5c9e4a2d4e5f911db5c05d5da3dff3891b8d3c8e576fca56f568997e839c70a",
+      "Rotated HS (noncausal)": "6d967d040e3191fa7584caaa0b16d313a58d300bb973f7ac0fcad4399ee44988"
+    },
+    "Right-09": {
+      "HS rise": "ca16da341e7fd4588bb573e8344cd3efff6b50926fc3a4d4dca6b8cb47435266",
+      "Left foreleg": "62f2a0a59bfc9f43389f64f98ef01151a60904bb15b7a7c40708a89ef69cef66",
+      "HS and leg": "e6beb7e6df07ca6ecf66ee165ab6448589c60889d713226e5328cd42e4b972a2",
+      "HS 120 ms guard": "09baf9229fda8fdae75d250384d5f93bb13cbfb3b8837981d6ebaa613acc3ad3",
+      "Reversed HS": "25014cd2f3956662ddab0b0bf48b788b4eea67b60737c23b7ec2f83a0a438055",
+      "Rotated HS (noncausal)": "baccc6b284837bd17702b8183fccbb4fd890c7e7fbe22f7c06151869a3847dfe"
+    },
+    "Right-10": {
+      "HS rise": "161cbfae338ece3baaf85e266f667156aae0baba65a5481d98712a94c513aa75",
+      "Left foreleg": "8a6d7689896893ef62d8526571542cae239c5525f20708cbb23717d06d6d674e",
+      "HS and leg": "f90293417b9215dc3467cfcb3a9f27849e0904db9010e5f6a275dd3c3081c406",
+      "HS 120 ms guard": "340247ebdb7f6e0f8d8d32c6b54e9386577043f366b0dbbc1f4d0e29cf0d7e14",
+      "Reversed HS": "1f8d57099d8f39a6c70ac4a2a97fbf00d425021f42ab4691182dceab840e9f2c",
+      "Rotated HS (noncausal)": "dbf75bc3ac77e0ba00dedfc05f79ad71b22724dda8c29ec453598095edd681c9"
+    },
+    "Right-11": {
+      "HS rise": "54f91d39fb40c389baf99b02f9b85001de93a5bbe68205d88673b283fcec13b4",
+      "Left foreleg": "726f987ad03324f41234faf52c49a68cceecee1aac815ce7b846ff5ce9ed6f89",
+      "HS and leg": "5e5c7ad3fb728e5b6befd6a1ee43eac71a756028d4f852c1317814cff4840518",
+      "HS 120 ms guard": "3093376154580b04e5abe37fb20786c5fcd51dde4ecc6cd1a827774e8718660f",
+      "Reversed HS": "4223589f54c105111259b6ac24beaf5747c0d059493a618afd927ed8a66d897e",
+      "Rotated HS (noncausal)": "ab3ee3682017cd9f6f5b9eaea9bd4ea461eeb27bd2d712d2e99fdd446c726841"
+    },
+    "Right-12": {
+      "HS rise": "55dfbb6302ad1afd03f17ca377fc20a91c216d6948b515d778616b6dbe8ca9c0",
+      "Left foreleg": "c23b7d5ee985b56d309a05d41752ba0d9217c576da920d97368eee1fc5f1b5df",
+      "HS and leg": "7d283aadcf686c11e81bf0fd761f5cd3b7e14a536192b8a54d8dafb22ea59d26",
+      "HS 120 ms guard": "a75070a2bdd8abab08c38c40f8f201ce6bc549afc016c8a55c8debbc20d885a9",
+      "Reversed HS": "eadcfd0d84a40d77aff637f3285a21e9692ca0b89274d5bc25fcdfac16260b59",
+      "Rotated HS (noncausal)": "4797a2eac869a6037645f30c592a12d162983d37384d5855ad03d7f746c8ccf4"
+    },
+    "Right-13": {
+      "HS rise": "6fa65afb2d222e52d9269bd936d2c82a856ef9feae38d0a0706375f23bb9c051",
+      "Left foreleg": "8d30bc5681a356258f9fb886a19ab00e040b510f05e31e2349cc6f2e1a929001",
+      "HS and leg": "b86ea9d61bdbefcf85ea780e283f4bb8bc7206952954df3c5298af5084bebd7d",
+      "HS 120 ms guard": "d219f624b439becbda81fa052375343ac522d721c5959dbdbc8ad2434d3c39e7",
+      "Reversed HS": "35c82572f253d0b1f6396df6ac3e549d4f2e4b310a661b0e21fda580b134b3ac",
+      "Rotated HS (noncausal)": "7229ec6965e304ae1f0b4edc79d7b01ba0ca4221f5bfd8c74dc9407e129abc40"
+    },
+    "Right-14": {
+      "HS rise": "5158bda08a0378b71be220b298db656e2a773640fb9e36979218da0168cdbe4f",
+      "Left foreleg": "15cfbb00a1ffa32004e6ef88a7c487be67e744a74ad3de46eda4e99a2d665844",
+      "HS and leg": "9e957797ad3635f2f28f0d93c80709c5e7ef0bbbbdf7ec67f93c261299943abc",
+      "HS 120 ms guard": "871b78ee7a359347513ca7c1a79b0d76efec523e827e4797d483ea9981962f9a",
+      "Reversed HS": "791645a8af29bfd12dd8ff31bd7f8d891dfb5dbc7b1f127cd8e649f45e3ceb91",
+      "Rotated HS (noncausal)": "508602440ed5661d8c3a07ff963b3cfdedec8fdd6ba64d204ccb0b86d5ddc0cf"
+    },
+    "Right-15": {
+      "HS rise": "e9f30e53c1082eeb14cd81615edae5dbe0f834641ac5f62e40fe086908b5fb41",
+      "Left foreleg": "ec3dbbc42c49fcddd60785a28700bb14968792acfe573091fd549787397e8655",
+      "HS and leg": "96cbc17da805695dbe4b8407ffe61e19044d0fffbf7904049cd3aa0f6a7d3a6d",
+      "HS 120 ms guard": "5a3c2cdcfcc746962aec05344f7abd4aee325b4898d3043c554b863a9bea0117",
+      "Reversed HS": "0ade1b1a45a2fe7d6e456ffe9de132bdb9dacc78f6a7972d833ad4cee8f73ac1",
+      "Rotated HS (noncausal)": "ad3825ce221f656618026d051e4a5a1d18a1f277839293b50bb4b16e35272991"
+    },
+    "Right-16": {
+      "HS rise": "6b977ba9f1ca97ea906fb11f02074e70777caa0245d8f5d23a36764ae6891156",
+      "Left foreleg": "9f2866ea267eba3821ba7838bdf2180b08805a76cdaea193c37e442f26be89fb",
+      "HS and leg": "426d15472f4bf5897c349c0aaad5f1013e721d12e31b90ee9fff0fac345728f6",
+      "HS 120 ms guard": "0c6226eae5776548f2e36f58d76131d768d99653182664deaca0511209aa49b6",
+      "Reversed HS": "9a47acedd51d1c96134de5718c3b59db11ad32625af2e2d5429cb7d6646558d9",
+      "Rotated HS (noncausal)": "0d458b8e419e4bf4f5b5154e5c8bc652d845ac7c90f5fbc2552a0936bbc2d8f5"
+    },
+    "Right-17": {
+      "HS rise": "5683feee73ecee316cf26f02ea711291cc5817cc81854cb75c957fc96e04e7b0",
+      "Left foreleg": "4691b2cd7385411a077937a663912210f676ca66690f6691941e70802bf54f90",
+      "HS and leg": "16dccd44b89c05a540a2d354df4d988c89cd419f4d27ce4d3c8d7b3637eb5c36",
+      "HS 120 ms guard": "742cc6f104ad4fd8d53aad802559b514b6a22453c7fb98b558faf85dda4e8a1e",
+      "Reversed HS": "ad83d8b2b61d014c9194cad53791dbe561e95c627ace557b136fce8bca28d84c",
+      "Rotated HS (noncausal)": "f421f9e35919180476278f55e455c6ba455eb51316420a9dacc1d98e0bba1cf6"
+    },
+    "Right-18": {
+      "HS rise": "9846f735182b0960012e85fef658c34f654be5d948fb4222f29479477ea4f234",
+      "Left foreleg": "6a793e8203bb04c8f66c2e280106d79d6d274595c008edb558d45130759f9de1",
+      "HS and leg": "7cc164724435fcd0ffc0fe50013e473e5e1f1b8183b274e3d947fd4896c519a8",
+      "HS 120 ms guard": "7c19f9ba444c1755db5ae27b3b3b6b1beaea014e19f0b3a9078f8ffaeab8c9f2",
+      "Reversed HS": "c8179f348039ce6353a7d864c1e9d7968068de7d9e64b680368d3fbd9652505e",
+      "Rotated HS (noncausal)": "6a3af7385c3d9010d5d31b0092bdc8231c6560b8144b99a862a0de988297d33a"
+    },
+    "Right-19": {
+      "HS rise": "debacff02cab4b93d0bd21b4821056d63c4566a15e5eafb0e0dbd0bd9de91af8",
+      "Left foreleg": "194a6c06809bf13a06af85d0400e52feec912ee2aec13b072c6a7fa5dda73ef2",
+      "HS and leg": "744c7288d3a6c3c5a06e4c52e41df82aa8b1e4100fd05ac84d02c82dca582188",
+      "HS 120 ms guard": "9817f5d61c03cc0ffbec85345ac0a585f875d19d30c349ef6990aeee852fd990",
+      "Reversed HS": "8d65b33448dbabe8144cc7648bfbf6661cf2bbab7bd51d26e73f3d701b4d5666",
+      "Rotated HS (noncausal)": "5c4dea3edff9de78295019ae9bbb26e82d4bf78396b72d3fa1dcf7bd09951d18"
+    }
+  }
+}
