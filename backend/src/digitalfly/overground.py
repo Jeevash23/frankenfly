@@ -154,8 +154,13 @@ def responses(landmarks, clock):
     forward = landmarks[:, 3]-landmarks[:, 0]
     main = angles(forward)
     wing = angles(landmarks[:, 2]-landmarks[:, 1])
-    blocks = angles(forward[:len(forward)//BLOCK*BLOCK].reshape(-1, BLOCK, 2).mean(1))
-    j = clock//BLOCK
+    # Trimming a duplicate prefix can move the first endpoint off the file's original grid.
+    start = (clock[0]+1) % BLOCK
+    if np.any((clock+1) % BLOCK != start):
+        raise ValueError("Heading block endpoints must share one clock.")
+    vector = forward[start:]
+    blocks = angles(vector[:len(vector)//BLOCK*BLOCK].reshape(-1, BLOCK, 2).mean(1))
+    j = (clock-start)//BLOCK
     before = np.diff(main[clock[:, None]+np.arange(-80, 1, BLOCK)], axis=1)*100
     late = clock+240 < len(main)
     last = np.zeros(len(clock))
