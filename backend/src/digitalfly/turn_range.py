@@ -63,6 +63,55 @@ def measures(samples, y):
     return result
 
 
+def timing(legs, delayed, shifted, center, y):
+    """Keep the center and outcome fixed. Compare the current history with two mismatched histories."""
+    scores = {}
+    for k, spread in (("recent", legs), ("older", delayed), ("circular", shifted)):
+        stats = measures(offsets(spread)+center[:, None], y)
+        scores[k] = {field: stats[field] for field in ("crps", "brier", "coverage80", "width80")}
+    samples = offsets(legs)
+    half = .5*(samples[:, -4]+samples[:, -5])
+    error = abs(y-center)
+    # Stable rank groups have equal sizes even if widths have ties at zero.
+    order = np.argsort(half, kind="stable")
+    groups = []
+    for index in np.array_split(order, 4):
+        if index.size:
+            groups.append(dict(windows=len(index), width=float(2*half[index].mean()),
+                               mae=float(error[index].mean()),
+                               coverage=float(np.mean(error[index] <= half[index]))))
+    return dict(methods=scores, quartiles=groups, windows=len(y))
+
+
+def timing_check(yaw, series, info, window_fn):
+    """Compare the same cutoffs with four seconds of support. Do not join across trials."""
+    groups = {}
+    for k, y in yaw.items():
+        hz = info[k]["hz"]
+        i, future, _, _ = window_fn(y, hz)
+        p = series[k]
+        mask = i >= 4*hz
+        if not mask.any():
+            continue
+        s = i[mask]
+        legs = history(p[SUPPORT], hz, s)
+        older = history(p[SUPPORT], hz, s-2*hz)
+        parts = (legs, older, np.roll(legs, len(s)//2, axis=0), p[DYNAMIC][s], future[mask])
+        groups.setdefault(info[k]["fly"], []).append(parts)
+    units = {k: timing(*(np.concatenate(items) for items in zip(*parts))) for k, parts in groups.items()}
+    def contrast(other, field):
+        delta = [s["methods"]["recent"][field]-s["methods"][other][field] for s in units.values()]
+        return dict(**stride_phase.estimate(delta), lower=sum(v < 0 for v in delta))
+    def group(j, field):
+        return stride_phase.estimate(s["quartiles"][j][field] for s in units.values() if len(s["quartiles"]) == 4)
+    return dict(units=units, windows=sum(s["windows"] for s in units.values()),
+                differences={k: {f: contrast(k, f) for f in ("crps", "brier", "coverage80", "width80")}
+                             for k in ("older", "circular")},
+                quartiles=[{f: group(j, f) for f in ("width", "mae", "coverage")} for j in range(4)],
+                scope="Same dynamic center and four-second warm-up. Older uses seconds 2–4 before the cutoff. "
+                      "Circular moves the entire history ensemble by half a trial and is noncausal.")
+
+
 def evaluate(yaw, series, info, window_fn):
     if not yaw or yaw.keys() != series.keys() or yaw.keys() != info.keys():
         raise ValueError("Mismatched trials for the distribution check.")
@@ -100,7 +149,8 @@ def evaluate(yaw, series, info, window_fn):
         a.update(mean_ratio=a["magnitude"]/a["measured"] if a["measured"] else None,
                  p90_ratio=a["p90"]/a["measured_p90"] if a["measured_p90"] else None)
         averages[name] = a
-    return dict(units=units, averages=averages, dynamic_minus={k: compare(k) for k in CENTERS if k != DYNAMIC},
+    return dict(units=units, averages=averages, timing=timing_check(yaw, series, info, window_fn),
+                dynamic_minus={k: compare(k) for k in CENTERS if k != DYNAMIC},
                 samples=2*BINS, windows=sum(u["windows"] for u in units.values()),
                 scope="Exploratory distribution check. Each center has the same 40 symmetric offsets from the "
                       "last two seconds of support rotation. The center and primary point errors are unchanged.")
@@ -116,4 +166,12 @@ def markdown(check):
     lines += ["", "Lower CRPS is better for the full distribution. The Brier score concerns turns of at least "
               "30°/s in either direction. Zero here is a centered distribution with the same history. "
               "See the main table for a deterministic zero.", ""]
+    comparison = check["timing"]
+    if comparison["windows"]:
+        lines += [comparison["scope"], ""]
+        for label, contrast in comparison["differences"].items():
+            data = contrast["crps"]
+            lines += [f'- Recent minus {label} CRPS was {data["mean"]:+.4f}°/s. '
+                      f'{data["lower"]} of {data["n"]} flies had a lower score with recent support.']
+        lines.append("")
     return "\n".join(lines)

@@ -60,3 +60,21 @@ def test_replay_restarts_for_each_trial_and_weights_flies_equally():
         tr.evaluate(yaw, data, info, st.windows)
     with pytest.raises(ValueError):
         tr.evaluate(yaw, {}, info, st.windows)
+
+
+def test_width_timing_preserves_all_centers_and_resets_within_trial():
+    legs = np.repeat(np.arange(1., 21.)[:, None], 20, axis=1)
+    center = np.arange(20.)**2
+    diagnostic = tr.timing(legs, legs[::-1], np.roll(legs, 10, axis=0), center, center+legs[:, 0])
+    a, b = diagnostic["methods"]["recent"], diagnostic["methods"]["older"]
+    assert a["coverage80"] == 1. and a["width80"] == b["width80"]
+    assert a["crps"] < b["crps"]
+    assert [v["mae"] for v in diagnostic["quartiles"]] == [3., 8., 13., 18.]
+    series = {key: {tr.SUPPORT: np.full(160, 2.*v), tr.DYNAMIC: np.zeros(160)}
+              for v, key in enumerate(("short", "long"))}
+    info = {k: dict(hz=30, fly="A") for k in series}
+    yaw = {"short": np.zeros(100), "long": np.zeros(160)}
+    r = tr.timing_check(yaw, series, info, st.windows)
+    assert r["windows"] == 35
+    assert r["differences"]["circular"]["crps"]["mean"] == 0.
+    assert r["differences"]["older"]["width80"]["mean"] == 0.
