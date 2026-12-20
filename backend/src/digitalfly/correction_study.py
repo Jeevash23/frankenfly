@@ -2,7 +2,7 @@
 import numpy as np
 from scipy.stats import binomtest
 
-from digitalfly import correction as c, event_control, phase, steering, stride_phase, stride_study
+from digitalfly import correction as c, event_control, phase, response_timing, steering, stride_phase, stride_study
 from digitalfly.stride_phase import estimate
 from digitalfly.stride_study import corr, describe, direction, partial
 
@@ -218,7 +218,13 @@ def replay(folder):
     matches, lock = event_control.freeze(paths[0])
     results = score(series, c.targets(paths, series, meta), meta)
     results["matched"] = matched_summary(matches, event_control.targets(paths[0], matches, lock), lock)
+    results["timing"] = response_checks(paths[0], results)
     return results
+
+
+def response_checks(archive, results):
+    natural = {k: activation(x, y, "select") for k, x, y in response_timing.controls(archive)}
+    return response_timing.evaluate(results["activation"], results["matched"], natural)
 
 
 def markdown(result):
@@ -258,4 +264,6 @@ def markdown(result):
               "They do not establish that a voltage measurement predicts a subsequent turn.", ""]
     if "matched" in result:
         lines += matched_text(result["matched"])
+    if "timing" in result:
+        lines += response_timing.markdown(result["timing"])
     return "\n".join(lines)
