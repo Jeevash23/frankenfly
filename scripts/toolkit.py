@@ -320,7 +320,7 @@ def mean_sd(stats, fmt="{:.3f}", scale=1, unit="", with_range=False):
 
 MOTOR_REPLAYS = ("muscle-test", "contact-test", "contact-session", "stride-test", "correction-test",
                  "gait-contact", "overground-test", "travel-test", "persistence-test", "direction-test", "kinetics-test",
-                 "taper-test", "social-test", "voltage-test", "consistency-test", "native-test")
+                 "taper-test", "social-test", "voltage-test", "consistency-test", "native-test", "magnitude-test")
 MOTOR_COHORTS = ("a1", "a2", "collie", "walks", "gait", "synchronized", "frame-development", "frame-test",
                  "joint-test", "phase-test", "phase-identified", "phase-agreement", *MOTOR_REPLAYS)
 
@@ -330,6 +330,9 @@ def motor_counts(result):
     name = result.get("cohort")
     if name not in MOTOR_REPLAYS or name == "muscle-test":
         return {}
+    if name == "magnitude-test":
+        return dict(counts_by_group={k: dict(unit=g["unit"], units=g["units"], windows=g["windows"])
+                                     for k, g in result["groups"].items()})
     if name == "native-test":
         return dict(counts_by_group={k: dict(unit="fly", flies=result["subjects"], windows=v["windows"])
                                      for k, v in result["sessions"].items()})
@@ -374,7 +377,9 @@ def motor_result(cohort, recordings):
     if cohort in MOTOR_REPLAYS:
         folder = recordings
         options = {}
-        if cohort == "native-test":
+        if cohort == "magnitude-test":
+            from digitalfly import magnitude_study as study
+        elif cohort == "native-test":
             from digitalfly import native_study as study
         elif cohort == "consistency-test":
             from digitalfly import consistency_study as study

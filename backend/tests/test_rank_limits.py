@@ -80,3 +80,34 @@ def test_empty_invalid_and_zero_size_inputs():
                            ([limits.measure([1.], [2.])], -1.)]:
         with pytest.raises(ValueError):
             limits.bounds(rows, fraction)
+
+
+def test_magnitude_report_keeps_bounds_distinct_from_scores(monkeypatch, tmp_path):
+    import json
+    from digitalfly import magnitude_study as audit, mcp, studies
+
+    def examples():
+        for label, n in zip(audit.TITLES, [26, 5, 15, 21, 27, 33]):
+            for i in range(n):
+                y = np.arange(-2., 3.)
+                yield label, f"Fly{i//3}-{i%3}", -.2*y, y*.2, y, y*5
+
+    monkeypatch.setattr(audit, "datasets", lambda _: examples())
+    result = dict(command="motor-study", **audit.replay(tmp_path))
+    assert result["averages"]["Chen"]["mae"] == pytest.approx(1.44)
+    assert result["averages"]["Chen"]["mae_floor"] == pytest.approx(1.68)
+    assert result["groups"][audit.NATIVE]["units"] == 15
+    assert result["groups"][audit.NATIVE]["methods"][audit.STATE]["rules_out_static_mae"]
+    assert len(result["rows"]) == 254
+    assert "Size limit" in audit.markdown(result)
+    base = tmp_path/"runs/toolkit"
+    base.mkdir(parents=True)
+    (base/"size.json").write_text(json.dumps(result, allow_nan=False))
+    view = studies.evidence(tmp_path, studies.Evidence(reports=["size"]))
+    assert view["outcomes"]["Chen MAE (°/s)"] == pytest.approx([1.44])
+    assert view["outcomes"]["Chen By direction MAE floor (°/s)"] == pytest.approx([1.68])
+    assert mcp._motor_summary(result, "size.json")["outcomes"] == studies.motor_outcomes(result)
+    with pytest.raises(ValueError, match="equal session"):
+        audit.shared_native({"A-1": (np.ones(5), np.ones(5)), "A-2": (np.ones(6), np.ones(6))})
+    with pytest.raises(ValueError, match="Incomplete"):
+        audit.score(list(examples())[:-1])

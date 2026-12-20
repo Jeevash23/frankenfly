@@ -920,7 +920,8 @@ class Toolbox:
         overground-test for running, travel-test for pairs, correction-test for neural timing, kinetics-test for path filters,
         taper-test for leg-based speed, persistence-test for speed contrasts, direction-test for sign agreement,
         social-test and consistency-test for distinct FlyMABe videos, voltage-test for DopaMeander and MDN,
-        and native-test for three sessions per fly with native calcium clocks and 3D foot positions."""
+        native-test for three sessions per fly with native calcium clocks and 3D foot positions,
+        and magnitude-test for bounds on recalibrating the size of the earlier predictions."""
         if command not in TOOLKIT_COMMANDS and not (":" in command and command.count(":") == 1):
             raise ValueError(f"run_toolkit runs {', '.join(sorted(TOOLKIT_COMMANDS))} or a plugin command (plugin:name), "
                              f"not {command!r}.")

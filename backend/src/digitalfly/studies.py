@@ -370,6 +370,18 @@ def motor_outcomes(report):
         for label, r in ranges.items():
             out[f"Exploratory {label} distribution CRPS (°/s)"] = r["crps"]
         out["Exploratory primary 80% interval coverage"] = ranges[primary]["coverage80"]
+    if report["cohort"] == "magnitude-test":
+        for group, g in report["groups"].items():
+            for method, stats in g["methods"].items():
+                base = f"{group} {method}"
+                out[f"{base} RMSE floor (°/s)"] = stats["rmse_floor"]
+                out[f"{base} MAE floor (°/s)"] = stats["mae_floor"]
+                out[f"{base} necessary size ratio limit for lower MAE"] = stats["necessary_mae_ratio"]
+            reference = next(iter(g["methods"].values()))
+            for k in ("zero_rmse", "zero_mae", "static_rmse", "static_mae"):
+                out[f"{group} {k.replace('_', ' ')} (°/s)"] = reference[k]
+        for name, stats in report["shared_native"].items():
+            out[f"Native {name} MAE floor (°/s)"] = stats["mae_floor"]
     if report["cohort"] == "native-test":
         for label, r in report["ranges"].items():
             out[f"{label} CRPS (°/s)"] = r["crps"]

@@ -8,22 +8,24 @@ from heapq import heappop, heappush
 import numpy as np
 
 
-def absolute_weights(aligned):
-    """Quarter units with at most n quarters in every suffix of n ordered samples."""
+def absolute_weights(aligned, parts=4):
+    """Allocate at most n parts of weight in every suffix of n ordered samples."""
+    if parts not in (3, 4):
+        raise ValueError("Expected thirds or quarters.")
     pending = []
-    quarters = np.zeros(len(aligned), dtype=np.int64)
+    allocated = np.zeros(len(aligned), dtype=np.int64)
     for i, value in enumerate(aligned):
         if value > 0:
             heappush(pending, (-float(value), i))
-        # The quarter released at i can only be spent on an index <= i.
+        # The part released at i can only be spent on an index <= i.
         if pending:
             j = pending[0][1]
-            quarters[j] += 1
-            if quarters[j] == 4:
+            allocated[j] += 1
+            if allocated[j] == parts:
                 heappop(pending)
-    if (np.any(quarters > 4) or np.any(np.cumsum(quarters[::-1]) > np.arange(1, len(aligned)+1))):
+    if (np.any(allocated > parts) or np.any(np.cumsum(allocated[::-1]) > np.arange(1, len(aligned)+1))):
         raise ArithmeticError("Invalid absolute-error certificate.")
-    return quarters*.25
+    return allocated/parts
 
 
 def squared_envelope(aligned):
@@ -53,7 +55,7 @@ def measure(x, y, state=None):
     state = np.zeros(len(x), dtype=int) if state is None else np.asarray(state)
     if state.shape != x.shape or state.dtype.kind not in "biu":
         raise ValueError("Need one integer state per forecast.")
-    unpaid = 0.
+    unpaid = {3: 0., 4: 0.}
     envelope = np.zeros_like(y)
     for label in np.unique(state):
         for side in (-1., 1.):
@@ -63,15 +65,16 @@ def measure(x, y, state=None):
             # Stable ties allow more freedom than any function of magnitude alone.
             order = use[np.argsort(abs(x[use]), kind="stable")]
             aligned = side*y[order]
-            weight = absolute_weights(aligned)
-            unpaid += float(np.sum((1.-weight)*np.maximum(0., aligned)))
+            for k in unpaid:
+                weight = absolute_weights(aligned, k)
+                unpaid[k] += float(np.sum((1.-weight)*np.maximum(0., aligned)))
             envelope[order] = squared_envelope(aligned)
     residual = float(np.mean(y*y-envelope*envelope))
     if residual < -1.e-8:
         raise ArithmeticError("Invalid squared-error certificate.")
     return dict(windows=len(y), zero_rmse=float(np.sqrt(np.mean(y*y))), zero_mae=float(abs(y).mean()),
                 rmse=float(np.sqrt(np.mean((x-y)**2))), mae=float(abs(x-y).mean()),
-                magnitude=float(abs(x).mean()), deficit=unpaid/len(x),
+                magnitude=float(abs(x).mean()), deficit=unpaid[4]/len(x), third_deficit=unpaid[3]/len(x),
                 projected=float(envelope.mean()), residual=float(np.sqrt(max(0., residual))))
 
 
@@ -79,15 +82,17 @@ def bounds(records, fraction=.8):
     """Average the component bounds before imposing a single aggregate size requirement."""
     if not records or not np.isfinite(fraction) or fraction < 0:
         raise ValueError("Need observations and a nonnegative size requirement.")
-    avg = {k: float(np.mean([r[k] for r in records])) for k in records[0] if k != "windows"}
+    columns = ("zero_rmse", "zero_mae", "rmse", "mae", "magnitude", "deficit", "third_deficit",
+               "projected", "residual")
+    avg = {k: float(np.mean([r[k] for r in records])) for k in columns}
     measured = avg["zero_mae"]
     if measured <= 0. or not all(np.isfinite(v) for v in avg.values()):
         raise ValueError("Measured mean absolute turn size must be positive.")
     size = fraction*measured
     # The lower bound on MAE holds at every nonnegative mean size.
-    mae = avg["zero_mae"]+.5*size-2.*avg["deficit"]
+    mae = measured+max(.5*size-2.*avg["deficit"], size/3.-2.*avg["third_deficit"])
     rmse = float(np.hypot(avg["residual"], max(0., size-avg["projected"])))
     return dict(**avg, fraction=fraction, observed=measured, minimum_size=size,
                 actual_ratio=avg["magnitude"]/measured, mae_floor=max(0., mae), rmse_floor=rmse,
-                necessary_mae_ratio=4.*avg["deficit"]/measured,
+                necessary_mae_ratio=min(4.*avg["deficit"], 6.*avg["third_deficit"])/measured,
                 rules_out_mae=mae >= avg["zero_mae"]+1.e-8, rules_out_rmse=rmse >= avg["zero_rmse"]+1.e-8)
