@@ -943,3 +943,5 @@ The [motor study](STEERING.md#timing-controls-and-stance-feedback) compares filt
 [Independent joint replay](STEERING.md#independent-joint-replay) tests angular velocity estimated from six legs and population calcium against withheld treadmill yaw. [The plan](JOINT-PLAN.md) specifies the primary timing and the static, zero and recurrence controls.
 
 [Phase replay](STEERING.md#sensory-pathways-and-gait-phase-at-150-ms) separates the new ascending-neuron cohorts from a development-only descending-neuron analysis. Use the paired controls to distinguish motor persistence from relay recurrence.
+
+[Muscle and neural forecasts](STEERING.md#muscle-and-neural-forecasts) separate held-out turn errors, the scale of predicted motion and the ability to predict fluorescence. [The protocol](MUSCLE-PLAN.md) records the descriptive development checks that motivated the mechanism.

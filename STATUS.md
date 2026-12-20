@@ -4,6 +4,8 @@ Connectarium is a local research workspace for brain models built from measured 
 
 ## Research workflows
 
+[Muscle and neural forecasts](docs/STEERING.md#muscle-and-neural-forecasts) tested eleven more real flies at 150 ms. The dynamic model beat the previous static model on both means. Matched static scored slightly better on both, and zero had lower MAE. Predicted mean absolute speed reached only 3.4% of measured speed. The offline study includes separate checks of force scale, inhibitory relays and future fluorescence. Run `motor-study --cohort muscle-test`.
+
 [Sensory and phase replay](docs/STEERING.md#sensory-pathways-and-gait-phase-at-150-ms) adds BANC afferents, phase-dependent motor state and three 150 ms checks. Dynamic improved both errors against matched static in all nine initial and five follow-up animals. Zero retained slightly lower average MAE in both. The bilateral DNa02 check uses four older flies without joint tracking.
 
 [Independent joint replay](docs/STEERING.md#independent-joint-replay) tested tracked legs and population activity in five new flies. At 150 ms the frozen dynamic VNC lost to static and zero on both mean errors. At 60 ms both beat zero, with static ahead. Use `motor-study --cohort joint-test`. The readout estimates rotation from claw motion and infers support. No live defaults changed.

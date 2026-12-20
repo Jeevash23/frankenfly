@@ -6,6 +6,8 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+- Add an offline muscle and neural forecast study with verified inputs, separate amplitude criteria, held-calcium controls and paired animal-level errors.
+
 - Add optional sensory projections, phase-dependent offline VNC dynamics, two frozen 150 ms comparisons, and a separate bilateral DNa02 replay to motor-study, Notebook and MCP.
 
 - Add the optional joint-test motor study for camera-aligned leg pose, population activity, physical angular calibration and matched VNC controls.

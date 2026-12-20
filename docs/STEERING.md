@@ -589,4 +589,58 @@ for cohort in phase-test phase-agreement phase-identified; do
 done
 ```
 
-For a clean installation, build the [original BANC graph](#dynamic-cord-and-frozen-transfer) first. Run `PYTHONPATH=backend/src backend/.venv/bin/python -m digitalfly.afferents` with the existing optional data dependencies. Fetch the fourteen files prefixed `chen2023-` and the four `rayshubskiy2025-a2_d_` files in [the manifest](../data/recordings/downloads.json) using `scripts/fetch_recording.py`. The fourteen new CSVs occupy 1,261,988,755 bytes. All model changes are confined to offline replays. Previous results and live defaults are unchanged.
+For a clean installation, build the [original BANC graph](#dynamic-cord-and-frozen-transfer) first. Run `PYTHONPATH=backend/src backend/.venv/bin/python -m digitalfly.afferents` with the existing optional data dependencies. Fetch the fourteen `chen2023-` files listed in the phase and agreement protocols and the four `rayshubskiy2025-a2_d_` files in [the manifest](../data/recordings/downloads.json) using `scripts/fetch_recording.py`. The fourteen new CSVs occupy 1,261,988,755 bytes. All model changes are confined to offline replays. Previous results and live defaults are unchanged.
+
+## Muscle and neural forecasts
+
+[Design](MUSCLE-PLAN.md) · [Locked arrays by hash](MUSCLE-FORECASTS.json) · [Recording manifest](../data/recordings/downloads.json)
+
+We tested the remaining eleven paired lines in the Chen et al. matrix, using all 93 trials. Each line contributed a distinct animal. The 685,131 overlapping windows cover roughly 6.4 hours of recordings at 30 Hz. The independent unit is a fly. This is a within-study test on previously unused animals. The recorded calcium is ascending. An independent study with simultaneous identified descending activity, tracked legs and yaw is still needed. [Yang et al.](https://doi.org/10.1016/j.cell.2024.08.033) make their data available by request.
+
+The [protocol](MUSCLE-PLAN.md) was committed in `7e9eb5a`, code in `ce47746`, recording hashes in `1eff335` and 1,581 forecast hashes in `bae4deb` before the yaw pass. All 17 series per trial are included, even zero and the noncausal timing control. Model settings were fixed without training. The original nine animals had informed the choice of foreleg asymmetry. These 11 animals now count as development data for any new design.
+
+### Mechanism
+
+- The existing 245 sensory cells and 744 BANC edges feed 305 relays and 363 motor cells. Relay output signs follow the existing transmitter assumptions. There are 1,941 positive and 2,339 negative matrix entries. We treat GABA and glutamate as inhibitory. The positive-only control removes negative relay outputs and repeats the per-class normalization. Hook input falls with smoothed movement, up to 60% suppression. Claw input remains. This is an assumed functional gate inspired by [Dallmann et al.](https://doi.org/10.1038/s41586-025-09554-2). It does not identify individual presynaptic interneurons.
+- The predictor extrapolates fluorescence contrast from 100 ms ago with a damped slope. Its magnitude relative to an adapting center modulates confidence. It supplies no turn sign. The separate calcium test compares projected and last visible contrast against an interpolated sample 150 ms in the future. This measures a different quantity from yaw.
+- Each leg has a flexor and extensor. Tibia velocity allocates motor recruitment. Activation relaxes over 35 ms. A bell-shaped force-length curve and a bounded shortening/lengthening relation modulate an assumed 30 µN peak force. The effective model rectifies both phases of pull, with a 0.03 mm moment arm, a 0.6 mm tibia and a 1.2 mm lateral reach. Middle and hind activity load a nominal 0.5 µN mm s/rad drag. An 80 ms filter averages propulsive torque across phases. This approximates gait-averaged traction. Individual foot contacts, muscle forces, body inertia and substrate slip are unresolved.
+- Confidence also uses middle and hind movement and the consistency of foreleg speed asymmetry over 125 ms. Static retains the same inputs, confidence, mechanics and torque filter, with a steady cord and instantaneous recruitment. Only the dynamic arm adds cord and activation transients. Both use the same preprocessed angles.
+
+### Results at 150 ms
+
+Average per-fly errors and absolute speeds in degrees/s. Observed mean magnitude was 32.35275 and the mean of individual 90th percentiles was 105.06824. Predictions reached only 3.44% and 3.50% respectively. Both the joint error and magnitude criteria failed.
+
+| Method | RMSE | MAE | Mean absolute prediction |
+| --- | ---: | ---: | ---: |
+| Zero | 64.55903 | 32.35275 | 0 |
+| Static muscle | 64.49613 | 32.45074 | 1.06492 |
+| Muscle VNC | 64.49877 | 32.49067 | 1.11138 |
+| Previous static | 64.58314 | 32.50743 | 1.33093 |
+| Previous phase | 64.51363 | 32.45759 | 1.02358 |
+| Steady cord with memory | 64.48802 | 32.48479 | 1.11956 |
+| Unattenuated mechanics | 65.14968 | 34.69704 | 6.90578 |
+
+Dynamic minus matched static was +0.00264 RMSE and +0.03993 MAE. Descriptive paired 95% bootstrap intervals were [−0.02605, +0.02639] and [−0.00515, +0.11500]. Dynamic minus zero was −0.06027 [−0.16604, +0.02119] and +0.13792 [−0.02976, +0.41753]. Dynamic lowered both errors for three flies against matched static, four against zero and eight against previous static. The primary criterion also failed after each single-fly omission and at both one-frame offsets.
+
+Suppressing hooks lowered MAE but increased RMSE. Removing inhibitory relay outputs worsened each mean by less than 0.003°/s. Recurrence changed each by less than 0.0001°/s. Projected fluorescence was worse than holding the last observation, with RMSE 18.7814 versus 17.4009 and MAE 13.5498 versus 12.8503 in source units. Holding calcium instead changed turning RMSE by +0.00027 and MAE by −0.00418. The shifted, noncausal confidence signal differed from aligned by only +0.00314 and +0.00061. This is weak evidence for any useful timing information.
+
+### Where errors arise
+
+- Relative to zero, turns under 10°/s contributed +0.19060 to MAE. Larger turns contributed −0.05268. Exact zeros alone contributed +0.12787. Average sign agreement on turns of at least 30°/s was 51.44% and after quiet periods it was 52.76%. This uses the average of within-fly proportions.
+- **Exploratory timing check.** Mean correlation with yaw fell from 0.189 in the preceding 100 ms to 0.117 over the next 100 ms and 0.046 in the target window. The movement estimate tracks recent motion more closely than future changes.
+- **Exploratory quality check.** In MAN trial 7, the right foreleg tibia changed by over one radian between 42.3% of consecutive samples. The next highest fraction for any leg in another trial was 5.9%. This suggests a pose issue. The original analysis retains every trial. Omitting only this trial retrospectively gave dynamic 64.83033 / 32.52659, static 64.82982 / 32.52495 and zero 64.90970 / 32.52667. The tiny MAE difference against zero provides no independent validation.
+- **Exploratory gain bound.** Raw mechanics averaged only 6.91°/s. Confidence reduced that to 1.11. Matching both minimum magnitude criteria with a common positive multiplier would require at least 23.2884 times the dynamic output. At this lower bound RMSE is 87.48 and MAE is 45.76. Both errors are convex in gain because they average norms of affine residuals. Each is already higher than at zero gain, so every larger multiplier also loses. Even the raw mechanical estimate requires at least 4.4767 times its amplitude, with errors of 80.26 and 49.13 there. This rules out a global rescaling of these traces as a solution. It leaves changes in direction and timing open.
+
+### Reproduce
+
+Use the existing BANC graph and afferents as above. From a fresh prepared checkout download the eleven additional CC0 files (1,634,360,529 bytes). The local research checkout already has verified copies.
+
+```bash
+p=backend/.venv/bin/python
+for line in MAN R36G04 R70H06 R85A11 SS28596 SS29579 SS40619 SS42740 SS42749 SS45363 SS49172; do
+  "$p" scripts/fetch_recording.py "chen2023-$line.csv"
+done
+"$p" scripts/toolkit.py motor-study --cohort muscle-test --out runs/toolkit/muscle-test
+```
+
+The CLI reproduces the locked comparisons. The additional timing, trial omission and gain calculations live in the accompanying research archive. No active simulation settings or existing cohort definitions changed.

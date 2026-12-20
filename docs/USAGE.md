@@ -622,3 +622,5 @@ Start `./scripts/start.sh --config steering-stance --open` with the optional BAN
 For a five-animal replay of tracked joints and population activity, use `backend/.venv/bin/python scripts/toolkit.py motor-study --cohort joint-test`. Use the same arguments with `run_toolkit` and inspect the saved report from the Notebook. See the [independent comparison](STEERING.md#independent-joint-replay) for data and controls.
 
 Run `motor-study` with `--cohort phase-test` for the original nine-animal sensory check, `phase-agreement` for the separate five-animal comparison or `phase-identified` for earlier bilateral DNa02 data. [Preparation and interpretation](STEERING.md#sensory-pathways-and-gait-phase-at-150-ms) apply to CLI and MCP. The Notebook exposes RMSE and MAE by model.
+
+Run `backend/.venv/bin/python scripts/toolkit.py motor-study --cohort muscle-test --out runs/toolkit/muscle-test` to reproduce the [muscle study](STEERING.md#muscle-and-neural-forecasts). The paired errors, magnitude ratios and fluorescence check are in the JSON and Markdown reports. The CSV has one row per animal and method.
