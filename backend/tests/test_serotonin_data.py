@@ -30,6 +30,9 @@ def test_numeric_parser_reads_a_typed_byte_field_without_executing_the_dictionar
     block = b"(dp0\nS'GC'\np36\ng2\n(g3\n(I0\ntp37\ng5\ntp38\nRp39\n(I1\n(I4\ntp40\ng12\nI00\nS"
     raw = block+repr(x.tobytes())[1:].encode("ascii")+b"\np41\ntp42\nbs."
     np.testing.assert_array_equal(data.numeric(raw, "GC"), x)
+    for name in ("velForw", "velSide"):
+        travel = raw.replace(b"S'GC'", b"asS'"+name.encode()+b"'")
+        np.testing.assert_array_equal(data.numeric(travel, name), x)
     for bad in (raw+raw, raw.replace(b"g12", b"g14"), raw.replace(b"I4\n", b"I5\n"), raw[:-16]):
         with pytest.raises(ValueError):
             data.numeric(bad, "GC")

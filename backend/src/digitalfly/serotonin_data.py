@@ -42,11 +42,11 @@ def payload(folder, item):
 
 def numeric(raw, field):
     """Read only a single named little-endian byte string. Never invoke a pickle loader."""
-    if field not in CHANNELS or not raw.startswith(b"(dp0\n"):
+    if field not in CHANNELS + ("velForw", "velSide") or not raw.startswith(b"(dp0\n"):
         raise ValueError("Expected a known functional recording field.")
     key = b"S'"+field.encode("ascii")+b"'\n"
     i = raw.find(key)
-    if i < 2 or raw[i-2:i] not in (b"\ns", b"0\n", b"bs") or raw.find(key, i+1) != -1:
+    if i < 2 or raw[i-2:i] not in (b"\ns", b"0\n", b"bs", b"as") or raw.find(key, i+1) != -1:
         raise ValueError(f"Unexpected number or location of {field} fields.")
     header = raw[i:i+350]
     shape = re.search(rb"\(I1\n\(I(\d{1,7})\ntp\d+\n", header)
