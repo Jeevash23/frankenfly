@@ -4,6 +4,10 @@ Connectarium is a local research workspace for brain models built from measured 
 
 ## Research workflows
 
+The [arena study](docs/SCENE.md) held the wall correction fixed across leg models in 69 separate videos. Dynamic lowered both mean errors versus matched static and zero, including all seven date averages. Measured motion with the same wall cue scored better. The primary point reached 12.57% of mean size. Speed-dependent intervals covered 79.99% at a nominal 80%, although event rates remained too high.
+
+The [native-clock study](docs/NATIVE.md) beat matched static and zero on both errors in 15 later sessions of five previously tested flies. A simple 30 ms filter lowered both means further. [Calibration limits](docs/MAGNITUDE.md) show why rescaling alone is insufficient. A [quiet-only update](docs/QUIET.md) did not transfer to Chen. Across 37 [Howard recordings](docs/SEROTONIN.md), green fluorescence slightly improved range forecasts against motion, red and older optical controls. The effect is small after movement matching and the five-fly sign tests are inconclusive after adjustment.
+
 [Steering from foot motion](docs/FOOTHOLD.md) passed the two error comparisons on 26 previously unused Chen flies. The static margin was small and the prediction scale failed. Five separate sessions improved on zero but missed the RMSE comparison with static. Recent support helped place uncertainty around the point estimate in both datasets. The range analysis is exploratory.
 
 [Freely moving flies](docs/OVERGROUND.md) tested transfer in 53 new flies and then 13 courtship pairs. Dynamic improved on static, but neither test passed both comparisons against zero. [Neural controls](docs/STRIDE.md) show why leg phase, prior turning and the response threshold matter when interpreting HS recordings. These are offline analyses. See the [cohort list and local commands](docs/USAGE.md#turning-and-neural-recordings).
