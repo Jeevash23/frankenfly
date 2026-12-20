@@ -43,3 +43,7 @@ The `aymanns2022-` and `aymanns002-` files are unmodified trial 001 and trial 00
 ### HS voltage, phase and perturbation replays
 
 Fujiwara T., Brotas M. and Chiappe M.E. (2022), [Walking stride modulations in Drosophila HS cells, data and MATLAB analysis codes](https://doi.org/10.5281/zenodo.6365304), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The release is versioned by that specific DOI. See [hs-downloads.json](hs-downloads.json) for Data2.zip and [hs-silencing-downloads.json](hs-silencing-downloads.json) for Data1.zip. Keep the checked archives in the local cache. The replays select subsets of the recordings, align clocks, transform signals, and produce new statistical summaries. Preserve this attribution and indicate changes when sharing derived data. We use original Python routines. No MATLAB code is included.
+
+### External overground recordings
+
+The optional [running, paired and stair comparisons](../../docs/OVERGROUND.md) use three HDF5 files accompanying [Ispizua et al. (2026)](https://doi.org/10.64898/2026.05.03.722293). We did not find a dataset redistribution license on the authors’ public folder. These are local inputs only. No original or transformed tracks are included in the project or its download manifests. The [running protocol](../../docs/OVERGROUND-PLAN.md) and [travel protocol](../../docs/TRAVEL-PLAN.md) record release details, names, sizes and SHA-256 checksums. The loader checks the exact files before reading data.
