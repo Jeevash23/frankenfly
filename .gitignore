@@ -50,6 +50,7 @@ __pycache__/
 !/data/recordings/voltage-downloads.json
 !/data/recordings/consistency-downloads.json
 !/data/recordings/scene-downloads.json
+!/data/recordings/ball-downloads.json
 !/data/recordings/native-inputs.json
 !/data/recordings/native-targets.json
 !/data/recordings/serotonin-downloads.json
