@@ -38,21 +38,31 @@ def controls(archive):
                 yield f"{i:02}", x, y
 
 
-def crossing(trace, rule):
+def crossing(trace, rule, *, shared_sd=None):
     """Post-event crossing of the phase-averaged response relative to its own baseline."""
     y = np.asarray(trace)
     if rule not in RULES or y.shape != (101,) or not np.isfinite(y).all():
         raise ValueError("Expected a complete finite 100 Hz response and known crossing rule.")
     factor, n = RULES[rule]
     sd = y[40:50].std(ddof=1)
-    threshold = y[40:50].mean()+factor*sd
+    threshold = y[40:50].mean()+factor*(sd if shared_sd is None else shared_sd)
     above = y[51:] > threshold
     times = np.flatnonzero(np.lib.stride_tricks.sliding_window_view(above, n).all(1))
     return dict(ms=10*int(times[0]+1) if len(times) else None, sd=float(sd), threshold=float(threshold))
 
 
 def latency(records, rule):
-    times = {k: {s: crossing(d[s]["trace"], rule) for s in STATES} for k, d in records.items() if d["eligible"]}
+    times = {}
+    for k, d in records.items():
+        if not d["eligible"]:
+            continue
+        pair = {s: d[s]["trace"] for s in STATES}
+        if rule == "shared":
+            # Equalize the phase thresholds without changing their mean traces.
+            sd = np.sqrt(np.mean([np.var(trace[40:50], ddof=1) for trace in pair.values()]))
+            times[k] = {s: crossing(pair[s], "2sd", shared_sd=sd) for s in STATES}
+        else:
+            times[k] = {s: crossing(pair[s], rule) for s in STATES}
     capped, complete = [], []
     for v in times.values():
         a, b = (v[s]["ms"] for s in STATES)
@@ -91,7 +101,7 @@ def evaluate(original, matched, natural):
     by_state = {field: {s: estimate(d[s][field] for d in net) for s in STATES}
                 for field in ("pre", "early", "late")}
     return dict(protocol_sha256=steering.digest(PLAN), periodic=compare(events, natural), records=natural,
-                by_state=by_state, latency={k: {r: latency(g, r) for r in RULES} for k, g in groups.items()},
+                by_state=by_state, latency={k: {r: latency(g, r) for r in (*RULES, "shared")} for k, g in groups.items()},
                 scope="Exploratory. Thresholds act on the mean trace per recording and phase. "
                       "Five events per state required. Capped estimates count missing crossings at 500 ms.")
 

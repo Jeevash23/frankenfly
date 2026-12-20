@@ -46,3 +46,15 @@ def test_control_clock_uses_local_eligibility():
     markers[200] = 1
     with pytest.raises(ValueError):
         timing.fixed_times(markers, states, speed)
+
+
+def test_shared_threshold_equalizes_amplitude_criterion():
+    y = np.zeros(101)
+    y[52:55] = 3.
+    y[56] = 9.
+    a, b = y.copy(), y.copy()
+    a[40:50] = np.tile([1., -1.], 5)
+    b[40:50] = np.tile([3., -3.], 5)
+    example = {"file": dict(eligible=True, stance=dict(trace=a), swing=dict(trace=b))}
+    assert timing.latency(example, "2sd")["difference"]["mean"] == -40
+    assert timing.latency(example, "shared")["difference"]["mean"] == 0
