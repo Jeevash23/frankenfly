@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 @pytest.mark.parametrize("cohort,module", [
     ("muscle-test", "muscle_study"), ("contact-test", "foothold_study"), ("contact-session", "foothold_study"),
     ("stride-test", "stride_study"), ("correction-test", "correction_study"), ("gait-contact", "gait_contact"),
-    ("overground-test", "overground_study"), ("travel-test", "travel_study"),
+    ("overground-test", "overground_study"), ("travel-test", "travel_study"), ("persistence-test", "persistence_study"),
 ])
 def test_frozen_cohort_routing(cohort, module, monkeypatch, tmp_path):
     cli = runpy.run_path(str(ROOT/"scripts/toolkit.py"))
@@ -54,3 +54,13 @@ def test_mixed_clocks_and_controls_do_not_inflate_reported_coverage():
     assert counts(dict(data, cohort="travel-test")) == dict(unit="pair", windows=16)
     assert counts(dict(data, cohort="contact-session")) == dict(unit="fly", windows=16)
     assert counts(dict(data, cohort="gait")) == {}
+    assert counts(dict(data, cohort="persistence-test")) == {}
+
+
+def test_wind_tunnel_outcomes_preserve_the_verdict_and_cluster_unit():
+    from digitalfly import mcp
+    result = dict(cohort="persistence-test", unit="session", supported=False,
+                  averages={"group": dict(delta_r=-.4, sign_p=.125)})
+    small = mcp._motor_summary(result, "trial.json")
+    assert small["supported"] is False and small["unit"] == "session"
+    assert small["outcomes"] == {"group fast minus slow r": -.4, "group one-sided sign p": .125}

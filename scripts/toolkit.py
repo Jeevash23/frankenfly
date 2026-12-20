@@ -319,7 +319,7 @@ def mean_sd(stats, fmt="{:.3f}", scale=1, unit="", with_range=False):
 
 
 MOTOR_REPLAYS = ("muscle-test", "contact-test", "contact-session", "stride-test", "correction-test",
-                 "gait-contact", "overground-test", "travel-test")
+                 "gait-contact", "overground-test", "travel-test", "persistence-test")
 MOTOR_COHORTS = ("a1", "a2", "collie", "walks", "gait", "synchronized", "frame-development", "frame-test",
                  "joint-test", "phase-test", "phase-identified", "phase-agreement", *MOTOR_REPLAYS)
 
@@ -327,7 +327,7 @@ MOTOR_COHORTS = ("a1", "a2", "collie", "walks", "gait", "synchronized", "frame-d
 def motor_counts(result):
     """Distinguish overlapping samples from units of replication in machine-readable reports."""
     name = result.get("cohort")
-    if name not in MOTOR_REPLAYS or name == "muscle-test":
+    if name not in MOTOR_REPLAYS or name in ("muscle-test", "persistence-test"):
         return {}
     if name == "correction-test":
         return dict(unit="spontaneous recording", subjects=len(result["rows"]))
@@ -346,7 +346,9 @@ def motor_result(cohort, recordings):
     if cohort in MOTOR_REPLAYS:
         folder = recordings
         options = {}
-        if cohort == "travel-test":
+        if cohort == "persistence-test":
+            from digitalfly import persistence_study as study
+        elif cohort == "travel-test":
             from digitalfly import travel_study as study
         elif cohort == "overground-test":
             from digitalfly import overground_study as study

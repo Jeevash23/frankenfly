@@ -351,7 +351,8 @@ def motor_outcomes(report):
         for field, unit in (("rmse", "RMSE (°/s)"), ("mae", "MAE (°/s)"), ("distance", "distance (mm)"),
                             ("bearing", "absolute bearing (°)"), ("swing_loss", "swing attenuation"),
                             ("auc", auc_name), ("amplitude_mv", "stride amplitude (mV)"),
-                            ("partial", "partial correlation")):
+                            ("partial", "partial correlation"), ("delta_r", "fast minus slow r"),
+                            ("sign_p", "one-sided sign p")):
             if summary.get(field) is not None:
                 out[f"{label} {unit}"] = summary[field]
     block = report["averages"].get(primary, {})
