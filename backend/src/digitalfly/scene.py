@@ -3,10 +3,11 @@ import json
 
 import numpy as np
 
-from digitalfly import consistency, social_data, social_pose as pose, steering
+from digitalfly import consistency, foothold, social_data, social_pose as pose, steering, travel
 
 PLAN = social_data.PLAN.with_name("SCENE-PLAN.md")
 MANIFEST = social_data.MANIFEST.with_name("scene-downloads.json")
+CONTROLS = PLAN.with_name("SCENE-CONTROLS.md")
 LOCK = PLAN.with_name("SCENE-FORECASTS.json")
 SPLITS = {"usertrain": (69, 3545746)}
 SLOTS = 10
@@ -20,9 +21,13 @@ SIMPLE = "Wall and static blend"
 REVERSE = "Reversed wall"
 DIRECT = "Wall and direct filter"
 TWO = "Wall and two terms"
+REDUCED = "Wall and 80% static"
+AVERAGE = "Wall and 40 ms static"
+SIGN = "Wall and dynamic direction"
+SIZE = "Wall and dynamic size"
 PRIMARY_REFS = (pose.ZERO, STATIC)
 POINTS = (pose.ZERO, STATIC, DYNAMIC, WALL, consistency.STATIC, consistency.DYNAMIC, pose.TAPER,
-          MEASURED, MIX, SIMPLE, REVERSE, DIRECT, TWO)
+          MEASURED, MIX, SIMPLE, REVERSE, DIRECT, TWO, REDUCED, AVERAGE, SIGN, SIZE)
 
 
 def location(position, axis, velocity):
@@ -56,7 +61,13 @@ def prepare(position, axis, antenna, feet, bank):
     state["speed"] = raw["speed"]
     wall = boundary(state)
     d, s, yaw = (raw[k] for k in (consistency.DYNAMIC, consistency.STATIC, pose.TAPER))
-    points = {DYNAMIC: wall+d, STATIC: wall+s, WALL: wall, MEASURED: wall+yaw,
+    # At this stage there is one continuous segment. Its first 39 support estimates predate cutoff one.
+    rotation = raw["history"][39:]
+    if rotation.shape != t.shape:
+        raise ValueError("Unexpected prefix for the 40 ms support control.")
+    average = raw["consistency"]*travel.taper(raw["inferred"])*(foothold.DECAY*rotation)
+    points = {SIGN: wall+np.sign(d)*abs(s), SIZE: wall+np.sign(s)*abs(d),
+              REDUCED: wall+.8*s, AVERAGE: wall+average, DYNAMIC: wall+d, STATIC: wall+s, WALL: wall, MEASURED: wall+yaw,
               MIX: wall+.5*(yaw+d), SIMPLE: wall+.5*(yaw+s), REVERSE: d-wall,
               DIRECT: wall+raw[pose.DIRECT], TWO: wall+raw[pose.TWO]}
     keep = ("time", "history", "recent", "inferred", "consistency", pose.ZERO, consistency.STATIC,
@@ -66,7 +77,7 @@ def prepare(position, axis, antenna, feet, bank):
 
 def inputs(folder):
     verified = social_data.check_inputs(folder, splits=SPLITS, plan=PLAN, manifest=MANIFEST)
-    return dict(**verified, first=steering.digest(social_data.LOCK), second=steering.digest(consistency.LOCK))
+    return dict(**verified, controls=steering.digest(CONTROLS), first=steering.digest(social_data.LOCK), second=steering.digest(consistency.LOCK))
 
 
 def forecasts(folder):

@@ -43,6 +43,10 @@ def test_shared_wall_forecast_preserves_leg_clocks_and_uses_no_future_landmark()
     assert np.any(wall != 0.)
     for full, base in [(model.STATIC, consistency.STATIC), (model.DYNAMIC, consistency.DYNAMIC)]:
         np.testing.assert_allclose(new[full]-old[base], wall)
+    d, s = new[consistency.DYNAMIC], new[consistency.STATIC]
+    np.testing.assert_allclose(new[model.SIZE], wall+np.sign(s)*abs(d))
+    np.testing.assert_allclose(new[model.SIGN], wall+np.sign(d)*abs(s))
+    np.testing.assert_allclose(new[model.REDUCED], wall+.8*s)
     n = 5
     for item in signals:
         item[new["time"][n-1]+1:] += 127.
@@ -91,6 +95,11 @@ def test_joint_result_is_separate_from_scale_and_equal_date_aggregation(monkeypa
     assert r["pairs"][pose.ZERO]["mae"]["sign_p_holm"] == .5
     assert r["daily"]["point"][model.DYNAMIC]["mae"] > r["averages"][model.DYNAMIC]["mae"]
     assert sum(v["windows"] for v in r["strata"].values()) == r["windows"]
+    for row in (r, r["daily"]):
+        for metric in ("rmse", "mae"):
+            effects = row["attribution"][metric]
+            actual = effects["direction"]["change"]+effects["size"]["change"]
+            assert actual == pytest.approx(row["pairs"][model.STATIC][metric]["change"])
     assert r["strata"]["inactive"]["windows"] > 0
     assert [r["bands"][b]["windows"] for b in ("quiet", "middle", "upper")] == [6, 6, 6]
     assert r["bands"]["upper"]["averages"][study.SCALED]["width80"] == pytest.approx(52.)

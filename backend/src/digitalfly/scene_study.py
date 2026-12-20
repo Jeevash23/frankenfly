@@ -2,7 +2,7 @@
 import numpy as np
 
 from digitalfly import consistency, contact_checks, direction, native_study, scene, social_study as social
-from digitalfly import steering, synchronized, turn_range
+from digitalfly import motor_study, steering, synchronized, turn_range
 from digitalfly.neural import cord
 from digitalfly.scene import DYNAMIC, POINTS, PRIMARY_REFS, STATIC, WALL
 from digitalfly.social_pose import ZERO
@@ -54,7 +54,8 @@ def one_video(series, y, alternate):
     for label, mask in (("active", changed), ("inactive", ~changed)):
         scores = {k: social.scores(series[k][mask], y[mask]) for k in POINTS} if mask.any() else {}
         strata[label] = dict(windows=int(mask.sum()), point=scores)
-    return dict(point={k: social.scores(series[k], y) for k in POINTS},
+    changes = (series[SUPPORT[0]] == 0.) != (series[SUPPORT[1]] == 0.)
+    return dict(point={k: social.scores(series[k], y) for k in POINTS}, asymmetric_zero=int(changes.sum()),
                 alternate={k: social.scores(series[k], alternate) for k in POINTS},
                 wall_fraction=float(changed.mean()), ranges=ranges, bands=bands, strata=strata)
 
@@ -74,6 +75,23 @@ def conditional(units, group, field):
     return result
 
 
+def attribution(units):
+    """Split the change in each unit's error across both orders of the two factors."""
+    output = {}
+    for key in ERRORS:
+        def values(method):
+            return np.array([u["point"][method][key] for u in units])
+        static, dynamic = values(STATIC), values(DYNAMIC)
+        direction_only, size_only = values(scene.SIGN), values(scene.SIZE)
+        sign = .5*((direction_only-static)+(dynamic-size_only))
+        size = .5*((size_only-static)+(dynamic-direction_only))
+        total = (dynamic-static).mean()
+        fraction = float((values(scene.REDUCED)-static).mean()/total) if total < 0. else None
+        output[key] = dict(direction=motor_study.paired_delta(sign), size=motor_study.paired_delta(size),
+                           reduced_fraction=fraction)
+    return output
+
+
 def summary(units):
     point, alternate, ranges = [average([u[field] for u in units]) for field in ("point", "alternate", "ranges")]
     effects = native_study.paired(units, "point", DYNAMIC, PRIMARY_REFS, ERRORS, adjust=True)
@@ -85,7 +103,7 @@ def summary(units):
     def joint(section, method, references):
         return sum(native_study.lower(u[section], method, references, ERRORS) for u in units)
 
-    return dict(units=len(units), point=point, alternate=alternate, ranges=ranges, pairs=effects, other=paired,
+    return dict(units=len(units), attribution=attribution(units), point=point, alternate=alternate, ranges=ranges, pairs=effects, other=paired,
                 legs=legs, alternate_pairs=antenna, distribution=risk, joint=joint("point", DYNAMIC, PRIMARY_REFS),
                 leg_joint=joint("point", SUPPORT[0], (ZERO, SUPPORT[1])),
                 alternate_joint=joint("alternate", DYNAMIC, PRIMARY_REFS),
@@ -126,6 +144,7 @@ def score(stream):
                 for k in main["ranges"]}
     return dict(cohort="scene-test", unit="video", primary=DYNAMIC, primary_distribution=SCALED, subjects=len(units),
                 windows=sum(u["windows"] for u in units), tracks=sum(u["tracks"] for u in units),
+                asymmetric_zero=sum(u["asymmetric_zero"] for u in units),
                 frames=sum(u["frames"] for u in units), dates=dates, records=records, rows=rows,
                 target_sha256=targets, averages=main.pop("point"), bands=bands, coverage_error=coverage,
                 strata=conditional(units, "strata", "point"), wall_fraction=float(np.mean([u["wall_fraction"] for u in units])),
@@ -136,6 +155,7 @@ def replay(folder):
     result = score(scene.verified(folder))
     return dict(**result, protocol_sha256=steering.digest(scene.PLAN), lock_sha256=steering.digest(scene.LOCK),
                 manifest_sha256=steering.digest(scene.MANIFEST), graph_sha256=cord.SHA,
+                controls_sha256=steering.digest(scene.CONTROLS),
                 source="Branson lab, FlyMABe2022 v3.0, doi:10.57967/hf/9656, CC BY 4.0. "
                        "The usertrain archive was used only for evaluation.",
                 assumptions="Simulated BANC response, inferred planar support and a directional correction from "
@@ -177,6 +197,13 @@ def markdown(result):
                 low, high = stat["interval"]
                 lines.append(f'  - {control}, {field.upper()} {stat["change"]:+.5f} [{low:+.5f}, {high:+.5f}], '
                              f'{stat["wins"]}/{stat["n"]} lower, adjusted p = {stat["sign_p_holm"]:.4g}.')
+    lines += ["", "## Direction and size", "",
+              "Average the effect of switching each factor first and last while holding the wall cue fixed. "
+              f'Only one donor was zero on {result["asymmetric_zero"]:,} cutoffs. Contributions sum to the '
+              "primary change from matched static.", ""]
+    for key, item in result["attribution"].items():
+        lines.append(f'- {key.upper()} direction {item["direction"]["change"]:+.5f} °/s and '
+                     f'size {item["size"]["change"]:+.5f} °/s.')
     lines += ["", "## Distribution forecasts", "",
               "Lower CRPS and Brier scores are better. The event is absolute yaw ≥30°/s. "
               "The last three columns show coverage for speeds below 1, from 1 to below 3, and at least 3 mm/s.", "",
