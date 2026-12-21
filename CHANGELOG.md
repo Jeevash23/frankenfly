@@ -6,7 +6,7 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
-- Compare optical response histories across dates with a checked numeric reader, matched controls and a single locked decision. Add `odor-rank` to verify stored results and reproduce development through the toolkit or MCP.
+- Compare optical response histories across dates with a checked numeric reader, matched controls and a single locked decision. Add `odor-rank` to verify stored results and reproduce development through the toolkit or MCP. Show each fly’s gain in Reports with a choice of reference.
 
 - Show maze errors and right-leg response charts in Reports and attached notebooks, including an explicit warning for interrupted comparisons.
 
