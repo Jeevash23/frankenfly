@@ -143,6 +143,8 @@ With the optional FlyVis install (`./scripts/setup.sh --with flyvis`; see [depen
 
 ## Batch experiments and analysis
 
+Use `backend/.venv/bin/python scripts/toolkit.py leg-response` to check the [five-line stimulation study](LEG-DESIGN.md) from saved local measurements and controls. `--development` needs only the locked prediction bank and four pilot archives. The MCP tool `run_toolkit` accepts `leg-response` with the same options. A missing or changed receipt fails the check. These commands cannot start a new confirmation.
+
 Use `backend/.venv/bin/python scripts/toolkit.py maze-study` for a checked report from the local [maze study](MAZE-RESULTS.md) receipts. The transfer stopped after one cohort and is inconclusive. The same command through `run_toolkit` accepts an empty argument list. Use `--development` for the seven-fold short-maze screen if the source recording is installed. **Experiments → Reports** opens the Markdown summary and downloads. A missing receipt is reported without decoding new recordings.
 
 `scripts/toolkit.py` runs experiments without the web app, in parallel processes, and saves CSV and JSON under `runs/toolkit/`:

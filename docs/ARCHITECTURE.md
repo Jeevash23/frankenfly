@@ -1,5 +1,9 @@
 # Architecture and scientific assumptions
 
+## Supported right-leg motion
+
+`_tracking_columns.py` parses literal numeric buffers and inert object descriptions from the two observed table layouts. No pickle reducers are executed. `leg_motion.py` streams selected verified archive members into guarded, three-leg summaries. `leg_projection.py` generates both unsigned and signed projections with identical controls from `nulls.py`. `leg_study.py` computes the five-line comparison. `leg_receipt.py` checks saved measurements and a locked prediction bank without opening held-out archives. A separate local driver creates the lock and consumes one start receipt before reading any reserved tracks. Neither study driver is an agent command.
+
 ## Recorded Y-maze trips
 
 `maze.py` locates arms from a fixed warm-up and separates prefix features from the later exit. `maze_study.py` groups paired scores by record and file. Both the toolkit and the MCP command `maze-study` can check sealed scores or run only the development folds. The [locked protocol](MAZE-PLAN.md) has a separate local driver which creates a start receipt before reading any target arrays. `maze_archive.py` verifies a [stopped run](MAZE-RESULTS.md) separately so that partial data cannot yield a joint decision.

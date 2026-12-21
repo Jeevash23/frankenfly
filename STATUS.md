@@ -4,6 +4,8 @@ Connectarium is a local research workspace for brain models built from measured 
 
 ## Research workflows
 
+[Right-leg responses](docs/LEG-DESIGN.md) compare five bilateral stimulation lines against a locked [set of wiring and movement checks](docs/LEG-PLAN.md). The agent command `leg-response` supports only reports and the development set.
+
 The [maze transfer](docs/MAZE-RESULTS.md) is inconclusive. One of three files scored before the second failed its structural check. The toolkit and MCP verify the saved partial result and failure without opening recordings.
 
 [The Pugliese design check](docs/PUGLIESE-DESIGN.md) stopped at one eligible pathway. No kinematic score was calculated. The [ledger](docs/EXPLORATION-LOG.md) includes this stop.

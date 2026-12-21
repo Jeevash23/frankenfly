@@ -51,7 +51,8 @@ from pydantic import ValidationError
 
 # Many small causal filters. Avoid launching a new BLAS thread team for each bout.
 if __name__ == "__main__" and sys.argv[1:2] and sys.argv[1] in (
-        "motor-study", "single-transfer", "cord-transfer", "validate-steering", "paired-steering", "maze-study"):
+        "motor-study", "single-transfer", "cord-transfer", "validate-steering", "paired-steering",
+        "maze-study", "leg-response"):
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     os.environ.setdefault("OMP_NUM_THREADS", "1")
 
@@ -2160,12 +2161,18 @@ def measure_study(args):
          {"command": "study", "comparison": request.model_dump(), **result})
 
 
-def maze_summary(args):
-    """Never start a new confirming run through the toolkit or MCP."""
-    from digitalfly import maze_archive, maze_study
-    result = maze_study.development(ROOT) if args.development else maze_archive.saved(ROOT)
-    text = maze_archive.markdown(result)
-    stem = output_stem("maze-" + result["phase"], args.out)
+def recorded_summary(args):
+    """Only check saved receipts or use development files. No confirming run via CLI or MCP."""
+    if args.command == "maze-study":
+        from digitalfly import maze_archive as report, maze_study as source
+        prefix = "maze"
+    else:
+        from digitalfly import leg_receipt as report
+        source = report
+        prefix = "legs"
+    result = source.development(ROOT) if args.development else report.saved(ROOT)
+    text = report.markdown(result)
+    stem = output_stem(prefix + "-" + result["phase"], args.out)
     print(text)
     write_text(toolkit.with_ending(stem, ".md"), text)
     save(stem, result["rows"], result)
@@ -2317,7 +2324,11 @@ def main():
     maze = commands.add_parser("maze-study", help="Verify a saved Y-maze result or repeat the development screen")
     maze.add_argument("--development", action="store_true", help="Run seven folds on short Canton-S records only")
     maze.add_argument("--out", help="Output file stem (.md, .json and .csv are written)")
-    maze.set_defaults(handler=maze_summary)
+    maze.set_defaults(handler=recorded_summary)
+    legs = commands.add_parser("leg-response", help="Verify the five-line response or repeat the four-fly pilot")
+    legs.add_argument("--development", action="store_true", help="Use only the four development flies")
+    legs.add_argument("--out", help="Output file stem (.md, .json and .csv for nonempty tables)")
+    legs.set_defaults(handler=recorded_summary)
     study = commands.add_parser("study", help="Compare and validate saved traces")
     study.add_argument("--comparison", required=True, help="Inline JSON with measurements and optional mapping")
     study.add_argument("--out")

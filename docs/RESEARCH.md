@@ -4,6 +4,10 @@
 
 This guide covers DigitalFly, the embodied fly, and its brains. Other animals' brains are in [CONNECTOMES](CONNECTOMES.md). This is an experimental sensorimotor workbench with explicit modeling assumptions. Its tests establish computational behavior and repeatability, not biological validity. See the [setup instructions](../README.md#quick-start) and [validation summary](../STATUS.md).
 
+## Descending stimulation and movement
+
+The [five-line study](LEG-DESIGN.md) maps bilateral descending types to three right-leg motor pools. The test compares an entire spatial pattern of motion changes across stimulated lines. Its [decision rule](LEG-PLAN.md) requires beating simple movement and direct-drive baselines, the unsigned projection and all shuffled controls. It says nothing about a firing-rate decoder, turning latency or force. `scripts/toolkit.py leg-response` checks saved data and `--development` reruns only the four pilots.
+
 ## Completed arm changes
 
 The [Y-maze forecast](MAZE-PLAN.md) compares probabilities at a fixed inward crossing. It uses one physical record per fly and arena. Read the [screens](BEHAVIOR-SCREEN.md) for why another record’s count and the same arm’s prior direction are both important comparisons. `scripts/toolkit.py maze-study --development` requires only the local ShortYy file. Without that flag, the command verifies saved results. Neither option opens a confirmation recording. The [interrupted transfer](MAZE-RESULTS.md) has one completed cohort and no three-file decision.
