@@ -8,6 +8,7 @@ import {
   type MazeRow,
   type LegMode,
   type LegRow,
+  type OdorComparison,
 } from './recorded';
 import {count} from './lab';
 import './recorded.css';
@@ -181,12 +182,104 @@ function LegFigure({rows}: {rows: LegRow[]}) {
   );
 }
 
+const odorLabels = {
+  specific: 'Same odor',
+  general: 'Other odors',
+  optical: 'Optical controls',
+  two_ranks: 'Two ranks',
+};
+type Reference = keyof typeof odorLabels;
+const points = (value: number) => signed(100 * value, 3);
+
+function OdorFigure({result}: {result: OdorComparison}) {
+  const [reference, set] = useState<Reference>('specific');
+  const rows = [...result.rows].sort((a, b) => a.date.localeCompare(b.date));
+  const delta = rows.map((r) => r[reference] - r.combined);
+  const scale = Math.max(...delta.map(Math.abs), 1e-10);
+  const [lo, hi] = result.interval;
+  return (
+    <>
+      <div className="forecast-readings">
+        <span>
+          Primary gain<strong>{points(result.gain)}</strong>
+        </span>
+        <span>
+          95% date interval
+          <strong>
+            {points(lo)} to {points(hi)}
+          </strong>
+        </span>
+        <span>
+          Checks met<strong>{result.met} of 7</strong>
+        </span>
+      </div>
+      <p className="lab-note">
+        Rank error reduction in percentile points against the stronger single history. The test
+        requires at least 0.100 and an interval above zero.
+        {result.status === 'exploratory' && ' These flies were used to select the model.'}
+      </p>
+      <div className="nulls-controls">
+        <label className="lab-field">
+          <span className="lab-field-label">Compare both histories with</span>
+          <select value={reference} onChange={(e) => set(e.target.value as Reference)}>
+            {(Object.keys(odorLabels) as Reference[]).map((key) => (
+              <option key={key} value={key}>
+                {odorLabels[key]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div aria-live="polite">
+        <p className="lab-note">
+          Both histories lowered error in {delta.filter((v) => v > 0).length} of {rows.length} flies
+          against {odorLabels[reference].toLowerCase()}. Right of zero favors both histories.
+        </p>
+        <div className="odor-row comparison-heading">
+          <span>Fly</span>
+          <span>Recorded</span>
+          <span>Higher error · Lower error</span>
+          <span>Gain</span>
+        </div>
+        {rows.map((row, i) => {
+          const width = (50 * delta[i]) / scale;
+          return (
+            <div className="odor-row" key={row.fly}>
+              <span>{row.fly}</span>
+              <span>{row.date}</span>
+              <span className="change-line" aria-hidden>
+                <i
+                  style={{
+                    left: `${50 + Math.min(0, width)}%`,
+                    width: `${Math.abs(width)}%`,
+                    background: width < 0 ? 'var(--series-a)' : undefined,
+                  }}
+                />
+              </span>
+              <span>{points(delta[i])}</span>
+            </div>
+          );
+        })}
+      </div>
+      <figcaption>
+        The bars rescale for each comparison. Each fly has equal weight. The interval resamples all{' '}
+        {result.dates} recording dates, keeping same-day flies together. The test result stays
+        fixed.
+      </figcaption>
+    </>
+  );
+}
+
 export function RecordedFigure({command, summary}: {command: string | null; summary: unknown}) {
   const result = asRecorded(command, summary);
   if (!result) return null;
   const maze = result.kind === 'maze';
   const scores = legComparisons(summary);
-  const title = maze ? 'Y-maze exit forecasts' : 'Right-leg response profiles';
+  const title = maze
+    ? 'Y-maze exit forecasts'
+    : result.kind === 'odor'
+      ? 'Repeat odor responses'
+      : 'Right-leg response profiles';
   return (
     <figure className="lab-figure study-profile" aria-label={title}>
       <div className="comparison-top">
@@ -211,6 +304,8 @@ export function RecordedFigure({command, summary}: {command: string | null; summ
       )}
       {result.kind === 'maze' ? (
         <MazeFigure rows={result.rows} partial={result.status === 'inconclusive'} />
+      ) : result.kind === 'odor' ? (
+        <OdorFigure result={result} />
       ) : (
         <LegFigure rows={result.rows} />
       )}

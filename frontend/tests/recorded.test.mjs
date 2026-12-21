@@ -108,3 +108,53 @@ test('pattern agreement uses the same scale for measured, unsigned, direct and f
   ])
     assert.deepEqual(legComparisons({...summary, ...change}), []);
 });
+
+test('odor study preserves the frozen status and checks the paired error calculation', () => {
+  const summary = {
+    command: 'odor-rank',
+    phase: 'confirmation',
+    status: 'fail',
+    flies: 9,
+    dates: 7,
+    channels: {cell: {gain: 0.0009, interval: [-0.0001, 0.002]}},
+    rules: {
+      'gain_at_least_0.001': false,
+      positive_interval: false,
+      two_thirds_of_flies: true,
+      lower_absolute_error: true,
+      beats_baselines: true,
+      matched_controls: true,
+      survives_background_subtraction: true,
+    },
+    rows: Array.from({length: 9}, (_, i) => ({
+      fly: 'g' + i,
+      date: '2025-01-0' + ((i % 7) + 1),
+      odors: 12,
+      combined: 0.26,
+      specific: i < 6 ? 0.262 : 0.2587,
+      general: 0.27,
+      optical: 0.28,
+      two_ranks: 0.262,
+    })),
+  };
+  const study = asRecorded('odor-rank', summary);
+  assert.equal(study.kind, 'odor');
+  assert.equal(study.met, 5);
+  assert.deepEqual(study.interval, [-0.0001, 0.002]);
+  for (const change of [
+    {status: 'pass'},
+    {phase: 'development'},
+    {flies: 8},
+    {dates: 6},
+    {channels: {cell: {gain: 0.002, interval: [-0.0001, 0.002]}}},
+    {channels: {cell: {gain: 0.0009, interval: [0.0001, -0.002]}}},
+    {rows: summary.rows.slice(0, 7)},
+    {rows: summary.rows.map((r) => ({...r, fly: 'one'}))},
+    {rows: summary.rows.map((r) => ({...r, optical: Infinity}))},
+    {rows: summary.rows.map((r) => ({...r, general: 0.25}))},
+    {rules: {...summary.rules, positive_interval: true}},
+  ]) {
+    assert.equal(asRecorded('odor-rank', {...summary, ...change}), null);
+  }
+  assert.equal(asRecorded('leg-response', summary), null);
+});

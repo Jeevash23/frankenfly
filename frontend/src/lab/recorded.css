@@ -1,6 +1,7 @@
 .lab-figure.study-profile {
   margin-top: 20px;
   container-type: inline-size;
+  scroll-margin-top: 70px;
 }
 .comparison-top {
   display: flex;
@@ -124,5 +125,54 @@
   }
   .study-profile .segmented button {
     padding-inline: 8px;
+  }
+}
+
+.odor-row {
+  display: grid;
+  grid-template-columns: minmax(52px, 0.7fr) minmax(96px, 1.2fr) minmax(140px, 3.5fr) minmax(
+      64px,
+      0.8fr
+    );
+  gap: 12px;
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--ink-strong);
+}
+.odor-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.odor-row.comparison-heading {
+  font-family: inherit;
+}
+.odor-row > :last-child {
+  text-align: right;
+}
+.odor-row > :nth-child(3) {
+  text-align: center;
+}
+.odor-row:not(.comparison-heading) > :nth-child(2) {
+  color: var(--ink-muted);
+  font-size: var(--text-min);
+}
+.odor-row .change-line {
+  margin: 0;
+}
+@container (max-width: 440px) {
+  .odor-row {
+    grid-template-columns: 1fr auto auto;
+    gap: 10px;
+    font-size: var(--text-min);
+  }
+  .odor-row > :nth-child(3) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .odor-row.comparison-heading > :nth-child(3) {
+    display: none;
   }
 }

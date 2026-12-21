@@ -308,3 +308,71 @@ test('right-leg report separates predicted shares from recorded movement', async
   }
   expect(await figure.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 });
+
+test('changing an odor reference preserves the original threshold and outcome', async ({page}) => {
+  const summary = {
+    command: 'odor-rank',
+    phase: 'confirmation',
+    status: 'fail',
+    flies: 9,
+    dates: 7,
+    channels: {cell: {gain: 0.0009, interval: [-0.0001, 0.002]}},
+    rules: {
+      'gain_at_least_0.001': false,
+      positive_interval: false,
+      two_thirds_of_flies: true,
+      lower_absolute_error: true,
+      beats_baselines: true,
+      matched_controls: true,
+      survives_background_subtraction: true,
+    },
+    rows: Array.from({length: 9}, (_, i) => ({
+      fly: 'g' + i,
+      date: '2025-01-0' + ((i % 7) + 1),
+      odors: 12,
+      combined: 0.26,
+      specific: i < 6 ? 0.262 : 0.2587,
+      general: 0.27,
+      optical: 0.28,
+      two_ranks: 0.262,
+    })),
+  };
+  const item = {
+    id: 'odor-figure-test',
+    source: 'command line',
+    command: summary.command,
+    created: '2026-12-21T00:00:00Z',
+    circuit: null,
+    bytes: 1024,
+    files: ['json', 'md'],
+  };
+  await page.route('**/api/reports?*', (route) =>
+    route.fulfill({json: {reports: [item], total: 1, unreadable: 0}}),
+  );
+  await page.route('**/api/reports/odor-figure-test', (route) =>
+    route.fulfill({
+      json: {
+        ...item,
+        summary,
+        markdown: '# Held-out dates',
+        truncated: {},
+        downloads: {},
+        error: null,
+      },
+    }),
+  );
+  await openApp(page, '#/experiments/reports?id=odor-figure-test');
+  const figure = page.getByRole('figure', {name: 'Repeat odor responses'});
+  await expect(figure.getByText(/lowered error in 6 of 9/)).toBeVisible();
+  const select = figure.getByRole('combobox', {name: 'Compare both histories with'});
+  for (const reference of ['general', 'optical', 'two_ranks', 'specific']) {
+    await select.selectOption(reference);
+    await expect(
+      figure.getByText(reference === 'specific' ? /6 of 9 flies/ : /9 of 9 flies/),
+    ).toBeVisible();
+    await expect(figure.getByText('Did not pass')).toBeVisible();
+    await expect(figure.getByText('+0.090', {exact: true})).toBeVisible();
+    await expect(figure.getByText('5 of 7')).toBeVisible();
+    expect(await figure.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  }
+});

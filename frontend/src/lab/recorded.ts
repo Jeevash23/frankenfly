@@ -11,9 +11,30 @@ export type LegRow = {line: string; flies: number; pulses: number} & Record<
   `${LegMode}_${(typeof legs)[number]}`,
   number
 >;
+export type OdorRow = {
+  fly: string;
+  date: string;
+  odors: number;
+  specific: number;
+  general: number;
+  combined: number;
+  optical: number;
+  two_ranks: number;
+};
+export type OdorComparison = {
+  kind: 'odor';
+  status: Status;
+  rows: OdorRow[];
+  gain: number;
+  interval: [number, number];
+  dates: number;
+  met: number;
+};
 type Status = 'exploratory' | 'pass' | 'fail' | 'inconclusive';
 type Recorded =
-  {kind: 'maze'; status: Status; rows: MazeRow[]} | {kind: 'legs'; status: Status; rows: LegRow[]};
+  | OdorComparison
+  | {kind: 'maze'; status: Status; rows: MazeRow[]}
+  | {kind: 'legs'; status: Status; rows: LegRow[]};
 const isNumber = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 const isCount = (x: unknown) => isNumber(x) && Number.isSafeInteger(x) && x > 0;
 const isRow = (x: unknown): x is Record<string, unknown> =>
@@ -42,13 +63,73 @@ function isLegRow(x: unknown): x is LegRow {
   });
 }
 
+function isOdorRow(x: unknown): x is OdorRow {
+  if (
+    !isRow(x) ||
+    !isLabel(x.fly) ||
+    typeof x.date !== 'string' ||
+    !/^20\d\d-\d\d-\d\d$/.test(x.date) ||
+    !isNumber(x.odors) ||
+    !isCount(x.odors) ||
+    x.odors < 5 ||
+    x.odors > 12
+  )
+    return false;
+  const values = [x.combined, x.specific, x.general, x.optical, x.two_ranks];
+  return values.every(isNumber) && values.every((v) => v >= 0 && v <= 2);
+}
+
+function asOdor(
+  summary: Record<string, unknown>,
+  rows: unknown[],
+  status: Status,
+): OdorComparison | null {
+  const {channels, dates, rules} = summary;
+  const development = status === 'exploratory';
+  if (
+    status === 'inconclusive' ||
+    (development ? rows.length !== 11 : rows.length < 8 || rows.length > 9) ||
+    summary.flies !== rows.length ||
+    !rows.every(isOdorRow) ||
+    new Set(rows.map((r) => r.fly)).size !== rows.length ||
+    !isNumber(dates) ||
+    dates < 6 ||
+    dates !== new Set(rows.map((r) => r.date)).size ||
+    !isRow(channels) ||
+    !isRow(channels.cell) ||
+    !isRow(rules)
+  )
+    return null;
+  const {gain, interval} = channels.cell;
+  const checks = Object.values(rules);
+  const met = checks.filter((v) => v === true).length;
+  const difference = (key: 'specific' | 'general') =>
+    rows.reduce((s, r) => s + r[key] - r.combined, 0) / rows.length;
+  if (
+    checks.length !== 7 ||
+    checks.some((v) => typeof v !== 'boolean') ||
+    (!development && (status === 'pass') !== (met === 7)) ||
+    !isNumber(gain) ||
+    Math.abs(gain - Math.min(difference('specific'), difference('general'))) > 1e-9 ||
+    !Array.isArray(interval) ||
+    interval.length !== 2 ||
+    !interval.every(isNumber) ||
+    interval[0] > interval[1] ||
+    interval.some((v) => Math.abs(v) > 2) ||
+    rules['gain_at_least_0.001'] !== gain >= 0.001 ||
+    rules.positive_interval !== interval[0] > 0
+  )
+    return null;
+  return {kind: 'odor', status, rows, dates, gain, interval: [interval[0], interval[1]], met};
+}
+
 export function asRecorded(command: string | null, summary: unknown): Recorded | null {
   if (!isRow(summary) || summary.command !== command) return null;
   const {status, phase, rows} = summary;
   if (
     !Array.isArray(rows) ||
     !rows.length ||
-    rows.length > 5 ||
+    rows.length > (command === 'odor-rank' ? 11 : 5) ||
     (status !== 'exploratory' &&
       status !== 'pass' &&
       status !== 'fail' &&
@@ -56,6 +137,7 @@ export function asRecorded(command: string | null, summary: unknown): Recorded |
     (status === 'exploratory' ? phase !== 'development' : phase !== 'confirmation')
   )
     return null;
+  if (command === 'odor-rank') return asOdor(summary, rows, status);
   if (
     command === 'maze-study' &&
     rows.every(isMazeRow) &&

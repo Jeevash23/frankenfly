@@ -61,6 +61,7 @@ export const SOURCE_WORDS: Record<ReportSource, string> = {
 const COMMANDS: Record<string, string> = {
   'maze-study': 'Y-maze choices',
   'leg-response': 'Descending stimulation',
+  'odor-rank': 'Repeat odor responses',
   'open-loop': 'Open loop',
   'open-loop-scan': 'Open-loop scan',
   'open-loop-trace': 'Open loop over time',
