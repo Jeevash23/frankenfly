@@ -52,7 +52,7 @@ from pydantic import ValidationError
 # Many small causal filters. Avoid launching a new BLAS thread team for each bout.
 if __name__ == "__main__" and sys.argv[1:2] and sys.argv[1] in (
         "motor-study", "single-transfer", "cord-transfer", "validate-steering", "paired-steering",
-        "maze-study", "leg-response", "odor-rank"):
+        "maze-study", "leg-response", "odor-rank", "leg-voltage"):
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     os.environ.setdefault("OMP_NUM_THREADS", "1")
 
@@ -2166,6 +2166,10 @@ def recorded_summary(args):
     if args.command == "maze-study":
         from digitalfly import maze_archive as report, maze_study as source
         prefix = "maze"
+    elif args.command == "leg-voltage":
+        from digitalfly import passive_study as report
+        source = report
+        prefix = "leg-voltage"
     elif args.command == "odor-rank":
         if args.cross_study:
             from digitalfly import odor_transfer as report
@@ -2337,6 +2341,10 @@ def main():
     legs.add_argument("--development", action="store_true", help="Use only the four development flies")
     legs.add_argument("--out", help="Output file stem (.md, .json and .csv for nonempty tables)")
     legs.set_defaults(handler=recorded_summary)
+    voltage = commands.add_parser("leg-voltage", help="Verify repeated passive leg responses or rerun early IDs")
+    voltage.add_argument("--development", action="store_true", help="Use only the seven development recordings")
+    voltage.add_argument("--out", help="Output file stem (.md, .json and .csv for nonempty tables)")
+    voltage.set_defaults(handler=recorded_summary)
     odor = commands.add_parser("odor-rank", help="Verify response ranks or rerun earlier recording dates")
     odor.add_argument("--cross-study", action="store_true", help="Check the separate Chan to Campbell transfer")
     odor.add_argument("--development", action="store_true", help="Use only the 11 earlier flies")

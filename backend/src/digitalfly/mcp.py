@@ -54,7 +54,7 @@ TOOLKIT_COMMANDS = {"trials", "bias", "ablation", "paths", "robustness", "readou
                     "open-loop", "open-loop-scan", "open-loop-trace", "nulls",
                     "paired-steering", "calibrate-steering", "spike-audit",
                     "vnc-paths", "joint-calibration", "validate-steering", "cord-transfer", "single-transfer", "motor-study",
-                    "maze-study", "leg-response", "odor-rank"}
+                    "maze-study", "leg-response", "odor-rank", "leg-voltage"}
 WRITES_OUT = TOOLKIT_COMMANDS - {"circuits", "plugins", "neuroglancer"}
 REFUSED_OPTIONS = ("--out", "--export-dir", "--publish-dir", "--save-recording", "--resume")
 # Refused for one command only: a nulls score is a file of code that would run, and --save writes circuit files.
@@ -907,7 +907,7 @@ class Toolbox:
     def run_toolkit(self, command: Annotated[str, Field(description=(
             "trials, bias, ablation, paths, robustness, readouts, scorecard, compare, metrics, partners, route, "
             "influence, neuroglancer, circuits, plugins, open-loop, open-loop-scan, open-loop-trace, nulls, "
-            "paired-steering, calibrate-steering, spike-audit, vnc-paths, joint-calibration, validate-steering, cord-transfer, single-transfer, motor-study, maze-study, leg-response, odor-rank, or a "
+            "paired-steering, calibrate-steering, spike-audit, vnc-paths, joint-calibration, validate-steering, cord-transfer, single-transfer, motor-study, maze-study, leg-response, leg-voltage, odor-rank, or a "
             "plugin command "
             "plugin:name"))],
             arguments: Annotated[list[str], Field(max_length=200, description=(
@@ -930,7 +930,8 @@ class Toolbox:
         ball-test for the speed rule on a spherical treadmill, voltage-test for DopaMeander and MDN,
         native-test for three sessions per fly with native calcium clocks and 3D foot positions,
         magnitude-test for bounds on rescaling earlier predictions, quiet-test for conditional widths,
-        and serotonin-test for guarded motion and green vs red optical controls."""
+        and serotonin-test for guarded motion and green vs red optical controls.
+        leg-voltage checks sealed passive movement responses. Its --development mode uses early IDs only."""
         if command not in TOOLKIT_COMMANDS and not (":" in command and command.count(":") == 1):
             raise ValueError(f"run_toolkit runs {', '.join(sorted(TOOLKIT_COMMANDS))} or a plugin command (plugin:name), "
                              f"not {command!r}.")
