@@ -6,7 +6,7 @@ This guide covers DigitalFly, the embodied fly, and its brains. Other animals' b
 
 ## Descending stimulation and movement
 
-The [five-line study](LEG-DESIGN.md) maps bilateral descending types to three right-leg motor pools. The test compares an entire spatial pattern of motion changes across stimulated lines. Its [decision rule](LEG-PLAN.md) requires beating simple movement and direct-drive baselines, the unsigned projection and all shuffled controls. It says nothing about a firing-rate decoder, turning latency or force. `scripts/toolkit.py leg-response` checks saved data and `--development` reruns only the four pilots.
+The [five-line study](LEG-DESIGN.md) [failed the planned comparison](LEG-RESULTS.md). It maps bilateral descending types to three right-leg motor pools. The test compares an entire spatial pattern of motion changes across stimulated lines. Its [decision rule](LEG-PLAN.md) requires beating simple movement and direct-drive baselines, the unsigned projection and all shuffled controls. It says nothing about a firing-rate decoder, turning latency or force. `scripts/toolkit.py leg-response` checks saved data and `--development` reruns only the four pilots.
 
 ## Completed arm changes
 

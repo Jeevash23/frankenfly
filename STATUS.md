@@ -4,7 +4,7 @@ Connectarium is a local research workspace for brain models built from measured 
 
 ## Research workflows
 
-[Right-leg responses](docs/LEG-DESIGN.md) compare five bilateral stimulation lines against a locked [set of wiring and movement checks](docs/LEG-PLAN.md). The agent command `leg-response` supports only reports and the development set.
+[Right-leg response test](docs/LEG-RESULTS.md) failed on 29 new flies across five lines. The signed projection scored 0.413, behind direct contacts at 0.530 and a simple grooming prediction at 0.695. The agent command `leg-response` verifies local receipts or runs the four pilots.
 
 The [maze transfer](docs/MAZE-RESULTS.md) is inconclusive. One of three files scored before the second failed its structural check. The toolkit and MCP verify the saved partial result and failure without opening recordings.
 
