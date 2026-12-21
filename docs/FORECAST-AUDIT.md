@@ -8,6 +8,8 @@ All existing Chen, Aymanns, Collie, Rayshubskiy, Howard, Gattuso, Fujiwara, Lies
 
 ## Checks repeated
 
+These observations refer to the independent audit and its saved draws. The [new tool replays](FORECAST-CONTROLS.md) regenerate controls from scratch using a separate seed sequence.
+
 We reran the independent audit scripts from copies with their paths redirected to separate local outputs. We used the saved per-trial arrays for model comparisons and returned to the original Chen CSVs for the three-axis zero check. We reran the real-kernel equivalence check and recomputed the aggregate null table from the saved draws. We also recounted the number of shuffles at least as good as the measured graph for every error and recalculated multiplicity corrections independently. We did not regenerate thousands of graphs for this table. The original and corrected interpretations are intentionally both visible.
 
 - The phase, agreement and muscle scores matched the saved original per-fly errors exactly. The real kernel reconstruction checks passed. The table assembled from the saved draws matched the independent audit byte for byte. Refit filter scores agreed at the reported precision, with small floating-point differences.

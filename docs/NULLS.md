@@ -1,5 +1,7 @@
 # Shuffled-wiring comparisons
 
+For the automatic comparisons on recorded fly steering, see [forecast controls](FORECAST-CONTROLS.md). Their signed relay graphs, gain rules and error ranks differ from the circuit experiments described below.
+
 Does a model do what it does because of its wiring? `scripts/toolkit.py nulls` answers that for a connectome circuit. It scores the measured circuit and many null versions of it, each rewired in a stated way, and reports where the measured value falls among the nulls. Every draw comes with a preservation report that checks what its family claims to keep against the measured wiring and flags anything it claimed and did not keep.
 
 The code is `backend/src/digitalfly/nulls.py` (NumPy and SciPy only).

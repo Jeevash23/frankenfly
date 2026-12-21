@@ -4,6 +4,8 @@ Connectarium is a local research workspace for brain models built from measured 
 
 ## Research workflows
 
+[Matched wiring controls](docs/FORECAST-CONTROLS.md) now accompany BANC point forecasts in the CLI, Reports, Notebook and agent summaries. Replaying all 22 primary comparisons with 99 draws per family produced zero joint passes. The default is suitable for screening. The combined benchmark uses 499 per family to resolve the Holm threshold.
+
 **21 December 2026 · correction.** See the [audit of 22 comparisons](docs/FORECAST-AUDIT.md), [timing and zero-motion warnings](docs/DATA-WARNINGS.md) and [exploration ledger](docs/EXPLORATION-LOG.md) before reading the original summaries below. The historical scores reproduce. They do not establish a transferable advantage from BANC wiring. A stronger motion-only comparator removed the Howard calcium lead. All of these cohorts now count as exploration data.
 
 A [motion-only transfer test](docs/BALL.md) applied the arena speed correction to another lab’s nine ball recordings. All nine flies improved on event probability and conditional 80% coverage. The overall distribution score improved in seven, with a paired interval spanning zero. The gains came from near-rest periods. Neither point forecast reproduced observed sizes.

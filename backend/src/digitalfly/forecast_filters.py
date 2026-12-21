@@ -130,7 +130,8 @@ class Filters:
             row["wins_rmse_vs_yaw"] = sum(v["rmse"] < base[k]["rmse"] for k, v in row["per_unit"].items())
         return dict(channel=self.channel, methods=methods, timing=dict(self.timing), source="Rayshubskiy et al. 2025",
                     doi="10.7554/eLife.102230", yaw_guard_ms=230 if self.collie else 20,
-                    event_guard_ms=10, nominal_lead_ms=150, units=len(self.segments),
+                    event_guard_ms=10 if "Guarded DN" in rules else None, nominal_lead_ms=150, units=len(self.segments),
                     note="Ridge filters trained only on other flies, inner leave-one-fly-out penalty. "
-                         "The historical spike detector can look ahead. Guarded DN delays finite-window "
-                         "voltage peaks by 10 ms. The smoothed rate is for comparison only.")
+                         "The historical spike detector can look ahead. The smoothed rate is for comparison only. "
+                         + ("Guarded DN delays finite-window voltage peaks by 10 ms." if "Guarded DN" in rules
+                            else "No guarded detector is available for this channel."))

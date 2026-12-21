@@ -288,6 +288,8 @@ The offline muscle study projects delayed fluorescence and applies signed sensor
 
 ## Offline steering evidence
 
+[Forecast controls](FORECAST-CONTROLS.md) run inside a report-scoped context. The CLI keeps the original scorer, captures its trial histories, checks the measured signal against an independent path expansion and sends matched errors through `digitalfly.nulls`. The app and agent summaries omit the bulky draw arrays. The full report preserves them.
+
 `scripts/toolkit.py` pairs each `motor-study` scorer with its renderer. Command output, immutable inputs and derived forecasts have separate provenance. The lock files in `docs/` store protocol hashes and fingerprints of the prediction arrays. Each target reader checks the lock before scoring. No analysis writes to a committed circuit or changes the live engine.
 
 - `foothold.py` handles pose geometry, inferred support and signed motor filters. `foothold_study.py` reads trial boundaries and preserves the two camera clock conventions. `paired_motion.py` computes whole-unit comparisons. `gait_contact.py` checks support labels separately. `contact_checks.py` and `turn_range.py` hold retrospective scale, clock and distribution checks.

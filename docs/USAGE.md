@@ -627,6 +627,8 @@ Run `backend/.venv/bin/python scripts/toolkit.py motor-study --cohort muscle-tes
 
 ## Turning and neural recordings
 
+Offline BANC point forecasts now include **measured, own, zero and four shuffled controls** by default. Choose a report to switch between RMSE and MAE. Use `--wiring-draws` and `--wiring-seed` on graph-based `motor-study`, `single-transfer` or `cord-transfer` commands. See [forecast controls and linear filters](FORECAST-CONTROLS.md) for the interpretation, the 22-way adjustment and agent examples.
+
 Start with an existing local report under **Reports** or select it for comparison in the **Research Notebook**. To reproduce a report, run these commands from the repository root. Replace the cohort with any entry below. The example checks the small gait cohort already in the cache. Omit `--offline` for the first download. Use a new output name to keep previous files.
 
 ```bash

@@ -510,6 +510,15 @@ def joint_result(args):
     return result, joint.markdown(args.analysis, result)
 
 
+def telemetry_note(args, result):
+    if not getattr(args, "run", None) or getattr(args, "command", None) not in (
+            "paired-steering", "cord-transfer", "validate-steering", "compare"):
+        return ""
+    result["telemetry_scope"] = ("Saved simulation readouts are empirical controls. The exported trajectory "
+                                 "contains no alternate wiring trials and cannot test a wiring advantage.")
+    return "\n"+result["telemetry_scope"]+"\n"
+
+
 def joint_study(args):
     from digitalfly import forecast_controls as controls
     name = args.analysis
@@ -534,6 +543,7 @@ def joint_study(args):
         raise ValueError(f"Classify the inputs of {name} before reporting a forecast.")
     else:
         result, report = joint_result(args)
+    report += telemetry_note(args, result)
     stem = output_stem(args.analysis, args.out)
     save(stem, result.get("rows", []), {"command": args.analysis, **result})
     write_text(toolkit.with_ending(stem, ".md"), report)
@@ -552,10 +562,11 @@ def steering_study(args):
         with controls.study("paired-steering") as panel:
             result = steering.paired_steering(args.recording, args.bilateral, args.run)
             result["linear_filters"] = panel.linear_comparisons()
-    print(result["note"])
+    scope = telemetry_note(args, result)
+    print(result["note"]+scope)
     stem = output_stem(args.analysis, args.out)
     save(stem, result.get("rows", []), {"command": args.analysis, **result})
-    text = steering.markdown(args.analysis, result)
+    text = steering.markdown(args.analysis, result)+scope
     if "linear_filters" in result:
         baseline = controls.filter_markdown(result["linear_filters"])
         print(baseline)
@@ -603,7 +614,7 @@ def turning_test(args):
         print("| " + " | ".join([record["source"], *cells]) + " |")
         for name, score in scores.items():
             rows.append(dict(recording=record["source"], samples=record["samples"], predictor=name, **score))
-    print(result["note"])
+    print(result["note"]+telemetry_note(args, result))
     save(output_stem("compare", args.out), rows, {"command": "compare", "turning_test": result,
          "recordings": files, "rotation": "rightward positive, deg/s"})
 

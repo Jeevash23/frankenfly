@@ -1,6 +1,6 @@
 # Steering and spike detection
 
-> **Correction · 21 December 2026.** Better scores than static or zero do not identify a benefit from BANC wiring. None of 22 comparisons survived all the wiring controls. A cross-fly linear DNa02 filter scored better on RMSE in all three DNa02 groups. The [Chen and Collie timing warnings](DATA-WARNINGS.md) limit claims of a 150 ms lead, especially for the published Collie firing rate. [Audit and controls](FORECAST-AUDIT.md)
+> **Correction · 21 December 2026.** Better scores than static or zero do not identify a benefit from BANC wiring. None of 22 comparisons survived all the wiring controls. A cross-fly linear DNa02 filter scored better on RMSE in all three DNa02 groups. The [Chen and Collie timing warnings](DATA-WARNINGS.md) limit claims of a 150 ms lead, especially for the published Collie firing rate. [Audit](FORECAST-AUDIT.md) · [How to run the new comparisons](FORECAST-CONTROLS.md)
 
 ## Try a model locally
 

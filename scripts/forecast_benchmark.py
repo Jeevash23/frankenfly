@@ -49,7 +49,7 @@ def verify(group, wiring):
         if comparison[key] != group[key]:
             raise ValueError(f"Rank mismatch for {key}.")
     for family in nulls.FORECAST_FAMILIES:
-        if group["families"][family]["p_joint"] != comparison["families"][family]["p_joint"]:
+        if group["families"][family] != comparison["families"][family]:
             raise ValueError(f"Rank mismatch for {family}.")
     return {key: group[key] for key in ("measured", "own", "zero", "units", "windows",
                                          "beats_own", "p_joint", "p_worst")}

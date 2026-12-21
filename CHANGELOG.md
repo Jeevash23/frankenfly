@@ -6,6 +6,8 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+- Show four shuffled graph comparisons, own pathway, zero, rank probabilities and matched errors by default on offline BANC point forecasts. Add linear neural and motion baselines, a 22-comparison replay and a Reports chart for the two errors.
+
 - Correct the interpretation of the steering studies after comparisons to shuffled wiring, direct paths, stronger motion references and a cross-fly neural filter. Document centered smoothing and provide a script that distinguishes zero yaw from three zero ball channels.
 - Add `ball-test` to the download, replay, agent and Notebook commands. It checks whether the fixed speed correction predicts large turns and interval coverage in another lab’s recordings.
 

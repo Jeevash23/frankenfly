@@ -73,6 +73,13 @@ def test_preservation_and_prefixes(graph):
         list(nulls.forecast_draws(sparse.eye(12), inputs, signs))
     with pytest.raises(ValueError):
         list(nulls.forecast_draws(model.matrix, inputs, signs, draws=0))
+    for invalid in ([], np.zeros_like(signs), np.negative(signs), [np.nan]*len(signs)):
+        with pytest.raises(ValueError):
+            list(nulls.forecast_draws(model.matrix, inputs, invalid, draws=1))
+    unknown = model.matrix.copy()
+    unknown.data[0] = np.inf
+    with pytest.raises(ValueError):
+        list(nulls.forecast_draws(unknown, inputs, signs, draws=1))
 
 
 def test_empirical_denominator_ties_and_fail_closed():
@@ -183,6 +190,16 @@ def test_guard_excludes_future_voltage_and_centered_history():
         test.add("gap", np.zeros(1), np.array([34]), raw, raw, raw, raw)
 
 
+def test_no_guard_claim_when_local_detector_is_missing():
+    f = filters.Filters(channel="DNa01")
+    sample = np.arange(50, dtype=float)
+    for unit in ("one", "two", "three"):
+        f.add(unit, np.arange(5, dtype=float), np.arange(35, 40), sample, sample, None, sample)
+    result = f.score()
+    assert result["event_guard_ms"] is None and "No guarded detector" in result["note"]
+    assert "Guarded DN" not in result["methods"]
+
+
 def test_cohort_registry():
     cli = runpy.run_path(str(ROOT/"scripts/toolkit.py"))
     other = {"walks", "gait", "gait-contact", "stride-test", "correction-test", "persistence-test",
@@ -221,6 +238,11 @@ def test_benchmark_adjusts_all_rows_and_refuses_changed_ranks():
     group.update(units=2, windows=30, zero={"rmse": 2., "mae": 1.})
     config = dict(draws_per_family=2, excluded=[])
     assert cli["verify"](group, config)["p_joint"] == 1/3
+    actual = group["families"]["weights"]["mae"]["mean"]
+    group["families"]["weights"]["mae"]["mean"] = 0.
+    with pytest.raises(ValueError, match="mismatch"):
+        cli["verify"](group, config)
+    group["families"]["weights"]["mae"]["mean"] = actual
     group["draws"][0][0] = 0.
     with pytest.raises(ValueError, match="mismatch"):
         cli["verify"](group, config)
