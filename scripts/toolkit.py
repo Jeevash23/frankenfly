@@ -2167,9 +2167,13 @@ def recorded_summary(args):
         from digitalfly import maze_archive as report, maze_study as source
         prefix = "maze"
     elif args.command == "odor-rank":
-        from digitalfly import odor_receipt as report
+        if args.cross_study:
+            from digitalfly import odor_transfer as report
+            prefix = "odor-cross"
+        else:
+            from digitalfly import odor_receipt as report
+            prefix = "odor"
         source = report
-        prefix = "odor"
     else:
         from digitalfly import leg_receipt as report
         source = report
@@ -2334,6 +2338,7 @@ def main():
     legs.add_argument("--out", help="Output file stem (.md, .json and .csv for nonempty tables)")
     legs.set_defaults(handler=recorded_summary)
     odor = commands.add_parser("odor-rank", help="Verify response ranks or rerun earlier recording dates")
+    odor.add_argument("--cross-study", action="store_true", help="Check the separate Chan to Campbell transfer")
     odor.add_argument("--development", action="store_true", help="Use only the 11 earlier flies")
     odor.add_argument("--out", help="Output file stem (.md, .json and .csv for nonempty tables)")
     odor.set_defaults(handler=recorded_summary)

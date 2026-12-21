@@ -61,6 +61,7 @@ __pycache__/
 !/data/recordings/leg-selection.json
 !/data/recordings/odor-dates.json
 !/data/recordings/odor-downloads.json
+!/data/recordings/campbell-downloads.json
 !/data/recordings/hs-downloads.json
 !/data/recordings/hs-silencing-downloads.json
 !/data/recordings/visual-events.json

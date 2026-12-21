@@ -1,8 +1,12 @@
 # Architecture and scientific assumptions
 
-## Supported right-leg motion
+## Optical responses across recording dates
 
 `_odor_arrays.py` checks the literal array layout without loading serialized objects. `odor_archive.py` verifies the release and calendar split. `odor_rank.py` ranks an earlier panel before matching later observations. `odor_study.py` computes paired errors and date resamples. `odor_receipt.py` verifies the saved decision independently of the recording cache. Only the one-use driver can run a confirmation.
+
+`campbell.py` checks two nested tar layouts, dates, stimulus blocks and the temporal signature before using values. `odor_portable.py` extracts features shared between instruments. `odor_transfer.py` compares all references within each date resample, with a separate clock sensitivity check and an independent one-use record.
+
+## Supported right-leg motion
 
 `_tracking_columns.py` parses literal numeric buffers and inert object descriptions from the two observed table layouts. No pickle reducers are executed. `leg_motion.py` streams selected verified archive members into guarded, three-leg summaries. `leg_projection.py` generates both unsigned and signed projections with identical controls from `nulls.py`. `leg_study.py` computes the five-line comparison. `leg_receipt.py` checks saved measurements and a locked prediction bank without opening held-out archives. A separate local driver creates the lock and consumes one start receipt before reading any reserved tracks. Neither study driver is an agent command.
 
