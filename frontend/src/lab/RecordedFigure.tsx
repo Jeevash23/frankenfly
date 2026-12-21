@@ -11,6 +11,14 @@ import {
   type OdorComparison,
 } from './recorded';
 import {count} from './lab';
+import {
+  alternatives,
+  unmatched,
+  passiveComparison,
+  passiveResult,
+  type Passive,
+  type Metric,
+} from './passive';
 import './recorded.css';
 
 const mazeNames: Record<MazeMetric, string> = {
@@ -281,7 +289,121 @@ function OdorFigure({result}: {result: OdorComparison}) {
   );
 }
 
+function PassiveFigure({result}: {result: Passive}) {
+  type Choice = keyof typeof alternatives;
+  const [choice, setChoice] = useState<Choice>(result.best);
+  const [metric, setMetric] = useState<Metric>('rmse');
+  const selected = passiveComparison(result, choice, metric);
+  const max = Math.max(1e-10, ...selected.rows.map((r) => Math.abs(r.gain)));
+  const label = selected.after ? 'Onset with earlier sweep' : 'Matched model';
+  const title = 'Repeated passive leg movements';
+  return (
+    <figure className="lab-figure study-profile" aria-label={title}>
+      <div className="comparison-top">
+        <strong>{title}</strong>
+        <span className="lab-kicker">{phase[result.status]}</span>
+      </div>
+      <div className="forecast-readings">
+        <span>
+          Primary gain<strong>{signed(result.gain, 4)} mV</strong>
+        </span>
+        <span>
+          95% recording interval
+          <strong>
+            {signed(result.interval[0], 4)} to {signed(result.interval[1], 4)}
+          </strong>
+        </span>
+        <span>
+          Checks met<strong>{result.met} of 11</strong>
+        </span>
+      </div>
+      <p className="lab-note">
+        The primary test requires at least 0.020 mV less RMSE than the best of 12 references (
+        {unmatched[result.best].toLowerCase()}).{' '}
+        {result.status === 'exploratory'
+          ? 'These recordings informed the model.'
+          : 'Changing the comparison preserves the original verdict.'}
+      </p>
+      <div className="nulls-controls">
+        <label className="lab-field">
+          <span className="lab-field-label">Compare voltage errors with</span>
+          <select value={choice} onChange={(e) => setChoice(e.target.value as Choice)}>
+            <optgroup label="Without the same step">
+              {(Object.keys(unmatched) as (keyof typeof unmatched)[]).map((k) => (
+                <option key={k} value={k}>
+                  {alternatives[k]}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Same step available">
+              <option value="copy">{alternatives.copy}</option>
+              <option value="average">{alternatives.average}</option>
+            </optgroup>
+            <optgroup label="After observing onset">
+              <option value="recent">{alternatives.recent}</option>
+              <option value="onset">{alternatives.onset}</option>
+              <option value="onset_motion">{alternatives.onset_motion}</option>
+            </optgroup>
+          </select>
+        </label>
+        <div className="segmented" role="group" aria-label="Voltage error">
+          {(['rmse', 'mae'] as Metric[]).map((k) => (
+            <button key={k} type="button" aria-pressed={metric === k} onClick={() => setMetric(k)}>
+              {k.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div aria-live="polite">
+        <p className="lab-note">
+          {label} · {selected.candidate.toFixed(4)} mV vs {selected.baseline.toFixed(4)} mV. Lower{' '}
+          {metric.toUpperCase()} in {selected.wins} of {selected.rows.length} recordings.
+          {selected.after && ' Both methods can see the start of the new response.'}
+        </p>
+        <div className="odor-row comparison-heading">
+          <span>ID</span>
+          <span>Pairs · Rate</span>
+          <span>Higher error · Lower error</span>
+          <span>Gain (mV)</span>
+        </div>
+        {selected.rows.map((row) => {
+          const width = (50 * row.gain) / max;
+          return (
+            <div className="odor-row" key={row.fly}>
+              <span>{row.fly}</span>
+              <span>
+                {row.steps} · {row.fps} Hz
+              </span>
+              <span className="change-line" aria-hidden>
+                <i
+                  style={{
+                    left: 50 + Math.min(0, width) + '%',
+                    width: Math.abs(width) + '%',
+                    background: width < 0 ? 'var(--series-a)' : undefined,
+                  }}
+                />
+              </span>
+              <span>{signed(row.gain, 4)}</span>
+            </div>
+          );
+        })}
+      </div>
+      <figcaption>
+        Right of zero favors the model with the earlier response. Each recording has equal weight
+        across {result.pairs} movement pairs. The bars rescale with the comparison. The experiment
+        measured voltage during passive movement.
+      </figcaption>
+    </figure>
+  );
+}
+
 export function RecordedFigure({command, summary}: {command: string | null; summary: unknown}) {
+  if (command === 'leg-voltage') {
+    const response = passiveResult(summary);
+    return response ? (
+      <PassiveFigure key={response.status + response.best} result={response} />
+    ) : null;
+  }
   const result = asRecorded(command, summary);
   if (!result) return null;
   const maze = result.kind === 'maze';
