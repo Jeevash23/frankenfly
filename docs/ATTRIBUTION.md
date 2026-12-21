@@ -1,5 +1,7 @@
 # Upstream attribution
 
+[Braun et al., 2024](https://doi.org/10.1038/s41586-024-07523-9) shared [headless-fly tracking tables and experimental design](https://doi.org/10.7910/DVN/6IL0X3) under CC0. We calculate guarded changes in speed at right-leg landmarks and compare them with modeled motor drive. The [BANC version 3.0 release](https://doi.org/10.7910/DVN/7WTH1N) includes the corresponding cell annotations, connections and reviewed FAFB matches under CC BY 4.0. See [the design](LEG-DESIGN.md) and [BANC attribution](../data/banc/LICENSE.md).
+
 [DeAngelis, Zavatone-Veth, Gonzalez-Suarez and Clark, 2020](https://doi.org/10.7554/eLife.54183) provided [bristle stimulation data](https://doi.org/10.5061/dryad.nzs7h44nk), CC0. [Lebovich and colleagues, 2024](https://doi.org/10.1101/2024.09.04.611038) provided [Y-maze trajectories](https://doi.org/10.5281/zenodo.13352340), CC BY 4.0. We calculated new grouped prediction errors and counts. [Screening notes](BEHAVIOR-SCREEN.md) describe the changes. All analysis code here was written independently.
 
 [Pugliese et al., 2026](https://doi.org/10.1038/s41586-026-11195-y) provided [the DNg100 dataset](https://doi.org/10.5281/zenodo.22260924) under CC BY 4.0. The [design inventory](PUGLIESE-DESIGN.md) derives only trial, stimulus and recording counts. See [their analysis code](https://github.com/smpuglie/Pugliese_2026) for the sampling units.

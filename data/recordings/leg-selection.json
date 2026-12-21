@@ -1,0 +1,439 @@
+[
+  {
+    "line": "DNa01",
+    "file_id": 7351935,
+    "name": "230607_DNa01xCsChrimson_Fly7_novideo.tar.gz",
+    "md5": "373fc55bb5b21392bbb00324eaca8c83",
+    "bytes": 193200442,
+    "sessions": {
+      "headless-ball": [
+        "003_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "004_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNa01",
+    "file_id": 7351947,
+    "name": "230608_DNa01xCsChrimson_Fly2_novideo.tar.gz",
+    "md5": "c9284fa601b3308d37503fd3ed664fa3",
+    "bytes": 254310890,
+    "sessions": {
+      "headless-ball": [
+        "003_nohead_t1_p10",
+        "004_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "005_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNa01",
+    "file_id": 7351915,
+    "name": "230608_DNa01xCsChrimson_Fly3_novideo.tar.gz",
+    "md5": "36198875f58ea25cb3a0cf53901077d3",
+    "bytes": 188837221,
+    "sessions": {
+      "headless-ball": [
+        "003_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "004_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNa01",
+    "file_id": 7351929,
+    "name": "230613_DNa01xCsChrimson_Fly1_novideo.tar.gz",
+    "md5": "628915c53d1d52f21f593423d8d08b9b",
+    "bytes": 253065180,
+    "sessions": {
+      "headless-ball": [
+        "003_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "005_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNa01",
+    "file_id": 7351957,
+    "name": "230613_DNa01xCsChrimson_Fly2_novideo.tar.gz",
+    "md5": "8d6a9fdd058a4320029cbe5d91d4184f",
+    "bytes": 188986859,
+    "sessions": {
+      "headless-ball": [
+        "003_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "004_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "aDN1",
+    "file_id": 7351930,
+    "name": "230613_aDN1xCsChrimson_Fly5_novideo.tar.gz",
+    "md5": "e6de22bba33c13a55fb0b68527575cb0",
+    "bytes": 122490619,
+    "sessions": {
+      "headless-ball": [
+        "001_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "002_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "aDN1",
+    "file_id": 7351955,
+    "name": "230613_aDN1xCsChrimson_Fly6_novideo.tar.gz",
+    "md5": "a733aae4bc4a1274a041ed54e5e3a680",
+    "bytes": 126350255,
+    "sessions": {
+      "headless-ball": [
+        "001_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "002_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "aDN1",
+    "file_id": 7351949,
+    "name": "230613_aDN1xCsChrimson_Fly7_novideo.tar.gz",
+    "md5": "f0b69d11cc0e0ba21fb9fd36f33d7a2f",
+    "bytes": 194514273,
+    "sessions": {
+      "headless-ball": [
+        "001_nohead_t1_p10",
+        "002_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "003_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNb02",
+    "file_id": 7351956,
+    "name": "230706_DNb02xCsChrimson_Fly1_novideo.tar.gz",
+    "md5": "7036b6cdfb6ad77ce40fb4957a87e88d",
+    "bytes": 124841653,
+    "sessions": {
+      "headless-ball": [
+        "002_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "001_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNb02",
+    "file_id": 7351945,
+    "name": "230706_DNb02xCsChrimson_Fly2_novideo.tar.gz",
+    "md5": "f31a00cf6307a14b72461edc7ca64b09",
+    "bytes": 125972574,
+    "sessions": {
+      "headless-ball": [
+        "001_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "002_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNb02",
+    "file_id": 7351944,
+    "name": "230706_DNb02xCsChrimson_Fly3_novideo.tar.gz",
+    "md5": "e7d1253b82386aa094a6cc0427c68bae",
+    "bytes": 125502842,
+    "sessions": {
+      "headless-ball": [
+        "001_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "002_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNb02",
+    "file_id": 7351911,
+    "name": "230706_DNb02xCsChrimson_Fly4_novideo.tar.gz",
+    "md5": "b26029bb0097de8ce156bb3e662a03f3",
+    "bytes": 128045071,
+    "sessions": {
+      "headless-ball": [
+        "001_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "002_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "aDN1",
+    "file_id": 7351951,
+    "name": "230706_aDN1xCsChrimson_Fly1_novideo.tar.gz",
+    "md5": "1be639863c5bf022f6c3288b8383b8c1",
+    "bytes": 122765862,
+    "sessions": {
+      "headless-ball": [
+        "001_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "003_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "aDN1",
+    "file_id": 7351958,
+    "name": "230706_aDN1xCsChrimson_Fly4_novideo.tar.gz",
+    "md5": "7e4bc622e0b352e6d79a5e80267b9371",
+    "bytes": 122520162,
+    "sessions": {
+      "headless-ball": [
+        "001_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "002_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNg14",
+    "file_id": 7351938,
+    "name": "230713_DNg14xCsChrimson_Fly2_novideo.tar.gz",
+    "md5": "c7178f2172b2e257162a95f2a80b09d8",
+    "bytes": 196473094,
+    "sessions": {
+      "headless-ball": [
+        "001_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "002_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNg14",
+    "file_id": 7351946,
+    "name": "230713_DNg14xCsChrimson_Fly3_novideo.tar.gz",
+    "md5": "2c4f27f7a2e502494332f0b5c12b8279",
+    "bytes": 196708773,
+    "sessions": {
+      "headless-ball": [
+        "001_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "002_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNg14",
+    "file_id": 7351942,
+    "name": "230713_DNg14xCsChrimson_Fly4_novideo.tar.gz",
+    "md5": "aa9a52bd1e5c43ee60d8ff32eb7ef115",
+    "bytes": 291841637,
+    "sessions": {
+      "headless-ball": [
+        "004_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "005_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNg14",
+    "file_id": 7351914,
+    "name": "230713_DNg14xCsChrimson_Fly5_novideo.tar.gz",
+    "md5": "706673f12ec7300c09524937d6f2057f",
+    "bytes": 296443011,
+    "sessions": {
+      "headless-ball": [
+        "002_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "003_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNb02",
+    "file_id": 7351933,
+    "name": "230719_DNb02xCsChrimson_Fly1_novideo.tar.gz",
+    "md5": "f82d85c8932ef43f196adfb6f387b261",
+    "bytes": 304681597,
+    "sessions": {
+      "headless-ball": [
+        "003_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "004_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNb02",
+    "file_id": 7351928,
+    "name": "230719_DNb02xCsChrimson_Fly2_novideo.tar.gz",
+    "md5": "4e923adcc766916b43a8910381ec2426",
+    "bytes": 307319999,
+    "sessions": {
+      "headless-ball": [
+        "004_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "005_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNb02",
+    "file_id": 7351954,
+    "name": "230719_DNb02xCsChrimson_Fly3_novideo.tar.gz",
+    "md5": "f0b0688615edbabdd79d83baf679c71b",
+    "bytes": 308009682,
+    "sessions": {
+      "headless-ball": [
+        "004_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "005_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNa02",
+    "file_id": 7351932,
+    "name": "230727_DNa02xCsChrimson_Fly1_novideo.tar.gz",
+    "md5": "fcc1f0503f3cfa8c5649996caf5b9b1c",
+    "bytes": 306453967,
+    "sessions": {
+      "headless-ball": [
+        "002_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "003_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNa02",
+    "file_id": 7351931,
+    "name": "230727_DNa02xCsChrimson_Fly3_novideo.tar.gz",
+    "md5": "0c9e91bd2c44ca028836d752f61c6900",
+    "bytes": 308081788,
+    "sessions": {
+      "headless-ball": [
+        "002_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "003_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNa02",
+    "file_id": 7351923,
+    "name": "230803_DNa02xCsChrimson_Fly1_novideo.tar.gz",
+    "md5": "2af3c65fff2324553925edb80ec05d29",
+    "bytes": 308793779,
+    "sessions": {
+      "headless-ball": [
+        "002_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "003_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNa02",
+    "file_id": 7351920,
+    "name": "230803_DNa02xCsChrimson_Fly2_novideo.tar.gz",
+    "md5": "b14865dd167db1a1ace6c21a63db9368",
+    "bytes": 303830388,
+    "sessions": {
+      "headless-ball": [
+        "002_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "003_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNa02",
+    "file_id": 7351918,
+    "name": "230803_DNa02xCsChrimson_Fly3_novideo.tar.gz",
+    "md5": "0cee4b702e1365a16c716d98645d16b0",
+    "bytes": 304778985,
+    "sessions": {
+      "headless-ball": [
+        "002_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "003_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNg14",
+    "file_id": 7351952,
+    "name": "230803_DNg14xCsChrimson_Fly2_novideo.tar.gz",
+    "md5": "3f89884f024fd360aa2f8f717fac8a39",
+    "bytes": 305649692,
+    "sessions": {
+      "headless-ball": [
+        "002_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "003_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNg14",
+    "file_id": 7352034,
+    "name": "230803_DNg14xCsChrimson_Fly3_novideo.tar.gz",
+    "md5": "d0cb85e551e042e35e643457c76a1745",
+    "bytes": 311569288,
+    "sessions": {
+      "headless-ball": [
+        "002_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "003_nohead_noball_t1_p10"
+      ]
+    }
+  },
+  {
+    "line": "DNg14",
+    "file_id": 7351940,
+    "name": "230803_DNg14xCsChrimson_Fly4_novideo.tar.gz",
+    "md5": "1cfa152785a14b247498cf81c974d909",
+    "bytes": 327287007,
+    "sessions": {
+      "headless-ball": [
+        "002_nohead_t1_p10"
+      ],
+      "headless-no": [
+        "003_nohead_noball_t1_p10"
+      ]
+    }
+  }
+]

@@ -7,3 +7,5 @@ We selected six descending cells and leg motor paths from BANC v888 metadata and
 The optional steering-dynamic preset uses an additional local derivative. It retains relay-to-relay connections and applies assumed signs, time constants, adaptation and a normalized motor readout. The compiled graph remains in the ignored cache.
 
 The optional `afferents-v1.json` is an additional local BANC v888 v3 derivative under the same CC BY 4.0 terms. It selects leg claw and hook chordotonal cells with at least five contacts onto a cell of the existing cord. Excitatory signs, response normalization and gating are Connectarium assumptions.
+
+The five-line stimulation study also uses the [reviewed BANC–FAFB matches](https://dataverse.harvard.edu/api/access/datafile/13994485) from this release. `descending-downloads.json` records its checksum. We used the correspondences for aDN1, chose the two-hemisphere source types and derived signed and unsigned projections onto three right-leg motor pools. The assumption that relative drive predicts the change in landmark speed is ours.

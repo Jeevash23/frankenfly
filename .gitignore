@@ -57,12 +57,15 @@ __pycache__/
 !/data/recordings/pugliese-downloads.json
 !/data/recordings/bristle-downloads.json
 !/data/recordings/maze-downloads.json
+!/data/recordings/leg-downloads.json
+!/data/recordings/leg-selection.json
 !/data/recordings/hs-downloads.json
 !/data/recordings/hs-silencing-downloads.json
 !/data/recordings/visual-events.json
 !/data/banc/
 /data/banc/*
 !/data/banc/downloads.json
+!/data/banc/descending-downloads.json
 !/data/banc/LICENSE.md
 !/data/recordings/LICENSE.md
 # Circuits built locally from the app or the builder's `build` command stay on this machine.
