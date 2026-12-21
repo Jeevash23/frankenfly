@@ -4,6 +4,7 @@ import json
 import numpy as np
 from scipy.signal import lfilter
 
+from digitalfly import forecast_controls as controls
 from digitalfly import contact_checks, foothold, phase, steering
 from digitalfly.foothold import DECAY, DYNAMIC, STATIC
 
@@ -99,7 +100,7 @@ def body_inputs(points, limbs):
     return tip.reshape(-1, BLOCK, 6, 3).mean(1), angle.reshape(-1, BLOCK, 6).mean(1)
 
 
-def predictions(claw, knee, bank):
+def predictions(claw, knee, bank, *, unit=None):
     p, _ = foothold.forecast(claw, knee, 100, bank, short=True)
     h = bank["mixed"]
     p[HOLD] = contact_checks.held(p[STATIC], h, 3)
@@ -111,6 +112,8 @@ def predictions(claw, knee, bank):
     p["Decayed support"] = DECAY*p["Instant support rotation"]
     t = np.arange(WARM, len(knee))
     p[CURRENT] = p["Instant support rotation"][np.maximum(0, np.arange(len(knee))[:, None]-np.arange(10))].mean(1)
+    if unit is not None and (panel := controls.current()):
+        panel.segment(p[STATIC], t, 100, key=unit)
     return t, {k: x[t] for k, x in p.items()}
 
 
@@ -126,7 +129,7 @@ def freeze(path):
             # Every input frame is at least 200 ms from the end. No padding or stitching.
             n = (len(ds)-LOOKAHEAD)//BLOCK*BLOCK
             points = ds[:n].astype(float).reshape(-1, 50, 3)
-            t, p = predictions(*body_inputs(points, limbs), bank)
+            t, p = predictions(*body_inputs(points, limbs), bank, unit=fly)
             clock = (t+1)*BLOCK-1
             p[CLOCK] = np.column_stack((np.full(len(t), b), clock, np.full(len(t), int(clean)), len(ds)-clock-1))
             parts.setdefault(fly, []).append(p)
@@ -186,4 +189,8 @@ def targets(path, series, meta):
                 raise ValueError("Incomplete or unordered bout windows.")
             landmarks = ds[:, :12].astype(float).reshape(-1, 4, 3)[:, :, :2]
             by_fly.setdefault(fly, []).append(responses(landmarks, clock))
-    return concatenate(by_fly)
+    targets = concatenate(by_fly)
+    if (panel := controls.current()) and panel.cohort == "overground-test":
+        for fly, values in targets.items():
+            panel.consume("Running", fly, values["primary"], series[fly][DYNAMIC], key=fly)
+    return targets

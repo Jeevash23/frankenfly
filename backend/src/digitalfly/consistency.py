@@ -4,6 +4,7 @@ import json
 import numpy as np
 from scipy.signal import lfilter
 
+from digitalfly import forecast_controls as controls
 from digitalfly import foothold, social_data, social_pose as pose, steering, travel
 
 PLAN = social_data.PLAN.with_name("CONSISTENCY-PLAN.md")
@@ -48,6 +49,8 @@ def leg_signals(local, bank):
     long = smooth(turn, pose.BIN)
     def filtered(command, channel=pose.DYNAMIC):
         return lfilter(bank[channel], [1.], foothold.DECAY*command)[i]
+    if panel := controls.current():
+        panel.segment(foothold.DECAY*turn, i, pose.HZ, gain)
     core = filtered(turn)
     lateral = np.degrees(velocity[:, 1]/1.5)
     points = {
@@ -95,6 +98,9 @@ def verified(folder):
         if locked["records"].get(name) != meta:
             raise ValueError(f"Changed short forecasts or clocks for {name}.")
         seen.add(name)
-        yield name, meta, series, social_data.target(video, series)[0]
+        values = social_data.target(video, series)[0]
+        if panel := controls.current():
+            panel.consume(meta["split"], name, values, series[DYNAMIC])
+        yield name, meta, series, values
     if seen != set(locked["records"]):
         raise ValueError("Incomplete consistency cohort.")

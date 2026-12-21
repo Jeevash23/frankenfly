@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from scipy.signal import lfilter
 
-from digitalfly import afferents, frame_study, steering, synchronized, vnc
+from digitalfly import afferents, forecast_controls as controls, frame_study, steering, synchronized, vnc
 
 PLAN = vnc.ROOT / "docs/PHASE-PLAN.md"
 PAIRS = {"SS51046": (0, 1), "SS34574": (0, 1), "SS29893": (2, 3),
@@ -122,7 +122,7 @@ def command(pools, gate):
     return 25*np.tanh(3*outside)*gate
 
 
-def forecast(angles, contrast, h, cut, hz=HZ):
+def forecast(angles, contrast, h, cut, hz=HZ, *, capture=None):
     position, movement, proximal, cycle = activity(angles, hz)
     if contrast.shape != (len(angles),) or not np.isfinite(contrast).all():
         raise ValueError("Use synchronized paired neural observations.")
@@ -135,6 +135,8 @@ def forecast(angles, contrast, h, cut, hz=HZ):
     gate = walking*(.8+.2*abs(neural))
     feedback = np.column_stack((position, movement*(1-.4*cycle)))
     direct = .25*proximal
+    if capture is not None:
+        capture.update(feedback=feedback, direct=direct, cycle=cycle, gate=gate, direction=neural, hz=hz)
     drive = direct + .75*propagate(feedback, h)
     steady = direct + .75*(feedback @ h.sum(0).T)
     pools = motor_state(drive, cycle, hz)
@@ -193,7 +195,9 @@ def freeze(folder, follow=False):
             raise ValueError("Repeated fly identity across recording sets.")
         seen.add(identity)
         for key, values in parts.items():
-            pred = forecast(*values, h, cut, hz)
+            panel = controls.current()
+            capture = panel.inputs.setdefault(trial_name(key), {}) if panel is not None else None
+            pred = forecast(*values, h, cut, hz, capture=capture)
             trials[trial_name(key)] = agreement(pred) if follow else pred
     return trials
 
@@ -244,6 +248,11 @@ def comparison(rows):
 def score(folder, trials, follow=False):
     cohort = FOLLOW if follow else PAIRS
     locked = hashes(trials)
+    plan = AGREEMENT if follow else PLAN
+    lock = plan.with_name(plan.name.replace("-PLAN.md", "-FORECASTS.json"))
+    if json.loads(lock.read_text()) != dict(plan=steering.digest(plan), cord=afferents.cord.SHA,
+                                           afferents=afferents.SHA, hashes=locked):
+        raise ValueError("Phase forecasts or plan changed. Refusing to load yaw.")
     targets = {}
     for line in cohort:
         targets.update({trial_name(k): v for k, v in table(path_for(folder, line), line, True).items()})
@@ -260,6 +269,9 @@ def score(folder, trials, follow=False):
                 i, y, quiet = windows(yaw, offset, camera_hz(line))
                 if any(x.shape != yaw.shape for x in trials[key].values()):
                     raise ValueError("Incomplete prediction series.")
+                if offset == 0 and (panel := controls.current()):
+                    from digitalfly import forecast_sensory
+                    forecast_sensory.score(panel, line, key, i, y, trials[key])
                 chunks.append((y, quiet, {name: x[i] for name, x in trials[key].items()}))
             y = np.concatenate([q[0] for q in chunks])
             quiet = np.concatenate([q[1] for q in chunks])
@@ -315,6 +327,9 @@ def identified(folder):
     for number in ("08", "12", "13", "14"):
         pair = steering.read_pair(Path(folder)/f"rayshubskiy2025-a2_d_{number}.mat")
         sources.append(pair["info"])
+        panel = controls.current()
+        if panel:
+            events, local = np.hstack([np.stack(block) for block in panel.inputs.pop(pair["info"]["source"])])
         edges = np.flatnonzero(np.diff(np.r_[False, pair["valid"], False]))
         parts = []
         for lo, hi in edges.reshape(-1, 2):
@@ -325,6 +340,10 @@ def identified(folder):
             t = np.arange(50, len(x)-19)
             y = np.mean(pair["yaw"][lo+t[:, None]+np.arange(10, 20)], axis=1)
             parts.append(np.stack((y, 25*np.tanh(x[t]/25.), 25*np.tanh(lfilter(h, [1.], x)[t]/25.))))
+            if panel:
+                from digitalfly.forecast_descending import recorded
+                recorded(panel, number, rate[lo:hi], pair["yaw"][lo:hi], {transfer.DYNAMIC: parts[-1][2]},
+                         events[lo:hi], local[lo:hi], issue=t, target=y)
         if not parts:
             raise ValueError("No complete unstimulated DNa02 segment.")
         y, steady, dyn = np.hstack(parts)

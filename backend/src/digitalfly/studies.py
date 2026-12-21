@@ -342,9 +342,31 @@ class Evidence(StrictModel):
     reports: list[Name] = Field(min_length=1, max_length=24)
 
 
+def wiring_outcomes(wiring):
+    """Expose matched controls alongside measured scores in Notebook report comparisons."""
+    out = {}
+    for group, g in wiring.get("groups", {}).items():
+        prefix = f"Wiring · {group}"
+        for metric in ("rmse", "mae"):
+            for name in ("measured", "own", "zero"):
+                out[f"{prefix} · {name} {metric.upper()} (°/s)"] = g[name][metric]
+            for name, stats in g["families"].items():
+                out[f"{prefix} · {name} mean {metric.upper()} (°/s)"] = stats[metric]["mean"]
+        for name, stats in g["families"].items():
+            out[f"{prefix} · {name} joint p"] = stats["p_joint"]
+        out[f"{prefix} · both errors and all families p"] = g["p_joint"]
+        out[f"{prefix} · including unsupported p"] = g["p_worst"]
+        out[f"{prefix} · beats own on both"] = int(g["beats_own"])
+    for key, baseline in wiring.get("baselines", {}).items():
+        for method, stats in baseline["methods"].items():
+            for metric in ("rmse", "mae"):
+                out[f"{key} · {baseline['channel']} · {method} {metric.upper()} (°/s)"] = stats[metric]
+    return out
+
+
 def motor_outcomes(report):
     """Comparable units, with reconstruction, prediction and exploratory checks named separately."""
-    out = {}
+    out = wiring_outcomes(report.get("wiring", {}))
     primary = report.get("primary")
     auc_name = "contact AUROC" if report["cohort"] == "gait-contact" else "turn AUROC"
     for label, summary in report["averages"].items():
@@ -476,6 +498,11 @@ def evidence(root, selected):
                   "seed", "ms", "average_ms", "initial_config", "probe", "uncertainty", "families", "modes")
         settings = {k: report[k] for k in fields if k in report}
         outcomes = {}
+        if (wiring := report.get("wiring")) and report.get("command") in ("motor-study", "cord-transfer", "single-transfer"):
+            settings["wiring"] = {k: wiring[k] for k in ("draws_per_family", "seed", "families", "own",
+                                                         "targets", "excluded", "graph_sha256", "exploratory")}
+            if report["command"] != "motor-study":
+                outcomes.update(wiring_outcomes(wiring))
         if key.startswith("run:"):
             outcomes = report.get("metrics", {})
         if report.get("command") == "motor-study":
@@ -506,6 +533,8 @@ def evidence(root, selected):
             settings["minimum contacts"] = base["minimum"]
             outcomes["VNC relays"] = base["relays"]
             outcomes["Leg motor cells"] = base["motors"]
+        if report.get("command") in ("paired-steering", "validate-steering") and "linear_filters" in report:
+            outcomes.update(wiring_outcomes({"baselines": report["linear_filters"]}))
         if report.get("command") == "validate-steering":
             for cohort, group in report["groups"].items():
                 for label, summary in group["averages"].items():

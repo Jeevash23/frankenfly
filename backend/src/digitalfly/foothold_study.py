@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+from digitalfly import forecast_controls as controls
 from digitalfly import contact_checks, foothold, paired_motion, phase, population, steering, synchronized, turn_range
 from digitalfly.foothold import DYNAMIC, STATIC, ZERO
 
@@ -118,6 +119,9 @@ def targets(folder, series, meta, repeat=False):
                 yaw[key] = y
     if series.keys() != yaw.keys():
         raise ValueError("Mismatched trial lists.")
+    if (panel := controls.current()) and panel.cohort != "taper-test":
+        label = "Chen" if not repeat else ("Aymanns 002" if panel.cohort == "magnitude-test" else "Aymanns")
+        controls.contacts(yaw, series, meta["trials"], label)
     return yaw
 
 

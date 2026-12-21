@@ -49,6 +49,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from pydantic import ValidationError
 
+# Many small causal filters. Avoid launching a new BLAS thread team for each bout.
+if __name__ == "__main__" and sys.argv[1:2] and sys.argv[1] in (
+        "motor-study", "single-transfer", "cord-transfer", "validate-steering", "paired-steering"):
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend/src"))
 from digitalfly import toolkit  # noqa: E402
@@ -448,7 +454,12 @@ def motor_result(cohort, recordings):
         return result, phase.markdown
     if cohort == "joint-test":
         from digitalfly import population
-        return population.score(recordings, population.freeze(recordings)), population.markdown
+        from digitalfly import forecast_controls as controls
+        trials = population.freeze(recordings)
+        if panel := controls.current():
+            from digitalfly.forecast_descending import joint
+            joint(panel, recordings, trials)
+        return population.score(recordings, trials), population.markdown
     if cohort in ("frame-test", "frame-development"):
         from digitalfly import frame_study
         dev = cohort == "frame-development"
@@ -464,7 +475,7 @@ def motor_result(cohort, recordings):
     return motor_study.timing(recordings, cohort), motor_study.timing_report
 
 
-def joint_study(args):
+def joint_result(args):
     from digitalfly import joint, vnc
     recordings = ROOT / ".cache/recordings"
     if args.analysis == "motor-study":
@@ -488,16 +499,41 @@ def joint_study(args):
     else:
         pairs = [joint.read(recordings, number) for number in ("01", "02", "03", "04")]
         result = joint.validate(pairs, args.run, recordings if args.external else None)
+    if args.analysis == "motor-study":
+        return result, render(result)
+    if args.analysis == "single-transfer":
+        return result, unseen.markdown(result)
+    if args.analysis == "cord-transfer":
+        return result, transfer.markdown(result)
+    return result, joint.markdown(args.analysis, result)
+
+
+def joint_study(args):
+    from digitalfly import forecast_controls as controls
+    name = args.analysis
+    if name == "motor-study":
+        name = args.cohort
+    elif name == "single-transfer" and args.development:
+        name = "single-development"
+    elif name == "cord-transfer" and args.paired:
+        name = "cord-paired"
+    if name in controls.COHORTS:
+        with controls.study(name, draws=args.wiring_draws, seed=args.wiring_seed) as panel:
+            result, report = joint_result(args)
+            result["wiring"] = panel.finish()
+        title, _, original = report.partition("\n")
+        report = title+"\n"+controls.markdown(result["wiring"])+"\n## Historical replay\n\n"+original.lstrip()
+    elif name in controls.FILTERS_ONLY:
+        with controls.study(name) as panel:
+            result, report = joint_result(args)
+            result["linear_filters"] = panel.linear_comparisons()
+        report += controls.filter_markdown(result["linear_filters"])
+    elif args.analysis == "motor-study" and name not in controls.NO_WIRING:
+        raise ValueError(f"Classify the inputs of {name} before reporting a forecast.")
+    else:
+        result, report = joint_result(args)
     stem = output_stem(args.analysis, args.out)
     save(stem, result.get("rows", []), {"command": args.analysis, **result})
-    if args.analysis == "motor-study":
-        report = render(result)
-    elif args.analysis == "single-transfer":
-        report = unseen.markdown(result)
-    elif args.analysis == "cord-transfer":
-        report = transfer.markdown(result)
-    else:
-        report = joint.markdown(args.analysis, result)
     write_text(toolkit.with_ending(stem, ".md"), report)
     print(report)
 
@@ -510,11 +546,19 @@ def steering_study(args):
     elif args.analysis == "spike-audit":
         result = steering.spike_audit(args.recording)
     else:
-        result = steering.paired_steering(args.recording, args.bilateral, args.run)
+        from digitalfly import forecast_controls as controls
+        with controls.study("paired-steering") as panel:
+            result = steering.paired_steering(args.recording, args.bilateral, args.run)
+            result["linear_filters"] = panel.linear_comparisons()
     print(result["note"])
     stem = output_stem(args.analysis, args.out)
     save(stem, result.get("rows", []), {"command": args.analysis, **result})
-    write_text(toolkit.with_ending(stem, ".md"), steering.markdown(args.analysis, result))
+    text = steering.markdown(args.analysis, result)
+    if "linear_filters" in result:
+        baseline = controls.filter_markdown(result["linear_filters"])
+        print(baseline)
+        text += baseline
+    write_text(toolkit.with_ending(stem, ".md"), text)
 
 
 def turning_test(args):
@@ -546,13 +590,14 @@ def turning_test(args):
     result = cmp.turning_benchmark(model, development, tests, alternate, args.max_lag)
     print(f"Calibrated lag {1000*result['calibrated_lag_s']:.0f} ms on {development.source}. "
           "RMSE in degrees/s, matched target times. Lower is better.")
-    print("| Held-out recording | Zero | Offset only | Original | Lag only | No offset at new lag | Symmetric filter | Alternate run |")
-    print("| --- | --- | --- | --- | --- | --- | --- |")
+    print("| Held-out recording | Zero | Offset only | Original | Lag only | No offset at new lag | Symmetric filter | Rayshubskiy-style rate | Alternate run |")
+    print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     rows = []
     for record in result["tests"]:
         scores = record["scores"]
         cells = [f"{scores[name]['rmse_deg_s']:.3f}" if name in scores else "—"
-                 for name in ("zero", "offset_only", "original", "lag_only", "lag_no_offset", "symmetric_filter", "alternate_run")]
+                 for name in ("zero", "offset_only", "original", "lag_only", "lag_no_offset", "symmetric_filter",
+                              "rayshubskiy_filter", "alternate_run")]
         print("| " + " | ".join([record["source"], *cells]) + " |")
         for name, score in scores.items():
             rows.append(dict(recording=record["source"], samples=record["samples"], predictor=name, **score))
@@ -638,6 +683,10 @@ def compare(args):
         for row in result["transfer"]:
             print(f"Frozen turning fit on {row['test']}: RMSE {row['rmse_deg_s']:.3f} deg/s, "
                   f"zero-turn RMSE {row['zero_turn_rmse_deg_s']:.3f} deg/s. {row['note']}")
+            if matched := row.get("matched_filter"):
+                print(f"On {matched['samples']} matched windows the single-lag and Rayshubskiy-style rate "
+                      f"RMSEs are {matched['single']['rmse_deg_s']:.3f} and "
+                      f"{matched['linear']['rmse_deg_s']:.3f} deg/s. {matched['filter']['timing']}")
     if len(flies) > 1:
         result["conversions"] = dict(zip(labels["fly"], conversions))
     else:
@@ -2167,6 +2216,12 @@ def main():
         ("vnc-paths", "Rebuild the BANC v888 projection to leg motor neurons"),
     ):
         bench = commands.add_parser(name, help=purpose)
+        if name in ("motor-study", "single-transfer", "cord-transfer"):
+            from digitalfly import nulls
+            bench.add_argument("--wiring-draws", type=int, default=nulls.FORECAST_DRAWS,
+                               help="Positive draw count per wiring family for BANC forecasts (default 99)")
+            bench.add_argument("--wiring-seed", type=int, default=nulls.FORECAST_SEED,
+                               help="Nonnegative wiring seed (default 20261221)")
         if name == "motor-study":
             bench.add_argument("--cohort", required=True, choices=MOTOR_COHORTS)
         if name == "single-transfer":

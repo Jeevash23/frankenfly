@@ -61,7 +61,7 @@ def kernels(hz):
         afferents.kernel(hz=hz, inhibition=False)))
 
 
-def forecast(angles, contrast, bank, hz):
+def forecast(angles, contrast, bank, hz, *, capture=None):
     """All state starts afresh per trial. The explicitly marked shift alone looks ahead."""
     if contrast.shape != (len(angles),):
         raise ValueError("Expected synchronized angles and fluorescence.")
@@ -100,6 +100,9 @@ def forecast(angles, contrast, bank, hz):
 
     neural = confidence(predicted)
     gate = support*neural
+    if capture is not None:
+        capture.update(feedback=feedback, direct=.25*proximal, cycle=cycle, gate=gate, hz=hz,
+                       angle=angle, velocity=v, recruitment=recruitment)
     full = raw*gate
     old = phase.forecast(angles, contrast, h, cut, hz)
     output = {

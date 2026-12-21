@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 from scipy.signal import lfilter
 
-from digitalfly import compare, motor_study, steering, transfer, unseen, vnc
+from digitalfly import compare, forecast_controls as controls, motor_study, steering, transfer, unseen, vnc
 from digitalfly.neural import cord
 
 PLAN = vnc.ROOT / "docs/SYNCHRONIZED-PLAN.md"
@@ -212,6 +212,8 @@ def predict(contrast, gains, h):
 def prepare(path, h):
     epoch, grid, contrast, speed, meta = read_inputs(path)
     gains = motion_gains(speed)
+    if panel := controls.current():
+        panel.inputs[path.stem] = contrast, gains
     all_predictions = {}
     for k in (1., .5, 2.):
         raw = predict(k*contrast, gains, h)
@@ -300,6 +302,11 @@ def score(trials):
              "host timestamps": ("1.0", .05, 1)}
     rows, recordings = [], []
     for path, (meta, epoch, grid, bank) in trials.items():
+        check_grid = controls.current() is not None or "grid_sha256" in meta
+        if ((check_grid and fingerprint(grid) != meta.get("grid_sha256")) or
+                {k: {m: fingerprint(p) for m, p in data.items()} for k, data in bank.items()}
+                != meta["predictions_sha256"]):
+            raise ValueError("Synchronized predictions or clock changed after freezing.")
         stamps, velocity = ball(path, epoch)
         t = sample_clock(stamps)
         record = dict(meta, sensor_samples=len(t), sensor_gap_max_s=float(np.diff(stamps).max()),
@@ -307,10 +314,11 @@ def score(trials):
         for case, (scale, half, sign) in cases.items():
             keep, yaw = target(stamps if case == "host timestamps" else t, velocity, grid, half)
             if case == "primary":
+                if panel := controls.current():
+                    from digitalfly.forecast_descending import imaging
+                    imaging(panel, path.stem, keep, yaw, bank[scale])
                 record.update(scored=len(yaw), yaw_sha256=fingerprint(yaw), time_sha256=fingerprint(grid[keep]))
             for method, samples in bank[scale].items():
-                if fingerprint(samples) != meta["predictions_sha256"][scale][method]:
-                    raise ValueError("Prediction changed after freezing.")
                 pred = samples[keep]
                 rows.append(dict(source=path.stem, condition=case, predictor=method, samples=len(yaw),
                                  mean_abs_prediction=float(np.abs(pred).mean()), **compare._turn_score(sign*yaw, pred)))

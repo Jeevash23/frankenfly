@@ -4,7 +4,7 @@ import json
 
 import numpy as np
 
-from digitalfly import afferents, frame_study, phase, steering, synchronized
+from digitalfly import afferents, forecast_controls as controls, frame_study, phase, steering, synchronized
 from digitalfly.muscle import DYNAMIC, STATIC, ZERO, forecast, kernels
 
 PLAN = phase.PLAN.with_name("MUSCLE-PLAN.md")
@@ -52,7 +52,9 @@ def freeze(folder):
         seen.add(identity)
         errors = []
         for key, (pose, contrast) in parts.items():
-            pred, states = forecast(pose, contrast, banks[hz], hz)
+            panel = controls.current()
+            capture = panel.inputs.setdefault(phase.trial_name(key), {}) if panel is not None else None
+            pred, states = forecast(pose, contrast, banks[hz], hz, capture=capture)
             trials[phase.trial_name(key)] = pred
             errors.append(neural_errors(contrast, states, hz))
         diagnostics[line] = {name: dict(rmse=float(np.mean(e**2)**.5), mae=float(abs(e).mean()))
@@ -86,6 +88,9 @@ def collect(yaw, trials, clocks, offset):
             i, y, quiet = phase.windows(v, offset, hz)
             if any(x.shape != v.shape for x in trials[key].values()):
                 raise ValueError("Incomplete prediction.")
+            if offset == 0 and (panel := controls.current()):
+                from digitalfly import forecast_sensory
+                forecast_sensory.score(panel, line, key, i, y, trials[key])
             parts.append((y, quiet, {k: x[i] for k, x in trials[key].items()}))
         y = np.concatenate([q[0] for q in parts])
         quiet = np.concatenate([q[1] for q in parts])

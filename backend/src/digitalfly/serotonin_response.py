@@ -3,6 +3,7 @@ import json
 
 import numpy as np
 
+from digitalfly import forecast_controls as controls
 from digitalfly import foothold, serotonin_data as data, steering, synchronized
 from digitalfly.neural import cord
 
@@ -133,4 +134,11 @@ def verified(folder):
         if "excluded" not in meta:
             avg = integral(t, 360.*yaw)
             targets = {PRIMARY: avg(cutoffs+.2), LATER: avg(cutoffs+.3)}
+            if panel := controls.current():
+                kernels = panel.bank.mixed(100)
+                for start in range(0, len(cutoffs), 4096):
+                    ix = slice(start, start+4096)
+                    history = avg(cutoffs[ix, None]-.12-.01*np.arange(250))
+                    panel.record("Howard", meta["fly"], targets[PRIMARY][ix], issued[PRIMARY][DYNAMIC][ix],
+                                 foothold.DECAY*(history @ kernels.T))
         yield key, meta, issued, targets, (t, yaw, cutoffs)

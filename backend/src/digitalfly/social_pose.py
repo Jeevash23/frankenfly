@@ -2,6 +2,7 @@
 import numpy as np
 from scipy.signal import lfilter
 
+from digitalfly import forecast_controls as controls
 from digitalfly import foothold, motor_paths, travel
 from digitalfly.neural import cord
 
@@ -102,6 +103,8 @@ def leg_signals(local, bank):
     speed = norm(lfilter(avg, [1.], translation, axis=0)[index])
     gain = travel.taper(speed)
     command = foothold.DECAY*rotation
+    if panel := controls.current():
+        panel.segment(command, index, HZ, gain)
     raw = {name: lfilter(h, [1.], command)[index] for name, h in bank.items()}
     preds = {STATIC: gain*command[index], OPEN: raw[DYNAMIC], **{k: gain*v for k, v in raw.items()}}
     return index*BLOCK+BLOCK-1, speed, rotation[BIN:index[-1]+1:BIN], preds

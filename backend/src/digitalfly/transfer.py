@@ -8,7 +8,7 @@ import zipfile
 import numpy as np
 from scipy.signal import lfilter
 
-from digitalfly import compare, joint, steering, vnc
+from digitalfly import compare, forecast_controls as controls, joint, steering, vnc
 from digitalfly.neural import cord
 
 DT = .01
@@ -130,6 +130,10 @@ def benchmark(folder, runs=()):
         for name in names:
             with h5py.File(io.BytesIO(z.read(name))) as f:
                 yaw = resample(f["int_time"][:], f["int_angular"][:])
+                if panel := controls.current():
+                    from digitalfly.forecast_descending import collie
+                    rate = resample(f["int_time"][:], f["int_spikert"][:])
+                    collie(panel, Path(name).name, f, rate, yaw, forecasts[name])
             rows.extend(score(Path(name).name, forecasts[name], yaw))
     return dict(rows=rows, averages=averages(rows), primary=DYNAMIC, protocol_sha256=steering.digest(PLAN),
                 predictions_sha256=hashes, archive=json.loads(manifest.read_text())[0], simulations=sources,
@@ -162,6 +166,9 @@ def paired_check(pairs):
     for pair in pairs:
         source = pair["info"]["source"]
         files.append(dict(source=source, sha256=pair["info"]["sha256"]))
+        panel = controls.current()
+        if panel:
+            events, local = np.hstack([np.stack(block) for block in panel.inputs.pop(source)])
         borders = np.flatnonzero(np.diff(np.r_[False, pair["valid"], False]))
         chunks = []
         for start, stop in borders.reshape(-1, 2):
@@ -174,6 +181,11 @@ def paired_check(pairs):
             one = lfilter(impulse_a1, [1.], adapted(a1), axis=1)
             chunks.append(np.vstack([-pair["yaw"][start+50:stop],
                                      bounded_turn(two)[:, 50:], bounded_turn(two+one)[:, 50:]]))
+            if panel:
+                from digitalfly.forecast_descending import recorded
+                forecasts = {DYNAMIC: chunks[-1][1], "DNa02 and DNa01": chunks[-1][2]}
+                recorded(panel, source, a2[0], -pair["yaw"][start:stop], forecasts,
+                         events[start:stop], local[start:stop], other=a1[0])
         if not chunks:
             raise ValueError("No uninterrupted valid history for the paired check.")
         y, d2, both = np.hstack(chunks)

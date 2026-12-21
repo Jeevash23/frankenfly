@@ -4,6 +4,7 @@ import json
 import numpy as np
 from scipy.signal import lfilter
 
+from digitalfly import forecast_controls as controls
 from digitalfly import foothold, motor_paths, native_data as data, steering, synchronized
 from digitalfly.native_data import CAMERA, LOCK, MANIFEST, N, PLAN, START, STEP, STOP
 from digitalfly.neural import cord
@@ -162,4 +163,14 @@ def verified(folder):
         series = inputs[key]
         raw = np.loadtxt(group[".dat"], delimiter=",", usecols=(0, 6))
         y = data.measured(raw, series["camera"], series["index"])
+        if panel := controls.current():
+            support = series["support"]
+            average = lfilter(np.full(STEP, 1./STEP), [1.], support)
+            change = series["recovery"]+series["placement"]+.5*(support-average)
+            panel.segment(foothold.DECAY*change, series["index"], CAMERA)
+            if panel.cohort == "magnitude-test":
+                panel.consume("Native sessions", key, y["future"], series[DYNAMIC])
+            else:
+                panel.consume("Aymanns", fly, y["future"], series[DYNAMIC],
+                              block=key if panel.cohort == "native-test" else None)
         yield key, records[key], series, y, raw[:, 1]

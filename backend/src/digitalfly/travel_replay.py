@@ -4,6 +4,7 @@ import json
 
 import numpy as np
 
+from digitalfly import forecast_controls as controls
 from digitalfly import foothold, overground as run, phase, steering, travel
 from digitalfly.foothold import DYNAMIC, STATIC, ZERO
 
@@ -74,7 +75,7 @@ def upright(pts, t):
     return good[t[:, None]+np.arange(-87, 1)].all(1), bool(good.all())
 
 
-def prepare(pts, bank, stairs):
+def prepare(pts, bank, stairs, *, unit=None):
     if not np.isfinite(pts[:, REQUIRED]).all():
         return None, "nonfinite input"
     legs = pts[:, LIMBS[:, :3]]
@@ -97,6 +98,8 @@ def prepare(pts, bank, stairs):
     keep, strict = (np.ones(len(t), dtype=bool), True) if stairs else upright(pts, t)
     if not keep.any():
         return None, "no upright windows"
+    if unit is not None and not stairs and (panel := controls.current()):
+        panel.segment(p[STATIC], at[keep], 100, key=unit)
     return (t[keep], strict, {k: v[at[keep]] for k, v in updated.items()}, int((~keep).sum())), None
 
 
@@ -115,7 +118,7 @@ def cohort(data, stairs, bank):
             counts["short"] += 1
             continue
         pts = ds[skip:].astype(float).reshape(-1, 50, 3)
-        result, exclusion = prepare(pts, bank, stairs)
+        result, exclusion = prepare(pts, bank, stairs, unit=key)
         if exclusion:
             counts[exclusion] += 1
             continue
@@ -179,4 +182,11 @@ def targets(folder, series, meta):
                 if not np.array_equal(order, np.arange(len(index))):
                     raise ValueError("Interleaved track order.")
                 by_unit[key] = pieces
-    return run.concatenate(by_unit)
+    targets = run.concatenate(by_unit)
+    if (panel := controls.current()) and panel.cohort == "travel-test":
+        for key, values in targets.items():
+            if key != "Stairs":
+                x = series[key]
+                panel.consume("Pairs", key, values["primary"], x[travel.GATED], key=key,
+                              gain=travel.fraction(x[travel.TRANSLATION]))
+    return targets

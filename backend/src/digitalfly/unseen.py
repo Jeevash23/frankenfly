@@ -8,7 +8,7 @@ import numpy as np
 from scipy.io import loadmat
 from scipy.signal import find_peaks, lfilter
 
-from digitalfly import compare, steering, transfer, vnc
+from digitalfly import compare, forecast_controls as controls, steering, transfer, vnc
 from digitalfly.neural import cord
 
 IDS = ("01", "03", "04", "05", "06", "07", "08")
@@ -40,7 +40,7 @@ def predict(rate, kernel):
             "Shifted": np.roll(primary, len(primary)//2)}
 
 
-def segments(raw, kernel, *, forecast=predict, a1=False):
+def segments(raw, kernel, *, forecast=predict, a1=False, capture=None):
     """Keep original indices. Neither smoothing nor adaptation can carry stimulation across a gap."""
     t, clock, voltage, stim = (np.asarray(raw[k]) for k in ("t_ball", "t_ephys", "ephys_A", "stim"))
     fs = int(raw["ephys_SR"])
@@ -77,10 +77,15 @@ def segments(raw, kernel, *, forecast=predict, a1=False):
             idx = left[(left >= start) & (left < stop)] - start if a1 else spikes(voltage[start:stop], fs)
             counts += len(idx)
             rate = compare.firing_rate(idx, fs, ball[lo:hi], t0=clock[start])
+            idx_r = None
             if a1 and right is not None:
                 idx_r = right[(right >= start) & (right < stop)] - start
                 right_counts += len(idx_r)
                 rate -= compare.firing_rate(idx_r, fs, ball[lo:hi], t0=clock[start])
+            if capture is not None:
+                from digitalfly.forecast_descending import electrode_events
+                inputs = electrode_events(voltage[start:stop], clock[start:stop], ball[lo:hi], fs, idx, idx_r, a1)
+                capture.append((rate, *inputs))
             parts.append(forecast(rate, kernel))
             windows.append((int(a+lo+50), int(a+hi)))
     if not parts:
@@ -141,8 +146,11 @@ def development_rows(folder, kernel, *, forecast=predict):
         for name in sorted(n for n in z.namelist() if n.endswith("_int.mat")):
             with h5py.File(io.BytesIO(z.read(name))) as f:
                 rate, y = [transfer.resample(f["int_time"][:], f[k][:]) for k in ("int_spikert", "int_angular")]
-            parts = [forecast(r, kernel) for r in rate]
-            arrays = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
+                parts = [forecast(r, kernel) for r in rate]
+                arrays = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
+                if panel := controls.current():
+                    from digitalfly.forecast_descending import collie
+                    collie(panel, name.split("/")[-1], f, rate, y, arrays)
             rows.extend(summarize(name.split("/")[-1], arrays, y[:, 50:].ravel(), len(parts)))
     return rows
 
@@ -163,18 +171,22 @@ def electrode_rows(folder, kernel, suffixes, forecast=predict, bilateral_forecas
         if any(name not in raw for name in variables):
             raise ValueError(f"Missing electrode or clock in {path.name}")
         method = bilateral_forecast if bilateral_forecast and suffix.startswith("a1_d_") else forecast
-        arrays, windows, info = segments(raw, kernel, forecast=method, a1=suffix.startswith("a1_"))
+        capture = [] if controls.current() else None
+        arrays, windows, info = segments(raw, kernel, forecast=method, a1=suffix.startswith("a1_"), capture=capture)
         del raw
         hashes = {k: hashlib.sha256(v.astype("<f8").tobytes()).hexdigest() for k, v in arrays.items()}
         files.append(dict(source=path.name, sha256=meta["sha256"], predictions_sha256=hashes,
                           intervals=windows, **info))
-        frozen.append((path, arrays, windows, info))
+        frozen.append((path, arrays, windows, info, capture))
     print("Predictions frozen before yaw access", json.dumps(files), flush=True)
-    for path, arrays, windows, info in frozen:
+    for path, arrays, windows, info, capture in frozen:
         y = loadmat(path, variable_names=["yaw"], squeeze_me=True)["yaw"]
         if y.shape != (info["total_samples"],):
             raise ValueError("Ball and yaw lengths differ.")
         target = -compare.RAYSHUBSKIY_YAW_TO_DEG_S * np.concatenate([y[a:b] for a, b in windows])
+        if panel := controls.current():
+            from digitalfly.forecast_descending import electrode
+            electrode(panel, path.name, windows, -compare.RAYSHUBSKIY_YAW_TO_DEG_S*y, arrays, capture)
         rows.extend(summarize(path.name, arrays, target, len(windows)))
     return rows, files
 

@@ -4,7 +4,7 @@ import json
 import numpy as np
 from scipy.signal import lfilter
 
-from digitalfly import compare, motor_study, synchronized as sync, transfer, unseen, vnc
+from digitalfly import compare, forecast_controls as controls, motor_study, synchronized as sync, transfer, unseen, vnc
 from digitalfly.neural import cord
 
 PLAN = vnc.ROOT / "docs/FRAME-PLAN.md"
@@ -106,7 +106,12 @@ def freeze(folder, development=False):
         sha = sync.steering.digest(path)
         if sha != records[path.name]["sha256"]:
             raise ValueError(f"Unexpected archive checksum for {path.name}.")
-        trial = prepare(sync.observations(path, layout), h)
+        inputs = sync.observations(path, layout)
+        trial = prepare(inputs, h)
+        if panel := controls.current():
+            delta, age, _ = changes(*inputs[-1])
+            gains = sync.motion_gains(inputs[3])
+            panel.inputs[name] = delta, ((1.-gains[:, :3])/.4).mean(axis=1)*(age < 10)
         trial[0]["archive_sha256"] = sha
         trials[path] = trial
     return trials
@@ -176,6 +181,10 @@ def score(trials, development=False):
             rows, means, yaw_sha = analyze(path.stem, grid, bank, stages, clock, velocity, half, offset)
             groups[case].extend(rows)
             if case == "primary":
+                if panel := controls.current():
+                    from digitalfly.forecast_descending import imaging
+                    keep, y = sync.target(t, velocity, grid, half)
+                    imaging(panel, path.stem, keep, y, bank)
                 records.append(dict(meta, stages=means, yaw_sha256=yaw_sha, scored=rows[0]["samples"]))
     rows = groups.pop("primary")
     averages = {}

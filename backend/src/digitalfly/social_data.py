@@ -5,6 +5,7 @@ import re
 
 import numpy as np
 
+from digitalfly import forecast_controls as controls
 from digitalfly import phase, social_pose as pose, steering, synchronized
 from digitalfly.neural import cord
 
@@ -157,6 +158,9 @@ def verified(folder):
         if locked["records"].get(name) != meta:
             raise ValueError(f"Changes in sampling or forecast values for {name}.")
         seen.add(name)
-        yield name, meta, series, target(video, series)
+        values = target(video, series)
+        if panel := controls.current():
+            panel.consume(meta["split"], name, values[0], series[pose.DYNAMIC])
+        yield name, meta, series, values
     if seen != set(locked["records"]):
         raise ValueError("Incomplete frozen video list.")

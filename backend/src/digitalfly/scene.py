@@ -3,6 +3,7 @@ import json
 
 import numpy as np
 
+from digitalfly import forecast_controls as controls
 from digitalfly import consistency, foothold, social_data, social_pose as pose, steering, travel
 
 PLAN = social_data.PLAN.with_name("SCENE-PLAN.md")
@@ -95,6 +96,9 @@ def verified(folder):
         if name in seen or locked["records"].get(name) != meta:
             raise ValueError(f"Unexpected cutoff or arena prediction for {name}.")
         seen.add(name)
-        yield name, meta, series, social_data.target(video, series)
+        values = social_data.target(video, series)
+        if panel := controls.current():
+            panel.consume(meta["split"], name, values[0], series[DYNAMIC], offset=series[WALL])
+        yield name, meta, series, values
     if seen != set(locked["records"]):
         raise ValueError("Incomplete arena study.")

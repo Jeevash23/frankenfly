@@ -72,8 +72,12 @@ def _motor_summary(report, file):
               "subjects", "trials", "samples", "unit", "windows", "eligible_for_auc", "protocol_sha256",
               "lock_sha256", "graph_sha256", "counts_by_group", "contact_locks", "original_locks",
               "scale_passed", "spread_lower", "spread_lower_long", "forward_lower")
-    return {**{k: report[k] for k in fields if k in report},
-            "outcomes": studies.motor_outcomes(report), "full_report": file}
+    result = {**{k: report[k] for k in fields if k in report},
+              "outcomes": studies.motor_outcomes(report), "full_report": file}
+    if "wiring" in report:
+        from digitalfly import forecast_controls
+        result["wiring"] = forecast_controls.compact(report["wiring"])
+    return result
 
 
 def _trace_pointer(trace: dict, where: str) -> dict:
@@ -916,7 +920,9 @@ class Toolbox:
         TYPE" and --at "350:release TYPE"); and shuffled-wiring comparisons (nulls, with the built-in scores and the open-loop score of
         --open-measure, --open-drive and --open-silence, --open-scale or --open-activate, which needs no code and works
         without a body). Returns its printed report and, when it saves one, the JSON results. Large motor-study
-        replays return structured outcomes and the saved path. Use --cohort contact-test for new treadmill flies,
+        replays return structured outcomes and the saved path. BANC forecasts include four families of shuffled
+        wiring, own pathway and matched errors by default (--wiring-draws, --wiring-seed). Treat all existing
+        recording cohorts as exploratory. Use --cohort contact-test for treadmill flies,
         overground-test for running, travel-test for pairs, correction-test for neural timing, kinetics-test for path filters,
         taper-test for leg-based speed, persistence-test for speed contrasts, direction-test for sign agreement,
         social-test and consistency-test for distinct FlyMABe videos, scene-test for the arena correction,
@@ -982,6 +988,14 @@ class Toolbox:
                         report[bulky] = f"{len(report[bulky])} rows; see {saved.relative_to(ROOT)}"
                 if isinstance(report.get("trace"), dict):  # the series stay in the files
                     report["trace"] = _trace_pointer(report["trace"], f"{saved.relative_to(ROOT)} and the CSV beside it")
+                if "linear_filters" in report and report.get("command") in ("paired-steering", "validate-steering"):
+                    from digitalfly import forecast_controls
+                    report["linear_filters"] = forecast_controls.compact_filters(report["linear_filters"])
+                    report["full_report"] = str(saved.relative_to(ROOT))
+                if report.get("command") in ("single-transfer", "cord-transfer") and "wiring" in report:
+                    from digitalfly import forecast_controls
+                    report["wiring"] = forecast_controls.compact(report["wiring"])
+                    report["full_report"] = str(saved.relative_to(ROOT))
                 text = json.dumps(report, default=str)
                 if report.get("command") == "motor-study" and (len(text) > 200_000 or "counts_by_group" in report):
                     report = _motor_summary(report, str(saved.relative_to(ROOT)))

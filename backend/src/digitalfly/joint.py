@@ -202,6 +202,9 @@ def external(folder, models):
         raise ValueError("The external MATLAB 7.3 files require h5py from the optional NWB environment.") from None
     manifest = vnc.ROOT / "data/recordings/external-downloads.json"
     archive = vnc.verified(folder, manifest)["collie-dna02.zip"]
+    from digitalfly import forecast_controls, forecast_filters
+    panel = forecast_controls.current()
+    filters = forecast_filters.Filters(collie=True) if panel else None
     rows, files, stats = [], [], []
     with zipfile.ZipFile(archive) as z:
         for name in sorted(z.namelist()):
@@ -212,6 +215,9 @@ def external(folder, models):
                 voltage = f["int_voltage"][:]
             x, y, history = external_trials(t, rate, yaw)
             source = Path(name).name
+            if filters:
+                from digitalfly.forecast_descending import collie_filters
+                collie_filters(filters, source, t.ravel(), voltage, rate, yaw)
             thresholds = {str(level): rate_agreement(t, voltage, rate, level) for level in (3., 2.5, 2., 1.5)}
             files.append(dict(source=source, trials=len(rate), samples=len(y), mean_hz=float(rate.mean()),
                               agreement=thresholds["3.0"], thresholds=thresholds))
@@ -236,6 +242,9 @@ def external(folder, models):
             wrong = np.roll(prediction.reshape(file["trials"], -1), 1, axis=0).ravel()
             for label, pred in [("adapted intercept", b), ("adapted", prediction), ("wrong trial", wrong)]:
                 rows.append(dict(source=file["source"], predictor=label, samples=len(y), **compare._turn_score(y, pred)))
+    if filters:
+        panel.baselines["external"] = filters.score()
+
     def summary(field):
         return {key: float(np.mean([f[field][key] for f in files if f[field][key] is not None]))
                 for key in ("mae_hz", "correlation", "detected_hz", "published_hz")}
@@ -260,6 +269,10 @@ def averages(rows):
 
 
 def validate(pairs, runs=(), external_folder=None):
+    from digitalfly import forecast_controls
+    if panel := forecast_controls.current():
+        from digitalfly.forecast_descending import pair_filters
+        pair_filters(panel, pairs, True)
     models, simulations = steering._run_filters(runs, True)
     for folder in runs:
         entry = next(s for s in simulations.values() if s["folder"] == Path(folder).name)

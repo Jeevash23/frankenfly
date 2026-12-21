@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
+from digitalfly import forecast_controls as controls
 from digitalfly import foothold_study as contact, frame_study, muscle_study, overground, overground_study
 from digitalfly import steering, synchronized, travel, travel_replay
 from digitalfly.foothold import DYNAMIC, STATIC, ZERO
@@ -40,6 +41,8 @@ def treadmill(folder, repeat):
         source = series[key]
         speed = travel.forward(claw, knee, source["Instant support rotation"], hz)
         index, target, _, _ = contact.windows(yaw[key], hz)
+        if panel := controls.current():
+            panel.segment(source[STATIC], index, hz, key=fly)
         parts[fly].append((source[DYNAMIC][index], source[STATIC][index], speed[index], target))
     return {k: tuple(np.concatenate(field) for field in zip(*pieces)) for k, pieces in parts.items()}
 
@@ -70,6 +73,8 @@ def summarize(label, units):
         if not np.isfinite(y).all() or y.shape != dynamic.shape:
             raise ValueError("Incomplete target or speed sequence.")
         designs = predictions(dynamic, static, velocity)
+        if panel := controls.current():
+            panel.consume(label, key, y, designs[TAPER], key=key, gain=travel.taper(abs(velocity)))
         fingerprints[key] = {k: synchronized.fingerprint(v) for k, v in
                              (("velocity", velocity), ("yaw", y), ("tapered", designs[TAPER]))}
         for name, x in designs.items():

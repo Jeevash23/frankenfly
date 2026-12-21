@@ -214,6 +214,7 @@ def _read_epoch(raw, path, sha, mixed, reference, review=None):
     info = dict(source=path.name, sha256=sha, duration_s=duration, ephys_hz=fs,
                 valid_fraction=float(valid.mean()), channels={})
     traces = {}
+    detected = []
     for key, name in zip(["ephys_A", "ephys_B"], ["DNa02_L", "DNa01_L" if mixed else "DNa02_R"]):
         thresholds = (5.75, 7.5, 10.) if name == "DNa01_L" else (7.5, 10., 15.)
         indices, prominences = candidates(raw[key], fs, min(thresholds))
@@ -224,13 +225,19 @@ def _read_epoch(raw, path, sha, mixed, reference, review=None):
             traces[name, threshold] = series
             channel[str(threshold)] = dict(spike_quality(spikes, fs, duration),
                                            valid_hz=float(series[valid].mean()))
+        detected.append(indices[prominences >= (5.75 if name == "DNa01_L" else 15.)])
         if review is not None:
-            review(key, indices[prominences >= (5.75 if name == "DNa01_L" else 15.)])
+            review(key, detected[-1])
         if reference:
             other, _ = candidates(raw[key], fs, 15., reference=True)
             common = np.intersect1d(other, spikes)
             channel["reference_15"] = dict(spike_quality(other, fs, duration), identical_indices=len(common))
         info["channels"][name] = channel
+    from digitalfly import forecast_controls
+    if (panel := forecast_controls.current()) and panel.cohort in (
+            "cord-paired", "phase-identified", *forecast_controls.FILTERS_ONLY):
+        from digitalfly.forecast_descending import paired_events
+        paired_events(panel, raw, path, mixed, detected)
     return dict(info=info, valid=valid, yaw=yaw, rates=traces)
 
 
@@ -383,6 +390,10 @@ def paired_steering(paths, bilateral=False, runs=()):
     for path in paths:
         print("Converting", Path(path).name, flush=True)
         pairs.append(read_pair(path, mixed=mixed))
+    from digitalfly import forecast_controls
+    if panel := forecast_controls.current():
+        from digitalfly.forecast_descending import pair_filters
+        pair_filters(panel, pairs, mixed)
     settings = [(15., 5.75), (10., 5.75), (7.5, 5.75)]
     if mixed:
         settings += [(15., 7.5), (15., 10.)]
