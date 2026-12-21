@@ -1,5 +1,7 @@
 # Upstream attribution
 
+[Pugliese et al., 2026](https://doi.org/10.1038/s41586-026-11195-y) provided [the DNg100 dataset](https://doi.org/10.5281/zenodo.22260924) under CC BY 4.0. The [design inventory](PUGLIESE-DESIGN.md) derives only trial, stimulus and recording counts. See [their analysis code](https://github.com/smpuglie/Pugliese_2026) for the sampling units.
+
 - **NeLy-EPFL FlyGym / NeuroMechFly 2.1.0**, Apache License 2.0. [Source and authors](https://github.com/NeLy-EPFL/flygym/tree/v2.1.0). [Local license](FLYGYM-LICENSE.txt). The body construction, reset posture and upstream controller usage in `scripts/smoke_flygym.py` and `backend/src/digitalfly/simulation/engines.py` follow [tutorial 4d](https://neuromechfly.org/tutorials/4d_turning_controller/). This project changes the ground colors and camera for display; the standard body/controller remains upstream code. Package-distributed meshes/data keep their package license and attribution. Nothing is redistributed here outside the normal installed package.
 - **MuJoCo**, accessed through its installed package and FlyGym; retains its upstream license. [Official source](https://github.com/google-deepmind/mujoco).
 - **Instrument Serif**, **Instrument Sans** and **IBM Plex Mono**, served from this computer (`frontend/src/fonts/`), SIL Open Font License. [Instrument Serif license](INSTRUMENT-SERIF-LICENSE.txt), [Instrument Sans license](INSTRUMENT-SANS-LICENSE.txt), [IBM Plex Mono license](IBM-PLEX-MONO-LICENSE.txt).

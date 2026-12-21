@@ -6,6 +6,8 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+- Check Pugliese stimulus metadata without decoding behavior and document why the proposed pathway comparison stopped.
+
 - Keep the Live brain trace numbers synchronized with the last painted sample when a run pauses or replays.
 
 - Show four shuffled graph comparisons, own pathway, zero, rank probabilities and matched errors by default on offline BANC point forecasts. Add linear neural and motion baselines, a 22-comparison replay and a Reports chart for the two errors.

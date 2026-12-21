@@ -4,6 +4,8 @@ Started 21 December 2026 at revision `cecd22b`. One numbered entry per new scien
 
 ## Current update
 
+**21 December · study design.** One new idea, one design stop, zero confirming runs. [Pugliese](PUGLIESE-DESIGN.md) has seven flies and 348 trials but only one eligible pathway. No movement scores were examined.
+
 **21 December · tool controls.** Zero new scientific ideas and zero confirmations. The default 99-draw benchmark reproduced 22/22 historical primary scores. Zero of 22 met the joint criterion. Larger 499-draw replays check resolution with the same initial draws. See [forecast controls](FORECAST-CONTROLS.md).
 
 **21 December · record corrected.** Zero new ideas, zero new confirming runs. Rechecking 22 historical comparisons supports a negative benchmark result. No wiring-specific advantage survived. A stronger motion-only comparison removed the Howard calcium lead. DNa02 added to motion on RMSE in 20/22 specified flies, a replication of a published relationship. See the [reassessment](FORECAST-AUDIT.md) and [timing checks](DATA-WARNINGS.md).
@@ -12,6 +14,7 @@ Started 21 December 2026 at revision `cecd22b`. One numbered entry per new scien
 
 | Number | Question and data | Strongest comparison and novelty | Outcome and untouched confirmation |
 | ---: | --- | --- | --- |
+| 1 | Can pathway wiring predict which legs and joints respond first? Pugliese DNg100, metadata only. | Weight, degree, sign, target and own pathway planned. Authors report leg phase. Three simulation audits distinguish rhythms, recruitment and coordination. | Stopped before locking. All 348 trials use one line. DNb08 was off the ball. No confirmation. |
 
 ## Reproduction work
 

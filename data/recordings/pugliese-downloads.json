@@ -1,0 +1,23 @@
+[
+  {
+    "name": "pugliese-dng100.parquet",
+    "bytes": 5244445455,
+    "sha256": "2a89fa68ad7039b4fcb6b6e7a22d867ffaefb662ab12d88a65cee0c079ca30de",
+    "offset": 3294002178,
+    "compressed_bytes": 4736115981,
+    "compressed_sha256": "be1d272c7dfdbe951b219e74bc81e9b2a6fc2f7aca5b0e5c41547089a8c2cc60",
+    "archive_bytes": 8030118671,
+    "archive_md5": "66ab88f6b1da7e76b50748ab72b9461d",
+    "crc32": 3593651898,
+    "url": "https://zenodo.org/api/records/22260924/files/anipose.zip/content",
+    "member": "anipose/grant--rv18-BDN2-gal4xUAS-CsChrimson-headless_processed_2025-06-20_processed-freqs.pq",
+    "release": "10.5281/zenodo.22260924",
+    "dataset_doi": "10.5281/zenodo.22260924",
+    "citation": "Pugliese, Chou and colleagues (2026). Pugliese et al. 2026 data. Zenodo.",
+    "license": "CC BY 4.0",
+    "retrieved_utc": "2026-12-20",
+    "provider": "Zenodo",
+    "dataset": "Pugliese et al. 2026 data, DNg100 kinematics and recording design",
+    "use": "Metadata only. The SHA-256 and bytes describe the decoded member. The URL is its containing ZIP."
+  }
+]
