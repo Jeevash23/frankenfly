@@ -188,13 +188,18 @@ const odorLabels = {
   optical: 'Optical controls',
   two_ranks: 'Two ranks',
 };
-type Reference = keyof typeof odorLabels;
+type Reference = keyof typeof odorLabels | 'strongest';
 const points = (value: number) => signed(100 * value, 3);
 
 function OdorFigure({result}: {result: OdorComparison}) {
-  const [reference, set] = useState<Reference>('specific');
+  const [reference, set] = useState<Reference>(result.external ? 'strongest' : 'specific');
+  const labels = {...odorLabels, strongest: result.external ?? 'Strongest reference'};
+  const options: Reference[] = result.external
+    ? ['strongest', 'specific', 'general', 'optical', 'two_ranks']
+    : ['specific', 'general', 'optical', 'two_ranks'];
+  const records = result.external ? 'recordings' : 'flies';
   const rows = [...result.rows].sort((a, b) => a.date.localeCompare(b.date));
-  const delta = rows.map((r) => r[reference] - r.combined);
+  const delta = rows.map((r) => (r[reference] ?? r.specific) - r.combined);
   const scale = Math.max(...delta.map(Math.abs), 1e-10);
   const [lo, hi] = result.interval;
   return (
@@ -210,11 +215,15 @@ function OdorFigure({result}: {result: OdorComparison}) {
           </strong>
         </span>
         <span>
-          Checks met<strong>{result.met} of 7</strong>
+          Checks met
+          <strong>
+            {result.met} of {result.total}
+          </strong>
         </span>
       </div>
       <p className="lab-note">
-        Rank error reduction in percentile points against the stronger single history. The test
+        Rank error reduction in percentile points against{' '}
+        {result.external ? 'the best of 14 references' : 'the stronger single history'}. The test
         requires at least 0.100 and an interval above zero.
         {result.status === 'exploratory' && ' These flies were used to select the model.'}
       </p>
@@ -222,9 +231,9 @@ function OdorFigure({result}: {result: OdorComparison}) {
         <label className="lab-field">
           <span className="lab-field-label">Compare both histories with</span>
           <select value={reference} onChange={(e) => set(e.target.value as Reference)}>
-            {(Object.keys(odorLabels) as Reference[]).map((key) => (
+            {options.map((key) => (
               <option key={key} value={key}>
-                {odorLabels[key]}
+                {labels[key]}
               </option>
             ))}
           </select>
@@ -232,12 +241,12 @@ function OdorFigure({result}: {result: OdorComparison}) {
       </div>
       <div aria-live="polite">
         <p className="lab-note">
-          Both histories lowered error in {delta.filter((v) => v > 0).length} of {rows.length} flies
-          against {odorLabels[reference].toLowerCase()}. Right of zero favors both histories.
+          Both histories lowered error in {delta.filter((v) => v > 0).length} of {rows.length}{' '}
+          {records} against {labels[reference].toLowerCase()}. Right of zero favors both histories.
         </p>
         <div className="odor-row comparison-heading">
-          <span>Fly</span>
-          <span>Recorded</span>
+          <span>{result.external ? 'Record' : 'Fly'}</span>
+          <span>{result.external ? 'Odors' : 'Recorded'}</span>
           <span>Higher error · Lower error</span>
           <span>Gain</span>
         </div>
@@ -246,7 +255,7 @@ function OdorFigure({result}: {result: OdorComparison}) {
           return (
             <div className="odor-row" key={row.fly}>
               <span>{row.fly}</span>
-              <span>{row.date}</span>
+              <span>{result.external ? row.odors : row.date}</span>
               <span className="change-line" aria-hidden>
                 <i
                   style={{
@@ -262,9 +271,11 @@ function OdorFigure({result}: {result: OdorComparison}) {
         })}
       </div>
       <figcaption>
-        The bars rescale for each comparison. Each fly has equal weight. The interval resamples all{' '}
-        {result.dates} recording dates, keeping same-day flies together. The test result stays
-        fixed.
+        The bars rescale for each comparison. The interval resamples {result.dates} date groups.
+        Each {result.external ? 'recording' : 'fly'} has equal weight. The test result stays fixed.
+        {result.external &&
+          result.status !== 'exploratory' &&
+          ' Recording labels do not establish distinct animals.'}
       </figcaption>
     </>
   );
@@ -278,7 +289,9 @@ export function RecordedFigure({command, summary}: {command: string | null; summ
   const title = maze
     ? 'Y-maze exit forecasts'
     : result.kind === 'odor'
-      ? 'Repeat odor responses'
+      ? result.external
+        ? 'Odor responses across studies'
+        : 'Repeat odor responses'
       : 'Right-leg response profiles';
   return (
     <figure className="lab-figure study-profile" aria-label={title}>

@@ -158,3 +158,61 @@ test('odor study preserves the frozen status and checks the paired error calcula
   }
   assert.equal(asRecorded('leg-response', summary), null);
 });
+
+test('cross-study summaries verify the reference winner across all recording averages', () => {
+  const rows = Array.from({length: 6}, (_, i) => ({
+    recording: '11010' + Math.min(i, 4) + '_' + i,
+    group: '11010' + Math.min(i, 4),
+    odors: 7,
+    combined: 0.25,
+    specific: 0.26,
+    general: 0.27,
+    peak_adjusted: 0.2505,
+    specific_plain: 0.28,
+    general_plain: 0.29,
+    specific_no_blank: 0.28,
+    general_no_blank: 0.27,
+    optical: 0.28,
+    pre: 0.29,
+    same_rank: 0.27,
+    other_mean: 0.28,
+    detected: 0.26,
+    repeat: 0.3,
+    zero: 0.29,
+    two_ranks: 0.251,
+  }));
+  const input = {
+    study: 'cross-study',
+    command: 'odor-rank',
+    status: 'fail',
+    phase: 'confirmation',
+    records: 6,
+    dates: 5,
+    rows,
+    nominal: {gain: 0.0005, best: 'peak_adjusted', interval: [-0.001, 0.002]},
+    rules: {
+      'gain_at_least_0.001': false,
+      positive_interval: false,
+      consistent: true,
+      absolute: false,
+      influence: false,
+      controls: true,
+      timing: true,
+    },
+  };
+  const view = asRecorded('odor-rank', input);
+  assert.equal(view.external, 'Same odor, blank and peak criterion');
+  assert.equal(view.rows[0].strongest, 0.2505);
+  assert.equal(view.met, 3);
+  for (const change of [
+    {rows: rows.map((r) => ({...r, other_mean: 0.24}))},
+    {rows: rows.map((r) => ({...r, recording: 'wrong'}))},
+    {rows: rows.map((r) => ({...r, peak_adjusted: undefined}))},
+    {status: 'pass'},
+    {study: 'unknown'},
+    {nominal: {...input.nominal, best: '__proto__'}},
+    {nominal: {...input.nominal, best: 'general'}},
+    {nominal: {...input.nominal, best: 'combined'}},
+  ])
+    assert.equal(asRecorded('odor-rank', {...input, ...change}), null);
+});

@@ -20,6 +20,7 @@ export type OdorRow = {
   combined: number;
   optical: number;
   two_ranks: number;
+  strongest?: number;
 };
 export type OdorComparison = {
   kind: 'odor';
@@ -29,6 +30,8 @@ export type OdorComparison = {
   interval: [number, number];
   dates: number;
   met: number;
+  total: number;
+  external?: string;
 };
 type Status = 'exploratory' | 'pass' | 'fail' | 'inconclusive';
 type Recorded =
@@ -79,11 +82,130 @@ function isOdorRow(x: unknown): x is OdorRow {
   return values.every(isNumber) && values.every((v) => v >= 0 && v <= 2);
 }
 
+const transferReferences = {
+  specific: 'Same odor with blank',
+  general: 'Other odors with blank',
+  peak_adjusted: 'Same odor, blank and peak criterion',
+  specific_plain: 'Same response features',
+  general_plain: 'Other response features',
+  specific_no_blank: 'Same odor with pre-pulse controls',
+  general_no_blank: 'Other odors with pre-pulse controls',
+  optical: 'Blank and pre-pulse controls',
+  pre: 'Pre-pulse variation',
+  same_rank: 'Scaled same rank',
+  other_mean: 'Mean of other ranks',
+  detected: 'Peak above threshold',
+  repeat: 'Earlier rank',
+  zero: 'Midrank',
+};
+
+function asTransfer(
+  summary: Record<string, unknown>,
+  rows: unknown[],
+  status: Status,
+): OdorComparison | null {
+  const {nominal, dates, records, rules} = summary;
+  const development = status === 'exploratory';
+  const total = development ? 6 : 7;
+  if (
+    !isRow(nominal) ||
+    !isRow(rules) ||
+    status === 'inconclusive' ||
+    records !== (development ? 11 : 6) ||
+    rows.length !== records ||
+    dates !== (development ? 7 : 5) ||
+    !rows.every(isRow)
+  )
+    return null;
+  const {gain, best, interval} = nominal;
+  const checks = Object.values(rules);
+  const met = checks.filter((x) => x === true).length;
+  if (
+    typeof best !== 'string' ||
+    !Object.hasOwn(transferReferences, best) ||
+    !isNumber(gain) ||
+    !Array.isArray(interval) ||
+    interval.length !== 2 ||
+    !interval.every(isNumber) ||
+    interval[0] > interval[1] ||
+    interval.some((v) => Math.abs(v) > 2) ||
+    checks.length !== total ||
+    checks.some((v) => typeof v !== 'boolean') ||
+    (!development && (status === 'pass') !== (met === total)) ||
+    rules['gain_at_least_0.001'] !== gain >= 0.001 ||
+    rules.positive_interval !== interval[0] > 0
+  )
+    return null;
+  const refs = Object.keys(transferReferences);
+  const converted: OdorRow[] = [];
+  const means: Record<string, number> = {};
+  for (const row of rows) {
+    const {recording, group, odors, combined, specific, general, optical, two_ranks} = row;
+    const strongest = row[best];
+    if (
+      typeof recording !== 'string' ||
+      !isLabel(recording) ||
+      typeof group !== 'string' ||
+      !(development ? /^20\d{2}-\d{2}-\d{2}$/.test(group) : /^\d{6}(\d{2})?$/.test(group)) ||
+      (!development && recording.split('_')[0] !== group) ||
+      !isNumber(odors) ||
+      !isCount(odors) ||
+      odors < 5 ||
+      odors > 12 ||
+      !isNumber(combined) ||
+      !isNumber(specific) ||
+      !isNumber(general) ||
+      !isNumber(optical) ||
+      !isNumber(two_ranks) ||
+      !isNumber(strongest) ||
+      Math.min(combined, two_ranks) < 0 ||
+      Math.max(combined, two_ranks) > 2
+    )
+      return null;
+    for (const name of refs) {
+      const v = row[name];
+      if (!isNumber(v) || v < 0 || v > 2) return null;
+      means[name] = (means[name] ?? 0) + (v - combined) / records;
+    }
+    converted.push({
+      fly: recording,
+      date: group,
+      odors,
+      combined,
+      specific,
+      general,
+      optical,
+      two_ranks,
+      strongest,
+    });
+  }
+  if (
+    new Set(converted.map((r) => r.fly)).size !== records ||
+    new Set(converted.map((r) => r.date)).size !== dates ||
+    Math.abs(gain - means[best]) > 1e-9 ||
+    Math.abs(gain - Math.min(...Object.values(means))) > 1e-9
+  )
+    return null;
+  return {
+    kind: 'odor',
+    status,
+    rows: converted,
+    gain,
+    interval: [interval[0], interval[1]],
+    dates,
+    met,
+    total,
+    external: transferReferences[best as keyof typeof transferReferences],
+  };
+}
+
 function asOdor(
   summary: Record<string, unknown>,
   rows: unknown[],
   status: Status,
 ): OdorComparison | null {
+  if (summary.study === 'cross-study') return asTransfer(summary, rows, status);
+  if (summary.study !== undefined) return null;
   const {channels, dates, rules} = summary;
   const development = status === 'exploratory';
   if (
@@ -120,7 +242,16 @@ function asOdor(
     rules.positive_interval !== interval[0] > 0
   )
     return null;
-  return {kind: 'odor', status, rows, dates, gain, interval: [interval[0], interval[1]], met};
+  return {
+    kind: 'odor',
+    status,
+    rows,
+    dates,
+    gain,
+    interval: [interval[0], interval[1]],
+    met,
+    total: 7,
+  };
 }
 
 export function asRecorded(command: string | null, summary: unknown): Recorded | null {
