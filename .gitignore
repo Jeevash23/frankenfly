@@ -63,6 +63,7 @@ __pycache__/
 !/data/recordings/odor-downloads.json
 !/data/recordings/campbell-downloads.json
 !/data/recordings/agrawal-steps.json
+!/data/recordings/agrawal-vibration.json
 !/data/recordings/hs-downloads.json
 !/data/recordings/hs-silencing-downloads.json
 !/data/recordings/visual-events.json

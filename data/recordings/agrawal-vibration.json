@@ -1,0 +1,367 @@
+{
+  "source": {
+    "name": "Ephys data/10Balpha_middleamp_vibration.mat",
+    "start": 1583364590,
+    "size": 322657596,
+    "compressed": 319051700,
+    "crc": 4161452504,
+    "method": 8,
+    "end": 1902416362,
+    "sha256": "7a400c33d9a4c8139ba0d0793156015bb295b4d8625aee762d3b459990060105",
+    "range_sha256": "deea7ee31720e1029c6366720fc2c48de912d59b3396ea20577a0d98220bac0e",
+    "license": "CC0",
+    "release": "10.5281/zenodo.4307018",
+    "url": "https://zenodo.org/api/records/4307018/files/Ephys_data.zip/content"
+  },
+  "development": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "reserved": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "records": {
+    "1": {
+      "label": "0.1 micron vibration",
+      "sr": 20000,
+      "PiezoSensorData": {
+        "cls": 6,
+        "size": [
+          1,
+          5684224
+        ],
+        "kind": 9,
+        "sha256": "4ae5b9ef73510ac5cad4a8feb38b23e1c2e3d22c4a8b7b11ef40f9b3c9a90351"
+      },
+      "VoltageData": {
+        "cls": 6,
+        "size": [
+          1,
+          5684224
+        ],
+        "kind": 9,
+        "sha256": "bf73a06edfccfaedb10d9112c20ea23e3e4b7f52a069af2a01e62d0429877ae0"
+      }
+    },
+    "2": {
+      "label": "0.1 micron vibration",
+      "sr": 20000,
+      "PiezoSensorData": {
+        "cls": 6,
+        "size": [
+          1,
+          5489664
+        ],
+        "kind": 9,
+        "sha256": "770b83734510b9c1c271d9d8a23c975a7722ee29c3b316ecba5ec2dbb30cb21c"
+      },
+      "VoltageData": {
+        "cls": 6,
+        "size": [
+          1,
+          5489664
+        ],
+        "kind": 9,
+        "sha256": "eb8bdbe082481e564d42743331beafd553376ea53fa127fec8d929a1bf921b7f"
+      }
+    },
+    "3": {
+      "label": "0.1 micron vibration",
+      "sr": 20000,
+      "PiezoSensorData": {
+        "cls": 6,
+        "size": [
+          1,
+          5661696
+        ],
+        "kind": 9,
+        "sha256": "7b8d39509d1f9b4e971fb99b2e933a27572e42d3d453d461d0df3cbc6848415a"
+      },
+      "VoltageData": {
+        "cls": 6,
+        "size": [
+          1,
+          5661696
+        ],
+        "kind": 9,
+        "sha256": "80c27eb3ae88663c3e67b5e19ca06f13684a61a298b78f8d44b7bd93ba50e837"
+      }
+    },
+    "4": {
+      "label": "0.1 micron vibration",
+      "sr": 20000,
+      "PiezoSensorData": {
+        "cls": 6,
+        "size": [
+          1,
+          5859328
+        ],
+        "kind": 9,
+        "sha256": "80511e06a304983654bfc7dc51d13c8cbe0f1ae0436cc152f220a0298bb137da"
+      },
+      "VoltageData": {
+        "cls": 6,
+        "size": [
+          1,
+          5859328
+        ],
+        "kind": 9,
+        "sha256": "8fcb12769f834220e5632a1798994969a53677eb74800656bc3d339de0282a37"
+      }
+    },
+    "5": {
+      "label": "0.1 micron vibration",
+      "sr": 20000,
+      "PiezoSensorData": {
+        "cls": 6,
+        "size": [
+          1,
+          5656576
+        ],
+        "kind": 9,
+        "sha256": "e9d2c9197f93c4a7089fb05458431b5b51242890ac6ef1a3a3a4477db179454e"
+      },
+      "VoltageData": {
+        "cls": 6,
+        "size": [
+          1,
+          5656576
+        ],
+        "kind": 9,
+        "sha256": "81a0b84e5fa85abb4c50a02f2ed1a91d00b6ddc810ed2ca47f637daf6a6e5afd"
+      }
+    },
+    "6": {
+      "label": "0.1 micron vibration",
+      "sr": 20000,
+      "PiezoSensorData": {
+        "cls": 6,
+        "size": [
+          1,
+          5882880
+        ],
+        "kind": 9,
+        "sha256": "44cd260b574432bde3b4c864d2161c2a0780135b5a47ce67fa655b57428f86e2"
+      },
+      "VoltageData": {
+        "cls": 6,
+        "size": [
+          1,
+          5882880
+        ],
+        "kind": 9,
+        "sha256": "a5884671767613916d069300e30882903f11855310d263657afe9b2033e6f323"
+      }
+    },
+    "7": {
+      "label": "0.1 micron vibration",
+      "sr": 20000,
+      "PiezoSensorData": {
+        "cls": 6,
+        "size": [
+          1,
+          7718912
+        ],
+        "kind": 9,
+        "sha256": "5bcebb43ca7b59ee7e3272fc8629973cdcfa1f166b5971027d16649ed6c8221d"
+      },
+      "VoltageData": {
+        "cls": 6,
+        "size": [
+          1,
+          7718912
+        ],
+        "kind": 9,
+        "sha256": "d8d4c1440a8aae6a41142c5e47e1641396957c7fbbf501972d9b5e511da7460b"
+      }
+    },
+    "8": {
+      "label": "0.1 micron vibration",
+      "sr": 20000,
+      "PiezoSensorData": {
+        "cls": 6,
+        "size": [
+          1,
+          6012928
+        ],
+        "kind": 9,
+        "sha256": "3f4624cb5f9923b722b58fe49a6590498ed6406e67499cd8837bd661ea907b08"
+      },
+      "VoltageData": {
+        "cls": 6,
+        "size": [
+          1,
+          6012928
+        ],
+        "kind": 9,
+        "sha256": "4031c5ac659a5c469d4b17080df724eb3b3355fe1b76b3bfc2873b4f456f48f6"
+      }
+    },
+    "9": {
+      "label": "0.1 micron vibration",
+      "sr": 20000,
+      "PiezoSensorData": {
+        "cls": 6,
+        "size": [
+          1,
+          5820416
+        ],
+        "kind": 9,
+        "sha256": "6d18e2c627568b1046cd3bc5f7d43a9e8320e4a8e4bae1c6e2c6a351bbc16702"
+      },
+      "VoltageData": {
+        "cls": 6,
+        "size": [
+          1,
+          5820416
+        ],
+        "kind": 9,
+        "sha256": "1a31711003b1e46f15bba9375047e96d15eb65ada94d9f263a12071cdfabfd29"
+      }
+    },
+    "10": {
+      "label": "0.1 micron vibration",
+      "sr": 20000,
+      "PiezoSensorData": {
+        "cls": 6,
+        "size": [
+          1,
+          6117376
+        ],
+        "kind": 9,
+        "sha256": "9fb2d0c8e9081be7df533d0d5db61972214499d2e16d50f446a1f521b96ea5f7"
+      },
+      "VoltageData": {
+        "cls": 6,
+        "size": [
+          1,
+          6117376
+        ],
+        "kind": 9,
+        "sha256": "ac2d971b9e7ca5934ffab7d97bb35413ea4165ab36f490f3251be72a974be80b"
+      }
+    },
+    "11": {
+      "label": "0.1 micron vibration",
+      "sr": 20000,
+      "PiezoSensorData": {
+        "cls": 6,
+        "size": [
+          1,
+          6173696
+        ],
+        "kind": 9,
+        "sha256": "fcc5f868f46074f5d7d19c3e40f2765bf14a6fb6f1e1205c42c4f22397dc7b4b"
+      },
+      "VoltageData": {
+        "cls": 6,
+        "size": [
+          1,
+          6173696
+        ],
+        "kind": 9,
+        "sha256": "5ee10378cbd6bfbd981bb225e6f93e0d7f0a83357859a522490821b2474c3661"
+      }
+    },
+    "12": {
+      "label": "0.1 micron vibration",
+      "sr": 20000,
+      "PiezoSensorData": {
+        "cls": 6,
+        "size": [
+          1,
+          5520384
+        ],
+        "kind": 9,
+        "sha256": "b66d3c3a9d18bd75a0dd15fc1131eb5064646fb48c6e0c23a39d290a354c0ff5"
+      },
+      "VoltageData": {
+        "cls": 6,
+        "size": [
+          1,
+          5520384
+        ],
+        "kind": 9,
+        "sha256": "7e769234cac74e765dae54b456861d9f1f2316027ee6664c99e20f9ee9e47853"
+      }
+    },
+    "13": {
+      "label": "0.1 micron vibration",
+      "sr": 20000,
+      "PiezoSensorData": {
+        "cls": 6,
+        "size": [
+          1,
+          5599232
+        ],
+        "kind": 9,
+        "sha256": "82e2af065e5e25ffd3de9843d1074956885214007446cc5cab24a241b5518f8d"
+      },
+      "VoltageData": {
+        "cls": 6,
+        "size": [
+          1,
+          5599232
+        ],
+        "kind": 9,
+        "sha256": "3ffc8b66ba28ea8b99089c5e743202def21a5129583939347d3b5f7cd1ac70a9"
+      }
+    },
+    "14": {
+      "label": "0.1 micron vibration",
+      "sr": 20000,
+      "PiezoSensorData": {
+        "cls": 6,
+        "size": [
+          1,
+          5660672
+        ],
+        "kind": 9,
+        "sha256": "63e90afc8cca1ce9ab08e954310d3fd9019ee7a13ad00dc32c7c35633dfc0463"
+      },
+      "VoltageData": {
+        "cls": 6,
+        "size": [
+          1,
+          5660672
+        ],
+        "kind": 9,
+        "sha256": "1ee8c677cbd5752592aeb0951a010385b3b65bc55695b576266dc7eacb7f8689"
+      }
+    },
+    "15": {
+      "label": "0.1 micron vibration",
+      "sr": 20000,
+      "PiezoSensorData": {
+        "cls": 6,
+        "size": [
+          1,
+          5872640
+        ],
+        "kind": 9,
+        "sha256": "088933d377be446c47fc0e279fa02515da48290ce83a25e680827ad19b47ac08"
+      },
+      "VoltageData": {
+        "cls": 6,
+        "size": [
+          1,
+          5872640
+        ],
+        "kind": 9,
+        "sha256": "6878ce7aa00c711caf4883b932db3f68eca6d7ef4926731855d07e1dc404aa3b"
+      }
+    }
+  }
+}

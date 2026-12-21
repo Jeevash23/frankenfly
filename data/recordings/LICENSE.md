@@ -83,3 +83,7 @@ Clare Howard, Chin-Lin Chen, Tanya Tabachnik, Rick Hormigo, Pavan Ramdya and Ric
 `odor-downloads.json` records the [Chan et al. release](https://doi.org/10.5281/zenodo.21821328). The imaging traces are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The source archive containing the stimulus table is GPL v3 or later. `odor-dates.json` separates dates chosen from the public metadata before opening the traces. Our summaries derive similarities and assignment errors. No shared arrays or upstream software are committed.
 
 `agrawal-steps.json` records the single extended-start ramp-and-hold file in [Agrawal et al., 2020](https://doi.org/10.5281/zenodo.4307018), released under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). See the [paper](https://elifesciences.org/articles/60299) and [authors’ analysis](https://github.com/sagrawal/InterneuronAnalysis). This inventory contains identifiers, shapes, checksums and the recording split. Raw voltage, camera timing and joint traces remain in the local cache.
+
+## Paired leg vibration and voltage
+
+`agrawal-vibration.json` lists the 0.1 µm 10Bα vibration member of [Agrawal et al., 2020](https://doi.org/10.5281/zenodo.4307018), released under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The [paper](https://elifesciences.org/articles/60299) and [source code](https://github.com/sagrawal/InterneuronAnalysis) describe the apparatus and original analyses. Only metadata, offsets, the split and checksums are included. Voltage and internal monitor samples stay local.
