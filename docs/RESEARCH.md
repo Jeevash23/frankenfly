@@ -10,7 +10,7 @@ This guide covers DigitalFly, the embodied fly, and its brains. Other animals' b
 
 The [repeat-response test](ODOR-RESULTS.md) failed its [decision rule](ODOR-PLAN.md) after strong same-odor and local optical comparisons. The [screens](ODOR-SCREEN.md) also document why presentation order is essential when evaluating odor identification. `scripts/toolkit.py odor-rank` verifies the completed test using saved errors only.
 
-The [portable test](ODOR-TRANSFER-PLAN.md) compares a fit from the earlier Chan flies with the Campbell recordings. The toolkit flag `odor-rank --cross-study` reads the stored comparison and `--development` reruns only source-date folds.
+The [portable test](ODOR-TRANSFER-PLAN.md) [failed on six Campbell recordings](ODOR-TRANSFER-RESULTS.md). The two attempts close this line. The toolkit flag `odor-rank --cross-study` reads the stored comparison and `--development` reruns only source-date folds.
 
 ## Descending stimulation and movement
 
