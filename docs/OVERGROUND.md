@@ -1,5 +1,7 @@
 # Can the legs predict a turn off the treadmill?
 
+> **Correction · 21 December 2026.** On the 53 runners, the direct pathway alone had lower MAE. In the 13 courtship pairs it had lower RMSE and MAE. The dynamic-versus-static comparisons do not establish that the detailed wiring helps. [Audit and controls](FORECAST-AUDIT.md)
+
 **The model reconstructed recent turning accurately in freely running flies. At 150 ms, predicting zero beat it.** A rule that attenuates the forecast during fast walking helped in a separate test on pairs, but its mean absolute error still exceeded zero’s. No forecast parameters were fit on either test group.
 
 ## Recordings and comparisons

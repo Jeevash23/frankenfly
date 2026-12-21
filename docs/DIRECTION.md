@@ -1,5 +1,7 @@
 # Turn direction was most predictable at intermediate speed
 
+> **Correction · 21 December 2026.** The 18/18 sessions and 52/57 flies reproduce. Both control groups used the same laboratory and tracker. The moderate-versus-fast margins were 4.77 and 3.61 percentage points and shrank to about one point in social videos. The forecast mostly shrinks toward zero. [Audit and controls](FORECAST-AUDIT.md)
+
 On 57 additional freely walking flies, the sign of rotation in the past 100 ms gave the most information about turn direction 100–200 ms later when speed was **1 to below 3 mm/s**. This was the middle of three preselected bands. It gave the highest excess sign agreement in all 18 primary sessions and 52 of 57 individual flies. We did not estimate a continuous optimum.
 
 A fixed forecast that downweighted motion near rest and during rapid translation reduced both **mean** errors against three behavioral baselines in both groups. It still produced turns that were much too small. Using previous turns at similar speeds to estimate uncertainty did not improve on taking the latest two seconds.

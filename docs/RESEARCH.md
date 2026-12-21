@@ -1,5 +1,7 @@
 # Connectarium research workspace — v0.8
 
+> **Correction · 21 December 2026.** The steering studies linked below form an exploratory benchmark. The wider controls found no reproducible advantage specific to BANC wiring, and stronger motion features removed the Howard calcium lead. Consult the [timing warnings](DATA-WARNINGS.md) before using processed signals. [Audit and controls](FORECAST-AUDIT.md)
+
 This guide covers DigitalFly, the embodied fly, and its brains. Other animals' brains are in [CONNECTOMES](CONNECTOMES.md). This is an experimental sensorimotor workbench with explicit modeling assumptions. Its tests establish computational behavior and repeatability, not biological validity. See the [setup instructions](../README.md#quick-start) and [validation summary](../STATUS.md).
 
 ## Dynamic cord and external recordings

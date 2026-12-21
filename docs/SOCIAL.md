@@ -1,5 +1,7 @@
 # Turn direction in groups of walking flies
 
+> **Correction · 21 December 2026.** The middle-versus-fast difference was only 1.05 and 1.44 percentage points in these splits, with weak date-level support in the first. The real wiring improved RMSE and worsened MAE against the direct pathway. The data support a descriptive motion comparison. [Audit and controls](FORECAST-AUDIT.md)
+
 Recent turn direction was most informative at 1 to below 3 mm/s in **both** public test splits of [FlyMABe2022 v3.0](https://doi.org/10.57967/hf/9656). The same speed pattern had appeared in a separate [wind-tunnel study](DIRECTION.md). This transfer was clearer for sign agreement than for predicting a turn's size with the legs.
 
 These are [Branson lab](https://huggingface.co/datasets/kristinbranson/FlyMABe2022) group videos under mixed social and activation conditions. No behavior labels were used. The [plan](SOCIAL-PLAN.md) and [forecast hashes](SOCIAL-FORECASTS.json) were saved locally before computing future turn errors. These checks record the order of the replay. Source tracking may incorporate future frames.

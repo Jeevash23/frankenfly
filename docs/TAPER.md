@@ -1,5 +1,7 @@
 # A speed rule on four leg studies
 
+> **Correction · 21 December 2026.** These are reused cohorts. Most of the point-forecast improvement reflects reducing command size. The speed rule does not establish a mechanism in the cord. Read the [Chen timing caveat](DATA-WARNINGS.md) before interpreting history-based comparisons. [Audit and controls](FORECAST-AUDIT.md)
+
 This **retrospective comparison** gives one fixed rule four opportunities to fail. Data and original scores were already inspected. The [plan](TAPER-PLAN.md) and code were saved before measuring the new errors. The [hypothesis](DIRECTION-PLAN.md) came from separate wind-tunnel recordings. No coefficients were fitted to the four test series. These comparisons reuse the animals in the [contact](FOOTHOLD.md) and [overground](OVERGROUND.md) tests.
 
 The model estimates forward velocity from movement of the supporting feet after compensating for rotation. Use the absolute value of the preceding 100 ms estimate, v in mm/s, as a proxy for travel speed. Lateral motion is missing from that proxy. Multiply both the original static and dynamic forecasts by v² below 1 mm/s, 1 from 1–3 mm/s, (8 − v) / 5 between 3 and 8 mm/s, and 0 at higher speeds. Small movements near rest and rapid translation receive less weight.

@@ -4,6 +4,8 @@ Connectarium is a local research workspace for brain models built from measured 
 
 ## Research workflows
 
+**21 December 2026 · correction.** See the [audit of 22 comparisons](docs/FORECAST-AUDIT.md), [timing and zero-motion warnings](docs/DATA-WARNINGS.md) and [exploration ledger](docs/EXPLORATION-LOG.md) before reading the original summaries below. The historical scores reproduce. They do not establish a transferable advantage from BANC wiring. A stronger motion-only comparator removed the Howard calcium lead. All of these cohorts now count as exploration data.
+
 A [motion-only transfer test](docs/BALL.md) applied the arena speed correction to another lab’s nine ball recordings. All nine flies improved on event probability and conditional 80% coverage. The overall distribution score improved in seven, with a paired interval spanning zero. The gains came from near-rest periods. Neither point forecast reproduced observed sizes.
 
 The [arena study](docs/SCENE.md) held the wall correction fixed across leg models in 69 separate videos. Dynamic lowered both mean errors versus matched static and zero, including all seven date averages. Measured motion with the same wall cue scored better. The primary point reached 12.57% of mean size. Speed-dependent intervals covered 79.99% at a nominal 80%, although event rates remained too high.

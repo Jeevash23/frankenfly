@@ -1,5 +1,7 @@
 # A small improvement in uncertainty on a third imaging preparation
 
+> **Correction · 21 December 2026.** The improvement below holds against a yaw-only reference. On quiet windows, adding forward and sideways motion reduced CRPS from 8.1028 to 7.5691. Adding green to that stronger model gave 7.5739 and helped 0/5 flies. This analysis does not establish extra steering information from fluorescence. [Audit and controls](FORECAST-AUDIT.md)
+
 A change in green fluorescence helped predict the **range** of upcoming yaw after quiet periods in [Howard et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC6935052/). At 150 ms the improvement averaged 0.13% in CRPS and 0.68% in Brier score over motion history alone. All five dated animals improved on both metrics. The effect was much smaller after matching on movement. We cannot tell whether the signal distinguishes turning from a general change in activity.
 
 ## What is new

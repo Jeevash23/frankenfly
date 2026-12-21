@@ -1,5 +1,7 @@
 # Do voltage rises precede changes in walking?
 
+> **Correction · 21 December 2026.** The primary criterion remains unmet. These flies and the detector comparisons now count as exploration data. Further comparisons on these traces cannot confirm a new neural lead. [Audit and controls](FORECAST-AUDIT.md)
+
 A rise in voltage preceded a small increase in forward speed for DopaMeander and a decrease for moonwalker descending neurons (MDNs). **The joint test missed its threshold.** We also tried using voltage to adjust ongoing turns. That update raised both errors compared with simple decayed motion in each group.
 
 [Liessem et al. (2026)](https://doi.org/10.1016/j.cub.2026.06.045) studied these two cell populations. We used their [walking recordings](https://doi.org/10.6084/m9.figshare.29625239.v1) for a separate 150 ms prediction question. These data do not measure the simulated BANC circuit. The [protocol](VOLTAGE-PLAN.md) and [numerical lock](VOLTAGE-FORECASTS.json) precede scoring. The two records in the [manifest](../data/recordings/voltage-downloads.json) identify compressed ranges. The code checks the expanded CSVs while streaming them.

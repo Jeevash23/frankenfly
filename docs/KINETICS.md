@@ -1,5 +1,7 @@
 # How much of the VNC result depends on wiring?
 
+> **Correction · 21 December 2026.** The favorable sign test reproduces. A single coefficient balancing direct and one-relay paths explains nearly all of that ordering. Target shuffles and the full multiple-cohort comparison remove the evidence for an advantage specific to the measured wiring. [Audit and controls](FORECAST-AUDIT.md)
+
 A two-term description reproduced the full dynamic output to within a mean RMS difference of **0.014°/s** in Chen and **0.023°/s** in Aymanns. The original relay signs scored well compared with randomized signs. Almost all of that ranking can be reproduced from how the model balances the direct signal against a second, slower contribution. The [original error comparison](FOOTHOLD.md) alone has little ability to distinguish between different circuits that produce the same balance.
 
 The [analysis specification](KINETICS-PLAN.md) at `2d9e1b3` followed the original scores and inspection of path sums. This is retrospective. We used the exact 1,208,282 Chen and 268,900 Aymanns cutoffs with their original fly weights. The analysis applies to the linear offline steering replay. The closed-loop simulator also has state-dependent inputs and nonlinearities.

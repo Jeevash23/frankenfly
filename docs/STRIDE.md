@@ -1,5 +1,7 @@
 # Stride signals and course correction
 
+> **Correction · 21 December 2026.** The descriptive voltage and phase results remain unchanged. These recordings now count as exploration data. The adjustment for previous motion cannot by itself establish a new neural forecasting effect. [Audit and controls](FORECAST-AUDIT.md)
+
 **A conditional association can be real and still fail as a forecast.** A fixed rise in HS voltage predicted the wrong turn direction in these data. Accounting for prior motion reversed the association in evoked walking and in a separate spontaneous set. Simply adding the voltage signal to recent turning made the forecasts worse.
 
 These are computational reanalyses of [Fujiwara, Brotas and Chiappe (2022)](https://doi.org/10.1016/j.neuron.2022.04.008), using their [public HS archive](https://doi.org/10.5281/zenodo.6365304) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Their paper already reports course correction, feedback and phase-dependent responses. Our contribution is a comparison of explicitly timed forecasts, controlled associations and independently summarized archived perturbations. HS cells are visual interneurons. The archive does not directly measure the DNa01 or DNa02 inputs used in the [contact model](FOOTHOLD.md).

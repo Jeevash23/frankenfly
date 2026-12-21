@@ -1,5 +1,7 @@
 # Speed helped most when flies were nearly still
 
+> **Correction · 21 December 2026.** This tests motion-derived spread only. It does not validate neural timing or a wiring mechanism. Gains in the full distribution score came from the slowest band. These recordings now count as exploration data. [Audit and controls](FORECAST-AUDIT.md)
+
 On nine new flies from another laboratory, weighting the width of a turn forecast by walking speed improved all three prespecified average scores. Every fly improved on the large-turn Brier score and on conditional 80% coverage. The improvement in the score for the entire distribution was small and uncertain. This experiment tests a behavior rule developed on [arena videos](SCENE.md). It cannot establish that descending neurons or a particular ventral nerve cord circuit are responsible.
 
 ## Data and forecasts

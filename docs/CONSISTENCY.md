@@ -1,5 +1,7 @@
 # Can short leg movements predict a turn at 150 ms?
 
+> **Correction · 21 December 2026.** Against the direct pathway, the measured graph improved RMSE slightly and worsened MAE. This remains a small, exploratory comparison on videos sharing dates with other splits. [Audit and controls](FORECAST-AUDIT.md)
+
 **Yes against zero and the matched static rule on average.** In 33 new videos the dynamic rule reduced both mean errors relative to those two references. Both comparisons held simultaneously in 15 of 33 videos. The prior static rule still had lower RMSE. A simple forecast using recent measured yaw and speed did better on both errors. The leg forecast gave only 3.62% of the observed mean absolute turn size.
 
 ## What changed

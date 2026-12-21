@@ -1,5 +1,7 @@
 # The arena predicts some of the next turn
 
+> **Correction · 21 December 2026.** The wall tendency agrees with [earlier work](https://doi.org/10.1371/journal.pone.0046570). Relative to the direct path, the full wiring improved RMSE by about 0.005°/s and worsened MAE by 0.043°/s. Most of the MAE gain over static came from command size. Measured motion plus the wall beat the full forecast. [Audit and controls](FORECAST-AUDIT.md)
+
 The dynamic leg forecast with a boundary cue beat zero and a static leg forecast with the same cue on both mean errors in 69 previously unused [FlyMABe v3](https://doi.org/10.57967/hf/9656) videos. All four comparisons held on each of seven acquisition dates. The **margin against static was small**. Tapered measured yaw plus the wall cue beat the primary on both errors. The primary produced only 12.57% of the observed mean turn size.
 
 The strongest practical result was in the uncertainty forecast. A speed rule reduced the average deviation from 80% coverage across three bands from 7.93 to 0.77 percentage points. It also improved both distribution scores in 64 of 69 videos. Even this rule predicted too many large turns.

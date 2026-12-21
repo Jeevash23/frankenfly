@@ -1,5 +1,7 @@
 # Predicting steering from feet at 150 ms
 
+> **Correction · 21 December 2026.** The contact forecasts retain their original scores. The best joint shuffle comparison here gave p = 0.07784 before correction. The tiny dynamic margin does not establish a wiring advantage. [Centered Chen yaw](DATA-WARNINGS.md) affects recent-motion controls and the target’s effective timing. [Audit and controls](FORECAST-AUDIT.md)
+
 A pose-only model cleared both mean error thresholds on **26 previously unused flies**. Most of the improvement came from the movement estimate. The dynamic circuit contributed little beyond its matched static version. The forecasts remained too small. A separate session replay did not reproduce the static comparison on both metrics.
 
 ## What changed

@@ -1,5 +1,7 @@
 # When does recent yaw help?
 
+> **Correction · 21 December 2026.** Heading noise makes the near-rest contrast hard to interpret. The informative result is a modest difference between moderate and fast walking. Finer bands show a broad plateau around 1–5 mm/s. [Gattuso et al.](https://doi.org/10.1073/pnas.2407626122) already described related speed and persistence changes. [Audit and controls](FORECAST-AUDIT.md)
+
 In two groups of freely walking flies, the correlation between recent and future yaw fell as speed increased **within moving periods**. That pattern reversed on average when near-still periods entered the ranking. A simple rule that reduces forecasts at higher speed improved some errors. It still produced small point estimates.
 
 This is a new analysis of [Gattuso et al., PNAS 2025](https://doi.org/10.1073/pnas.2407626122) and their [public recordings](https://doi.org/10.5281/zenodo.15047774), CC BY 4.0. The original paper already documents changes in speed, turn rate and persistence across locomotor states. We asked a narrower question motivated by the [earlier running result](OVERGROUND.md). How consistently does recent body rotation predict a turn 150 ms later, and does its usefulness depend on speed? These are body measurements. The experiments have no leg or neural input and cannot establish a VNC mechanism.

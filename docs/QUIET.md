@@ -1,5 +1,7 @@
 # The quiet-period calcium effect did not transfer
 
+> **Correction · 21 December 2026.** The failed Chen transfer stands. A later apparent improvement in the Howard recordings disappears against a stronger motion reference. The [timing warning](DATA-WARNINGS.md) applies to Chen yaw, including interpretation of its future window. [Audit and controls](FORECAST-AUDIT.md)
+
 In the [15 later sessions](NATIVE.md) the green population signal slightly improved both probability scores when the recent estimate of support rotation was below 10°/s. In the [26 Chen animals](FOOTHOLD.md) it worsened both mean scores in that same condition. The recordings image different populations. A single rule for widening or narrowing the forecast distribution from activity alone is not supported across these preparations.
 
 ## What was tested

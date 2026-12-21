@@ -1,5 +1,7 @@
 # Steering predictions with completed calcium scans
 
+> **Correction · 21 December 2026.** These sessions came from five previously studied flies. Keeping only direct descending input improved RMSE / MAE from 67.211 / 34.176 to 66.968 / 33.902°/s. The win over static is consistent with smoothing. It does not identify a benefit from the relays. [Audit and controls](FORECAST-AUDIT.md)
+
 **The simulated leg pathway beat zero and matched static on both errors in all 15 new sessions.** A simple 30 ms filter beat the pathway on both mean errors. The signed forecast captured 34.8% of measured mean absolute yaw. The neural width update helped the probability of crossing 30°/s, but made the score for the full distribution worse.
 
 ## Which recordings were new?

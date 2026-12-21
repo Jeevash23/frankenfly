@@ -1,5 +1,7 @@
 # Can a new size calibration rescue a signed forecast?
 
+> **Correction · 21 December 2026.** The numerical bounds apply to the stated forecast families. The tradeoff between forecast size and squared error is a [known result in forecast verification](https://doi.org/10.1175/1520-0493%281988%29116%3C2417%3ASSBOTM%3E2.0.CO%3B2). These analyses reuse earlier data and cannot establish a wiring effect. [Audit and controls](FORECAST-AUDIT.md)
+
 **No, for the original fixed static benchmarks and the family of calibrations below.** Across six recording groups, an 80% size requirement forces the mean absolute error above the original matched static MAE. This remains true with separate nondecreasing curves by scoring unit, direction and movement state. The result points to a problem with the predicted directions or the ordering of turn sizes. It does not exclude different signals, a reordering of turn sizes, or a distributional forecast.
 
 This [retrospective analysis](MAGNITUDE-METHOD.md) compares existing predictions with analytical error floors. It reuses recordings. It never optimizes a forecast against those recordings. The reference errors are the original scores and remain fixed. If the static or zero reference were also changed, these conclusions would need to be revisited.
