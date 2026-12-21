@@ -59,6 +59,8 @@ export const SOURCE_WORDS: Record<ReportSource, string> = {
 
 // What each toolkit command is called on the page.
 const COMMANDS: Record<string, string> = {
+  'maze-study': 'Y-maze choices',
+  'leg-response': 'Descending stimulation',
   'open-loop': 'Open loop',
   'open-loop-scan': 'Open-loop scan',
   'open-loop-trace': 'Open loop over time',

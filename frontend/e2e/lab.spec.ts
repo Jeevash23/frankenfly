@@ -183,3 +183,128 @@ test('a steering report shows both errors and a choice of matched controls', asy
   await page.getByText('The full report', {exact: true}).click();
   await expect(page.getByRole('heading', {name: 'Historical report'})).toBeVisible();
 });
+
+test('maze report switches score direction and keeps the full text', async ({page}) => {
+  const item = {
+    id: 'maze-figure-test',
+    source: 'command line',
+    command: 'maze-study',
+    created: '2026-12-21T00:00:00Z',
+    circuit: null,
+    bytes: 1024,
+    files: ['json', 'md'],
+  };
+  const summary = {
+    command: item.command,
+    phase: 'confirmation',
+    status: 'inconclusive',
+    failure: {type: 'ValueError'},
+    completed: ['ShortMazeFixture'],
+    required: ['ShortMazeFixture', 'Next', 'Last'],
+    rows: [
+      {
+        cohort: 'ShortMazeFixture',
+        records: 82,
+        choices: 20100,
+        reference_loss: 0.625,
+        updated_loss: 0.5,
+        reference_brier: 0.1875,
+        updated_brier: 0.25,
+        reference_accuracy: 0.625,
+        updated_accuracy: 0.5,
+      },
+    ],
+  };
+  await page.route('**/api/reports?*', (route) =>
+    route.fulfill({json: {reports: [item], total: 1, unreadable: 0}}),
+  );
+  await page.route('**/api/reports/maze-figure-test', (route) =>
+    route.fulfill({
+      json: {
+        ...item,
+        summary,
+        markdown: '# Frozen comparison',
+        truncated: {},
+        downloads: {},
+        error: null,
+      },
+    }),
+  );
+  await openApp(page, '#/experiments/reports?id=maze-figure-test');
+  const figure = page.getByRole('figure', {name: 'Y-maze exit forecasts'});
+  await expect(figure.getByText('Inconclusive')).toBeVisible();
+  await expect(figure.getByText(/Stopped after 1 of 3 files/)).toBeVisible();
+  await expect(figure.getByText(/\+0\.125000/)).toBeVisible();
+  await figure.getByRole('button', {name: 'Brier score'}).click();
+  await expect(figure.getByText(/−0\.062500/)).toBeVisible();
+  await figure.getByRole('button', {name: 'Accuracy'}).click();
+  await expect(figure.getByText(/−12\.500 pp/)).toBeVisible();
+  await expect(page.getByText('Frozen comparison')).toBeVisible();
+  expect(await figure.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test('right-leg report separates predicted shares from recorded movement', async ({page}) => {
+  const item = {
+    id: 'leg-figure-test',
+    source: 'command line',
+    command: 'leg-response',
+    created: '2026-12-21T00:00:00Z',
+    circuit: null,
+    bytes: 1024,
+    files: ['json', 'md'],
+  };
+  const summary = {
+    command: item.command,
+    phase: 'development',
+    status: 'exploratory',
+    rows: [
+      {
+        line: 'DNa01',
+        flies: 3,
+        pulses: 30,
+        change_front_leg: -0.03,
+        change_middle_leg: 0.15,
+        change_hind_leg: 0.02,
+        signed_front_leg: 0.5,
+        signed_middle_leg: 0.22,
+        signed_hind_leg: 0.28,
+        unsigned_front_leg: 0.4,
+        unsigned_middle_leg: 0.25,
+        unsigned_hind_leg: 0.35,
+        direct_front_leg: 0.9,
+        direct_middle_leg: 0.03,
+        direct_hind_leg: 0.07,
+      },
+    ],
+  };
+  await page.route('**/api/reports?*', (route) =>
+    route.fulfill({json: {reports: [item], total: 1, unreadable: 0}}),
+  );
+  await page.route('**/api/reports/leg-figure-test', (route) =>
+    route.fulfill({
+      json: {
+        ...item,
+        summary,
+        markdown: '# Sustained movement',
+        truncated: {},
+        downloads: {},
+        error: null,
+      },
+    }),
+  );
+  await openApp(page, '#/experiments/reports?id=leg-figure-test');
+  const figure = page.getByRole('figure', {name: 'Right-leg response profiles'});
+  await expect(figure.getByText('Development only')).toBeVisible();
+  await expect(figure.getByText(/−3\.0%/)).toBeVisible();
+  const select = figure.getByRole('combobox', {name: 'Right leg measure'});
+  for (const [key, percent] of [
+    ['signed', '50.0%'],
+    ['unsigned', '40.0%'],
+    ['direct', '90.0%'],
+  ]) {
+    await select.selectOption(key);
+    await expect(figure.getByText(percent)).toBeVisible();
+    await expect(figure.getByText(/Share of the predicted/)).toBeVisible();
+  }
+  expect(await figure.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+});

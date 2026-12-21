@@ -18,6 +18,7 @@ import {Downloads, Labels, MarkdownView} from './parts';
 import {FitDrawing} from './FitFigures';
 import {isFit} from './fit';
 import {ForecastFigure} from './ForecastFigure';
+import {RecordedFigure} from './RecordedFigure';
 import {asWiring} from './forecast';
 import {isTrace} from './trace';
 import {TraceView} from './TraceView';
@@ -110,6 +111,7 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
         <NullsFigure result={summary} csv={csv} circuit={detail.circuit} />
       )}
       {wiring && <ForecastFigure key={detail.id} data={wiring} />}
+      <RecordedFigure key={`study-${detail.id}`} command={detail.command} summary={summary} />
       {summary && kind === 'fit' && isFit(summary) && <FitDrawing result={summary} />}
       {kind !== 'nulls' && (labels || note) && <Labels labels={labels} note={note} />}
       {kind === 'nulls' && (
