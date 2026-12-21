@@ -10,7 +10,7 @@ import sys
 import numpy as np
 import pytest
 
-from digitalfly import maze, maze_study as study, mcp
+from digitalfly import maze, maze_archive, maze_study as study, mcp
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -136,7 +136,7 @@ def test_cli_and_agent_never_invoke_scoring(tmp_path, monkeypatch):
     out = str(tmp_path / "fixture")
     monkeypatch.setattr(sys, "argv", ["toolkit.py", "maze-study", "--out", out])
     checked = study.decide([sample(k) for k in maze.TARGETS])
-    monkeypatch.setattr(study, "saved", lambda root: checked)
+    monkeypatch.setattr(maze_archive, "saved", lambda root: checked)
     monkeypatch.setattr(study, "measure", lambda *args, **kwargs: pytest.fail("recording access"))
     main()
     assert json.loads((tmp_path / "fixture.json").read_text())["phase"] == "confirmation"
@@ -149,3 +149,43 @@ def test_cli_and_agent_never_invoke_scoring(tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         monkeypatch.setattr(sys, "argv", ["toolkit.py", "maze-study", "--score"])
         main()
+
+
+def test_interruption_keeps_partial_results_descriptive_and_never_resumes(tmp_path, monkeypatch):
+    folder = tmp_path / study.RUN
+    folder.mkdir(parents=True)
+    (tmp_path / "docs").mkdir()
+    first, second, third = maze.TARGETS
+
+    def write(path, value):
+        path.write_text(json.dumps(value))
+        return maze.digest(path)
+
+    fit = write(folder / "fit.json", {"source_fingerprints": ["source"]})
+    lock = write(tmp_path / study.LOCK, {"fit_sha256": fit, "order": list(maze.TARGETS)})
+    start = dict(score_commit="test", started_utc="start", lock_sha256=lock)
+    hashes = {"fit": fit, "started": write(folder / "started.json", start),
+              first: write(folder / (first + ".json"), sample(first)),
+              "failed": write(folder / "failed.json", {
+                  "at": "stop", "error": f"Unexpected trajectory layout in Turndata_{second}.mat"})}
+    write(tmp_path / maze_archive.STOP, dict(start, sha256=hashes, completed=[first], failed_at=second,
+                                            unreached=[third], stopped_utc="stop", status="inconclusive"))
+    for key in ("measure", "decide"):
+        monkeypatch.setattr(study, key, lambda *a, **kw: pytest.fail("no new scores"))
+    result = maze_archive.saved(tmp_path)
+    assert result["status"] == "inconclusive" and result["completed"] == [first]
+    assert "gain" not in result and "interval" not in result and "rules" not in result
+    assert "descriptive only" in maze_archive.markdown(result)
+    with monkeypatch.context() as ctx:
+        ctx.setattr(maze_archive, "STOP", Path("docs/no-stop"))
+        with pytest.raises(ValueError, match="No sealed"):
+            maze_archive.saved(tmp_path)
+    (folder / "failed.json").write_text("{}")
+    with pytest.raises(ValueError, match="Modified"):
+        maze_archive.saved(tmp_path)
+    (folder / (second + ".json")).write_text("{}")
+    with pytest.raises(ValueError, match="inconsistent"):
+        maze_archive.saved(tmp_path)
+    (tmp_path / study.SEAL).write_text("{}")
+    with pytest.raises(ValueError, match="Conflicting"):
+        maze_archive.saved(tmp_path)

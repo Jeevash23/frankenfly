@@ -2162,9 +2162,9 @@ def measure_study(args):
 
 def maze_summary(args):
     """Never start a new confirming run through the toolkit or MCP."""
-    from digitalfly import maze_study
-    result = maze_study.development(ROOT) if args.development else maze_study.saved(ROOT)
-    text = maze_study.markdown(result)
+    from digitalfly import maze_archive, maze_study
+    result = maze_study.development(ROOT) if args.development else maze_archive.saved(ROOT)
+    text = maze_archive.markdown(result)
     stem = output_stem("maze-" + result["phase"], args.out)
     print(text)
     write_text(toolkit.with_ending(stem, ".md"), text)

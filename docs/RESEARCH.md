@@ -6,7 +6,7 @@ This guide covers DigitalFly, the embodied fly, and its brains. Other animals' b
 
 ## Completed arm changes
 
-The [Y-maze forecast](MAZE-PLAN.md) compares probabilities at a fixed inward crossing. It uses one physical record per fly and arena. Read the [screens](BEHAVIOR-SCREEN.md) for why another record’s count and the same arm’s prior direction are both important comparisons. `scripts/toolkit.py maze-study --development` requires only the local ShortYy file. Without that flag, the command verifies saved results. Neither option opens a confirmation recording.
+The [Y-maze forecast](MAZE-PLAN.md) compares probabilities at a fixed inward crossing. It uses one physical record per fly and arena. Read the [screens](BEHAVIOR-SCREEN.md) for why another record’s count and the same arm’s prior direction are both important comparisons. `scripts/toolkit.py maze-study --development` requires only the local ShortYy file. Without that flag, the command verifies saved results. Neither option opens a confirmation recording. The [interrupted transfer](MAZE-RESULTS.md) has one completed cohort and no three-file decision.
 
 ## Dynamic cord and external recordings
 

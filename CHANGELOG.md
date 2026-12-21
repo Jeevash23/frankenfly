@@ -6,7 +6,7 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
-- Add Y-maze exit forecasts, a frozen transfer decision and a read-only check of the scores through the toolkit and MCP.
+- Add Y-maze exit forecasts and read-only verification through the toolkit and MCP. Preserve the [interrupted transfer](docs/MAZE-RESULTS.md) as inconclusive.
 
 - Check Pugliese stimulus metadata without decoding behavior and document why the proposed pathway comparison stopped.
 

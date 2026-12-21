@@ -1,0 +1,20 @@
+{
+  "completed": [
+    "LongYy"
+  ],
+  "failed_at": "ShortNompCYy",
+  "lock_sha256": "ecea43015a8ca092d7683670b094d93775f742af181688ed0c8e47d1c0387d0a",
+  "score_commit": "dacc1f5b5bb19667d95781d1779903ee987bcc08",
+  "sha256": {
+    "LongYy": "98d72236b181e5c20982f750a25dcb17d0a6966129e95966556b9dc2675ff26c",
+    "failed": "066a5c38b63b8c0f99c88b12544755e6a4e94da21726dddfe8ffc5da6faf2fc6",
+    "fit": "573b98029fabbd43c2d9860e0b3aba81227c4e19d8c4c222a7480731f11938a9",
+    "started": "8223a3a88b509fa25fb380d54e233561e670ce5dc86b7a60e9225eafce9eb005"
+  },
+  "started_utc": "2026-12-21T08:48:11.691856+00:00",
+  "status": "inconclusive",
+  "stopped_utc": "2026-12-21T08:48:15.889475+00:00",
+  "unreached": [
+    "ShortDumbYy"
+  ]
+}
