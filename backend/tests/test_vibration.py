@@ -140,6 +140,8 @@ def test_decision_denominator_and_integrity(measure):
 
 @pytest.fixture
 def driver(tmp_path, monkeypatch, measure):
+    # Restore the script's path changes before the MCP SDK is imported by other tests.
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
     spec = importlib.util.spec_from_file_location("vibration_driver", ROOT / "scripts/confirm_vibration.py")
     run = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(run)

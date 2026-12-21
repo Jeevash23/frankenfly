@@ -120,6 +120,8 @@ def test_coverage_and_counts(fit):
 
 @pytest.fixture
 def driver(tmp_path, monkeypatch, fit):
+    # Restore the script's path changes before the MCP SDK is imported by other tests.
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
     spec = importlib.util.spec_from_file_location("synthetic_driver", ROOT / "scripts/confirm_passive.py")
     driver = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(driver)
