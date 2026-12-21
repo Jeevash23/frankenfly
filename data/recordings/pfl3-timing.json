@@ -1,0 +1,77 @@
+{
+  "source": "https://zenodo.org/api/records/10145317/files/processed_data.zip/content",
+  "storage": "processed_data.zip",
+  "audit_sha256": "181dcf48226b2fea958e1b95d8d78de262cc6ed6c70c8b64e738a91190b4ba13",
+  "doi": "10.5281/zenodo.10145317",
+  "license": "CC BY 4.0",
+  "archive_bytes": 27034052162,
+  "archive_md5": "118707ee8bcf956af08d8ed2cca9f5cd",
+  "records": [
+    {
+      "recording": "2021_07_12_0008",
+      "raw": {
+        "name": "shared_data/PFL3_ephys/VT000355-AD-VT037220-DBD/2021_07_12_0008_orig.h5",
+        "start": 21788625468,
+        "size": 168009312,
+        "compressed": 41880321,
+        "crc": 2346905894,
+        "method": 8,
+        "end": 21830505917,
+        "key": "2021_07_12_0008",
+        "phase": "development",
+        "sha256": "d230d696dda31c9761df8b352889d3b8f2fa816aac38c1cbf1830eab065b2adf",
+        "rows": 7000001
+      },
+      "frames": {
+        "name": "shared_data/PFL3_ephys/VT000355-AD-VT037220-DBD/2021_07_12_0008.h5",
+        "start": 21787717821,
+        "size": 2807560,
+        "compressed": 907523,
+        "crc": 1120172431,
+        "method": 8,
+        "end": 21788625467,
+        "key": "2021_07_12_0008",
+        "celltype": "PFL3",
+        "side": "Right",
+        "phase": "development",
+        "sha256": "484ae93af6412794f4fabfd6c6756d9d8d5a3eced82f40576734a1f1d2a8c916",
+        "rows": 35004
+      },
+      "low_hz": 115,
+      "threshold_mv": 0.4
+    },
+    {
+      "recording": "2021_07_09_0003",
+      "raw": {
+        "name": "shared_data/PFL3_ephys/VT000355-AD-VT037220-DBD/2021_07_09_0003_orig.h5",
+        "start": 21440912672,
+        "size": 240009312,
+        "compressed": 58803755,
+        "crc": 3342655681,
+        "method": 8,
+        "end": 21499716555,
+        "key": "2021_07_09_0003",
+        "phase": "development",
+        "sha256": "f339c67e3d97052ac05b416169b4f5d77fe91053f946bf9d5f22cd068e396ffe",
+        "rows": 10000001
+      },
+      "frames": {
+        "name": "shared_data/PFL3_ephys/VT000355-AD-VT037220-DBD/2021_07_09_0003.h5",
+        "start": 21439711361,
+        "size": 4007640,
+        "compressed": 1201187,
+        "crc": 154021396,
+        "method": 8,
+        "end": 21440912671,
+        "key": "2021_07_09_0003",
+        "celltype": "PFL3",
+        "side": "Right",
+        "phase": "development",
+        "sha256": "d50e04cc60611853fb1efa228cd9da0691dcc5f2f520b90afe2321d10c440d37",
+        "rows": 50005
+      },
+      "low_hz": 110,
+      "threshold_mv": 0.3
+    }
+  ]
+}

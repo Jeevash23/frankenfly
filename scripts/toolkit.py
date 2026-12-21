@@ -52,7 +52,7 @@ from pydantic import ValidationError
 # Many small causal filters. Avoid launching a new BLAS thread team for each bout.
 if __name__ == "__main__" and sys.argv[1:2] and sys.argv[1] in (
         "motor-study", "single-transfer", "cord-transfer", "validate-steering", "paired-steering",
-        "maze-study", "leg-response", "odor-rank", "leg-voltage", "leg-vibration"):
+        "maze-study", "leg-response", "odor-rank", "leg-voltage", "leg-vibration", "spike-latency"):
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     os.environ.setdefault("OMP_NUM_THREADS", "1")
 
@@ -2166,6 +2166,10 @@ def recorded_summary(args):
     if args.command == "maze-study":
         from digitalfly import maze_archive as report, maze_study as source
         prefix = "maze"
+    elif args.command == "spike-latency":
+        from digitalfly import pfl3_spikes as report
+        source = report
+        prefix = "spike-latency"
     elif args.command == "leg-vibration":
         from digitalfly import vibration_study as report
         source = report
@@ -2353,6 +2357,10 @@ def main():
     vibration.add_argument("--development", action="store_true", help="Use only the five development recordings")
     vibration.add_argument("--out", help="Output file stem (.md, .json and .csv)")
     vibration.set_defaults(handler=recorded_summary)
+    latency = commands.add_parser("spike-latency", help="Check the timing of PFL3 spike calls against two July traces")
+    latency.add_argument("--development", action="store_true", help="Recompute from raw development data at 10 kHz")
+    latency.add_argument("--out", help="Output file stem (.md, .json and .csv)")
+    latency.set_defaults(handler=recorded_summary)
     odor = commands.add_parser("odor-rank", help="Verify response ranks or rerun earlier recording dates")
     odor.add_argument("--cross-study", action="store_true", help="Check the separate Chan to Campbell transfer")
     odor.add_argument("--development", action="store_true", help="Use only the 11 earlier flies")

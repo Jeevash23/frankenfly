@@ -63,6 +63,7 @@ const COMMANDS: Record<string, string> = {
   'leg-response': 'Descending stimulation',
   'leg-voltage': 'Repeated leg movements',
   'leg-vibration': 'Leg vibration and voltage',
+  'spike-latency': 'PFL3 spike timing',
   'odor-rank': 'Repeat odor responses',
   'open-loop': 'Open loop',
   'open-loop-scan': 'Open-loop scan',

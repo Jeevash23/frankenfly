@@ -4,7 +4,13 @@
 
 This guide covers DigitalFly, the embodied fly, and its brains. Other animals' brains are in [CONNECTOMES](CONNECTOMES.md). This is an experimental sensorimotor workbench with explicit modeling assumptions. Its tests establish computational behavior and repeatability, not biological validity. See the [setup instructions](../README.md#quick-start) and [validation summary](../STATUS.md).
 
+## Single-cell steering and spike availability
+
+The [PFL3 screen](PFL3-SPIKES.md) uses recording dates to separate development fits and checks the effect of replacing current activity with older activity. The spike audit separates the time of a voltage peak from the time it becomes detectable.
+
 ## Passive leg position
+
+The [vibration study](VIBRATION-RESULTS.md) measured the 400 Hz voltage component during 200 Hz stimulation. Six of ten held recordings exceeded the largest of five controls. The median margin and phase consistency missed the [locked criteria](VIBRATION-PLAN.md). The [duplicate file warnings](DATA-WARNINGS.md) explain why the pre-treatment arrays cannot count as additional records.
 
 [Whole-cell recordings during repeated tibia movements](PROPRIOCEPTION-SCREEN.md) test whether voltage distinguishes very small angle changes and how well the responses repeat. These experiments use an externally imposed joint angle. They do not measure natural steering. The [repeatability test](PASSIVE-RESULTS.md) failed. Copying the earlier change beat the fitted model. The [decision rule](PASSIVE-PLAN.md) includes a timing shift, controls that move responses between recordings, and a separate comparison once the new response has started. `scripts/toolkit.py leg-voltage` checks saved errors. `--development` uses only the seven earlier recordings.
 

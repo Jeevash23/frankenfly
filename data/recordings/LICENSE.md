@@ -87,3 +87,7 @@ Clare Howard, Chin-Lin Chen, Tanya Tabachnik, Rick Hormigo, Pavan Ramdya and Ric
 ## Paired leg vibration and voltage
 
 `agrawal-vibration.json` lists the 0.1 µm 10Bα vibration member of [Agrawal et al., 2020](https://doi.org/10.5281/zenodo.4307018), released under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The [paper](https://elifesciences.org/articles/60299) and [source code](https://github.com/sagrawal/InterneuronAnalysis) describe the apparatus and original analyses. Only metadata, offsets, the split and checksums are included. Voltage and internal monitor samples stay local.
+
+## PFL3 electrophysiology and bilateral imaging
+
+[The data deposit](https://zenodo.org/records/10145317) for [Mussells Pires et al.](https://doi.org/10.1038/s41586-023-07006-3) is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The original processing is documented in the [Maimon Lab repository](https://github.com/MaimonLab/Converting_allo_goal_to_ego_steering). `pfl3-timing.json` lists two early original recordings and their downsampled tables. `pfl3-imaging.json` lists the 18 paired imaging sessions, their date split, and file identities. These inventories record byte ranges, sizes and hashes. The numeric traces remain in the local cache. Sequence checks, finite-delay detection, history features and forecasts are analyses by this project.

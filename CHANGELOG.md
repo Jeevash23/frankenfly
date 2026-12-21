@@ -6,6 +6,9 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+- Audit PFL3 spike times and frame alignment on two development recordings with `spike-latency`. Report availability separately from peak time.
+- Check voltage responses to repeated leg movements and imposed vibration. Add `leg-voltage` and `leg-vibration`, recording-level controls in Reports and notebooks, agent access to saved measurements, and safeguards against reusing a locked cohort.
+
 - Add `odor-rank --cross-study` to compare response histories across two imaging protocols. The recorded decision can be checked from stored scores without reopening any validation recording.
 
 - Compare optical response histories across dates with a checked numeric reader, matched controls and a single locked decision. Add `odor-rank` to verify stored results and reproduce development through the toolkit or MCP. Show each fly’s gain in Reports with a choice of reference.
