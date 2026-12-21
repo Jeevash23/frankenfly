@@ -55,6 +55,8 @@ __pycache__/
 !/data/recordings/native-targets.json
 !/data/recordings/serotonin-downloads.json
 !/data/recordings/pugliese-downloads.json
+!/data/recordings/bristle-downloads.json
+!/data/recordings/maze-downloads.json
 !/data/recordings/hs-downloads.json
 !/data/recordings/hs-silencing-downloads.json
 !/data/recordings/visual-events.json

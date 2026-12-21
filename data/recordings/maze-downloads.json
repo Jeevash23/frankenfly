@@ -1,0 +1,19 @@
+[
+  {
+    "name": "Turndata_ShortYy.mat",
+    "dataset": "Spatiotemporal dynamics of locomotor decisions in Drosophila melanogaster",
+    "release": "10.5281/zenodo.13352340",
+    "license": "CC BY 4.0",
+    "url": "https://zenodo.org/api/records/13352340/files/SpatiotempDM.zip/content",
+    "member": "SpatiotempDM/datafiles/rawdata/Turndata_ShortYy.mat",
+    "archive_bytes": 9342766409,
+    "archive_md5": "f5b194fb57ad65634cb5480608f5a487",
+    "offset": 4862232247,
+    "compressed_bytes": 76914165,
+    "compressed_sha256": "b0c340d99fd7b29e9ee6933ec3a9f6383767dfd65662d20ca66f44f41d007e8c",
+    "crc32": 2426257239,
+    "bytes": 77657438,
+    "sha256": "65127354cd4679f3049d9afe94b9f48d884a34df3fc0b027edb5ace64209acb7",
+    "retrieved_utc": "2026-12-21"
+  }
+]

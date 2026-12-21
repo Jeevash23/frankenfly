@@ -1,5 +1,7 @@
 # Upstream attribution
 
+[DeAngelis, Zavatone-Veth, Gonzalez-Suarez and Clark, 2020](https://doi.org/10.7554/eLife.54183) provided [bristle stimulation data](https://doi.org/10.5061/dryad.nzs7h44nk), CC0. [Lebovich and colleagues, 2024](https://doi.org/10.1101/2024.09.04.611038) provided [Y-maze trajectories](https://doi.org/10.5281/zenodo.13352340), CC BY 4.0. We calculated new grouped prediction errors and counts. [Screening notes](BEHAVIOR-SCREEN.md) describe the changes. All analysis code here was written independently.
+
 [Pugliese et al., 2026](https://doi.org/10.1038/s41586-026-11195-y) provided [the DNg100 dataset](https://doi.org/10.5281/zenodo.22260924) under CC BY 4.0. The [design inventory](PUGLIESE-DESIGN.md) derives only trial, stimulus and recording counts. See [their analysis code](https://github.com/smpuglie/Pugliese_2026) for the sampling units.
 
 - **NeLy-EPFL FlyGym / NeuroMechFly 2.1.0**, Apache License 2.0. [Source and authors](https://github.com/NeLy-EPFL/flygym/tree/v2.1.0). [Local license](FLYGYM-LICENSE.txt). The body construction, reset posture and upstream controller usage in `scripts/smoke_flygym.py` and `backend/src/digitalfly/simulation/engines.py` follow [tutorial 4d](https://neuromechfly.org/tutorials/4d_turning_controller/). This project changes the ground colors and camera for display; the standard body/controller remains upstream code. Package-distributed meshes/data keep their package license and attribution. Nothing is redistributed here outside the normal installed package.

@@ -1,5 +1,7 @@
 # Data license for `data/recordings/`
 
+`bristle-downloads.json` identifies the bristle line from [DeAngelis and colleagues, 2020](https://doi.org/10.5061/dryad.nzs7h44nk), [CC0](https://creativecommons.org/publicdomain/zero/1.0/). `maze-downloads.json` records individual members of [Lebovich and colleagues, 2024](https://doi.org/10.5281/zenodo.13352340), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We derived motion, arm histories and prediction errors. Sizes and digests are for decoded members where specified. The original archives and raw arrays are not redistributed.
+
 `pugliese-downloads.json` identifies the DNg100 member from [Pugliese et al. 2026 data](https://doi.org/10.5281/zenodo.22260924), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The metadata inventory groups recordings by animal, power and stimulation length. The raw member stays local.
 
 This folder holds metadata and visual event labels. `downloads.json` records each recorded-fly dataset that Connectarium can compare with (URL, release, size, MD5 and SHA-256 hashes, license and citation). The data files themselves are not redistributed. `scripts/fetch_recording.py` downloads them into the ignored `.cache/recordings/` folder and checks their hashes. Keep raw recordings there: this folder is not ignored by git.

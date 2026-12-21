@@ -4,6 +4,8 @@ Started 21 December 2026 at revision `cecd22b`. One numbered entry per new scien
 
 ## Current update
 
+**21 December · behavior screens.** Six ideas so far, five dropped or stopped and one open. No new confirmation. Precise bristle spot location did not beat the simple leg baseline on RMSE. In the short maze, timing and repetition gave little beyond recent motion, while the specific arm’s history was promising. These are exploratory results. See the screening notes for the sampling units and limitations.
+
 **21 December · expanded replay and first leads.** Four ideas logged. Two stops and two open feasibility checks. No new confirming tests. All 22 primary scores reproduced at 499 draws per family. None passed the joint wiring test. Of 31 individual replays and one comparison report added to the local app, all opened with their expected metadata.
 
 **21 December · study design.** One new idea, one design stop, zero confirming runs. [Pugliese](PUGLIESE-DESIGN.md) has seven flies and 348 trials but only one eligible pathway. No movement scores were examined.
@@ -18,8 +20,10 @@ Started 21 December 2026 at revision `cecd22b`. One numbered entry per new scien
 | ---: | --- | --- | --- |
 | 1 | Can pathway wiring predict which legs and joints respond first? Pugliese DNg100, metadata only. | Weight, degree, sign, target and own pathway planned. Authors report leg phase. Three simulation audits distinguish rhythms, recruitment and coordination. | Stopped before locking. All 348 trials use one line. DNb08 was off the ball. No confirmation. |
 | 2 | Do swing and stance alter steering after leg stimulation? DeAngelis, bristle and Gr5a. | [Published supplement 3 to Fig. 3](https://doi.org/10.7554/eLife.54183) includes controls and phase bias. | Prior-work stop. The authors already compared these states. No new score. |
-| 3 | Does location along a stimulated bristle-bearing leg carry information beyond leg identity and motion? | [Author analysis](https://github.com/ClarkLabCode/FlyLimbOptoCode), single-leg and history controls. Looked up Zenodo, GitHub and citing papers. | Feasibility in progress. Bristle data for exploration. No confirmation. |
-| 4 | Does the interval between decisions predict the next turn direction in a Y maze? | [Lebovich et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC11398310/), prior choice, own motion, arm and trajectory geometry. Searched Zenodo and GitHub. | Short Y-maze exploration only. Long maze and separate genotypes untouched. |
+| 3 | Does location along a stimulated bristle-bearing leg carry information beyond leg identity and motion? | [Author analysis](https://github.com/ClarkLabCode/FlyLimbOptoCode), single-leg and history controls. Looked up Zenodo, GitHub and citing papers. | Stopped. 491 events in five sessions. Adding the spot to leg + foot + history reduced RMSE in 3/5, but remained worse than leg alone. See [screening notes](BEHAVIOR-SCREEN.md). |
+| 4 | Does the interval between decisions predict the next turn direction in a Y maze? | [Lebovich et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC11398310/), prior choice, own motion, arm and trajectory geometry. Searched Zenodo and GitHub. | Stopped. In ShortYy, elapsed time helped modestly on average but added little to rich kinematics. The completed trip time is unavailable at forecast time. |
+| 5 | Is bias-adjusted repetition useful beyond fly, arm and motion history? ShortYy. | [Published switching measure](https://doi.org/10.3389/fnbeh.2022.836626) and trajectory readout. | Stopped. The added switch term lowered held-out log loss in only 47/101 fly records. |
+| 6 | Does the fly’s arm-specific history help beyond global bias, recent choices and motion? ShortYy. | Position, visit counts, path and arena controls. Checked GitHub, Zenodo, [TPI](https://pmc.ncbi.nlm.nih.gov/articles/PMC11398310/) and [handedness](https://pmc.ncbi.nlm.nih.gov/articles/PMC4450378/). | Open. Exploratory loss dropped 0.0094 nats per choice. Need a stronger benchmark before locking. |
 
 ## Reproduction work
 
