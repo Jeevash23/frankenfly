@@ -6,7 +6,7 @@ This guide covers DigitalFly, the embodied fly, and its brains. Other animals' b
 
 ## Passive leg position
 
-[Whole-cell recordings during repeated tibia movements](PROPRIOCEPTION-SCREEN.md) test whether voltage distinguishes very small angle changes and how well the responses repeat. These experiments use an externally imposed joint angle. They do not measure natural steering. The [repeatability comparison](PASSIVE-PLAN.md) includes a timing shift, controls that move responses between recordings, and a separate comparison once the new response has started. `scripts/toolkit.py leg-voltage` checks saved errors. `--development` uses only the seven earlier recordings.
+[Whole-cell recordings during repeated tibia movements](PROPRIOCEPTION-SCREEN.md) test whether voltage distinguishes very small angle changes and how well the responses repeat. These experiments use an externally imposed joint angle. They do not measure natural steering. The [repeatability test](PASSIVE-RESULTS.md) failed. Copying the earlier change beat the fitted model. The [decision rule](PASSIVE-PLAN.md) includes a timing shift, controls that move responses between recordings, and a separate comparison once the new response has started. `scripts/toolkit.py leg-voltage` checks saved errors. `--development` uses only the seven earlier recordings.
 
 ## Odor responses
 
