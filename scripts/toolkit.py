@@ -52,7 +52,7 @@ from pydantic import ValidationError
 # Many small causal filters. Avoid launching a new BLAS thread team for each bout.
 if __name__ == "__main__" and sys.argv[1:2] and sys.argv[1] in (
         "motor-study", "single-transfer", "cord-transfer", "validate-steering", "paired-steering",
-        "maze-study", "leg-response"):
+        "maze-study", "leg-response", "odor-rank"):
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     os.environ.setdefault("OMP_NUM_THREADS", "1")
 
@@ -2166,6 +2166,10 @@ def recorded_summary(args):
     if args.command == "maze-study":
         from digitalfly import maze_archive as report, maze_study as source
         prefix = "maze"
+    elif args.command == "odor-rank":
+        from digitalfly import odor_receipt as report
+        source = report
+        prefix = "odor"
     else:
         from digitalfly import leg_receipt as report
         source = report
@@ -2329,6 +2333,10 @@ def main():
     legs.add_argument("--development", action="store_true", help="Use only the four development flies")
     legs.add_argument("--out", help="Output file stem (.md, .json and .csv for nonempty tables)")
     legs.set_defaults(handler=recorded_summary)
+    odor = commands.add_parser("odor-rank", help="Verify response ranks or rerun earlier recording dates")
+    odor.add_argument("--development", action="store_true", help="Use only the 11 earlier flies")
+    odor.add_argument("--out", help="Output file stem (.md, .json and .csv for nonempty tables)")
+    odor.set_defaults(handler=recorded_summary)
     study = commands.add_parser("study", help="Compare and validate saved traces")
     study.add_argument("--comparison", required=True, help="Inline JSON with measurements and optional mapping")
     study.add_argument("--out")

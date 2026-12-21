@@ -42,3 +42,42 @@ We assigned all available odor names within each group by maximizing the summed 
 The paper describes pseudo-random sequences. Reusing a pseudo-random sequence across preparations is compatible with that description. An independent count from `code/metadata.json` found 38 session entries with 18 distinct sequences. Three sequences account for 19 of the 38. Onset time within a session, fractional item index and index after removing repeated keys gave 91–92% on pair choices and 77–78% on group assignment. Thus strong performance on our task is possible using a design variable alone. **This does not show that the authors’ grouping result is caused by order**, or that the calcium signal itself is an artifact. It prevents interpreting our matching scores as evidence that the neural readout adds value.
 
 These are screens with multiple readouts. All alternatives remain documented in the local `outputs/screen/odor` folder. They have no confirmatory p-values.
+
+## 15 · Predict the relationship between two labeled responses
+
+Given the two stimulus names, can the pattern of similarity between cell bodies in other flies help us predict the correlation between those two population responses? In this screen we allowed the local optical signal, marginal response strengths and schedule of the destination fly as controls. These are concurrent explanatory variables. They are unavailable for a prospective forecast.
+
+We compared 25 specifications across three penalties and two splits on 683 odor pairs. A follow-up crossed eight control sets with four choices of source signal at each penalty and split. For example, with dates held out and ridge 0.01, the local optical model had mean fly RMSE 0.1659. Adding cell-body correlations from other flies gave 0.1606. Adding equally sized profiles from their surrounding tissue instead gave **0.1604**. The cell-body profiles won in five of 11 animals. Adding both gave 0.1616. With the full feature set, RMSE went from 0.1742 to 0.1756 after adding the cell-body profile. We stopped. There is no clear advantage specific to that profile here.
+
+## 16 · Does the surrounding tissue improve repeat prediction?
+
+This is a different comparison. Given a region's first usable response to an odor, does the simultaneous signal around it help predict its next response? We checked 14 readouts, five outcomes and two penalties, using the first two usable presentations for each odor separately. There were 125 repeated odors and 14,010 matched region observations, clustered in 11 flies. Errors are averaged within a fly first. In the signed cell-body fluorescence screen with penalty 0.1, RMSE was 0.31604 with detailed cell history, 0.31607 with surrounding tissue added and 0.31609 with a mismatched control. We stopped. The [FISSA work](https://pmc.ncbi.nlm.nih.gov/articles/PMC5823956/) discusses how nearby fluorescence can contaminate optical measurements. These data cannot separate contamination from biological covariation.
+
+## 17 · Same odor and other odors as complementary histories
+
+[Campbell et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC3685844/) and [Srinivasan et al.](https://journals.plos.org/plosbiology/article?id=10.1371/journal.pbio.3002206) already study the relationship between repeated responses, representations and reliability. The question here is narrower. Does a region's **response to other odors** in one session help predict its rank among all regions responding to a known odor in another session, beyond its history for that odor and local optical controls? Does the same odor add anything in return? We did not find this exact held-out comparison in the paper, related work, GitHub or Zenodo. This search does not establish novelty.
+
+The preliminary screen varied 15 readouts, four outcomes and two penalties. That screen ranked the cells present in both sessions. So did the matching step in the earlier amplitude screen. To prevent the later coverage mask from influencing the earlier ranks, the proposed test ranks each session on its own, centers predictions before matching, and uses the overlap only for scoring. The initial screens have no evidential weight. We recomputed the following corrected development estimates with each recording date held out. The set of regions is still defined by the authors' image registration.
+
+| Earlier session inputs | Rank RMSE | Rank MAE | Mean Spearman correlation |
+| --- | ---: | ---: | ---: |
+| Before stimulation only | 0.28631 | 0.24694 | 0.137 |
+| Before stimulation and surrounding tissue | 0.26755 | 0.22631 | 0.363 |
+| Same odor rank and average other rank | 0.25236 | 0.21101 | 0.468 |
+| Optical controls and same odor history | 0.25223 | 0.21039 | 0.468 |
+| Optical controls and other odors | 0.26040 | 0.21813 | 0.411 |
+| Both histories with optical controls | **0.25022** | **0.20786** | **0.476** |
+
+There were 115 same-odor comparisons across two sessions, with 13,049 region pairs from **11 development flies**. Combining histories lowered rank RMSE in 10 of 11 flies versus the same odor alone and nine of 11 versus the other odors alone. The smaller gain is about 0.20 percentile points. A signed subtraction of 70% of normalized local background from the response also showed a small gain (0.26421 versus 0.26631 and 0.27804). Breaking either history within broad bins of the other increased error in 199 of 199 pooled development draws. Such shuffles are diagnostic and do not preserve the joint dependence across odors. These are selected development results, **not a confirmation**. This analysis predicts relative fluorescence, without an estimate of movement, spiking or behavior.
+
+### A stronger repeat baseline changed the comparison
+
+Before locking, we added the five individual response frames, a measure of response magnitude and interactions with brightness and variability. This reduced same-odor RMSE to **0.250142**, slightly better than the initial combined predictor at 0.250218. We then gave each history its frame information and included the surrounding tissue at each frame in all three main predictors. Seven ridge penalties from 0.0001 to 1 were inspected in each of these two development screens. The previous penalty of 0.1 is retained uniformly. The choice gives the best observed same-odor RMSE in the matched comparison. The full model's smallest observed error was at 0.3.
+
+| With matched five-frame information | RMSE | MAE | Spearman | Signed subtraction RMSE |
+| --- | ---: | ---: | ---: | ---: |
+| Optical controls and same odor | 0.249456 | 0.206922 | 0.4757 | 0.265428 |
+| Optical controls and other odors | 0.258877 | 0.215741 | 0.4191 | 0.277427 |
+| Both histories with optical controls | 0.248286 | 0.205300 | 0.4815 | 0.263484 |
+
+The development gain fell to 0.001170 against the stronger single history. Both histories won on RMSE in nine of 11 flies against each reduced model and on MAE in ten of 11. The matched controls each produced zero ties or wins in 999 draws. These numbers determined which question to test, so they cannot support a finding. The [planned test](ODOR-PLAN.md) documents the chosen features and comparisons.
