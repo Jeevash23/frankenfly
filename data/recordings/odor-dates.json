@@ -1,0 +1,26 @@
+{
+  "development": [
+    "all0",
+    "all1",
+    "all2",
+    "ab0",
+    "ab1",
+    "ab2",
+    "apbp0",
+    "apbp1",
+    "apbp2",
+    "g0",
+    "g1"
+  ],
+  "reserved": [
+    "all3",
+    "all4",
+    "ab3",
+    "ab4",
+    "apbp3",
+    "apbp4",
+    "g2",
+    "g3",
+    "g4"
+  ]
+}

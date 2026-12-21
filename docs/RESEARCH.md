@@ -4,6 +4,10 @@
 
 This guide covers DigitalFly, the embodied fly, and its brains. Other animals' brains are in [CONNECTOMES](CONNECTOMES.md). This is an experimental sensorimotor workbench with explicit modeling assumptions. Its tests establish computational behavior and repeatability, not biological validity. See the [setup instructions](../README.md#quick-start) and [validation summary](../STATUS.md).
 
+## Odor responses
+
+[Two retrospective matching screens](ODOR-SCREEN.md) stopped after a stimulus-order baseline beat calcium-based identification in the earlier flies. The result is a warning about designing a decoder. The published study tested a different question.
+
 ## Descending stimulation and movement
 
 The [five-line study](LEG-DESIGN.md) [failed the planned comparison](LEG-RESULTS.md). It maps bilateral descending types to three right-leg motor pools. The test compares an entire spatial pattern of motion changes across stimulated lines. Its [decision rule](LEG-PLAN.md) requires beating simple movement and direct-drive baselines, the unsigned projection and all shuffled controls. It says nothing about a firing-rate decoder, turning latency or force. `scripts/toolkit.py leg-response` checks saved data and `--development` reruns only the four pilots.
