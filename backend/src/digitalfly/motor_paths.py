@@ -54,11 +54,11 @@ def coefficients(graph, draws=DRAWS, seed=SEED):
     return mixed, details
 
 
-def basis(hz, rate=None):
+def basis(hz, rate=None, *, terms=TERMS):
     """Response of each path to one held camera frame, including activation after its last neural state."""
     if hz not in (20, 30, 50, 100) or (rate is not None and (not isinstance(rate, int) or rate < hz or rate % hz)):
         raise ValueError("Require an integer number of internal updates per camera frame.")
-    n = TERMS
+    n = terms
     bank = np.empty((int(np.ceil(2.5*hz)), n))
     if rate is None:
         # State is neural cascade, activated copies, and a piecewise constant input.

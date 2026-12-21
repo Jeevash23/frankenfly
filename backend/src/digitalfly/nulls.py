@@ -1928,3 +1928,125 @@ def compare(rows: list[dict]) -> dict:
                       "every wiring with the same parameters; re-tuned mode (engineered) first sets each draw's global "
                       "gain by RETUNE's rule. Weight placement and wiring are reported separately and never summed. "
                       "Rows with an error are left out."}
+
+
+# Offline forecast controls. The signed target fractions in the cord are already
+# normalized. Going via unsigned CircuitData would silently normalize them twice.
+FORECAST_FAMILIES = ("weights", "degree", "sign", "target")
+FORECAST_DRAWS = 99
+FORECAST_SEED = 20261221
+
+
+@dataclass(frozen=True)
+class ForecastDraw:
+    family: str
+    index: int
+    matrix: sparse.csr_matrix
+    inputs: np.ndarray
+    own_leg: bool = False
+
+    @property
+    def sha256(self):
+        digest = hashlib.sha256(b"own-leg" if self.own_leg else b"all")
+        for x, dtype in ((self.matrix.indptr, "<i8"), (self.matrix.indices, "<i8"),
+                         (self.matrix.data, "<f8"), (self.inputs, "<f8")):
+            digest.update(np.asarray(x.shape, dtype="<i8").tobytes())
+            digest.update(np.asarray(x, dtype=dtype).tobytes())
+        return digest.hexdigest()
+
+
+def forecast_draws(matrix, inputs, relay_signs, *, sensory=False, draws=FORECAST_DRAWS, seed=FORECAST_SEED):
+    """Measured, own pathway and four exchangeability checks for a relay-to-motor network.
+
+    The matrix is target by source, with relay nodes first and terminal outputs last.
+    Own for sensory forecasts is a mask on the *response*, before gain normalization.
+    Descending targets move among relays only. Afferents can target any node.
+    Generate independent, prefix-stable streams so scoring more draws preserves earlier ones.
+    A malformed network or failed repair stops scoring. Never substitute a measured draw.
+    """
+    if type(draws) is not int or draws < 1 or type(seed) is not int or seed < 0:
+        raise ValueError("Use a positive number of draws per family and a nonnegative seed.")
+    m = sparse.csr_matrix(matrix, dtype=float, copy=True)
+    m.sort_indices()
+    b = np.asarray(inputs, dtype=float).copy()
+    signs = np.asarray(relay_signs)
+    n = m.shape[0]
+    if (m.shape != (n, n) or signs.ndim != 1 or not 0 < len(signs) < n
+            or b.ndim != 2 or b.shape[0] != n or not b.shape[1] or not np.isfinite(b).all()
+            or not np.all(abs(signs) == 1) or not m.has_canonical_format or not m.nnz):
+        raise ValueError("Expected a simple signed relay graph with aligned inputs.")
+    edges = m.tocoo()
+    post, pre, weight = edges.row.astype(np.int64), edges.col.astype(np.int64), edges.data
+    if (np.any(pre >= len(signs)) or np.any(pre == post) or not np.isfinite(weight).all()
+            or not np.array_equal(np.sign(weight), signs[pre])):
+        raise ValueError("Expected signed relay outputs without loops or terminal sources.")
+    yield ForecastDraw("measured", 0, m.copy(), b.copy())
+    yield ForecastDraw("own", 0, m.copy() if sensory else sparse.csr_matrix(m.shape), b.copy(), sensory)
+    groups = np.zeros_like(pre)
+    for code, family in enumerate(FORECAST_FAMILIES):
+        for index in range(draws):
+            rng = np.random.default_rng([seed, code, index])
+            target, w, drive = post, weight, b.copy()
+            if family == "weights":
+                w = signs[pre] * rng.permutation(abs(weight))
+            elif family == "degree":
+                target, repair = _repair(n, pre, rng.permutation(post), groups, np.ones(len(pre), bool), rng)
+                if repair["unrepaired_groups"] or not np.array_equal(np.bincount(target), np.bincount(post)):
+                    raise ValueError(f"Failed to preserve directed degrees on draw {index}.")
+            elif family == "sign":
+                w = rng.permutation(signs)[pre] * abs(weight)
+            else:
+                limit = n if sensory else len(signs)
+                for source in drive[:limit].T:
+                    values = source[source != 0.]
+                    source[:] = 0.
+                    source[rng.choice(limit, size=len(values), replace=False)] = values
+            graph = sparse.csr_matrix((w, (target, pre)), shape=m.shape)
+            if graph.nnz != m.nnz or np.any(graph.diagonal()):
+                raise ValueError(f"Invalid {family} draw {index}.")
+            yield ForecastDraw(family, index, graph, drive)
+
+
+def forecast_comparison(errors, draws=FORECAST_DRAWS, *, excluded=()):
+    """Compare matched, equally weighted unit errors in forecast_draws order.
+
+    One-sided Monte Carlo ranks count ties against the measured graph. Numerical
+    near ties are conservative too. Joint means both errors for every family.
+    The deterministic own-pathway comparison has no randomization p-value.
+    """
+    e = np.asarray(errors, dtype=float)
+    if type(draws) is not int or draws < 1:
+        raise ValueError("Expected a positive draw count.")
+    size = 2 + len(FORECAST_FAMILIES)*draws
+    keep = np.ones(size, bool)
+    for i in excluded:
+        if type(i) is not int or not 2 <= i < size or not keep[i]:
+            raise ValueError("Invalid exclusion index.")
+        keep[i] = False
+    if (e.shape != (keep.sum(), 2)
+            or not np.isfinite(e).all() or (e < 0).any()):
+        raise ValueError("Require finite RMSE and MAE from every forecast, including all requested draws.")
+    names = ("rmse", "mae")
+    real, own = e[:2]
+    limit = real + 1.e-10 + 1.e-12*real
+    families = {}
+    raw = []
+    group = np.repeat(FORECAST_FAMILIES, draws)[keep[2:]]
+    for name in FORECAST_FAMILIES:
+        sample = e[2:][group == name]
+        n = len(sample)
+        if not n:
+            raise ValueError(f"No supported {name} controls. Increase --wiring-draws.")
+        raw.extend(sample.tolist())
+        scores = {}
+        for j, metric in enumerate(names):
+            values = sample[:, j]
+            k = int((values <= limit[j]).sum())
+            scores[metric] = dict(**null_statistics(float(real[j]), values), at_least_as_good=k,
+                                  p_lower=(1+k)/(1+n), p_worst=(1+k+draws-n)/(1+draws))
+        families[name] = dict(**scores, missing=draws-n, p_joint=max(v["p_lower"] for v in scores.values()),
+                              p_worst=max(v["p_worst"] for v in scores.values()))
+    return dict(measured=dict(zip(names, real.tolist())), own=dict(zip(names, own.tolist())),
+                beats_own=bool(np.all(own > limit)), families=families,
+                p_joint=max(s["p_joint"] for s in families.values()),
+                p_worst=max(s["p_worst"] for s in families.values()), draws=raw)
