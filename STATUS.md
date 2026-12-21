@@ -4,6 +4,8 @@ Connectarium is a local research workspace for brain models built from measured 
 
 ## Research workflows
 
+The [maze study](docs/MAZE-PLAN.md) separates the [short-maze development screen](docs/BEHAVIOR-SCREEN.md) from one frozen test. The toolkit and MCP can recheck its saved scores without opening confirmation recordings.
+
 [The Pugliese design check](docs/PUGLIESE-DESIGN.md) stopped at one eligible pathway. No kinematic score was calculated. The [ledger](docs/EXPLORATION-LOG.md) includes this stop.
 
 [Matched wiring controls](docs/FORECAST-CONTROLS.md) now accompany BANC point forecasts in the CLI, Reports, Notebook and agent summaries. Replaying all 22 primary comparisons with 99 draws per family produced zero joint passes. The default is suitable for screening. The combined benchmark uses 499 per family to resolve the Holm threshold.

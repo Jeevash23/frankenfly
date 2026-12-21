@@ -51,7 +51,7 @@ from pydantic import ValidationError
 
 # Many small causal filters. Avoid launching a new BLAS thread team for each bout.
 if __name__ == "__main__" and sys.argv[1:2] and sys.argv[1] in (
-        "motor-study", "single-transfer", "cord-transfer", "validate-steering", "paired-steering"):
+        "motor-study", "single-transfer", "cord-transfer", "validate-steering", "paired-steering", "maze-study"):
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     os.environ.setdefault("OMP_NUM_THREADS", "1")
 
@@ -2160,6 +2160,17 @@ def measure_study(args):
          {"command": "study", "comparison": request.model_dump(), **result})
 
 
+def maze_summary(args):
+    """Never start a new confirming run through the toolkit or MCP."""
+    from digitalfly import maze_study
+    result = maze_study.development(ROOT) if args.development else maze_study.saved(ROOT)
+    text = maze_study.markdown(result)
+    stem = output_stem("maze-" + result["phase"], args.out)
+    print(text)
+    write_text(toolkit.with_ending(stem, ".md"), text)
+    save(stem, result["rows"], result)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -2303,6 +2314,10 @@ def main():
     add_open_loop_commands(commands)
     add_edit_command(commands)
     add_fit_command(commands)
+    maze = commands.add_parser("maze-study", help="Verify a saved Y-maze result or repeat the development screen")
+    maze.add_argument("--development", action="store_true", help="Run seven folds on short Canton-S records only")
+    maze.add_argument("--out", help="Output file stem (.md, .json and .csv are written)")
+    maze.set_defaults(handler=maze_summary)
     study = commands.add_parser("study", help="Compare and validate saved traces")
     study.add_argument("--comparison", required=True, help="Inline JSON with measurements and optional mapping")
     study.add_argument("--out")

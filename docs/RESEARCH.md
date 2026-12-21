@@ -4,6 +4,10 @@
 
 This guide covers DigitalFly, the embodied fly, and its brains. Other animals' brains are in [CONNECTOMES](CONNECTOMES.md). This is an experimental sensorimotor workbench with explicit modeling assumptions. Its tests establish computational behavior and repeatability, not biological validity. See the [setup instructions](../README.md#quick-start) and [validation summary](../STATUS.md).
 
+## Completed arm changes
+
+The [Y-maze forecast](MAZE-PLAN.md) compares probabilities at a fixed inward crossing. It uses one physical record per fly and arena. Read the [screens](BEHAVIOR-SCREEN.md) for why another record’s count and the same arm’s prior direction are both important comparisons. `scripts/toolkit.py maze-study --development` requires only the local ShortYy file. Without that flag, the command verifies saved results. Neither option opens a confirmation recording.
+
 ## Dynamic cord and external recordings
 
 The [frozen steering study](STEERING.md#dynamic-cord-and-frozen-transfer) scores recorded DNa02 activity with fixed settings, recurrence removed, static contrast and a wrong-trial control. The primary model beat zero by 3.09% on RMSE. MAE increased. The 11 flies had been inspected in earlier work. New recordings are needed for independent confirmation.

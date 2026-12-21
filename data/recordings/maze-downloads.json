@@ -15,5 +15,39 @@
     "bytes": 77657438,
     "sha256": "65127354cd4679f3049d9afe94b9f48d884a34df3fc0b027edb5ace64209acb7",
     "retrieved_utc": "2026-12-21"
+  },
+  {
+    "name": "Turndata_ShortABM_WF_00500.mat",
+    "dataset": "Spatiotemporal dynamics of locomotor decisions in Drosophila melanogaster",
+    "release": "10.5281/zenodo.13352340",
+    "license": "CC BY 4.0",
+    "url": "https://zenodo.org/api/records/13352340/files/SpatiotempDM.zip/content",
+    "member": "SpatiotempDM/datafiles/rawdata/Turndata_ShortABM_WF_00500.mat",
+    "archive_bytes": 9342766409,
+    "archive_md5": "f5b194fb57ad65634cb5480608f5a487",
+    "offset": 5613073353,
+    "compressed_bytes": 21388586,
+    "compressed_sha256": "fe3a541b4e20ce6aef12a0de8eb41954a59bac834d1e9d7a18600c812725cd99",
+    "crc32": 2791313836,
+    "bytes": 21794178,
+    "sha256": "834fe69c1ec0983500725c54abcb6ad39ebd21c5543101cbc1cf53bd7ef49af5",
+    "retrieved_utc": "2026-12-21"
+  },
+  {
+    "name": "Turndata_ShortABM_NoWF.mat",
+    "dataset": "Spatiotemporal dynamics of locomotor decisions in Drosophila melanogaster",
+    "release": "10.5281/zenodo.13352340",
+    "license": "CC BY 4.0",
+    "url": "https://zenodo.org/api/records/13352340/files/SpatiotempDM.zip/content",
+    "member": "SpatiotempDM/datafiles/rawdata/Turndata_ShortABM_NoWF.mat",
+    "archive_bytes": 9342766409,
+    "archive_md5": "f5b194fb57ad65634cb5480608f5a487",
+    "offset": 5823202796,
+    "compressed_bytes": 90212956,
+    "compressed_sha256": "5fcc85a85d71d9b2964d30835cd16eb3902235bb2ebcbb7fe6c2fec384fd89f9",
+    "crc32": 1735504007,
+    "bytes": 92082624,
+    "sha256": "238cfa323912aa8dc7463a39d39d76d214a11ded0944c90d40bd22582de0616e",
+    "retrieved_utc": "2026-12-21"
   }
 ]

@@ -143,6 +143,8 @@ With the optional FlyVis install (`./scripts/setup.sh --with flyvis`; see [depen
 
 ## Batch experiments and analysis
 
+Use `backend/.venv/bin/python scripts/toolkit.py maze-study` for a checked report from the local [maze study](MAZE-PLAN.md) receipts. The same command through `run_toolkit` accepts an empty argument list. Use `--development` for the seven-fold short-maze screen if the source recording is installed. **Experiments → Reports** opens the Markdown summary and downloads. A missing receipt is reported without decoding new recordings.
+
 `scripts/toolkit.py` runs experiments without the web app, in parallel processes, and saves CSV and JSON under `runs/toolkit/`:
 
 ```sh

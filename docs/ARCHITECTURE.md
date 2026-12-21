@@ -1,5 +1,9 @@
 # Architecture and scientific assumptions
 
+## Recorded Y-maze trips
+
+`maze.py` locates arms from a fixed warm-up and separates prefix features from the later exit. `maze_study.py` groups paired scores by record and file. Both the toolkit and the MCP command `maze-study` can check sealed scores or run only the development folds. The [locked protocol](MAZE-PLAN.md) has a separate local driver which creates a start receipt before reading any target arrays.
+
 ## Closed loop
 
 ```text
