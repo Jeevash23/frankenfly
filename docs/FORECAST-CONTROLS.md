@@ -50,6 +50,14 @@ The first command needs a fresh directory and the historical study inputs. The s
 
 A fresh 99-draw replay of all 28 direct command variants yielded 47 group tables. All 22 primary errors reproduced to better than `1e-8` degrees per second. The maximum discrepancy in any reconstructed measured prediction across all 28 was `5.12e-13` degrees per second. The smallest unadjusted joint rank was 0.09574. Zero of 22 passed, even before multiplicity correction. This is an independent draw sequence from the [original audit](FORECAST-AUDIT.md). Neither replay changes the evidence status.
 
+### Higher resolution replay
+
+All 22 comparisons reproduced again with **499 attempts per family**. Seven beat the own pathway on both errors. None passed the shuffle criterion even without adjustment. The smallest joint rank probability was 0.082 (contact-test) and every Holm-adjusted value was 1. The worst-case check gave the same decision. Of 499 target shuffles, 19 lacked sensory support and 31 failed the frame gain rule. The different normalization requirements explain the different counts.
+
+Compared with the archived benchmark, measured, own and zero error differences were at most `3.42e-13` degrees per second. All 23,712 overlapping shuffled error values agreed within `1.28e-13` degrees per second across 30 tables. The synchronized replay was repeated once at 99 draws to include a static row added during development. Its primary score and every primary draw were identical to the first run. The [full comparison table](FORECAST-BENCHMARK.md) records the numerical results.
+
+On the original workstation the 31 study reports and combined table are under `runs/toolkit/wiring21-*`, with machine-readable checks in `runs/audit/`. For primary comparisons these are the 499-draw versions. Additional exploratory reports use 99. No earlier report was replaced.
+
 ## Stronger neural and motion comparisons
 
 When DNa02 is an input to a recording forecast, compare a [Rayshubskiy-style linear filter](https://doi.org/10.7554/eLife.102230) on the same targets. The fit is an adaptation for this benchmark. An outer fly is held out completely, a second inner holdout selects the ridge penalty, and training weights each fly equally. Refit only the baseline, never the historical forecast. The legacy lag-calibration test applies its linear readout learned from the source simulation only. The new comparisons include paired DNa02, the mixed paired preparation and external Collie data through `paired-steering` and `validate-steering --external`.

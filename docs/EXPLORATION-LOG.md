@@ -4,6 +4,8 @@ Started 21 December 2026 at revision `cecd22b`. One numbered entry per new scien
 
 ## Current update
 
+**21 December · expanded replay and first leads.** Four ideas logged. Two stops and two open feasibility checks. No new confirming tests. All 22 primary scores reproduced at 499 draws per family. None passed the joint wiring test. Of 31 individual replays and one comparison report added to the local app, all opened with their expected metadata.
+
 **21 December · study design.** One new idea, one design stop, zero confirming runs. [Pugliese](PUGLIESE-DESIGN.md) has seven flies and 348 trials but only one eligible pathway. No movement scores were examined.
 
 **21 December · tool controls.** Zero new scientific ideas and zero confirmations. The default 99-draw benchmark reproduced 22/22 historical primary scores. Zero of 22 met the joint criterion. Larger 499-draw replays check resolution with the same initial draws. See [forecast controls](FORECAST-CONTROLS.md).
@@ -15,6 +17,9 @@ Started 21 December 2026 at revision `cecd22b`. One numbered entry per new scien
 | Number | Question and data | Strongest comparison and novelty | Outcome and untouched confirmation |
 | ---: | --- | --- | --- |
 | 1 | Can pathway wiring predict which legs and joints respond first? Pugliese DNg100, metadata only. | Weight, degree, sign, target and own pathway planned. Authors report leg phase. Three simulation audits distinguish rhythms, recruitment and coordination. | Stopped before locking. All 348 trials use one line. DNb08 was off the ball. No confirmation. |
+| 2 | Do swing and stance alter steering after leg stimulation? DeAngelis, bristle and Gr5a. | [Published supplement 3 to Fig. 3](https://doi.org/10.7554/eLife.54183) includes controls and phase bias. | Prior-work stop. The authors already compared these states. No new score. |
+| 3 | Does location along a stimulated bristle-bearing leg carry information beyond leg identity and motion? | [Author analysis](https://github.com/ClarkLabCode/FlyLimbOptoCode), single-leg and history controls. Looked up Zenodo, GitHub and citing papers. | Feasibility in progress. Bristle data for exploration. No confirmation. |
+| 4 | Does the interval between decisions predict the next turn direction in a Y maze? | [Lebovich et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC11398310/), prior choice, own motion, arm and trajectory geometry. Searched Zenodo and GitHub. | Short Y-maze exploration only. Long maze and separate genotypes untouched. |
 
 ## Reproduction work
 
@@ -26,5 +31,7 @@ Started 21 December 2026 at revision `cecd22b`. One numbered entry per new scien
 
 - **B1** · Generated controls from the original recordings for all 28 graph-based command variants, with 47 group tables. The smallest joint rank probability in the fixed primary set was 0.09574 before adjustment. New filters including guarded DNa02 plus yaw improved RMSE over yaw alone in 20/22 of the specified flies, with mixed MAE results. Old cohorts only.
 - **B2** · Repeated the default overground forecast through the agent API, checked its file against the direct run and verified the Notebook outcomes. In separate paired rate and spiking tests the four original circuit files produced the same 10,802 numerical output rows as `main`.
+
+- **B3** · The [499-draw comparison](FORECAST-BENCHMARK.md) reproduced all 22 primary scores. Seven beat own on both metrics. No joint rank reached 0.05 before adjustment. The synchronized 99-draw report was repeated to include the additional static row. Its primary draws matched exactly.
 
 Previous experiments have already examined all original cohorts. All such data, even those originally held out, are exploratory from this point forward.
