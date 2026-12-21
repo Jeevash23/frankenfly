@@ -6,6 +6,8 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+- Compare optical response histories across dates with a checked numeric reader, matched controls and a single locked decision. Add `odor-rank` to verify stored results and reproduce development through the toolkit or MCP.
+
 - Show maze errors and right-leg response charts in Reports and attached notebooks, including an explicit warning for interrupted comparisons.
 
 - Compare supported right-leg movement after stimulation of five descending lines with signed and unsigned BANC projections. Add direct, motion, behavior and shuffled controls, a four-fly pilot and read-only verification through the toolkit and MCP.

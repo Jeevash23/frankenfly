@@ -10,6 +10,8 @@ This guide covers DigitalFly, the embodied fly, and its brains. Other animals' b
 
 ## Descending stimulation and movement
 
+The [repeat-response test](ODOR-RESULTS.md) failed its [decision rule](ODOR-PLAN.md) after strong same-odor and local optical comparisons. The [screens](ODOR-SCREEN.md) also document why presentation order is essential when evaluating odor identification. `scripts/toolkit.py odor-rank` verifies the completed test using saved errors only.
+
 The [five-line study](LEG-DESIGN.md) [failed the planned comparison](LEG-RESULTS.md). It maps bilateral descending types to three right-leg motor pools. The test compares an entire spatial pattern of motion changes across stimulated lines. Its [decision rule](LEG-PLAN.md) requires beating simple movement and direct-drive baselines, the unsigned projection and all shuffled controls. It says nothing about a firing-rate decoder, turning latency or force. `scripts/toolkit.py leg-response` checks saved data and `--development` reruns only the four pilots.
 
 ## Completed arm changes

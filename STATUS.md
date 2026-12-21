@@ -4,6 +4,8 @@ Connectarium is a local research workspace for brain models built from measured 
 
 ## Research workflows
 
+The [odor comparison](docs/ODOR-RESULTS.md) failed on nine new flies. The gain of 0.091 percentile points missed the planned 0.1 and the interval included zero. `odor-rank` checks the original saved errors or reruns early development.
+
 [Right-leg response test](docs/LEG-RESULTS.md) failed on 29 new flies across five lines. The signed projection scored 0.413, behind direct contacts at 0.530 and a simple grooming prediction at 0.695. The agent command `leg-response` verifies local receipts or runs the four pilots.
 
 The [maze transfer](docs/MAZE-RESULTS.md) is inconclusive. One of three files scored before the second failed its structural check. The toolkit and MCP verify the saved partial result and failure without opening recordings.
