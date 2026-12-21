@@ -62,6 +62,7 @@ const COMMANDS: Record<string, string> = {
   'maze-study': 'Y-maze choices',
   'leg-response': 'Descending stimulation',
   'leg-voltage': 'Repeated leg movements',
+  'leg-vibration': 'Leg vibration and voltage',
   'odor-rank': 'Repeat odor responses',
   'open-loop': 'Open loop',
   'open-loop-scan': 'Open-loop scan',

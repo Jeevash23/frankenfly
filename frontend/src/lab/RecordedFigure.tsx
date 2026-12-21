@@ -19,6 +19,13 @@ import {
   type Passive,
   type Metric,
 } from './passive';
+import {
+  vibrationResult,
+  vibrationControls,
+  against,
+  type Vibration,
+  type VibrationControl,
+} from './vibration';
 import './recorded.css';
 
 const mazeNames: Record<MazeMetric, string> = {
@@ -397,7 +404,104 @@ function PassiveFigure({result}: {result: Passive}) {
   );
 }
 
+function VibrationFigure({result}: {result: Vibration}) {
+  const [choice, setChoice] = useState<VibrationControl>('reference_uv');
+  const selected = against(result, choice);
+  const max = Math.max(1e-10, ...selected.rows.map((r) => Math.abs(r.margin)));
+  const title = 'Voltage during 200 Hz leg vibration';
+  return (
+    <figure className="lab-figure study-profile" aria-label={title}>
+      <div className="comparison-top">
+        <strong>{title}</strong>
+        <span className="lab-kicker">{phase[result.status]}</span>
+      </div>
+      <div className="forecast-readings">
+        <span>
+          Median above all controls<strong>{signed(result.median, 3)} µV</strong>
+        </span>
+        <span>
+          95% recording interval
+          <strong>
+            {signed(result.interval[0], 3)} to {signed(result.interval[1], 3)}
+          </strong>
+        </span>
+        {result.development ? (
+          <span>
+            Early recordings<strong>{result.rows.length}</strong>
+          </span>
+        ) : (
+          <span>
+            Checks met<strong>{result.met} of 7</strong>
+          </span>
+        )}
+      </div>
+      <p className="lab-note">
+        Each bar compares the 400 Hz voltage signal with a possible source of interference. The
+        primary test uses the largest of five controls for each recording.{' '}
+        {result.development
+          ? 'These recordings informed the test.'
+          : 'Changing the control keeps the original result above.'}
+      </p>
+      <div className="nulls-controls">
+        <label className="lab-field">
+          <span className="lab-field-label">Compare the 400 Hz signal with</span>
+          <select value={choice} onChange={(e) => setChoice(e.target.value as VibrationControl)}>
+            {(Object.keys(vibrationControls) as VibrationControl[]).map((k) => (
+              <option key={k} value={k}>
+                {vibrationControls[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div aria-live="polite">
+        <p className="lab-note">
+          Above this control in {selected.wins} of {result.rows.length} recordings. Median
+          difference {signed(selected.median, 3)} µV.
+        </p>
+        <div className="odor-row comparison-heading">
+          <span>ID</span>
+          <span>Signal · Control (µV)</span>
+          <span>Below · Above control</span>
+          <span>Gap (µV)</span>
+        </div>
+        {selected.rows.map((row) => {
+          const width = (50 * row.margin) / max;
+          return (
+            <div className="odor-row" key={row.fly}>
+              <span>{row.fly}</span>
+              <span>
+                {row.amplitude_uv.toFixed(3)} · {row.control.toFixed(3)}
+              </span>
+              <span className="change-line" aria-hidden>
+                <i
+                  style={{
+                    left: 50 + Math.min(0, width) + '%',
+                    width: Math.abs(width) + '%',
+                    background: width < 0 ? 'var(--series-a)' : undefined,
+                  }}
+                />
+              </span>
+              <span>{signed(row.margin, 3)}</span>
+            </div>
+          );
+        })}
+      </div>
+      <figcaption>
+        Bars rescale with the selected control. {result.phase} of {result.rows.length} recordings
+        met the phase criterion across repeated vibrations.{' '}
+        {result.total > result.rows.length && <>{result.total - result.rows.length} excluded. </>}
+        This measurement cannot identify the source of the signal.
+      </figcaption>
+    </figure>
+  );
+}
+
 export function RecordedFigure({command, summary}: {command: string | null; summary: unknown}) {
+  if (command === 'leg-vibration') {
+    const result = vibrationResult(summary);
+    return result ? <VibrationFigure key={result.status} result={result} /> : null;
+  }
   if (command === 'leg-voltage') {
     const response = passiveResult(summary);
     return response ? (

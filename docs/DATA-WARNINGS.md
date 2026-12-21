@@ -45,3 +45,18 @@ These are cross-fly yaw-history filters on the same 11 flies. The 380 ms lag add
 - In the [Rayshubskiy archive](https://elifesciences.org/articles/102230), use the original yaw channel. In the files with exact zeros, isolated motion often lasts a single sample. The audit found no analogous broad centered kernel and used a 170 ms first yaw lag for a 150 ms prediction. Peak detection can still require a few subsequent voltage samples.
 - The [Howard recordings](https://doi.org/10.5281/zenodo.3497587) have a centered 300-sample boxcar. The historical analysis allowed 120 ms for motion and 250 ms for optics. A stronger motion baseline changes the interpretation even with those guards. See the [correction](SEROTONIN.md).
 - Check the source transformation and clock first. If preprocessing is unknown, inspect isolated events, lag correlations and spectra. A smooth spectrum alone does not reveal the direction of a filter. Perturbing future samples tests the analysis code only if upstream processing is also repeated. Mark unresolved timing as retrospective and keep it out of a confirming causal claim.
+
+## Duplicate 10Bα traces across leg-vibration files
+
+**21 December 2026.** In the [Agrawal deposit](https://zenodo.org/records/4307018) the files have local IDs. Whole-file comparisons miss repeated data. The following array pairs match byte for byte by SHA-256, separately for the complete voltage samples and the complete piezo sensor samples. The names omit the shared `10Balpha_` prefix and `_vibration.mat` suffix.
+
+| File and ID | Same two raw arrays |
+| --- | --- |
+| preMLA 1 | middleamp 2 |
+| preMLA 2 | middleamp 4 |
+| prePTX 1 | postMLA 2 |
+| prePTX 2 | middleamp 10 |
+| prePTX 3 | middleamp 13 |
+| prePTX 4 | middleamp 14 |
+
+All six pre-treatment records already appear elsewhere in these five files. This may follow the experimental sequence. It does not imply a labeling error. Matching labels across files cannot establish biological independence, and the two preMLA IDs and three postMLA IDs do not form three unique pairs. The [harmonic measurement](VIBRATION-RESULTS.md) used only middleamp, whose 15 voltage arrays and 15 monitor arrays were each distinct. No treatment record counted as another test.
