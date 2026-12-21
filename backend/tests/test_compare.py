@@ -312,3 +312,17 @@ def test_lag_benchmark_rejects_leakage_mismatches_and_empty_windows():
     test.valid[::10] = False
     with pytest.raises(ValueError, match="uninterrupted"):
         compare.turning_benchmark(model, dev, [test])
+
+
+def test_linear_transfer_uses_training_only_and_a_minimum_rate_lag():
+    model = delayed_trace("simulated", 7, 18)
+    dev = delayed_trace("development", 6, 20)
+    a = delayed_trace("unseen", 3, 21)
+    paired = compare.transfer_turning(model, a)["matched_filter"]
+    assert paired["filter"]["first_step"] == 15
+    first = compare.turning_benchmark(model, dev, [a])
+    assert "rayshubskiy_filter" in first["tests"][0]["scores"]
+    a.rotation[:] = 0.
+    second = compare.turning_benchmark(model, dev, [a])
+    assert first["rate_baseline"] == second["rate_baseline"]
+    assert compare.transfer_turning(model, a)["matched_filter"]["filter"] == paired["filter"]

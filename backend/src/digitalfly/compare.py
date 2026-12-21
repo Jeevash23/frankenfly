@@ -372,6 +372,29 @@ def save_recording(recording: Recording, path: str | Path):
             writer.writerow([f"{row[0]:.4f}", f"{row[1]:.4f}", f"{row[2]:.4f}", f"{row[3]:.4f}"] + [int(row[4])] * flagged)
 
 
+def _rate_baseline(x, y, bin_s):
+    """Rayshubskiy-style lagged linear readout. Fit intercept and scale only on the source.
+
+    Generic recording imports have no raw voltages. Their preprocessing cannot be
+    audited here, so the lead describes the rate timestamps only.
+    """
+    first = math.ceil(.15/bin_s)
+    if first >= x.shape[1]:
+        return None
+    design = x[:, first:]
+    mean = design.mean(axis=0)
+    centered = design-mean
+    gram = centered.T @ centered
+    strength = np.trace(gram)/len(gram) or 1.
+    w = np.linalg.solve(gram+strength*np.eye(len(gram)), centered.T @ (y-y.mean()))
+    return dict(first_step=first, weights=w.tolist(), intercept=float(y.mean()-mean @ w),
+                timing="Rate timestamps only. Centered or unknown upstream smoothing. Retrospective.")
+
+
+def _rate_prediction(data, design):
+    return design[:, data["first_step"]:] @ data["weights"]+data["intercept"]
+
+
 def transfer_turning(model: Recording, fly: Recording, max_lag_s: float = .5) -> dict:
     """Freeze the simulated readout-to-turn fit and score predictions on a separate recording."""
     if model.units != "spikes/s" or fly.units != model.units or model.readout != fly.readout:
@@ -388,7 +411,18 @@ def transfer_turning(model: Recording, fly: Recording, max_lag_s: float = .5) ->
     residual = predicted - y
     sse = float(residual @ residual)
     sst = float(np.sum((y - y.mean())**2))
-    return dict(train=model.source, test=fly.source, fit=fit, samples=len(y),
+    # Score both mappings on the intersection of complete histories, retaining the old row above.
+    comparison = None
+    steps = round(max_lag_s/model.bin_s)
+    if (model.readout == "DNa02" and math.ceil(.15/model.bin_s) <= steps < min(len(model.t), len(fly.t)) and
+            all(np.lib.stride_tricks.sliding_window_view(r.valid, steps+1).all(1).sum() >= 3
+                for r in (model, fly))):
+        linear = _rate_baseline(*_turn_windows(model, steps), model.bin_s)
+        x, target = _turn_windows(fly, steps)
+        single = fit["gain"]*x[:, lag]+fit["offset_deg_s"]
+        comparison = dict(samples=len(target), filter=linear, single=_turn_score(target, single),
+                          linear=_turn_score(target, _rate_prediction(linear, x)))
+    return dict(train=model.source, test=fly.source, fit=fit, samples=len(y), matched_filter=comparison,
                 rmse_deg_s=float(np.sqrt(sse/len(y))), bias_deg_s=float(residual.mean()),
                 zero_turn_rmse_deg_s=float(np.sqrt(np.mean(y**2))), r2=1-sse/sst if sst else None,
                 note="Lag, gain and offset fixed from simulation. Only the readout-to-turn mapping is tested. "
@@ -460,6 +494,7 @@ def turning_benchmark(model: Recording, calibration: Recording, tests: list[Reco
     penalty = float(np.trace(gram) / len(gram))
     kernel = np.linalg.solve(gram + penalty * np.eye(len(gram)), x.T @ y)
     mean_turn = float(y.mean())
+    linear = _rate_baseline(x, y, model.bin_s) if model.readout == "DNa02" else None
 
     def evaluate(r, design, target):
         at_lag = design[:, lag]
@@ -469,6 +504,8 @@ def turning_benchmark(model: Recording, calibration: Recording, tests: list[Reco
             "original": gain * design[:, original] + offset,
             "lag_only": shifted, "lag_no_offset": shifted - offset, "symmetric_filter": design @ kernel,
         }
+        if linear is not None:
+            predictions["rayshubskiy_filter"] = _rate_prediction(linear, design)
         if other:
             i = round(other["lag_s"] / model.bin_s)
             predictions["alternate_run"] = other["gain"] * design[:, i] + other["offset_deg_s"]
@@ -490,9 +527,10 @@ def turning_benchmark(model: Recording, calibration: Recording, tests: list[Reco
             v < row["scores"]["zero"]["rmse_deg_s"] for row, v in zip(rows, values))}
     return {"model": frozen, "model_rates": rate_summary(model), "alternate": other,
             "development": development, "tests": rows, "across_test_recordings": averages,
-            "primary": "lag_only", "bin_s": model.bin_s, "max_lag_steps": steps,
+            "primary": "lag_only", "bin_s": model.bin_s, "max_lag_steps": steps, "rate_baseline": linear,
             "calibrated_lag_s": round(lag * model.bin_s, 6), "development_mean_deg_s": mean_turn,
             "development_mse_by_lag": losses, "filter_weights": kernel.tolist(), "ridge_penalty": penalty,
             "note": "Offline mapping from recorded neural activity to turning. Lag selected on the development "
-                    "recording with simulated gain and offset fixed. Secondary filter fitted on development only. "
+                    "recording with simulated gain and offset fixed. Secondary filters fit development only. "
+                    "The 150 ms minimum filter lag refers to rate timestamps. Centered preprocessing can look ahead. "
                     "Averages weight each test recording equally. Use separate flies. No whole-animal validation."}
