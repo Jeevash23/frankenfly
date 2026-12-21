@@ -57,7 +57,8 @@ export function LiveTraces({
   useEffect(() => {
     let frame = 0;
     let lastKey = '';
-    let lastNumbers = 0;
+    let lastNumbers = -Infinity;
+    let numbersKey = '';
     const paint = () => {
       frame = requestAnimationFrame(paint);
       const s = state.current;
@@ -69,7 +70,11 @@ export function LiveTraces({
       const from = s.windowMs > 0 ? Math.max(0, end - span) : 0;
       const to = from + span;
       const key = `${now}|${end}|${span}|${s.rows.map((r) => r.name).join(',')}|${s.width}|${run.events.length}|${h.count}|${s.colors.ink}`;
-      if (key === lastKey) return;
+      // The last canvas paint can land inside the numeric readout throttle. Keep the
+      // pending reading until it has actually reached the DOM, even when time stops.
+      const t = performance.now();
+      const refresh = key !== numbersKey && (now === h.last || t - lastNumbers > 180);
+      if (key === lastKey && !refresh) return;
       lastKey = key;
       let moving = false;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -200,14 +205,15 @@ export function LiveTraces({
       });
       if (moving) lastKey = ''; // the scales are still easing: draw again next frame
       // The numbers beside each row, a few times a second.
-      const t = performance.now();
-      if (t - lastNumbers > 180) {
+      if (refresh) {
+        numbersKey = key;
         lastNumbers = t;
         s.rows.forEach((row, r) => {
           const el = numbers.current[r];
           const i = index.get(row.name);
           if (!el || i === undefined) return;
           const at = Math.min(end, h.last);
+          el.dataset.atMs = String(at);
           const b = h.mean(0, i, at);
           const v = h.mean(1, i, at);
           const share = relative(b, v);

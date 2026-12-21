@@ -6,6 +6,8 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+- Keep the Live brain trace numbers synchronized with the last painted sample when a run pauses or replays.
+
 - Show four shuffled graph comparisons, own pathway, zero, rank probabilities and matched errors by default on offline BANC point forecasts. Add linear neural and motion baselines, a 22-comparison replay and a Reports chart for the two errors.
 
 - Correct the interpretation of the steering studies after comparisons to shuffled wiring, direct paths, stronger motion references and a cross-fly neural filter. Document centered smoothing and provide a script that distinguishes zero yaw from three zero ball channels.

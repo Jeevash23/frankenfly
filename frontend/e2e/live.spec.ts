@@ -109,12 +109,13 @@ test('a run the app no longer has is kept on the page and can be run again', asy
   await page.waitForTimeout(1500);
   await transport.getByRole('button', {name: 'Pause'}).click();
   await expect(transport.locator('.live-status p').first()).toContainText('Paused');
-  await page.waitForTimeout(600); // the numbers beside the rows refresh a few times a second
+  const time = await page.locator('.live-time span').first().textContent();
+  const numbers = page.locator('.lt-row', {hasText: 'DNa02'}).locator('.lt-numbers span');
+  await expect(numbers).toHaveAttribute('data-at-ms', time!.replaceAll(',', ''));
   const before = await page
     .locator('.lt-row', {hasText: 'DNa02'})
     .locator('.lt-numbers')
     .textContent();
-  const time = await page.locator('.live-time span').first().textContent();
   const id = await page.evaluate(
     () => JSON.parse(sessionStorage.getItem('digitalfly.live.session') ?? '{}').id as string,
   );
@@ -132,6 +133,7 @@ test('a run the app no longer has is kept on the page and can be run again', asy
     timeout: 60_000,
   });
   await expect(page.locator('.live-time span').first()).toHaveText(time!);
+  await expect(numbers).toHaveAttribute('data-at-ms', time!.replaceAll(',', ''));
   await expect(page.locator('.lt-row', {hasText: 'DNa02'}).locator('.lt-numbers')).toHaveText(
     before!,
   );
