@@ -100,14 +100,21 @@ def test_cancel_terminates_the_whole_process_group_and_drops_waiting_jobs(tmp_pa
         running = manager.submit("replay", "slow", python(script))
         waiting = manager.submit("replay", "next", python("print(1)"))
         until(lambda: pid_file.is_file() and pid_file.read_text() and running.lines)
-        grandchild = int(pid_file.read_text())
+        grandchild = psutil.Process(int(pid_file.read_text()))
         state = manager.cancel(waiting.id)
         assert state["status"] == "cancelled" and state["started"] is None
         started = time.monotonic()
         state = manager.cancel(running.id)
         assert time.monotonic() - started < background.STOP_TIMEOUT
         assert state["status"] == "cancelled" and state["error"] == "Cancelled." and state["log_tail"] == ["started"]
-        gone = lambda: not psutil.pid_exists(grandchild) or psutil.Process(grandchild).status() == psutil.STATUS_ZOMBIE
+
+        def gone():
+            # The child can be reaped between a PID existence check and the status read.
+            try:
+                return grandchild.status() == psutil.STATUS_ZOMBIE
+            except psutil.NoSuchProcess:
+                return True
+
         until(gone, timeout=5)
         assert manager.cancel(running.id) == state  # finished: left as it is
         assert manager.describe(waiting)["status"] == "cancelled"
