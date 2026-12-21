@@ -4,6 +4,10 @@
 
 This guide covers DigitalFly, the embodied fly, and its brains. Other animals' brains are in [CONNECTOMES](CONNECTOMES.md). This is an experimental sensorimotor workbench with explicit modeling assumptions. Its tests establish computational behavior and repeatability, not biological validity. See the [setup instructions](../README.md#quick-start) and [validation summary](../STATUS.md).
 
+## Passive leg position
+
+[Whole-cell recordings during repeated tibia movements](PROPRIOCEPTION-SCREEN.md) test whether voltage distinguishes very small angle changes and how well the responses repeat. These experiments use an externally imposed joint angle. They do not measure natural steering.
+
 ## Odor responses
 
 [Two retrospective matching screens](ODOR-SCREEN.md) stopped after a stimulus-order baseline beat calcium-based identification in the earlier flies. The result is a warning about designing a decoder. The published study tested a different question.
