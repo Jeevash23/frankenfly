@@ -26,6 +26,7 @@ import {
   type Vibration,
   type VibrationControl,
 } from './vibration';
+import {Pfl3Figure} from './Pfl3Figure';
 import './recorded.css';
 
 const mazeNames: Record<MazeMetric, string> = {
@@ -498,6 +499,9 @@ function VibrationFigure({result}: {result: Vibration}) {
 }
 
 export function RecordedFigure({command, summary}: {command: string | null; summary: unknown}) {
+  if (command === 'pfl3-steering' || command === 'spike-latency') {
+    return <Pfl3Figure command={command} summary={summary} />;
+  }
   if (command === 'leg-vibration') {
     const result = vibrationResult(summary);
     return result ? <VibrationFigure key={result.status} result={result} /> : null;

@@ -52,7 +52,7 @@ MAX_OUTPUT_CHARS = 20000
 TOOLKIT_COMMANDS = {"trials", "bias", "ablation", "paths", "robustness", "readouts", "scorecard", "compare", "metrics",
                     "partners", "route", "influence", "neuroglancer", "circuits", "plugins",
                     "open-loop", "open-loop-scan", "open-loop-trace", "nulls",
-                    "paired-steering", "calibrate-steering", "spike-audit", "spike-latency",
+                    "paired-steering", "calibrate-steering", "spike-audit", "spike-latency", "pfl3-steering",
                     "vnc-paths", "joint-calibration", "validate-steering", "cord-transfer", "single-transfer", "motor-study",
                     "maze-study", "leg-response", "odor-rank", "leg-voltage", "leg-vibration"}
 WRITES_OUT = TOOLKIT_COMMANDS - {"circuits", "plugins", "neuroglancer"}
@@ -907,7 +907,7 @@ class Toolbox:
     def run_toolkit(self, command: Annotated[str, Field(description=(
             "trials, bias, ablation, paths, robustness, readouts, scorecard, compare, metrics, partners, route, "
             "influence, neuroglancer, circuits, plugins, open-loop, open-loop-scan, open-loop-trace, nulls, "
-            "paired-steering, calibrate-steering, spike-audit, spike-latency, vnc-paths, joint-calibration, validate-steering, cord-transfer, single-transfer, motor-study, maze-study, leg-response, leg-voltage, leg-vibration, odor-rank, or a "
+            "paired-steering, calibrate-steering, spike-audit, spike-latency, pfl3-steering, vnc-paths, joint-calibration, validate-steering, cord-transfer, single-transfer, motor-study, maze-study, leg-response, leg-voltage, leg-vibration, odor-rank, or a "
             "plugin command "
             "plugin:name"))],
             arguments: Annotated[list[str], Field(max_length=200, description=(
@@ -933,7 +933,8 @@ class Toolbox:
         and serotonin-test for guarded motion and green vs red optical controls.
         leg-voltage checks sealed passive movement responses. leg-vibration checks the 10Bα vibration
         measurement against five controls. spike-latency checks PFL3 spike timing against two released
-        sets of marks. Their --development modes use early IDs only."""
+        sets of marks. pfl3-steering verifies the separate bilateral 150 ms imaging forecast.
+        Their --development modes use early IDs only."""
         if command not in TOOLKIT_COMMANDS and not (":" in command and command.count(":") == 1):
             raise ValueError(f"run_toolkit runs {', '.join(sorted(TOOLKIT_COMMANDS))} or a plugin command (plugin:name), "
                              f"not {command!r}.")

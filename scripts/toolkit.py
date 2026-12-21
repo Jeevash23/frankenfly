@@ -52,7 +52,7 @@ from pydantic import ValidationError
 # Many small causal filters. Avoid launching a new BLAS thread team for each bout.
 if __name__ == "__main__" and sys.argv[1:2] and sys.argv[1] in (
         "motor-study", "single-transfer", "cord-transfer", "validate-steering", "paired-steering",
-        "maze-study", "leg-response", "odor-rank", "leg-voltage", "leg-vibration", "spike-latency"):
+        "maze-study", "leg-response", "odor-rank", "leg-voltage", "leg-vibration", "spike-latency", "pfl3-steering"):
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     os.environ.setdefault("OMP_NUM_THREADS", "1")
 
@@ -2166,6 +2166,10 @@ def recorded_summary(args):
     if args.command == "maze-study":
         from digitalfly import maze_archive as report, maze_study as source
         prefix = "maze"
+    elif args.command == "pfl3-steering":
+        from digitalfly import pfl3_study as report
+        source = report
+        prefix = "pfl3-steering"
     elif args.command == "spike-latency":
         from digitalfly import pfl3_spikes as report
         source = report
@@ -2361,6 +2365,10 @@ def main():
     latency.add_argument("--development", action="store_true", help="Recompute from raw development data at 10 kHz")
     latency.add_argument("--out", help="Output file stem (.md, .json and .csv)")
     latency.set_defaults(handler=recorded_summary)
+    pfl3 = commands.add_parser("pfl3-steering", help="Check the bilateral 150 ms forecast or replay July 1")
+    pfl3.add_argument("--development", action="store_true", help="Use only July 1 folds with whole animals held out")
+    pfl3.add_argument("--out", help="Output file stem (.md, .json and .csv for complete results)")
+    pfl3.set_defaults(handler=recorded_summary)
     odor = commands.add_parser("odor-rank", help="Verify response ranks or rerun earlier recording dates")
     odor.add_argument("--cross-study", action="store_true", help="Check the separate Chan to Campbell transfer")
     odor.add_argument("--development", action="store_true", help="Use only the 11 earlier flies")

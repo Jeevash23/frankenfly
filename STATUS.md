@@ -4,6 +4,8 @@ Connectarium is a local research workspace for brain models built from measured 
 
 ## Research workflows
 
+The [PFL3 imaging plan](docs/PFL3-PLAN.md) asks whether a single forecast can beat the best control for each error at 150 ms. `pfl3-steering` checks saved reports or reruns only the early day. Reports and notebooks show the forecast errors by fly and by observed turn size.
+
 [Spike timing](docs/PFL3-SPIKES.md) reproduces the released marks and rate bins on two July recordings. `spike-latency` checks four explicit reporting delays. The single-cell forecast did not consistently improve both errors beyond movement and timing controls.
 
 The [repeated movement comparison](docs/PASSIVE-RESULTS.md) and [vibration test](docs/VIBRATION-RESULTS.md) both failed their locked rules. Reports, the CLI and the agent tools expose `leg-voltage` and `leg-vibration`. Saved results can be verified without access to raw signals. The separate development option reads early IDs only.

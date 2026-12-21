@@ -4,6 +4,8 @@ Started 21 December 2026 at revision `cecd22b`. One numbered entry per new scien
 
 ## Current update
 
+**21 December · bilateral forecast plan.** Thirty-one ideas recorded. July 1 selected one forecast for the other day. Its estimated margin above the separately best controls is only 0.010°/s RMSE and 0.028°/s MAE. The [plan](PFL3-PLAN.md) fixes the candidate, 1,404 controls, session eligibility and seven decision checks. No July 3 signals have been decoded. This is one proposed test for questions 28, 30 and 31.
+
 **21 December · long heading memory.** Thirty-one questions logged. Extending the early light baseline from 140 to 250 volumes improved both errors in each development fly. The best unilateral controls still set a high bar. The next check holds the motion ensemble fixed and lengthens the history used to estimate heading.
 
 **21 December · stronger one-sided control.** Thirty ideas logged. Both channels together saved 0.196°/s RMSE and 0.087°/s MAE against an identical motion forecast on five early flies. A left-only signal with a separate mixture for each error did better on both. Check optical scale and the age of the last complete volume before deciding on the independent day.

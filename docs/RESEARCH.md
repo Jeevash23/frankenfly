@@ -6,6 +6,8 @@ This guide covers DigitalFly, the embodied fly, and its brains. Other animals' b
 
 ## Single-cell steering and spike availability
 
+The [bilateral imaging plan](PFL3-PLAN.md) tests one angular-velocity forecast roughly 150 ms ahead against 1,404 prespecified controls. The [development history](PFL3-DEVELOPMENT.md) describes how motion, visual history and one-sided optical measurements narrowed the early advantage. The split separates all flies and sessions on each of two dates. This measurement does not test the wiring of a circuit.
+
 The [PFL3 screen](PFL3-SPIKES.md) uses recording dates to separate development fits and checks the effect of replacing current activity with older activity. The spike audit separates the time of a voltage peak from the time it becomes detectable.
 
 ## Passive leg position
