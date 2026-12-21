@@ -119,3 +119,67 @@ test('the front page pokes the real fly model and says what changed, with its as
   // The plates follow the circuit list: the adult fly is always there.
   await expect(page.getByRole('article', {name: 'The adult fly'})).toBeVisible();
 });
+
+test('a steering report shows both errors and a choice of matched controls', async ({page}) => {
+  const item = {
+    id: 'wiring-test',
+    source: 'command line',
+    command: 'motor-study',
+    created: '2026-12-21T00:00:00Z',
+    circuit: null,
+    bytes: 1024,
+    files: ['json', 'md'],
+  };
+  const stat = {n: 98, mean: 12, p_lower: 0.13, quantiles: {'0.025': 9, '0.975': 14}};
+  const families = Object.fromEntries(
+    ['weights', 'degree', 'target', 'sign'].map((k) => [k, {rmse: stat, mae: stat}]),
+  );
+  const first = {
+    units: 10,
+    windows: 12000,
+    measured: {rmse: 10, mae: 8},
+    own: {rmse: 9, mae: 7},
+    zero: {rmse: 13, mae: 11},
+    p_joint: 0.13,
+    p_worst: 0.14,
+    beats_own: false,
+    families,
+  };
+  const groups = {first, second: {...first, measured: {rmse: 9, mae: 6}}};
+  const wiring = {
+    version: 1,
+    exploratory: true,
+    own: 'same leg',
+    seed: 10,
+    draws_per_family: 99,
+    groups,
+  };
+  await page.route('**/api/reports?*', (route) =>
+    route.fulfill({json: {reports: [item], total: 1, unreadable: 0}}),
+  );
+  await page.route('**/api/reports/wiring-test', (route) =>
+    route.fulfill({
+      json: {
+        ...item,
+        summary: {wiring},
+        markdown: '# Historical report',
+        truncated: {},
+        downloads: {},
+        error: null,
+      },
+    }),
+  );
+  await openApp(page, '#/experiments/reports?id=wiring-test');
+  const figure = page.getByRole('figure', {name: 'Forecast wiring controls'});
+  await expect(figure.getByText('10.0000°/s')).toBeVisible();
+  await expect(figure.getByText(/4 unsupported draws/)).toBeVisible();
+  await figure.getByRole('button', {name: 'MAE'}).click();
+  await expect(figure.getByText('8.0000°/s')).toBeVisible();
+  await figure.getByRole('combobox').selectOption('second');
+  await expect(figure.getByText('6.0000°/s')).toBeVisible();
+  await page.setViewportSize({width: 390, height: 850});
+  await expect(figure.getByText('Shuffled targets')).toBeVisible();
+  expect(await figure.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy();
+  await page.getByText('The full report', {exact: true}).click();
+  await expect(page.getByRole('heading', {name: 'Historical report'})).toBeVisible();
+});

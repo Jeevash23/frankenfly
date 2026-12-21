@@ -224,3 +224,21 @@ def test_benchmark_adjusts_all_rows_and_refuses_changed_ranks():
     group["draws"][0][0] = 0.
     with pytest.raises(ValueError, match="mismatch"):
         cli["verify"](group, config)
+
+
+def test_app_keeps_matched_summaries_in_large_reports(graph, tmp_path, monkeypatch):
+    from digitalfly.data import reports
+    with controls.study("contact-test", draws=2) as panel:
+        panel.record("group", "animal", np.ones(5), np.zeros(5), np.zeros((5, 10)))
+        data = panel.finish()
+    directory = tmp_path/"runs/toolkit"
+    directory.mkdir(parents=True)
+    raw = dict(command="motor-study", wiring=data, rows=[{"text": "a"*10000}])
+    (directory/"control.json").write_text(json.dumps(raw))
+    monkeypatch.setattr(reports, "FULL_LIMIT", 2048)
+    detail = reports.report_detail(tmp_path, "control")
+    short = detail["summary"]["wiring"]["groups"]["group"]
+    assert "draws" not in short and short["families"]["target"]["mae"]["n"] == 2
+    assert "rows" in detail["truncated"]
+    assert len(data["groups"]["group"]["draws"]) == 8
+    assert "wiring" not in reports.summarize(dict(command="motor-study", wiring="bad"))[0]

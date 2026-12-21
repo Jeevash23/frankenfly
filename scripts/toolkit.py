@@ -142,7 +142,9 @@ def write_text(path, text):
 
 
 def save(stem, rows, report, circuits=()):
-    report = {**report, "provenance": toolkit.provenance(circuits)}
+    # Large reports are streamed up to the first rows field. Keep comparisons in that prefix.
+    first = {k: report[k] for k in ("command", "cohort", "primary", "wiring", "linear_filters") if k in report}
+    report = {**first, **report, "provenance": toolkit.provenance(circuits)}
     write_text(toolkit.with_ending(stem, ".json"), json.dumps(report, indent=1, default=str))
     if rows:
         write_csv(toolkit.with_ending(stem, ".csv"), rows)

@@ -294,6 +294,24 @@ def summarize(report: dict) -> tuple[dict, dict]:
     open-loop trace keeps its series whole (the command caps them, and TRACE_LIMIT here), since a drawing of part of
     them would mislead."""
     summary, truncated = dict(report), {}
+    if report.get("command") in ("motor-study", "cord-transfer", "single-transfer") and "wiring" in report:
+        # A few hundred per-draw scores or fitted coefficients can otherwise evict
+        # the entire comparison from the detail response. Keep the download intact.
+        from digitalfly import forecast_controls
+        try:
+            summary["wiring"] = forecast_controls.compact(report["wiring"])
+            truncated["draws and unit scores"] = -1
+        except (KeyError, TypeError, AttributeError):
+            summary.pop("wiring", None)
+            truncated["unreadable wiring summary"] = -1
+    if report.get("command") in ("validate-steering", "paired-steering") and "linear_filters" in report:
+        from digitalfly import forecast_controls
+        try:
+            summary["linear_filters"] = forecast_controls.compact_filters(report["linear_filters"])
+            truncated["filter coefficients"] = -1
+        except (KeyError, TypeError, AttributeError):
+            summary.pop("linear_filters", None)
+            truncated["unreadable filter summary"] = -1
     trace = summary.pop("trace", None) if report.get("command") == "open-loop-trace" else None
     if report.get("command") == "nulls":
         rows = report.get("rows")

@@ -92,7 +92,10 @@ def test_calibrated_compare_scores_held_out_files_and_rejects_copies(tmp_path):
     with (tmp_path / "test-fit.csv").open() as handle:
         rows = list(csv.DictReader(handle))
     assert {r["recording"] for r in rows} == {"test.csv"}
-    assert len(rows) == 7
+    expected = {"zero", "development_mean", "offset_only", "original", "lag_only", "lag_no_offset",
+                "symmetric_filter", "rayshubskiy_filter"}
+    assert len(rows) == len(expected) and {r["predictor"] for r in rows} == expected
+    assert saved["turning_test"]["rate_baseline"]["first_step"] == 15
     test.write_bytes(dev.read_bytes())
     duplicate = run_compare(*args)
     assert duplicate.returncode and "distinct recordings" in duplicate.stderr

@@ -17,6 +17,8 @@ import {NullsFigure, OpenLoopFigure, ScanFigure} from './figures';
 import {Downloads, Labels, MarkdownView} from './parts';
 import {FitDrawing} from './FitFigures';
 import {isFit} from './fit';
+import {ForecastFigure} from './ForecastFigure';
+import {asWiring} from './forecast';
 import {isTrace} from './trace';
 import {TraceView} from './TraceView';
 import {ErrorBoundary} from '../shell/ErrorBoundary';
@@ -60,6 +62,7 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
   const kind = drawnKind(detail.command);
   const summary = detail.summary as Record<string, unknown> | null;
   const csv = useDrawCsv(detail);
+  const wiring = asWiring(detail.command, summary?.wiring);
   const labels = (summary?.labels as Record<string, string> | undefined) ?? null;
   // A fit's note is the question it was made for, not a caveat: its caveat is the usual one.
   const note = kind !== 'fit' && typeof summary?.note === 'string' ? summary.note : undefined;
@@ -106,6 +109,7 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
       {summary && kind === 'nulls' && isNulls(summary) && (
         <NullsFigure result={summary} csv={csv} circuit={detail.circuit} />
       )}
+      {wiring && <ForecastFigure key={detail.id} data={wiring} />}
       {summary && kind === 'fit' && isFit(summary) && <FitDrawing result={summary} />}
       {kind !== 'nulls' && (labels || note) && <Labels labels={labels} note={note} />}
       {kind === 'nulls' && (
@@ -122,7 +126,7 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
       )}
       <Downloads downloads={detail.downloads} label={commandTitle(detail.command)} />
       {detail.markdown ? (
-        <details className="report-markdown" open={!kind}>
+        <details className="report-markdown" open={!kind && !wiring}>
           <summary>The full report</summary>
           <MarkdownView source={detail.markdown} />
         </details>
