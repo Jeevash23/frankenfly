@@ -1,0 +1,13 @@
+{
+  "finished_utc": "2026-12-22T02:25:46.959998+00:00",
+  "lock_sha256": "4e7c61a37f0b98a73483911704ff453e81225f8b4f4821179de082508ac804fd",
+  "score_commit": "cb660c2b161a247febdae98540cf381b8f445d26",
+  "sha256": {
+    "decision.json": "8ad3a42d5d207db82ab9a5a63b9d256820efbdc6a79c6aab262f43510a1b79d3",
+    "inventory.json": "11ee5242c9cca1d59a0d04fc3d1d1bf5b8019e4c012bc32006de0eedcd4c429a",
+    "paths.npz": "5e34cffeaefa069fe8bf7cd002bfeb96f117986d5f7f67756a6782897599d951",
+    "profile.npz": "8caea1be0683fe19519a9c7e836079a43c5a503c67d1d80d13faee2682118b6a",
+    "started.json": "5484a463af4d99d6fb62768967cdea95cf5ad8d164065d4452f9f5c99730dc90"
+  },
+  "started_utc": "2026-12-22T02:25:30.698090+00:00"
+}
