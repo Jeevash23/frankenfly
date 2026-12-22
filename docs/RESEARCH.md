@@ -4,6 +4,10 @@
 
 This guide covers DigitalFly, the embodied fly, and its brains. Other animals' brains are in [CONNECTOMES](CONNECTOMES.md). This is an experimental sensorimotor workbench with explicit modeling assumptions. Its tests establish computational behavior and repeatability, not biological validity. See the [setup instructions](../README.md#quick-start) and [validation summary](../STATUS.md).
 
+## Straight walking and short-range foot motion
+
+The [foot-motion screen](FOOT-MOTION-SCREEN.md) found a small gain from joint orientation with quadratic regression. The nonlinear reference using the six feet alone had lower errors in development. No second-day flies were used.
+
 ## Relay patterns in anatomical reconstructions
 
 The [BANC mirror screen](RELAY-DEVELOPMENT.md) asks where the sign balance differs across leg nerves for 71 named descending types. Its [transfer plan](RELAY-PLAN.md) freezes all six coordinates before inspecting the second graph. A value above zero means a more positive balance than expected from that pathway’s unsigned destinations and total sign mix. It does not measure movement or the sign of an actual motor response. The [one anatomical transfer](RELAY-RESULTS.md) passed all seven checks. For 39 of 71 types both errors improved over raw contact counts. The later influence analysis shows that the overall gain over counts depends on a small subset.
