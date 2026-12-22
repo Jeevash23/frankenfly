@@ -6,6 +6,8 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+- Add `relay-map` to the toolkit and agent for a comparison of six relative leg-nerve patterns across anatomical reconstructions. Check the BANC mirror screen, verify a sealed transfer and export a per-leg CSV. Include ten deterministic controls and eight shuffle families. [Plan](docs/RELAY-PLAN.md)
+
 - Add `pfl3-steering` to the toolkit and agent. Verify a single transfer from saved error totals. Inspect the two steering errors, individual flies, turn magnitudes and spike reporting delays in Reports and Notebook. The [steering comparison](docs/PFL3-RESULTS.md) includes a read-only chart showing which control settings minimize each error.
 
 - Audit PFL3 spike times and frame alignment on two development recordings with `spike-latency`. Report availability separately from peak time.

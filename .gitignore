@@ -66,6 +66,7 @@ __pycache__/
 !/data/recordings/agrawal-vibration.json
 !/data/recordings/pfl3-imaging.json
 !/data/recordings/pfl3-timing.json
+!/data/recordings/haustein-downloads.json
 !/data/recordings/hs-downloads.json
 !/data/recordings/hs-silencing-downloads.json
 !/data/recordings/visual-events.json
@@ -74,6 +75,11 @@ __pycache__/
 !/data/banc/downloads.json
 !/data/banc/descending-downloads.json
 !/data/banc/LICENSE.md
+!/data/malecns/
+/data/malecns/*
+!/data/malecns/panel.json
+!/data/malecns/downloads.json
+!/data/malecns/LICENSE.md
 !/data/recordings/LICENSE.md
 # Circuits built locally from the app or the builder's `build` command stay on this machine.
 /data/circuits/local/

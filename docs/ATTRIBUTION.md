@@ -1,5 +1,9 @@
 # Upstream attribution
 
+[Berg, Beckett, Costa, Schlegel et al. (2026)](https://doi.org/10.1016/j.cell.2026.08.015) and the Janelia FlyEM, Cambridge Drosophila Connectomics and Google teams released [MaleCNS v1.0](https://male-cns.janelia.org/download/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [relay comparison](RELAY-PLAN.md) uses these data and [BANC v888](../data/banc/LICENSE.md) to derive relative leg-nerve profiles, with no matched interneuron IDs. See [selection and changes](../data/malecns/LICENSE.md).
+
+[Haustein et al. (2024)](https://doi.org/10.3389/fbioe.2024.1357598) released [400 Hz body-relative leg coordinates](https://doi.org/10.7910/DVN/BBNPYX) under CC0 1.0. The development screen uses only the [twelve earlier bouts](../data/recordings/haustein-downloads.json) to derive time-ordered movement features and future displacement errors.
+
 [Chan, Kalle Kossio and Tavosanis](https://doi.org/10.1016/j.celrep.2026.117911) shared [mushroom body imaging and analysis](https://doi.org/10.5281/zenodo.21821328). The traces are CC BY 4.0. The authors’ code is GPL v3 or later. We used the stimulus metadata, read the published methods and wrote an independent reader and comparison. See [the screening record](ODOR-SCREEN.md).
 
 [Braun et al., 2024](https://doi.org/10.1038/s41586-024-07523-9) shared [headless-fly tracking tables and experimental design](https://doi.org/10.7910/DVN/6IL0X3) under CC0. We calculate guarded changes in speed at right-leg landmarks and compare them with modeled motor drive. The [BANC version 3.0 release](https://doi.org/10.7910/DVN/7WTH1N) includes the corresponding cell annotations, connections and reviewed FAFB matches under CC BY 4.0. See [the design](LEG-DESIGN.md) and [BANC attribution](../data/banc/LICENSE.md).

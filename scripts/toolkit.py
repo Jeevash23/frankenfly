@@ -52,7 +52,8 @@ from pydantic import ValidationError
 # Many small causal filters. Avoid launching a new BLAS thread team for each bout.
 if __name__ == "__main__" and sys.argv[1:2] and sys.argv[1] in (
         "motor-study", "single-transfer", "cord-transfer", "validate-steering", "paired-steering",
-        "maze-study", "leg-response", "odor-rank", "leg-voltage", "leg-vibration", "spike-latency", "pfl3-steering"):
+        "maze-study", "leg-response", "odor-rank", "leg-voltage", "leg-vibration", "spike-latency", "pfl3-steering",
+        "relay-map"):
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     os.environ.setdefault("OMP_NUM_THREADS", "1")
 
@@ -2166,6 +2167,10 @@ def recorded_summary(args):
     if args.command == "maze-study":
         from digitalfly import maze_archive as report, maze_study as source
         prefix = "maze"
+    elif args.command == "relay-map":
+        from digitalfly import relay_study as report
+        source = report
+        prefix = "relay-map"
     elif args.command == "pfl3-steering":
         from digitalfly import pfl3_review as report, pfl3_study as source
         prefix = "pfl3-steering"
@@ -2198,7 +2203,8 @@ def recorded_summary(args):
     stem = output_stem(prefix + "-" + result["phase"], args.out)
     print(text)
     write_text(toolkit.with_ending(stem, ".md"), text)
-    save(stem, result["rows"], result)
+    rows = report.csv_rows(result) if args.command == "relay-map" else result["rows"]
+    save(stem, rows, result)
 
 
 def main():
@@ -2368,6 +2374,10 @@ def main():
     pfl3.add_argument("--development", action="store_true", help="Use only July 1 folds with whole animals held out")
     pfl3.add_argument("--out", help="Output file stem (.md, .json and .csv for complete results)")
     pfl3.set_defaults(handler=recorded_summary)
+    relay = commands.add_parser("relay-map", help="Verify six leg-nerve patterns in two anatomical reconstructions")
+    relay.add_argument("--development", action="store_true", help="Compare the two sides of BANC only")
+    relay.add_argument("--out", help="Output file stem (.md, .json and per-leg .csv)")
+    relay.set_defaults(handler=recorded_summary)
     odor = commands.add_parser("odor-rank", help="Verify response ranks or rerun earlier recording dates")
     odor.add_argument("--cross-study", action="store_true", help="Check the separate Chan to Campbell transfer")
     odor.add_argument("--development", action="store_true", help="Use only the 11 earlier flies")

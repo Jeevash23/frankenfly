@@ -1,0 +1,5 @@
+# MaleCNS sources and derived labels
+
+[Berg, Beckett, Costa, Schlegel et al., Cell (2026)](https://doi.org/10.1016/j.cell.2026.08.015) and the Janelia FlyEM, Cambridge Drosophila Connectomics and Google teams provide [MaleCNS v1.0](https://male-cns.janelia.org/download/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [file manifest](downloads.json) pins public annotations, individual transmitter predictions and full body-to-body weights by size, generation and SHA-256. Raw tables stay outside Git.
+
+The [name list](panel.json) is a Connectarium selection from the source and FlyWire type columns of the MaleCNS annotations and the [BANC v888 release](../banc/LICENSE.md), also CC BY 4.0. It retains 146 name matches and a 71-type subset with sufficient BANC relay coverage. Derived summaries average over receivers, assign signs, normalize and combine bilateral profiles as described in [the analysis plan](../../docs/RELAY-PLAN.md). These choices are local to this analysis.

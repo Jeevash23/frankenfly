@@ -4,6 +4,10 @@
 
 This guide covers DigitalFly, the embodied fly, and its brains. Other animals' brains are in [CONNECTOMES](CONNECTOMES.md). This is an experimental sensorimotor workbench with explicit modeling assumptions. Its tests establish computational behavior and repeatability, not biological validity. See the [setup instructions](../README.md#quick-start) and [validation summary](../STATUS.md).
 
+## Relay patterns in anatomical reconstructions
+
+The [BANC mirror screen](RELAY-DEVELOPMENT.md) asks where the sign balance differs across leg nerves for 71 named descending types. Its [transfer plan](RELAY-PLAN.md) freezes all six coordinates before inspecting the second graph. A value above zero means a more positive balance than expected from that pathway’s unsigned destinations and total sign mix. It does not measure movement or the sign of an actual motor response.
+
 ## Bilateral steering, single cells and spike availability
 
 The [bilateral imaging comparison](PFL3-RESULTS.md) tested one angular-velocity forecast roughly 150 ms ahead against 1,404 prespecified controls. The [locked criterion](PFL3-PLAN.md) failed even though all five flies improved both errors relative to matched motion. The [development history](PFL3-DEVELOPMENT.md) describes how motion, visual history and one-sided optical measurements narrowed the early advantage. The split separates all flies and sessions on each of two dates. This measurement does not test the wiring of a circuit.

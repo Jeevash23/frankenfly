@@ -65,6 +65,7 @@ const COMMANDS: Record<string, string> = {
   'leg-vibration': 'Leg vibration and voltage',
   'spike-latency': 'PFL3 spike timing',
   'pfl3-steering': 'PFL3 steering at 150 ms',
+  'relay-map': 'Leg nerve relay patterns',
   'odor-rank': 'Repeat odor responses',
   'open-loop': 'Open loop',
   'open-loop-scan': 'Open-loop scan',
