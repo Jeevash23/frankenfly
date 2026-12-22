@@ -244,3 +244,61 @@ test('spike latency requires all four delays in both reference recordings', () =
     assert.equal(spikeResult(s), null);
   }
 });
+
+test('only internally consistent post-decision comparisons appear next to the sealed result', () => {
+  const d = study();
+  const view = {
+    total: 1404,
+    scope: 'post_decision',
+    lower_rmse: 0,
+    lower_mae: 3,
+    lower_both: 0,
+    frontier: [
+      {method: 'left_0_w13', label: 'Left', rmse: 9.25, mae: 7},
+      {method: 'right_0_w13', label: 'Right', rmse: 12, mae: 5.9},
+    ],
+  };
+  const result = steeringResult({...d, tradeoff: view});
+  assert.equal(result.tradeoff.frontier.length, 2);
+  assert.equal(result.status, 'Did not pass');
+  assert.equal(steeringResult(d).tradeoff, null);
+  assert.equal(steeringResult({...study(true), tradeoff: view}).tradeoff, null);
+  for (const edit of [
+    (t) => {
+      t.scope = 'confirmation';
+    },
+    (t) => {
+      t.lower_both = 1;
+    },
+    (t) => {
+      t.lower_mae = 0;
+    },
+    (t) => {
+      t.lower_mae = 1405;
+    },
+    (t) => {
+      t.frontier.reverse();
+    },
+    (t) => {
+      t.frontier[0].rmse = 10;
+    },
+    (t) => {
+      t.frontier[1].method = 'both_long';
+    },
+    (t) => {
+      t.frontier[1].mae = 5.8;
+    },
+    (t) => {
+      t.frontier[1].method = 'left_0_w13';
+    },
+    (t) => {
+      t.frontier[0].mae = NaN;
+    },
+  ]) {
+    const bad = structuredClone(view);
+    edit(bad);
+    const shown = steeringResult({...d, tradeoff: bad});
+    assert.equal(shown.tradeoff, null, edit.toString());
+    assert.equal(shown.status, result.status);
+  }
+});

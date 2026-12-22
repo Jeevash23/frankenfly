@@ -141,14 +141,19 @@ def test_one_use_and_no_raw_access_from_cli(driver, tmp_path, monkeypatch):
     verified = study.saved(tmp_path)
     assert "pfl3-steering" in mcp.TOOLKIT_COMMANDS
     with monkeypatch.context() as m:
-        m.setattr(study, "saved", lambda root: verified)
         m.setattr(study, "development", lambda root: dict(copy.deepcopy(verified), phase="development"))
         main = runpy.run_path(str(ROOT / "scripts/toolkit.py"))["main"]
+        # Both the decision and the optional control view must use only the fixture receipts.
+        m.setitem(main.__globals__, "ROOT", tmp_path)
         for extra, phase in [([], "confirmation"), (["--development"], "development")]:
             out = tmp_path / phase
             m.setattr(sys, "argv", ["toolkit.py", "pfl3-steering", *extra, "--out", str(out)])
             main()
-            assert json.loads(out.with_suffix(".json").read_text())["phase"] == phase
+            report = json.loads(out.with_suffix(".json").read_text())
+            assert report["phase"] == phase
+            assert ("tradeoff" in report) == (phase == "confirmation")
+            if phase == "confirmation":
+                assert report["tradeoff"]["total"] == 1404 and report["tradeoff"]["lower_both"] == 0
             assert len(out.with_suffix(".csv").read_text().splitlines()) == len(verified["rows"]) + 1
         m.setattr(sys, "argv", ["toolkit.py", "pfl3-steering", "--score"])
         with pytest.raises(SystemExit):

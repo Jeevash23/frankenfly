@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {count} from './lab';
+import {Pfl3Tradeoff} from './Pfl3Tradeoff';
 import {
   spikeResult,
   steeringComparison,
@@ -47,7 +48,9 @@ function GainLine({value, max}: {value: number; max: number}) {
 function SteeringFigure({study}: {study: Steering}) {
   const [metric, setMetric] = useState<ErrorIndex>(0);
   const [reference, setReference] = useState('best');
-  const [bins, showBins] = useState(false);
+  const [view, setView] = useState<'fly' | 'turn' | 'controls'>('fly');
+  const bins = view === 'turn' && study.slices.length === 5;
+  const trade = view === 'controls' ? study.tradeoff : null;
   const selected = steeringComparison(study, reference, metric);
   const max = Math.max(
     1e-10,
@@ -93,29 +96,38 @@ function SteeringFigure({study}: {study: Steering}) {
           : 'Changing the view leaves the locked result above unchanged.'}
       </p>
       <div className="nulls-controls">
-        <div className="segmented" role="group" aria-label="Forecast error">
-          {(['RMSE', 'MAE'] as const).map((m, i) => (
-            <button
-              type="button"
-              key={m}
-              aria-pressed={metric === i}
-              onClick={() => setMetric(i as ErrorIndex)}
-            >
-              {m}
-            </button>
-          ))}
-        </div>
-        {study.slices.length === 5 && (
-          <div className="segmented" role="group" aria-label="Group errors">
-            <button type="button" aria-pressed={!bins} onClick={() => showBins(false)}>
-              By fly
-            </button>
-            <button type="button" aria-pressed={bins} onClick={() => showBins(true)}>
-              By turn size
-            </button>
+        {!trade && (
+          <div className="segmented" role="group" aria-label="Forecast error">
+            {(['RMSE', 'MAE'] as const).map((m, i) => (
+              <button
+                type="button"
+                key={m}
+                aria-pressed={metric === i}
+                onClick={() => setMetric(i as ErrorIndex)}
+              >
+                {m}
+              </button>
+            ))}
           </div>
         )}
-        {!bins && (
+        {(study.slices.length === 5 || study.tradeoff) && (
+          <div className="segmented" role="group" aria-label="Group errors">
+            <button type="button" aria-pressed={!bins && !trade} onClick={() => setView('fly')}>
+              By fly
+            </button>
+            {study.slices.length === 5 && (
+              <button type="button" aria-pressed={bins} onClick={() => setView('turn')}>
+                By turn size
+              </button>
+            )}
+            {study.tradeoff && (
+              <button type="button" aria-pressed={!!trade} onClick={() => setView('controls')}>
+                Control tradeoff
+              </button>
+            )}
+          </div>
+        )}
+        {!bins && !trade && (
           <label className="lab-field">
             <span className="lab-field-label">Compare with</span>
             <select value={reference} onChange={(e) => setReference(e.target.value)}>
@@ -130,73 +142,79 @@ function SteeringFigure({study}: {study: Steering}) {
           </label>
         )}
       </div>
-      <div aria-live="polite">
-        {bins ? (
-          <>
-            <p className="lab-note">
-              Each range uses observed future speed for diagnosis only. Magnitudes show mean
-              absolute speed in °/s. The {name} gain compares the bilateral forecast with matched
-              motion and landmark.
-            </p>
-            <div className="maze-field comparison-heading" aria-hidden>
-              <span>Turn size (°/s)</span>
-              <span>Observed</span>
-              <span>Predicted</span>
-              <span>Gain</span>
-            </div>
-            {study.slices.map((s) => (
-              <div key={s.label} className="maze-field">
-                <span>
-                  {s.label}
-                  <small>{count(s.n)} windows</small>
-                </span>
-                <span>
-                  <small>Observed</small>
-                  {s.observed.toFixed(2)}
-                </span>
-                <span>
-                  <small>Predicted</small>
-                  {s.predicted.toFixed(2)}
-                </span>
-                <span>
-                  <small>Gain</small>
-                  {signed(s.gain[metric])}
-                </span>
-                <GainLine value={s.gain[metric]} max={max} />
+      {trade ? (
+        <Pfl3Tradeoff data={trade} forecast={study.methods.get('bilateral')!.mean} />
+      ) : (
+        <div aria-live="polite">
+          {bins ? (
+            <>
+              <p className="lab-note">
+                Each range uses observed future speed for diagnosis only. Magnitudes show mean
+                absolute speed in °/s. The {name} gain compares the bilateral forecast with matched
+                motion and landmark.
+              </p>
+              <div className="maze-field comparison-heading" aria-hidden>
+                <span>Turn size (°/s)</span>
+                <span>Observed</span>
+                <span>Predicted</span>
+                <span>Gain</span>
               </div>
-            ))}
-          </>
-        ) : (
-          <>
-            <p className="lab-note">
-              <strong>{selected.label}.</strong> Mean {name} was {selected.proposed.toFixed(4)} °/s
-              for the forecast and {selected.control.toFixed(4)} °/s for the control. Gain{' '}
-              {signed(selected.gain)} °/s. Lower error in {selected.wins} of 5 flies.
-            </p>
-            <div className="odor-row comparison-heading">
-              <span>Fly</span>
-              <span>Forecast · Control</span>
-              <span>Higher · Lower error</span>
-              <span>Gain (°/s)</span>
-            </div>
-            {selected.rows.map((r) => (
-              <div key={r.fly} className="odor-row">
-                <span>{r.fly}</span>
-                <span>
-                  {r.measured.toFixed(2)} · {r.other.toFixed(2)}
-                </span>
-                <GainLine value={r.gain} max={max} />
-                <span>{signed(r.gain)}</span>
+              {study.slices.map((s) => (
+                <div key={s.label} className="maze-field">
+                  <span>
+                    {s.label}
+                    <small>{count(s.n)} windows</small>
+                  </span>
+                  <span>
+                    <small>Observed</small>
+                    {s.observed.toFixed(2)}
+                  </span>
+                  <span>
+                    <small>Predicted</small>
+                    {s.predicted.toFixed(2)}
+                  </span>
+                  <span>
+                    <small>Gain</small>
+                    {signed(s.gain[metric])}
+                  </span>
+                  <GainLine value={s.gain[metric]} max={max} />
+                </div>
+              ))}
+            </>
+          ) : (
+            <>
+              <p className="lab-note">
+                <strong>{selected.label}.</strong> Mean {name} was {selected.proposed.toFixed(4)}{' '}
+                °/s for the forecast and {selected.control.toFixed(4)} °/s for the control. Gain{' '}
+                {signed(selected.gain)} °/s. Lower error in {selected.wins} of 5 flies.
+              </p>
+              <div className="odor-row comparison-heading pfl3-errors">
+                <span>Fly</span>
+                <span>Forecast · Control</span>
+                <span>Higher · Lower error</span>
+                <span>Gain (°/s)</span>
               </div>
-            ))}
-          </>
-        )}
-      </div>
+              {selected.rows.map((r) => (
+                <div key={r.fly} className="odor-row pfl3-errors">
+                  <span>{r.fly}</span>
+                  <span>
+                    {r.measured.toFixed(3)} · {r.other.toFixed(3)}
+                  </span>
+                  <GainLine value={r.gain} max={max} />
+                  <span>{signed(r.gain)}</span>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+      )}
       <figcaption>
-        Right of zero favors the bilateral forecast. The bars rescale with the view. Each fly has
-        equal weight across {count(study.windows)} windows in nine sessions. Against matched motion,{' '}
-        {study.both} of 5 flies improved on both errors. This tests prediction on a treadmill and
-        cannot identify a neural pathway.
+        {trade
+          ? 'The tradeoff was calculated after the decision from the same session totals. '
+          : 'Right of zero favors the bilateral forecast. The bars rescale with the view. '}
+        Each fly has equal weight across {count(study.windows)} windows in nine sessions. Against
+        matched motion, {study.both} of 5 flies improved on both errors. This tests prediction on a
+        treadmill and cannot identify a neural pathway.
       </figcaption>
     </figure>
   );

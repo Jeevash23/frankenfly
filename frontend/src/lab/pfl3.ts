@@ -3,7 +3,15 @@ type Pair = [number, number];
 export type ErrorIndex = 0 | 1;
 type Measurements = {label: string; mean: Pair; scores: Pair[]};
 type Slice = {label: string; n: number; observed: number; predicted: number; gain: Pair};
+type TradePoint = {method: string; label: string; rmse: number; mae: number};
+export type Tradeoff = {
+  frontier: TradePoint[];
+  lowerRmse: number;
+  lowerMae: number;
+  lowerBoth: number;
+};
 export type Steering = {
+  tradeoff: Tradeoff | null;
   methods: Map<string, Measurements>;
   flies: number[];
   best: [string, string];
@@ -53,6 +61,58 @@ const ruleNames = [
   'timing',
 ];
 const idx = [0, 1] as const;
+
+function readTradeoff(x: unknown, candidate: Pair, best: Pair): Tradeoff | null {
+  if (
+    !object(x) ||
+    x.scope !== 'post_decision' ||
+    x.total !== 1404 ||
+    !count(x.lower_rmse) ||
+    !count(x.lower_mae) ||
+    !count(x.lower_both) ||
+    x.lower_both > Math.min(x.lower_rmse, x.lower_mae) ||
+    x.lower_rmse + x.lower_mae - x.lower_both > x.total ||
+    x.lower_rmse > 0 !== best[0] < candidate[0] ||
+    x.lower_mae > 0 !== best[1] < candidate[1] ||
+    !Array.isArray(x.frontier) ||
+    !x.frontier.length ||
+    x.frontier.length > x.total
+  )
+    return null;
+  const frontier: TradePoint[] = [];
+  const seen = new Set<string>();
+  for (const p of x.frontier) {
+    const prior = frontier.at(-1);
+    if (
+      !object(p) ||
+      typeof p.method !== 'string' ||
+      !p.method ||
+      seen.has(p.method) ||
+      diagnostics.has(p.method) ||
+      typeof p.label !== 'string' ||
+      !p.label ||
+      !finite(p.rmse) ||
+      !finite(p.mae) ||
+      p.mae < 0 ||
+      p.mae > p.rmse ||
+      (prior && (p.rmse <= prior.rmse || p.mae >= prior.mae))
+    )
+      return null;
+    seen.add(p.method);
+    frontier.push({method: p.method, label: p.label, rmse: p.rmse, mae: p.mae});
+  }
+  const inside = frontier.filter((p) => p.rmse < candidate[0] && p.mae < candidate[1]).length;
+  if (
+    !close(frontier[0].rmse, best[0]) ||
+    !close(frontier.at(-1)!.mae, best[1]) ||
+    inside > 0 !== x.lower_both > 0 ||
+    inside > x.lower_both ||
+    frontier.filter((p) => p.rmse < candidate[0]).length > x.lower_rmse ||
+    frontier.filter((p) => p.mae < candidate[1]).length > x.lower_mae
+  )
+    return null;
+  return {frontier, lowerRmse: x.lower_rmse, lowerMae: x.lower_mae, lowerBoth: x.lower_both};
+}
 
 export function steeringResult(s: unknown): Steering | null {
   if (
@@ -209,6 +269,12 @@ export function steeringResult(s: unknown): Steering | null {
   }
   if (slices.length === 5 && slices.reduce((a, b) => a + b.n, 0) !== s.windows) return null;
   return {
+    tradeoff: dev
+      ? null
+      : readTradeoff(s.tradeoff, candidate.mean, [
+          map.get(s.best[0])!.mean[0],
+          map.get(s.best[1])!.mean[1],
+        ]),
     methods: map,
     flies,
     best: [s.best[0], s.best[1]],

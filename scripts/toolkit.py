@@ -2167,8 +2167,7 @@ def recorded_summary(args):
         from digitalfly import maze_archive as report, maze_study as source
         prefix = "maze"
     elif args.command == "pfl3-steering":
-        from digitalfly import pfl3_study as report
-        source = report
+        from digitalfly import pfl3_review as report, pfl3_study as source
         prefix = "pfl3-steering"
     elif args.command == "spike-latency":
         from digitalfly import pfl3_spikes as report

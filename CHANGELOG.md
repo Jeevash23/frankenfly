@@ -6,7 +6,7 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
-- Add `pfl3-steering` to the toolkit and agent. Verify a single transfer from saved error totals. Inspect the two steering errors, individual flies, turn magnitudes and spike reporting delays in Reports and Notebook.
+- Add `pfl3-steering` to the toolkit and agent. Verify a single transfer from saved error totals. Inspect the two steering errors, individual flies, turn magnitudes and spike reporting delays in Reports and Notebook. The [steering comparison](docs/PFL3-RESULTS.md) includes a read-only chart showing which control settings minimize each error.
 
 - Audit PFL3 spike times and frame alignment on two development recordings with `spike-latency`. Report availability separately from peak time.
 - Check voltage responses to repeated leg movements and imposed vibration. Add `leg-voltage` and `leg-vibration`, recording-level controls in Reports and notebooks, agent access to saved measurements, and safeguards against reusing a locked cohort.
