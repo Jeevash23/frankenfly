@@ -4,6 +4,10 @@
 
 This guide covers DigitalFly, the embodied fly, and its brains. Other animals' brains are in [CONNECTOMES](CONNECTOMES.md). This is an experimental sensorimotor workbench with explicit modeling assumptions. Its tests establish computational behavior and repeatability, not biological validity. See the [setup instructions](../README.md#quick-start) and [validation summary](../STATUS.md).
 
+## Timing in the odor-plume recordings
+
+Use `imaging-clock` to audit frame order, interpolation and late information on one development fly. [The pilot](PLUME-PILOT.md) found that the current aligned image cannot be treated as an available input. The earlier completed images did not improve both errors over a flexible movement model. The five other imaging folders are unused.
+
 ## Straight walking and short-range foot motion
 
 The [foot-motion screen](FOOT-MOTION-SCREEN.md) found a small gain from joint orientation with quadratic regression. The nonlinear reference using the six feet alone had lower errors in development. No second-day flies were used.

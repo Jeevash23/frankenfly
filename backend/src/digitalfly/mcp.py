@@ -53,6 +53,7 @@ TOOLKIT_COMMANDS = {"trials", "bias", "ablation", "paths", "robustness", "readou
                     "partners", "route", "influence", "neuroglancer", "circuits", "plugins",
                     "open-loop", "open-loop-scan", "open-loop-trace", "nulls",
                     "paired-steering", "calibrate-steering", "spike-audit", "spike-latency", "pfl3-steering", "relay-map",
+                    "imaging-clock",
                     "vnc-paths", "joint-calibration", "validate-steering", "cord-transfer", "single-transfer", "motor-study",
                     "maze-study", "leg-response", "odor-rank", "leg-voltage", "leg-vibration"}
 WRITES_OUT = TOOLKIT_COMMANDS - {"circuits", "plugins", "neuroglancer"}
@@ -907,7 +908,9 @@ class Toolbox:
     def run_toolkit(self, command: Annotated[str, Field(description=(
             "trials, bias, ablation, paths, robustness, readouts, scorecard, compare, metrics, partners, route, "
             "influence, neuroglancer, circuits, plugins, open-loop, open-loop-scan, open-loop-trace, nulls, "
-            "paired-steering, calibrate-steering, spike-audit, spike-latency, pfl3-steering, relay-map, vnc-paths, joint-calibration, validate-steering, cord-transfer, single-transfer, motor-study, maze-study, leg-response, leg-voltage, leg-vibration, odor-rank, or a "
+            "paired-steering, calibrate-steering, spike-audit, spike-latency, pfl3-steering, relay-map, imaging-clock, "
+            "vnc-paths, joint-calibration, validate-steering, cord-transfer, single-transfer, motor-study, "
+            "maze-study, leg-response, leg-voltage, leg-vibration, odor-rank, or a "
             "plugin command "
             "plugin:name"))],
             arguments: Annotated[list[str], Field(max_length=200, description=(
@@ -935,7 +938,9 @@ class Toolbox:
         measurement against five controls. spike-latency checks PFL3 spike timing against two released
         sets of marks. pfl3-steering verifies the separate bilateral 150 ms imaging forecast.
         Their --development modes use early IDs only. relay-map verifies signed anatomical contrasts from stored
-        leg-nerve profiles. Its --development mode uses only BANC. It does not evaluate the reserved anatomy."""
+        leg-nerve profiles. Its --development mode uses only BANC. It does not evaluate the reserved anatomy.
+        imaging-clock checks when the first plume fly’s images became available. Set --horizon-ms (1 to 5000)
+        and --guard-ms (0 to 1000) to compare the target with the last plane, exposure end and a buffer."""
         if command not in TOOLKIT_COMMANDS and not (":" in command and command.count(":") == 1):
             raise ValueError(f"run_toolkit runs {', '.join(sorted(TOOLKIT_COMMANDS))} or a plugin command (plugin:name), "
                              f"not {command!r}.")

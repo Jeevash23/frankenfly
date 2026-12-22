@@ -1,0 +1,31 @@
+{
+  "study": "Siliciano et al. 2026",
+  "doi": "10.5281/zenodo.20751812",
+  "license": "CC BY 4.0",
+  "source": "https://zenodo.org/api/records/20751812/files/FC2_imaging_26.zip/content",
+  "archive_bytes": 508092351,
+  "archive_md5_published": "9e1afe92acb9ec8099baa09d0219be02",
+  "scope": "Member receipts only. Full archive excluded.",
+  "files": [
+    {
+      "member": "FC2_imaging_26/f1/postprocessing.h5",
+      "start": 21984883,
+      "end": 45804054,
+      "crc32": 2906315879,
+      "size": 40310120,
+      "compressed": 23819059,
+      "file": "f1-postprocessing.h5",
+      "sha256": "3d4603d4f5bbaaff018d7c27a3b634101563f3c0e14b6c39b921e20be3109476"
+    },
+    {
+      "member": "FC2_imaging_26/f1/preprocessing.h5",
+      "start": 45804055,
+      "end": 84991273,
+      "crc32": 3994186654,
+      "size": 65778779,
+      "compressed": 39187107,
+      "file": "f1-preprocessing.h5",
+      "sha256": "673f396398ec7aa828c6e59fc7c32f5896450626862cccbecd32d47463caa57b"
+    }
+  ]
+}

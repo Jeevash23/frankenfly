@@ -6,6 +6,7 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+- Add `imaging-clock` to the toolkit and local agent. Inspect timing of interpolated neural signals, camera gaps and centered behavior in [the navigation pilot](docs/PLUME-PILOT.md). Change the target time in Reports to see the effect of an exposure or timing buffer.
 - Add `relay-map` to the toolkit and agent for a comparison of six relative leg-nerve patterns across anatomical reconstructions. Check the BANC mirror screen, verify a sealed transfer and export a per-leg CSV. Include ten deterministic controls and eight shuffle families. Inspect all 71 types, both errors, the wiring controls and a separate sensitivity check in Reports. [Plan](docs/RELAY-PLAN.md) and [locked result](docs/RELAY-RESULTS.md).
 
 - Add `pfl3-steering` to the toolkit and agent. Verify a single transfer from saved error totals. Inspect the two steering errors, individual flies, turn magnitudes and spike reporting delays in Reports and Notebook. The [steering comparison](docs/PFL3-RESULTS.md) includes a read-only chart showing which control settings minimize each error.

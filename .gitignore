@@ -67,6 +67,7 @@ __pycache__/
 !/data/recordings/pfl3-imaging.json
 !/data/recordings/pfl3-timing.json
 !/data/recordings/haustein-downloads.json
+!/data/recordings/plume-clock.json
 !/data/recordings/hs-downloads.json
 !/data/recordings/hs-silencing-downloads.json
 !/data/recordings/visual-events.json

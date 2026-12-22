@@ -28,6 +28,7 @@ import {
 } from './vibration';
 import {Pfl3Figure} from './Pfl3Figure';
 import {RelayFigure} from './RelayFigure';
+import {ImagingClockFigure} from './ImagingClockFigure';
 import './recorded.css';
 
 const mazeNames: Record<MazeMetric, string> = {
@@ -500,6 +501,7 @@ function VibrationFigure({result}: {result: Vibration}) {
 }
 
 export function RecordedFigure({command, summary}: {command: string | null; summary: unknown}) {
+  if (command === 'imaging-clock') return <ImagingClockFigure summary={summary} />;
   if (command === 'relay-map') return <RelayFigure summary={summary} />;
   if (command === 'pfl3-steering' || command === 'spike-latency') {
     return <Pfl3Figure command={command} summary={summary} />;

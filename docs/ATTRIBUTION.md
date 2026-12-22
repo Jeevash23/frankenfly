@@ -1,5 +1,7 @@
 # Upstream attribution
 
+[Siliciano et al. (2026)](https://doi.org/10.1038/s41586-026-10827-7) describe the [Ruta laboratory navigation data](https://zenodo.org/records/20751812) released under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [timing analysis](PLUME-PILOT.md) uses two [unchanged HDF5 files](../data/recordings/plume-clock.json) from the first imaging fly. The reconstructed image times, exposure estimates, movement predictions and summaries are derived here.
+
 [Phelps et al. (2021)](https://doi.org/10.1016/j.cell.2020.12.013) and [Azevedo et al. (2024)](https://doi.org/10.1038/s41586-024-07389-x) describe the female adult nerve cord (FANC). We used three [CAVE v1816 annotation tables](../data/fanc/LICENSE.md) under CC BY 4.0 to check which labels were available.
 
 [Berg, Beckett, Costa, Schlegel et al. (2026)](https://doi.org/10.1016/j.cell.2026.08.015) and the Janelia FlyEM, Cambridge Drosophila Connectomics and Google teams released [MaleCNS v1.0](https://male-cns.janelia.org/download/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [relay comparison](RELAY-PLAN.md) uses these data and [BANC v888](../data/banc/LICENSE.md) to derive relative leg-nerve profiles, with no matched interneuron IDs. See [selection and changes](../data/malecns/LICENSE.md).

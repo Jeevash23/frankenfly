@@ -4,6 +4,8 @@ Connectarium is a local research workspace for brain models built from measured 
 
 ## Research workflows
 
+The [navigation timing audit](docs/PLUME-PILOT.md) found that 14,357 of 18,066 displayed imaging samples still required a later plane timestamp at +150 ms in the first fly. Use `imaging-clock` for exposure estimates and a configurable buffer. Earlier completed images did not improve both steering errors against movement history. No other imaging fly was scored.
+
 The [signed relay comparison](docs/RELAY-RESULTS.md) passed all seven locked checks across BANC and MaleCNS. Errors fell 4.26% and 6.21% against raw contact counts. Both improved in 39 of 71 types against counts and 51 against zero. The advantage over counts depends on a few types. This concerns two wiring diagrams with related annotations. It gives no new evidence about live turning. `relay-map` verifies the saved transfer. `relay-map --development` compares sides of BANC only.
 
 The [150 ms PFL3 transfer](docs/PFL3-RESULTS.md) failed the strongest-control test. The frozen forecast lowered both errors against matched motion in all five new flies. It missed the best RMSE by 0.023°/s and the best MAE by 0.137°/s. `pfl3-steering` verifies saved totals or reruns only the early day. The recordings do not test the VNC.

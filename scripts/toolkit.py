@@ -2162,6 +2162,17 @@ def measure_study(args):
          {"command": "study", "comparison": request.model_dump(), **result})
 
 
+def imaging_timing(args):
+    """Audit exposure times in a fixed development recording."""
+    from digitalfly import plume_clock
+    result = plume_clock.report(ROOT, horizon_ms=args.horizon_ms, guard_ms=args.guard_ms)
+    text = plume_clock.markdown(result)
+    stem = output_stem("imaging-clock", args.out)
+    print(text)
+    write_text(toolkit.with_ending(stem, ".md"), text)
+    save(stem, result["rows"], result)
+
+
 def recorded_summary(args):
     """Only check saved receipts or use development files. No confirming run via CLI or MCP."""
     if args.command == "maze-study":
@@ -2373,6 +2384,11 @@ def main():
     pfl3.add_argument("--development", action="store_true", help="Use only July 1 folds with whole animals held out")
     pfl3.add_argument("--out", help="Output file stem (.md, .json and .csv for complete results)")
     pfl3.set_defaults(handler=recorded_summary)
+    clock = commands.add_parser("imaging-clock", help="Check when the first plume fly's images become available")
+    clock.add_argument("--horizon-ms", type=int, default=150, help="Target time in milliseconds (1 to 5000)")
+    clock.add_argument("--guard-ms", type=int, default=75, help="Buffer after the last slice (0 to 1000 ms)")
+    clock.add_argument("--out", help="Output file stem (.md, .json and horizon .csv)")
+    clock.set_defaults(handler=imaging_timing)
     relay = commands.add_parser("relay-map", help="Verify six leg-nerve patterns in two anatomical reconstructions")
     relay.add_argument("--development", action="store_true", help="Compare the two sides of BANC only")
     relay.add_argument("--out", help="Output file stem (.md, .json and per-leg .csv)")

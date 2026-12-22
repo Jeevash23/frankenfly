@@ -60,3 +60,7 @@ These are cross-fly yaw-history filters on the same 11 flies. The 380 ms lag add
 | prePTX 4 | middleamp 14 |
 
 All six pre-treatment records already appear elsewhere in these five files. This may follow the experimental sequence. It does not imply a labeling error. Matching labels across files cannot establish biological independence, and the two preMLA IDs and three postMLA IDs do not form three unique pairs. The [harmonic measurement](VIBRATION-RESULTS.md) used only middleamp, whose 15 voltage arrays and 15 monitor arrays were each distinct. No treatment record counted as another test.
+
+## Plume-tracking imaging
+
+**22 December 2026 · one development fly.** In [folder f1](https://zenodo.org/records/20751812), 17,386 of 17,395 eligible aligned yaw samples agree with a five-frame centered average. Use the native tracking increments and the camera counter. The 10 Hz neural trace interpolates between stacks taken about 3.87 times a second. In 14,357 of 18,066 rows the last contributing plane label lies *more than 150 ms after* the displayed sample. A full final slice would increase the maximum delay to about 420 ms. Treat the timing and software buffer separately. The [timing audit](PLUME-PILOT.md) shows how to check both and recover past-only measurements. These counts apply only to f1.
