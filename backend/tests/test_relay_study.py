@@ -175,3 +175,21 @@ def test_a_read_failure_consumes_the_graph(driver, tmp_path, monkeypatch):
     assert calls == ["broken"] and not (tmp_path / study.SEAL).exists()
     with pytest.raises(ValueError, match="No sealed"):
         study.saved(tmp_path)
+
+def test_influence_against_counts_is_descriptive_and_checks_its_inputs():
+    from digitalfly import relay_review as review
+
+    bank, y, names = toy()
+    bank["counts"] = y["profile"] * .6
+    bank["counts"][0] = -y["profile"][0]
+    report = score.compare(bank, y, names)
+    captured = json.dumps(report)
+    extra = review.details(report, bank, y["profile"])
+    assert extra["scope"] == "post_decision" and extra["wins"] == [71, 71] and extra["both"] == 71
+    assert extra["drop"]["5"] == pytest.approx([(.08 / 6)**.5 * .4, .4 / 6 * .4])
+    assert json.dumps(report) == captured
+    assert "after the decision" in review.markdown({**report, "review": extra})
+    assert review.details(dict(report, phase="development"), bank, y["profile"]) is None
+    bank["counts"][3] = y["profile"][3]
+    with pytest.raises(ValueError, match="errors"):
+        review.details(report, bank, y["profile"])

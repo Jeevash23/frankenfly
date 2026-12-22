@@ -1,0 +1,25 @@
+{
+  "release": "FANC CAVE v1816",
+  "license": "CC BY 4.0",
+  "source": "https://github.com/htem/FANC_auto_recon/wiki",
+  "files": [
+    {
+      "file": "neuron_information.parquet",
+      "source": "https://storage.googleapis.com/lee-lab_female-adult-nerve-cord/CAVE/v1816/neuron_information.parquet",
+      "bytes": 2422046,
+      "sha256": "f058e14a793265417ccaf8dba72e13377b3f9440701d05947a004e3ee186020a"
+    },
+    {
+      "file": "peripheral_nerves.parquet",
+      "source": "https://storage.googleapis.com/lee-lab_female-adult-nerve-cord/CAVE/v1816/peripheral_nerves.parquet",
+      "bytes": 173789,
+      "sha256": "7b5a5debb50b991ae86c499a913008a4d7d76f10fff5bc2ed8488afe46ccc629"
+    },
+    {
+      "file": "neck_connective.parquet",
+      "source": "https://storage.googleapis.com/lee-lab_female-adult-nerve-cord/CAVE/v1816/neck_connective.parquet",
+      "bytes": 154228,
+      "sha256": "0abf4ec932228062209b37cf1f9521657d424816a9e8b34b13dc4b7931b92aaf"
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 # Upstream attribution
 
+[Phelps et al. (2021)](https://doi.org/10.1016/j.cell.2020.12.013) and [Azevedo et al. (2024)](https://doi.org/10.1038/s41586-024-07389-x) describe the female adult nerve cord (FANC). We used three [CAVE v1816 annotation tables](../data/fanc/LICENSE.md) under CC BY 4.0 to check which labels were available.
+
 [Berg, Beckett, Costa, Schlegel et al. (2026)](https://doi.org/10.1016/j.cell.2026.08.015) and the Janelia FlyEM, Cambridge Drosophila Connectomics and Google teams released [MaleCNS v1.0](https://male-cns.janelia.org/download/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [relay comparison](RELAY-PLAN.md) uses these data and [BANC v888](../data/banc/LICENSE.md) to derive relative leg-nerve profiles, with no matched interneuron IDs. See [selection and changes](../data/malecns/LICENSE.md).
 
 [Haustein et al. (2024)](https://doi.org/10.3389/fbioe.2024.1357598) released [400 Hz body-relative leg coordinates](https://doi.org/10.7910/DVN/BBNPYX) under CC0 1.0. The development screen uses only the [twelve earlier bouts](../data/recordings/haustein-downloads.json) to derive time-ordered movement features and future displacement errors.

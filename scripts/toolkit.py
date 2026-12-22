@@ -2168,8 +2168,7 @@ def recorded_summary(args):
         from digitalfly import maze_archive as report, maze_study as source
         prefix = "maze"
     elif args.command == "relay-map":
-        from digitalfly import relay_study as report
-        source = report
+        from digitalfly import relay_review as report, relay_study as source
         prefix = "relay-map"
     elif args.command == "pfl3-steering":
         from digitalfly import pfl3_review as report, pfl3_study as source

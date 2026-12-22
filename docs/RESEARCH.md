@@ -6,7 +6,7 @@ This guide covers DigitalFly, the embodied fly, and its brains. Other animals' b
 
 ## Relay patterns in anatomical reconstructions
 
-The [BANC mirror screen](RELAY-DEVELOPMENT.md) asks where the sign balance differs across leg nerves for 71 named descending types. Its [transfer plan](RELAY-PLAN.md) freezes all six coordinates before inspecting the second graph. A value above zero means a more positive balance than expected from that pathway’s unsigned destinations and total sign mix. It does not measure movement or the sign of an actual motor response.
+The [BANC mirror screen](RELAY-DEVELOPMENT.md) asks where the sign balance differs across leg nerves for 71 named descending types. Its [transfer plan](RELAY-PLAN.md) freezes all six coordinates before inspecting the second graph. A value above zero means a more positive balance than expected from that pathway’s unsigned destinations and total sign mix. It does not measure movement or the sign of an actual motor response. The [one anatomical transfer](RELAY-RESULTS.md) passed all seven checks. For 39 of 71 types both errors improved over raw contact counts. The later influence analysis shows that the overall gain over counts depends on a small subset.
 
 ## Bilateral steering, single cells and spike availability
 

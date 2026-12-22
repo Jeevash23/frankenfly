@@ -80,6 +80,10 @@ __pycache__/
 !/data/malecns/panel.json
 !/data/malecns/downloads.json
 !/data/malecns/LICENSE.md
+!/data/fanc/
+/data/fanc/*
+!/data/fanc/downloads.json
+!/data/fanc/LICENSE.md
 !/data/recordings/LICENSE.md
 # Circuits built locally from the app or the builder's `build` command stay on this machine.
 /data/circuits/local/
