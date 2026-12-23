@@ -26,7 +26,7 @@ Results remain properties of these models, not biology.
 
 ### Security
 
-- Vite 7.3.8 closes a critical hole in its development server. filelock, hydra-core, opentelemetry-api, pyasn1, semver and setuptools are raised past their advisories. Pillow stays at 12.3.0 because FlyGym does not allow 13 yet ([docs/DEPENDENCIES.md](docs/DEPENDENCIES.md#security-audits-and-exceptions)).
+- Vite 7.3.8 closes a critical hole in its development server. filelock, hydra-core, opentelemetry-api, pyasn1, semver and setuptools are raised past their advisories. Pillow stays at 12.3.0 because FlyGym does not allow 13 yet. Its 43 advisories were reviewed and none can be reached with somebody else's file ([docs/DEPENDENCIES.md](docs/DEPENDENCIES.md#security-audits-and-exceptions)).
 
 ### Added
 

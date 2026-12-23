@@ -145,7 +145,7 @@ v0.12 was checked on the reference laptop (x86-64 Linux, CachyOS, Python 3.12, N
 | Frontend | Formatting, TypeScript and the production build passed. 252 unit tests passed, and the generated API types are up to date |
 | Browser end to end | 49 Playwright tests passed in headless Chromium, 3 skipped without their optional data |
 | Replay | An independent reviewer replayed three runs recorded with 0.8.0 on the toy body with error 0. Five toy trial configurations and open-loop runs of the DNa02 circuit gave the same numbers in both versions |
-| Dependency audit | Clean apart from Pillow 12.3.0, which FlyGym holds below 13 ([details](docs/DEPENDENCIES.md#security-audits-and-exceptions)) |
+| Dependency audit | Clean, with 43 reviewed advisories ignored for Pillow 12.3.0, which FlyGym holds below 13 ([details](docs/DEPENDENCIES.md#security-audits-and-exceptions)) |
 
 Two independent reviews, one of the code and one of the documentation, found nothing that had to stop the release. The defects they confirmed in the app were fixed, and are listed in the [changelog](CHANGELOG.md).
 
