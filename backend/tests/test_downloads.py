@@ -216,7 +216,7 @@ def test_only_the_pinned_member_is_read_and_both_digests_are_required(tmp_path, 
     assert not list(tmp_path.glob("*.part"))
     with pytest.raises(SystemExit, match="SHA-256 differs"):
         fetch.fetch(tmp_path, dict(entry, name="other.mat", compressed_sha256="0"*64), offline=False)
-    assert not (tmp_path/"other.mat").exists()
+    assert not list(tmp_path.glob("other.mat*"))
     with pytest.raises(SystemExit, match="bounds"):
         fetch.fetch(tmp_path, dict(entry, name="oversize.mat", bytes=1), offline=False)
     with pytest.raises(SystemExit, match="byte range"):

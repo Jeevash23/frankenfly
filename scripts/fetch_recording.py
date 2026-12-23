@@ -155,9 +155,11 @@ def member(record, part):
     compressed = part.with_suffix(".deflate.part")
     byte_range(record, compressed, record["compressed_bytes"])
     with compressed.open("rb") as stream:
-        if hashlib.file_digest(stream, "sha256").hexdigest() != record["compressed_sha256"]:
-            raise DownloadError(f"Compressed SHA-256 differs. Check {shown(compressed)}.")
-        stream.seek(0)
+        changed = hashlib.file_digest(stream, "sha256").hexdigest() != record["compressed_sha256"]
+    if changed:
+        compressed.unlink()  # resuming a complete but wrong file would fail the same way every time
+        raise DownloadError("Compressed SHA-256 differs, so nothing was kept. Run the command again")
+    with compressed.open("rb") as stream:
         decoder = zlib.decompressobj(-15)
         written = 0
         with part.open("wb") as output:
