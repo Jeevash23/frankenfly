@@ -10,6 +10,8 @@ validation scorecard and the connectivity explorer (partners, route, influence, 
     backend/.venv/bin/python scripts/toolkit.py compare --recording fly1.mat --recording fly2.mat --run runs/<a> --run runs/<b>
     backend/.venv/bin/python scripts/toolkit.py circuits
     backend/.venv/bin/python scripts/toolkit.py sign-coverage larva-winding2023-signed
+    backend/.venv/bin/python scripts/toolkit.py open-loop-trace --set circuit=fafb783-dna02 --drive LC10a=0.5 \
+        --measure DNa02 --at "200:silence AOTU025" --at "350:release AOTU025"
     backend/.venv/bin/python scripts/toolkit.py edit fafb783-dna02 --cut "PS049>DNa02" --sign DNa02=inhibitory --dry-run
     backend/.venv/bin/python scripts/toolkit.py fit --set circuit=larva-winding2023-signed --free global_gain \
         --free "sign:MBON / MBON-d3" --targets targets.json --wiring degree --draws 19 --workers 2
@@ -41,10 +43,19 @@ several (a comparison). Every result describes this simulation, not fly behavior
 import argparse
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from pydantic import ValidationError
+
+# Many small causal filters. Avoid launching a new BLAS thread team for each bout.
+if __name__ == "__main__" and sys.argv[1:2] and sys.argv[1] in (
+        "motor-study", "single-transfer", "cord-transfer", "validate-steering", "paired-steering",
+        "maze-study", "leg-response", "odor-rank", "leg-voltage", "leg-vibration", "spike-latency", "pfl3-steering",
+        "relay-map"):
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend/src"))
@@ -133,7 +144,9 @@ def write_text(path, text):
 
 
 def save(stem, rows, report, circuits=()):
-    report = {**report, "provenance": toolkit.provenance(circuits)}
+    # Large reports are streamed up to the first rows field. Keep comparisons in that prefix.
+    first = {k: report[k] for k in ("command", "cohort", "primary", "wiring", "linear_filters") if k in report}
+    report = {**first, **report, "provenance": toolkit.provenance(circuits)}
     write_text(toolkit.with_ending(stem, ".json"), json.dumps(report, indent=1, default=str))
     if rows:
         write_csv(toolkit.with_ending(stem, ".csv"), rows)
@@ -287,7 +300,14 @@ def paths(args):
 
 
 def jump(args):
-    config = toolkit.configure({"engine": args.engine}, **settings(args.set))
+    from digitalfly.data.presets import load_config
+    base = load_config(args.preset) if args.preset else {"engine": "toy"}
+    changes = settings(args.set)
+    if args.engine:
+        changes.setdefault("engine", args.engine)
+    config = toolkit.configure(base, **changes)
+    if args.preset and config.protocol is not None:
+        raise ValueError("Pick a preset without a protocol. The jumping target supplies the stimulus schedule.")
     print(f"Recording {args.duration:g} simulated s with the target jumping every {args.every:g} s …", flush=True)
     result = toolkit.jumping_target_run(config, duration_s=args.duration, every_s=args.every, distance_mm=args.distance,
                                         max_bearing_deg=args.max_bearing, seed=args.jump_seed,
@@ -308,7 +328,304 @@ def mean_sd(stats, fmt="{:.3f}", scale=1, unit="", with_range=False):
     return text + (f" ({fmt.format(stats['min'] * scale)}–{fmt.format(stats['max'] * scale)}{unit})" if with_range else "")
 
 
+MOTOR_REPLAYS = ("muscle-test", "contact-test", "contact-session", "stride-test", "correction-test",
+                 "gait-contact", "overground-test", "travel-test", "persistence-test", "direction-test", "kinetics-test",
+                 "taper-test", "social-test", "voltage-test", "consistency-test", "native-test", "magnitude-test", "quiet-test",
+                 "serotonin-test", "scene-test", "ball-test")
+MOTOR_COHORTS = ("a1", "a2", "collie", "walks", "gait", "synchronized", "frame-development", "frame-test",
+                 "joint-test", "phase-test", "phase-identified", "phase-agreement", *MOTOR_REPLAYS)
+
+
+def motor_counts(result):
+    """Distinguish overlapping samples from units of replication in machine-readable reports."""
+    name = result.get("cohort")
+    if name not in MOTOR_REPLAYS or name == "muscle-test":
+        return {}
+    if name == "ball-test":
+        counts = dict(unit="fly", flies=result["subjects"], dates=len(result["dates"]), windows=result["windows"])
+        return dict(counts_by_group={"Brezovec": counts})
+    if name == "serotonin-test":
+        counts = dict(unit="date and fly", flies=result["subjects"], dates=result["dates"],
+                      available=result["available"], trials=result["trials"], windows=result["windows"],
+                      quiet_windows=result["quiet_windows"])
+        return dict(counts_by_group={"Howard": counts})
+    if name == "quiet-test":
+        counts = {}
+        for k, guard in result["primary_guards"].items():
+            g = result["groups"][k][guard]
+            windows = g["averages"]
+            counts[k] = dict(unit="fly", flies=len(g["flies"]),
+                             input_timing="completed scan" if guard == "completed" else f"{guard} frames at 30 Hz",
+                             windows=windows["all"]["windows"], quiet_windows=windows["quiet"]["windows"],
+                             control_windows=windows["common"]["windows"])
+        return dict(counts_by_group=counts)
+    if name == "magnitude-test":
+        return dict(counts_by_group={k: dict(unit=g["unit"], units=g["units"], windows=g["windows"])
+                                     for k, g in result["groups"].items()})
+    if name == "native-test":
+        return dict(counts_by_group={k: dict(unit="fly", flies=result["subjects"], windows=v["windows"])
+                                     for k, v in result["sessions"].items()})
+    if name in ("consistency-test", "scene-test"):
+        counts = dict(unit="video", videos=result["subjects"], dates=len(result["dates"]),
+                      tracks=result["tracks"], windows=result["windows"])
+        split = "testtrain" if name == "consistency-test" else "usertrain"
+        return dict(counts_by_group={split: counts})
+    if name == "voltage-test":
+        return dict(counts_by_group={k: dict(unit="FlyID", available=g["stats"]["ids"],
+                                            ids=g["matched"]["voltage"]["ids"],
+                                            pairs=g["matched"]["voltage"]["pairs"], windows=g["yaw"]["windows"])
+                                     for k, g in result["groups"].items()})
+    if name == "social-test":
+        return dict(counts_by_group={k: dict(unit="video", videos=g["videos"], dates=len(g["dates"]),
+                                            tracks=g["tracks"], windows=g["windows"],
+                                            direction_videos=g["checks"]["main"]["videos"])
+                                     for k, g in result["groups"].items()})
+    if name == "taper-test":
+        return dict(counts_by_group={k: dict(unit=u["unit"], subjects=u["subjects"], windows=u["samples"])
+                                     for k, u in result["groups"].items()})
+    if name == "kinetics-test":
+        return dict(counts_by_group={k: dict(flies=u["subjects"], windows=u["samples"])
+                                     for k, u in result["groups"].items()})
+    if name in ("persistence-test", "direction-test"):
+        groups = {k: v["main"] for k, v in result["groups"].items()}
+        return dict(counts_by_group={k: dict(flies=u["flies"], available=u["available"], windows=u["windows"],
+                                            sessions=len(u["sessions"])) for k, u in groups.items()})
+    if name == "correction-test":
+        return dict(unit="spontaneous recording", subjects=len(result["rows"]))
+    if name == "gait-contact":
+        return dict(unit="gait recording", subjects=len(result["averages"][result["primary"]]["recordings"]))
+    rows = [r for r in result["rows"] if r["predictor"] == result["primary"] and r.get("horizon_ms", 150) == 150]
+    if name == "stride-test":
+        return dict(unit="recording", subjects=len(rows), eligible_for_auc=sum(r["auc"] is not None for r in rows),
+                    windows=sum(row["samples"] for row in rows))
+    return dict(unit="pair" if name == "travel-test" else "fly", windows=sum(row["samples"] for row in rows))
+
+
+def motor_result(cohort, recordings):
+    """Keep the scorer and renderer paired, importing optional analyses only when requested."""
+    from digitalfly import motor_study
+    if cohort in MOTOR_REPLAYS:
+        folder = recordings
+        options = {}
+        if cohort == "ball-test":
+            from digitalfly import ball_study as study
+        elif cohort == "scene-test":
+            from digitalfly import scene_study as study
+        elif cohort == "serotonin-test":
+            from digitalfly import serotonin_study as study
+        elif cohort == "quiet-test":
+            from digitalfly import quiet_study as study
+        elif cohort == "magnitude-test":
+            from digitalfly import magnitude_study as study
+        elif cohort == "native-test":
+            from digitalfly import native_study as study
+        elif cohort == "consistency-test":
+            from digitalfly import consistency_study as study
+        elif cohort == "voltage-test":
+            from digitalfly import voltage_study as study
+        elif cohort == "social-test":
+            from digitalfly import social_study as study
+        elif cohort == "taper-test":
+            from digitalfly import taper_study as study
+        elif cohort == "kinetics-test":
+            from digitalfly import kinetics_study as study
+        elif cohort == "direction-test":
+            from digitalfly import direction_study as study
+        elif cohort == "persistence-test":
+            from digitalfly import persistence_study as study
+        elif cohort == "travel-test":
+            from digitalfly import travel_study as study
+        elif cohort == "overground-test":
+            from digitalfly import overground_study as study
+        elif cohort == "gait-contact":
+            from digitalfly import gait_contact as study
+            folder = recordings.with_name("gait")
+        elif cohort == "correction-test":
+            from digitalfly import correction_study as study
+        elif cohort == "stride-test":
+            from digitalfly import stride_study as study
+        elif cohort in ("contact-test", "contact-session"):
+            from digitalfly import foothold_study as study
+            options["repeat"] = cohort == "contact-session"
+        else:
+            from digitalfly import muscle_study as study
+        return study.replay(folder, **options), study.markdown
+    if cohort in ("phase-test", "phase-identified", "phase-agreement"):
+        from digitalfly import phase
+        follow = cohort == "phase-agreement"
+        result = (phase.identified(recordings) if cohort == "phase-identified"
+                  else phase.score(recordings, phase.freeze(recordings, follow), follow))
+        return result, phase.markdown
+    if cohort == "joint-test":
+        from digitalfly import population
+        from digitalfly import forecast_controls as controls
+        trials = population.freeze(recordings)
+        if panel := controls.current():
+            from digitalfly.forecast_descending import joint
+            joint(panel, recordings, trials)
+        return population.score(recordings, trials), population.markdown
+    if cohort in ("frame-test", "frame-development"):
+        from digitalfly import frame_study
+        dev = cohort == "frame-development"
+        return frame_study.score(frame_study.freeze(recordings, dev), dev), frame_study.markdown
+    if cohort == "synchronized":
+        from digitalfly import synchronized
+        return synchronized.score(synchronized.freeze(recordings)), synchronized.markdown
+    if cohort == "walks":
+        return motor_study.walks(ROOT), motor_study.walk_report
+    if cohort == "gait":
+        from digitalfly import gait
+        return gait.replay(recordings.with_name("gait")), gait.markdown
+    return motor_study.timing(recordings, cohort), motor_study.timing_report
+
+
+def joint_result(args):
+    from digitalfly import joint, vnc
+    recordings = ROOT / ".cache/recordings"
+    if args.analysis == "motor-study":
+        result, render = motor_result(args.cohort, recordings)
+        result.update(motor_counts(result))
+    elif args.analysis == "single-transfer":
+        from digitalfly import unseen
+        result = unseen.run(recordings, args.development)
+    elif args.analysis == "cord-transfer":
+        from digitalfly import transfer
+        if args.paired and args.run:
+            raise ValueError("Simulation controls are only available for the external cohort.")
+        result = (transfer.paired_check(joint.read(recordings, i) for i in ("01", "02", "03", "04"))
+                  if args.paired else transfer.benchmark(recordings, args.run))
+    elif args.analysis == "vnc-paths":
+        result = vnc.build(ROOT / ".cache/banc")
+        if args.run:
+            result.update(vnc.trace(result, args.run))
+    elif args.analysis == "joint-calibration":
+        result = joint.calibrate(joint.read(recordings, "03"), args.run)
+    else:
+        pairs = [joint.read(recordings, number) for number in ("01", "02", "03", "04")]
+        result = joint.validate(pairs, args.run, recordings if args.external else None)
+    if args.analysis == "motor-study":
+        return result, render(result)
+    if args.analysis == "single-transfer":
+        return result, unseen.markdown(result)
+    if args.analysis == "cord-transfer":
+        return result, transfer.markdown(result)
+    return result, joint.markdown(args.analysis, result)
+
+
+def telemetry_note(args, result):
+    if not getattr(args, "run", None) or getattr(args, "command", None) not in (
+            "paired-steering", "cord-transfer", "validate-steering", "compare"):
+        return ""
+    result["telemetry_scope"] = ("Saved simulation readouts are empirical controls. The exported trajectory "
+                                 "contains no alternate wiring trials and cannot test a wiring advantage.")
+    return "\n"+result["telemetry_scope"]+"\n"
+
+
+def joint_study(args):
+    from digitalfly import forecast_controls as controls
+    name = args.analysis
+    if name == "motor-study":
+        name = args.cohort
+    elif name == "single-transfer" and args.development:
+        name = "single-development"
+    elif name == "cord-transfer" and args.paired:
+        name = "cord-paired"
+    if name in controls.COHORTS:
+        with controls.study(name, draws=args.wiring_draws, seed=args.wiring_seed) as panel:
+            result, report = joint_result(args)
+            result["wiring"] = panel.finish()
+        title, _, original = report.partition("\n")
+        report = title+"\n"+controls.markdown(result["wiring"])+"\n## Historical replay\n\n"+original.lstrip()
+    elif name in controls.FILTERS_ONLY:
+        with controls.study(name) as panel:
+            result, report = joint_result(args)
+            result["linear_filters"] = panel.linear_comparisons()
+        report += controls.filter_markdown(result["linear_filters"])
+    elif args.analysis == "motor-study" and name not in controls.NO_WIRING:
+        raise ValueError(f"Classify the inputs of {name} before reporting a forecast.")
+    else:
+        result, report = joint_result(args)
+    report += telemetry_note(args, result)
+    stem = output_stem(args.analysis, args.out)
+    save(stem, result.get("rows", []), {"command": args.analysis, **result})
+    write_text(toolkit.with_ending(stem, ".md"), report)
+    print(report)
+
+
+def steering_study(args):
+    from digitalfly import steering
+    if args.analysis == "calibrate-steering":
+        result = steering.calibrate(args.run, args.recording, args.circuit)
+        print("Selected", result["best"])
+    elif args.analysis == "spike-audit":
+        result = steering.spike_audit(args.recording)
+    else:
+        from digitalfly import forecast_controls as controls
+        with controls.study("paired-steering") as panel:
+            result = steering.paired_steering(args.recording, args.bilateral, args.run)
+            result["linear_filters"] = panel.linear_comparisons()
+    scope = telemetry_note(args, result)
+    print(result["note"]+scope)
+    stem = output_stem(args.analysis, args.out)
+    save(stem, result.get("rows", []), {"command": args.analysis, **result})
+    text = steering.markdown(args.analysis, result)+scope
+    if "linear_filters" in result:
+        baseline = controls.filter_markdown(result["linear_filters"])
+        print(baseline)
+        text += baseline
+    write_text(toolkit.with_ending(stem, ".md"), text)
+
+
+def turning_test(args):
+    """Do not fit descriptive models on held-out files on this path."""
+    import hashlib
+    from digitalfly import compare as cmp
+    if len(args.run) != 1 or not args.recording or args.transfer or args.save_recording or args.include_stimulus:
+        sys.exit("--calibrate-lag needs one --run and separate --recording test files. "
+                 "Omit --transfer, --save-recording and --include-stimulus.")
+    readout = args.readout or "DNa02"
+    model = cmp.model_recording(args.run[0], readout)
+    alternate = cmp.model_recording(args.alternate_run, readout) if args.alternate_run else None
+    files = {}
+
+    def load(path):
+        with Path(path).open("rb") as handle:
+            sha = hashlib.file_digest(handle, "sha256").hexdigest()
+        if any(row["sha256"] == sha for row in files.values()) or Path(path).name in files:
+            sys.exit("Use distinct recordings with unique names for calibration and testing.")
+        if path.endswith(".mat"):
+            rec, summary = cmp.rayshubskiy_recording(path, readout, positive_yaw=args.positive_yaw)
+        else:
+            rec, summary = cmp.load_recording(path, readout), None
+        files[rec.source] = {"sha256": sha, "conversion": summary}
+        return rec
+
+    development = load(args.calibrate_lag)
+    tests = [load(path) for path in args.recording]
+    result = cmp.turning_benchmark(model, development, tests, alternate, args.max_lag)
+    print(f"Calibrated lag {1000*result['calibrated_lag_s']:.0f} ms on {development.source}. "
+          "RMSE in degrees/s, matched target times. Lower is better.")
+    print("| Held-out recording | Zero | Offset only | Original | Lag only | No offset at new lag | Symmetric filter | Rayshubskiy-style rate | Alternate run |")
+    print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    rows = []
+    for record in result["tests"]:
+        scores = record["scores"]
+        cells = [f"{scores[name]['rmse_deg_s']:.3f}" if name in scores else "—"
+                 for name in ("zero", "offset_only", "original", "lag_only", "lag_no_offset", "symmetric_filter",
+                              "rayshubskiy_filter", "alternate_run")]
+        print("| " + " | ".join([record["source"], *cells]) + " |")
+        for name, score in scores.items():
+            rows.append(dict(recording=record["source"], samples=record["samples"], predictor=name, **score))
+    print(result["note"]+telemetry_note(args, result))
+    save(output_stem("compare", args.out), rows, {"command": "compare", "turning_test": result,
+         "recordings": files, "rotation": "rightward positive, deg/s"})
+
+
 def compare(args):
+    if args.calibrate_lag:
+        return turning_test(args)
+    if args.alternate_run:
+        sys.exit("--alternate-run requires --calibrate-lag.")
     from digitalfly import compare as cmp
     if args.save_recording and len(args.recording) > 1:
         sys.exit("--save-recording converts one recording; give a single --recording with it.")
@@ -374,6 +691,17 @@ def compare(args):
                      for s in (summary["left"], summary["right"])]
             print(f"| {label} | {summary['units']} | {sides[0]} | {sides[1]} |")
     result = {"fits": fits, "filters": filters, "rates": rates}
+    if args.transfer:
+        if len(models) != 1 or not flies:
+            raise ValueError("Transfer takes one simulated run and at least one independent recording.")
+        result["transfer"] = [cmp.transfer_turning(models[0], fly, args.max_lag) for fly in flies]
+        for row in result["transfer"]:
+            print(f"Frozen turning fit on {row['test']}: RMSE {row['rmse_deg_s']:.3f} deg/s, "
+                  f"zero-turn RMSE {row['zero_turn_rmse_deg_s']:.3f} deg/s. {row['note']}")
+            if matched := row.get("matched_filter"):
+                print(f"On {matched['samples']} matched windows the single-lag and Rayshubskiy-style rate "
+                      f"RMSEs are {matched['single']['rmse_deg_s']:.3f} and "
+                      f"{matched['linear']['rmse_deg_s']:.3f} deg/s. {matched['filter']['timing']}")
     if len(flies) > 1:
         result["conversions"] = dict(zip(labels["fly"], conversions))
     else:
@@ -1250,6 +1578,94 @@ def open_loop_scan(args):
         sys.exit(f"{scan['errors']} of {scan['types_scanned']} cell types failed (see the error column); the others are saved.")
 
 
+AT_FORM = 'Use --at "TIME:ACTION TYPE", such as --at "200:silence KC", --at "200:scale KC@left=0.5" or --at "350:release KC"'
+
+
+def at_event(text: str) -> dict:
+    """--at "TIME:ACTION TYPE[@left|right][=VALUE]": one switch of a trace's timetable."""
+    time, colon, rest = text.partition(":")
+    action, _, target = rest.strip().partition(" ")
+    if not colon or not target.strip():
+        sys.exit(f"{AT_FORM}, not {text!r}.")
+    digits = time.strip().removesuffix("ms").strip()
+    if not re.fullmatch(r"[0-9]{1,9}", digits):  # ASCII digits only: int() would also read other scripts' digits
+        sys.exit(f"--at {text!r}: {time.strip()!r} is not a whole number of milliseconds. {AT_FORM}.")
+    at = int(digits)
+    if action in toolkit.TRACE_VALUED:
+        name, side, value = _valued(target, f"--at {time}:{action}")
+        return {"at_ms": at, "action": action, "cell_type": name, "side": side, "value": value}
+    name, side = _target(target)
+    return {"at_ms": at, "action": action, "cell_type": name, "side": side}
+
+
+def trace_events(args) -> list[dict]:
+    events = []
+    if args.events:
+        try:
+            loaded = json.loads(Path(args.events).read_text())
+        except (OSError, ValueError) as exc:
+            sys.exit(f"--events {args.events}: cannot read it as JSON ({exc}).")
+        loaded = loaded.get("events") if isinstance(loaded, dict) else loaded
+        if not isinstance(loaded, list):
+            sys.exit("--events takes a JSON list of switches, or an object with an \"events\" list.")
+        events += loaded
+    return events + [at_event(t) for t in args.at]
+
+
+def open_loop_trace(args):
+    p = open_parameters(args)
+    twice = sorted({m for m in args.measure if args.measure.count(m) > 1})
+    if twice:
+        sys.exit(f"List each measured part once ({', '.join(twice)} is given twice with --measure).")
+    drive = [_valued(t, "--drive") for t in args.drive]
+    events = trace_events(args)
+
+    def progress(done, total):
+        if args.progress:
+            print(f"@progress {done / max(1, total):.3f}", flush=True)
+    from digitalfly.probes import Probe, Uncertainty
+    result = toolkit.open_loop_trace(p, open_manipulations(args), drive, args.measure or None, args.ms,
+                                     args.average_ms, args.seed, events, args.record_every,
+                                     standing=open_standing(args, p), significant=9, on_progress=progress,
+                                     probe=Probe.model_validate_json(args.probe) if args.probe else None,
+                                     uncertainty=Uncertainty.model_validate_json(args.uncertainty)
+                                     if args.uncertainty else None)
+    done = "; ".join(f"{i['cell_type']}{_side_text(i)} {i['effect']}" for i in result["interventions"]) or "none"
+    driven = ", ".join(f"{n}{_side_text({'side': s})} at {v:g}" for n, s, v in drive) or "none"
+    lines = [f"Circuit {result['circuit']} ({result['species']}), {result['dynamics']} dynamics, open loop over time, "
+             f"{result['ms']} ms recorded every {result['record_every_ms']} ms ({result['samples']} samples of "
+             f"{result['types_measured']} cell types). Drive from 0 ms: {driven}. Changes from 0 ms: {done}.\n"]
+    if args.uncertainty:
+        lines.append(result["labels"]["uncertainty"])
+    if args.probe:
+        lines.append(result["labels"]["probe"])
+    if result["events"]:
+        lines += ["| Time | Switch | Neurons | What it replaces, ends or keeps |", "| --- | --- | --- | --- |"]
+        for e in result["events"]:
+            lines.append(f"| {e['at_ms']} ms | {e['text']} | {e['neurons']} | {e.get('effect') or '—'} |")
+        lines.append("")
+    lines += [f"At the end, the mean over the last {result['average_ms']} ms, without and with the changes.\n",
+              "| Cell type | Neurons (L/R) | Without | With | Change | Change L | Change R |",
+              "| --- | --- | --- | --- | --- | --- | --- |"]
+    for r in result["rows"][:args.top]:
+        flag = " (driven)" if r["driven"] else " (manipulated)" if r["manipulated_type"] else ""
+        sides = " | ".join("—" if r[f"change_{s}"] is None else f"{r[f'change_{s}']:+.4f}" for s in ("left", "right"))
+        lines.append(f"| {r['cell_type']}{flag} | {r['neurons']} ({r['left']}/{r['right']}) | {r['baseline']:.4f} | "
+                     f"{r['manipulated']:.4f} | {r['change']:+.4f} | {sides} |")
+    if len(result["rows"]) > args.top:
+        lines.append(f"\nThe first {args.top} of {len(result['rows'])} rows. All are in the JSON.")
+    lines.append(f"\nThe series over time are in the JSON (trace) and the CSV ({args.csv} form), to nine significant "
+                 f"digits. Units are {result['units']}. Signs are {result['labels']['signs']}. {result['note']}")
+    print("\n".join(lines))
+    stem = output_stem("open-loop-trace", args.out)
+    write_text(toolkit.with_ending(stem, ".md"), "\n".join(lines) + "\n")
+    report = {"command": "open-loop-trace", "parameters": p.model_dump(), **result,
+              "provenance": toolkit.provenance([p.circuit])}
+    write_text(toolkit.with_ending(stem, ".json"), json.dumps(report, separators=(",", ":"), default=str))
+    write_csv(toolkit.with_ending(stem, ".csv"), toolkit.trace_csv_rows(result, args.csv))
+    print(f"\nSaved {shown(stem)}.json and {shown(stem)}.csv")
+
+
 def sign_coverage(args):
     result = toolkit.sign_coverage(args.circuit, args.threshold)
     if "weights" in result:  # relative weights (format 4): summed weight, never counted as synapses
@@ -1304,7 +1720,29 @@ def add_open_loop_commands(commands):
     s.add_argument("--workers", type=int, default=1, help="Parallel processes (default 1)")
     s.add_argument("--progress", action="store_true", help="Print @progress lines as cell types finish (for the app)")
     s.set_defaults(handler=open_loop_scan)
-    for sub in (o, s):
+    t = commands.add_parser("open-loop-trace", help="Open loop over time: each part's activity through the run, with "
+                                                    "switches at chosen times (--at), against the run without the "
+                                                    "manipulations")
+    t.add_argument("--uncertainty", help="Inline JSON with seed, spread and optional unknown_excitatory_probability")
+    t.add_argument("--probe", help="Inline JSON: kind (cut, gap or patch), source, target, strength")
+    t.add_argument("--silence", action="append", default=[], help="TYPE or TYPE@left|right to silence from 0 ms")
+    t.add_argument("--activate", action="append", default=[], help="TYPE=VALUE from 0 ms: clamped rate 0-1 (rate) "
+                                                                   "or Hz (spiking)")
+    t.add_argument("--scale", action="append", default=[], help="TYPE=VALUE from 0 ms: output × VALUE (0-2)")
+    t.add_argument("--measure", action="append", default=[], help="Cell type to record (repeatable; default every "
+                                                                  "type, within the size cap)")
+    t.add_argument("--at", action="append", default=[], metavar='"TIME:ACTION TYPE"',
+                   help="A switch from TIME ms (repeatable): silence TYPE, scale TYPE=V, activate TYPE=V, release TYPE "
+                        "(ends its manipulation), drive TYPE=V or stop-drive TYPE; TYPE@left or @right for one side")
+    t.add_argument("--events", help="A JSON file of events [{at_ms, action, cell_type, side, value}], before the --at "
+                                    "ones")
+    t.add_argument("--record-every", type=int, help="Record every this many ms (default: about 250 samples a run, "
+                                                    "within the cap of 50,000 numbers)")
+    t.add_argument("--progress", action="store_true", help="Print @progress lines as the runs advance (for the app)")
+    t.add_argument("--csv", choices=["long", "wide"], default="long",
+                   help="CSV form: long, one row per time, part and side (default), or wide, one row per time")
+    t.set_defaults(handler=open_loop_trace)
+    for sub in (o, s, t):
         sub.add_argument("--set", action="append", default=[], help="KEY=VALUE ConnectomeParameters setting (repeatable)")
         sub.add_argument("--suggested", action="store_true",
                          help="Start from the circuit's suggested parameters (engineered starting values, if it has any)")
@@ -1708,6 +2146,77 @@ def add_fit_command(commands):
 # ---------------------------------------------------------------------------------------------------------------------
 
 
+def measure_study(args):
+    from digitalfly import studies
+    request = studies.Comparison.model_validate_json(args.comparison)
+    result = studies.compact(studies.analyze(ROOT, request))
+    stem = output_stem("study", args.out)
+    lines = ["# Trace comparison", "", result["note"], "", "| Report | Part | Mean change | Peak |",
+             "| --- | --- | --- | --- |"]
+    for row in result["rows"]:
+        lines.append(f"| {row['report_id']} | {row['cell_type']} | {row['change']:+.6g} | {row['peak']:+.6g} |")
+    print("\n".join(lines))
+    write_text(toolkit.with_ending(stem, ".md"), "\n".join(lines) + "\n")
+    columns = ("report_id", "cell_type", "side", "start_ms", "end_ms", "units", "change", "peak", "integral")
+    save(stem, [{k: r[k] for k in columns} for r in result["rows"]],
+         {"command": "study", "comparison": request.model_dump(), **result})
+
+
+def imaging_timing(args):
+    """Audit exposure times in a fixed development recording."""
+    from digitalfly import plume_clock
+    result = plume_clock.report(ROOT, horizon_ms=args.horizon_ms, guard_ms=args.guard_ms)
+    text = plume_clock.markdown(result)
+    stem = output_stem("imaging-clock", args.out)
+    print(text)
+    write_text(toolkit.with_ending(stem, ".md"), text)
+    save(stem, result["rows"], result)
+
+
+def recorded_summary(args):
+    """Only check saved receipts or use development files. No confirming run via CLI or MCP."""
+    if args.command == "maze-study":
+        from digitalfly import maze_archive as report, maze_study as source
+        prefix = "maze"
+    elif args.command == "relay-map":
+        from digitalfly import relay_review as report, relay_study as source
+        prefix = "relay-map"
+    elif args.command == "pfl3-steering":
+        from digitalfly import pfl3_review as report, pfl3_study as source
+        prefix = "pfl3-steering"
+    elif args.command == "spike-latency":
+        from digitalfly import pfl3_spikes as report
+        source = report
+        prefix = "spike-latency"
+    elif args.command == "leg-vibration":
+        from digitalfly import vibration_study as report
+        source = report
+        prefix = "leg-vibration"
+    elif args.command == "leg-voltage":
+        from digitalfly import passive_study as report
+        source = report
+        prefix = "leg-voltage"
+    elif args.command == "odor-rank":
+        if args.cross_study:
+            from digitalfly import odor_transfer as report
+            prefix = "odor-cross"
+        else:
+            from digitalfly import odor_receipt as report
+            prefix = "odor"
+        source = report
+    else:
+        from digitalfly import leg_receipt as report
+        source = report
+        prefix = "legs"
+    result = source.development(ROOT) if args.development else report.saved(ROOT)
+    text = report.markdown(result)
+    stem = output_stem(prefix + "-" + result["phase"], args.out)
+    print(text)
+    write_text(toolkit.with_ending(stem, ".md"), text)
+    rows = report.csv_rows(result) if args.command == "relay-map" else result["rows"]
+    save(stem, rows, result)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -1747,6 +2256,7 @@ def main():
     p.add_argument("--limit", type=int, default=10)
     p.set_defaults(handler=paths)
     j = commands.add_parser("jump", help="Record and export a run whose target jumps to a random side (for compare)")
+    j.add_argument("--preset", help="Start from a Workbench preset. --engine and --set override its settings.")
     j.add_argument("--duration", type=float, default=60.0,
                    help="Simulated seconds, at most 299.99: the exported run is recorded (default 60)")
     j.add_argument("--every", type=float, default=2.0, help="Seconds between jumps (default 2)")
@@ -1767,10 +2277,62 @@ def main():
     d = commands.add_parser("methods", help="Draft a methods paragraph for a run, or for several runs (a comparison)")
     d.add_argument("runs", nargs="+", help="Saved run folders (runs/<id>)")
     d.set_defaults(handler=methods)
+    for name, purpose in (
+        ("motor-study", "Test steering, foot contact, measured neural signals, cord timing and matched walks"),
+        ("single-transfer", "Score the fixed small-turn rule on seven single-cell recordings"),
+        ("cord-transfer", "Score the frozen recurrent cord on Collie recordings with no target training"),
+        ("joint-calibration", "Fit spiking parameters to paired DNa01 and DNa02 on development fly 03"),
+        ("validate-steering", "Check visual events and turning in the paired study and optionally Collie et al."),
+        ("vnc-paths", "Rebuild the BANC v888 projection to leg motor neurons"),
+    ):
+        bench = commands.add_parser(name, help=purpose)
+        if name in ("motor-study", "single-transfer", "cord-transfer"):
+            from digitalfly import nulls
+            bench.add_argument("--wiring-draws", type=int, default=nulls.FORECAST_DRAWS,
+                               help="Positive draw count per wiring family for BANC forecasts (default 99)")
+            bench.add_argument("--wiring-seed", type=int, default=nulls.FORECAST_SEED,
+                               help="Nonnegative wiring seed (default 20261221)")
+        if name == "motor-study":
+            bench.add_argument("--cohort", required=True, choices=MOTOR_COHORTS)
+        if name == "single-transfer":
+            bench.add_argument("--development", action="store_true", help="Previously inspected Collie trials only")
+        if name == "cord-transfer":
+            bench.add_argument("--paired", action="store_true", help="Separate four-fly development check")
+            bench.add_argument("--run", action="append", default=[], help="Optional dynamic spiking run, repeatable")
+        if name == "vnc-paths":
+            bench.add_argument("--run", help="Optional balanced spiking run to project onto six motor pools")
+        if name == "joint-calibration":
+            bench.add_argument("--run", required=True, help="Source run folder for the six-second sensory replay")
+        elif name == "validate-steering":
+            bench.add_argument("--run", action="append", default=[], help="Optional balanced spiking run, repeatable")
+            bench.add_argument("--external", action="store_true", help="Also evaluate the cached Collie archive")
+        bench.add_argument("--out", help="Output file stem")
+        bench.set_defaults(handler=joint_study, analysis=name)
+    for name, purpose in (
+        ("calibrate-steering", "Fit spiking drive and synaptic strength on a fixed sensory replay"),
+        ("spike-audit", "Test DNa02 spike thresholds and compare the development fly to reference processing"),
+        ("paired-steering", "Evaluate DNa02 and DNa01 together on separate same-side recordings"),
+    ):
+        bench = commands.add_parser(name, help=purpose)
+        if name == "calibrate-steering":
+            bench.add_argument("--run", required=True, help="Run folder supplying the 10 ms sensory trace")
+            bench.add_argument("--circuit", default="fafb783-dna02", choices=["fafb783-dna02", "fafb783-steering-balanced"])
+            bench.add_argument("--recording", required=True, help="One development DNa02 pair (.mat)")
+        else:
+            bench.add_argument("--recording", required=True, action="append", help="Verified .mat recording, repeatable")
+        if name == "paired-steering":
+            bench.add_argument("--bilateral", action="store_true", help="Bilateral DNa02 instead of same-side DNa02 and DNa01")
+            bench.add_argument("--run", action="append", default=[], help="Optional spiking run to transfer, repeatable")
+        bench.add_argument("--out", help="Output file stem")
+        bench.set_defaults(handler=steering_study, analysis=name)
     m = commands.add_parser("compare", help="Fit turning to right − left readout activity in recordings and/or runs")
     m.add_argument("--recording", action="append", default=[],
                    help="Fly recording: CSV/NPZ (columns in digitalfly/compare.py) or a Rayshubskiy et al. 2025 dual .mat; "
                         "repeat it for several flies (adds their mean and spread)")
+    m.add_argument("--calibrate-lag", metavar="FLY", help="Select the delay on this development recording only, "
+                   "then score frozen predictions on separate --recording files")
+    m.add_argument("--alternate-run", help="Also test a second simulated run with its own unmodified fit")
+    m.add_argument("--transfer", action="store_true", help="Test the frozen spiking-run fit against recordings")
     m.add_argument("--positive-yaw", choices=["right", "left"], default="right",
                    help="Which way the .mat file's positive yaw turns (default right, inferred; see the research guide)")
     m.add_argument("--include-stimulus", action="store_true",
@@ -1782,7 +2344,7 @@ def main():
     m.add_argument("--out", help="Output file stem (.json is written)")
     m.set_defaults(handler=compare)
     for sub in (t, j):
-        sub.add_argument("--engine", choices=["toy", "flygym"], default="toy")
+        sub.add_argument("--engine", choices=["toy", "flygym"], default="toy" if sub is t else None)
     for sub in (t, b, a, p, j):
         sub.add_argument("--set", action="append", default=[], help="KEY=VALUE setting (repeatable)")
     for sub in (t, a):
@@ -1798,6 +2360,48 @@ def main():
     add_open_loop_commands(commands)
     add_edit_command(commands)
     add_fit_command(commands)
+    maze = commands.add_parser("maze-study", help="Verify a saved Y-maze result or repeat the development screen")
+    maze.add_argument("--development", action="store_true", help="Run seven folds on short Canton-S records only")
+    maze.add_argument("--out", help="Output file stem (.md, .json and .csv are written)")
+    maze.set_defaults(handler=recorded_summary)
+    legs = commands.add_parser("leg-response", help="Verify the five-line response or repeat the four-fly pilot")
+    legs.add_argument("--development", action="store_true", help="Use only the four development flies")
+    legs.add_argument("--out", help="Output file stem (.md, .json and .csv for nonempty tables)")
+    legs.set_defaults(handler=recorded_summary)
+    voltage = commands.add_parser("leg-voltage", help="Verify repeated passive leg responses or rerun early IDs")
+    voltage.add_argument("--development", action="store_true", help="Use only the seven development recordings")
+    voltage.add_argument("--out", help="Output file stem (.md, .json and .csv for nonempty tables)")
+    voltage.set_defaults(handler=recorded_summary)
+    vibration = commands.add_parser("leg-vibration", help="Verify 10Bα harmonic measurements or use five early recordings")
+    vibration.add_argument("--development", action="store_true", help="Use only the five development recordings")
+    vibration.add_argument("--out", help="Output file stem (.md, .json and .csv)")
+    vibration.set_defaults(handler=recorded_summary)
+    latency = commands.add_parser("spike-latency", help="Check the timing of PFL3 spike calls against two July traces")
+    latency.add_argument("--development", action="store_true", help="Recompute from raw development data at 10 kHz")
+    latency.add_argument("--out", help="Output file stem (.md, .json and .csv)")
+    latency.set_defaults(handler=recorded_summary)
+    pfl3 = commands.add_parser("pfl3-steering", help="Check the bilateral 150 ms forecast or replay July 1")
+    pfl3.add_argument("--development", action="store_true", help="Use only July 1 folds with whole animals held out")
+    pfl3.add_argument("--out", help="Output file stem (.md, .json and .csv for complete results)")
+    pfl3.set_defaults(handler=recorded_summary)
+    clock = commands.add_parser("imaging-clock", help="Check when the first plume fly's images become available")
+    clock.add_argument("--horizon-ms", type=int, default=150, help="Target time in milliseconds (1 to 5000)")
+    clock.add_argument("--guard-ms", type=int, default=75, help="Buffer after the last slice (0 to 1000 ms)")
+    clock.add_argument("--out", help="Output file stem (.md, .json and horizon .csv)")
+    clock.set_defaults(handler=imaging_timing)
+    relay = commands.add_parser("relay-map", help="Verify six leg-nerve patterns in two anatomical reconstructions")
+    relay.add_argument("--development", action="store_true", help="Compare the two sides of BANC only")
+    relay.add_argument("--out", help="Output file stem (.md, .json and per-leg .csv)")
+    relay.set_defaults(handler=recorded_summary)
+    odor = commands.add_parser("odor-rank", help="Verify response ranks or rerun earlier recording dates")
+    odor.add_argument("--cross-study", action="store_true", help="Check the separate Chan to Campbell transfer")
+    odor.add_argument("--development", action="store_true", help="Use only the 11 earlier flies")
+    odor.add_argument("--out", help="Output file stem (.md, .json and .csv for nonempty tables)")
+    odor.set_defaults(handler=recorded_summary)
+    study = commands.add_parser("study", help="Compare and validate saved traces")
+    study.add_argument("--comparison", required=True, help="Inline JSON with measurements and optional mapping")
+    study.add_argument("--out")
+    study.set_defaults(handler=measure_study)
     args = parser.parse_args()
     try:
         args.handler(args)

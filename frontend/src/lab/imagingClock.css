@@ -1,0 +1,129 @@
+.clock-controls {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  margin: 18px 0;
+}
+.clock-controls .lab-field {
+  min-width: 145px;
+  max-width: 100%;
+}
+.clock-controls p {
+  color: var(--ink-strong);
+  font-size: 14px;
+  line-height: 1.55;
+  flex: 1 1 265px;
+  margin: 0 0 4px;
+}
+.clock-grid {
+  display: grid;
+  grid-template-columns: minmax(128px, 1fr) minmax(0, 2fr) minmax(100px, 0.65fr);
+  gap: 16px;
+  align-items: center;
+  font-size: 14px;
+  color: var(--ink-strong);
+}
+.clock-scale {
+  padding: 8px 0 10px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.clock-track {
+  border-block: 1px solid var(--line-soft);
+  padding: 13px 0;
+}
+.clock-track + .clock-track {
+  border-top: 0;
+}
+.clock-grid > :last-child {
+  text-align: right;
+}
+.clock-track > :last-child {
+  font: 14px var(--mono);
+}
+.clock-ticks,
+.clock-key,
+.clock-track small {
+  color: var(--ink-muted);
+  font: 12px var(--mono);
+}
+.clock-track small {
+  display: block;
+  margin-top: 4px;
+}
+.clock-ticks,
+.clock-key,
+.clock-key span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.clock-key {
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px 21px;
+  margin: 16px 0;
+}
+.clock-key span {
+  gap: 8px;
+}
+.clock-ruler {
+  height: 2px;
+  background: var(--line);
+  position: relative;
+}
+.clock-ruler span {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.clock-ruler .clock-extent,
+.clock-key span:first-child i {
+  height: 6px;
+  background: var(--ink-muted);
+  border-radius: 3px;
+}
+.clock-ruler .clock-extent {
+  transform: translateY(-50%);
+}
+.clock-key span:first-child i {
+  width: 18px;
+}
+.clock-median,
+.clock-key span:nth-child(2) i {
+  width: 11px;
+  height: 11px;
+  box-shadow: 0 0 0 2px var(--paper);
+  border-radius: 50%;
+  background: var(--ink-strong);
+}
+.clock-target,
+.clock-key span:last-child i {
+  height: 24px;
+  width: 2px;
+  background: var(--series-b);
+}
+.clock-key span:last-child i {
+  height: 14px;
+}
+@container (max-width:525px) {
+  .clock-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(66px, 0.65fr);
+    gap: 10px;
+  }
+  .clock-track {
+    padding: 14px 0 22px;
+  }
+  .clock-ruler,
+  .clock-ticks {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .clock-ruler {
+    margin: 5px 1px 0;
+  }
+  .clock-controls .lab-field {
+    width: 100%;
+  }
+}

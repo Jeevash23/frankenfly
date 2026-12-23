@@ -1,0 +1,178 @@
+.lab-figure.study-profile {
+  margin-top: 20px;
+  container-type: inline-size;
+  scroll-margin-top: 70px;
+}
+.comparison-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  color: var(--ink-strong);
+}
+.comparison-top strong {
+  font-size: 16px;
+  font-weight: 500;
+}
+.study-profile .lab-note {
+  margin: 13px 0 18px;
+}
+.study-profile .segmented {
+  flex-wrap: wrap;
+}
+.leg-field,
+.maze-field {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(96px, 1.7fr) repeat(3, minmax(82px, 1fr));
+  gap: 10px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 14px;
+  color: var(--ink-strong);
+}
+.leg-field > span,
+.maze-field > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.leg-field > span:not(:first-child),
+.maze-field > span:not(:first-child) {
+  font-family: var(--mono);
+  font-size: 13px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.leg-field small,
+.maze-field small {
+  display: block;
+  font-family: var(--sans, inherit);
+  color: var(--ink-muted);
+  font-size: var(--text-min);
+  margin-top: 3px;
+}
+.maze-field > span:not(:first-child) small {
+  display: none;
+}
+.study-profile .comparison-heading > span {
+  font-family: inherit;
+  font-size: var(--text-min);
+  color: var(--ink-label);
+}
+.study-profile .comparison-heading {
+  padding: 8px 0;
+  border-color: var(--line);
+}
+.study-profile .change-line {
+  margin-top: 9px;
+  display: block;
+  background: var(--chart-grid);
+  height: 5px;
+  border-radius: 2px;
+  position: relative;
+}
+.maze-field > .change-line {
+  grid-column: 1/-1;
+  margin: 4px 0 2px;
+}
+.change-line i {
+  position: absolute;
+  height: 100%;
+  background: var(--series-b);
+  border-radius: 2px;
+  top: 0;
+}
+.change-line:not(.share)::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  height: 11px;
+  width: 1px;
+  background: var(--ink-strong);
+}
+.leg-field {
+  grid-template-columns: minmax(60px, 0.9fr) repeat(3, minmax(0, 1fr));
+}
+@container (max-width:490px) {
+  .maze-field {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .maze-field > :first-child {
+    grid-column: 1/-1;
+  }
+  .maze-field > span:not(:first-child) small {
+    display: block;
+    margin: 4px 0;
+  }
+  .maze-field.comparison-heading {
+    display: none;
+  }
+  .leg-field {
+    gap: 8px;
+  }
+}
+@container (max-width:360px) {
+  .leg-field > span:not(:first-child),
+  .maze-field > span:not(:first-child) {
+    font-size: var(--text-min);
+  }
+  .leg-field {
+    gap: 4px;
+  }
+  .study-profile .segmented button {
+    padding-inline: 8px;
+  }
+}
+
+.odor-row {
+  display: grid;
+  grid-template-columns: minmax(52px, 0.7fr) minmax(96px, 1.2fr) minmax(140px, 3.5fr) minmax(
+      64px,
+      0.8fr
+    );
+  gap: 12px;
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--ink-strong);
+}
+.odor-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.odor-row.comparison-heading {
+  font-family: inherit;
+}
+.odor-row > :last-child {
+  text-align: right;
+}
+.odor-row > :nth-child(3) {
+  text-align: center;
+}
+.odor-row:not(.comparison-heading) > :nth-child(2) {
+  color: var(--ink-muted);
+  font-size: var(--text-min);
+}
+.odor-row .change-line {
+  margin: 0;
+}
+@container (max-width: 440px) {
+  .odor-row {
+    grid-template-columns: 1fr auto auto;
+    gap: 10px;
+    font-size: var(--text-min);
+  }
+  .odor-row > :nth-child(3) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .odor-row.comparison-heading > :nth-child(3) {
+    display: none;
+  }
+}

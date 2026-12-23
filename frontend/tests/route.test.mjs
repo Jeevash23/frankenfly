@@ -13,8 +13,12 @@ test('every page has a unique address in one of the sidebar groups', () => {
   // The groups the sidebar shows, in order, with the pages the redesign asked for.
   const grouped = Object.fromEntries(GROUPS.map((g) => [g, ROUTES.filter((r) => r.group === g)]));
   assert.deepEqual(
+    grouped.Simulate.map((r) => r.id),
+    ['workbench', 'live'],
+  );
+  assert.deepEqual(
     grouped.Experiments.map((r) => r.id),
-    ['protocols', 'openloop', 'fit', 'library', 'reports', 'jobs'],
+    ['protocols', 'openloop', 'fit', 'library', 'notebook', 'reports', 'jobs'],
   );
   assert.deepEqual(
     grouped.Connectome.map((r) => r.id),

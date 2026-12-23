@@ -1,4 +1,18 @@
-# Connectarium roadmap: from virtual fly to computational-neuroscience hub
+# Connectarium roadmap
+
+## Research workflows in 0.11
+
+The [study guide](STUDIES.md) describes the current implementation. The three workstreams ship together in this local upgrade.
+
+| Milestone | Implemented | Further work |
+| --- | --- | --- |
+| 0.9 | Notebook revisions, experiment and run comparisons, temporal measurements, agent planning and export | Portable re-import of complete studies and review by collaborators |
+| 0.10 | Frozen turning fits on recordings, observed series, sampled weights and signs, explicit mappings across graphs | Independent multi-animal cohorts and curated anatomical correspondences |
+| 0.11 | Exact pathway cuts, donor patches, assumed electrical exchange and optional opposing motor inhibition | Calibrated conductances, measured junction tables and an anatomical nerve-cord model |
+
+## Earlier roadmap, retained for context
+
+The estimates, release numbering and competitive comparisons below date from the initial planning period. The active priorities above supersede them.
 
 Written 13 November 2026, at v0.6.0, when the project was called DigitalFly. This is a plan, not a promise: each item lands as its own release with the usual changelog, tests and replay guarantees.
 

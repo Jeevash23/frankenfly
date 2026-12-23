@@ -1,0 +1,135 @@
+.relay-figure .relay-description {
+  margin: 16px 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+.relay-switch {
+  margin-top: 12px;
+  align-items: end;
+}
+.relay-switch .lab-field {
+  min-width: 126px;
+}
+.relay-line,
+.relay-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(84px, 0.4fr));
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--ink-strong);
+  font-size: 14px;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+.relay-line > span:not(:first-child),
+.relay-pair > span:nth-last-child(-n + 2) {
+  text-align: right;
+  font: 13px var(--mono);
+}
+.relay-four {
+  grid-template-columns: minmax(0, 1fr) repeat(3, minmax(59px, 0.29fr));
+}
+.relay-figure .relay-head > span,
+.relay-figure .relay-key > span {
+  font-family: inherit;
+  font-size: var(--text-min);
+  color: var(--ink-label);
+}
+.relay-figure .relay-key b {
+  color: var(--series-b);
+}
+.relay-best {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.relay-primary {
+  color: var(--series-b);
+  font-weight: 500;
+}
+.relay-pair {
+  grid-template-columns: 120px minmax(40px, 1fr) 78px 78px;
+  padding: 10px 0;
+}
+.relay-axis {
+  display: block;
+  position: relative;
+  height: 18px;
+  background: linear-gradient(var(--chart-grid), var(--chart-grid)) center/100% 1px no-repeat;
+}
+.relay-axis:before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -11px;
+  bottom: -11px;
+  border-left: 1px solid var(--line);
+}
+.relay-scale {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 3%;
+}
+.relay-axis i {
+  display: block;
+  position: absolute;
+  top: 50%;
+  background: var(--series-a);
+}
+.relay-join {
+  transform: translateY(-50%);
+  height: 1px;
+}
+.relay-axis .relay-estimate {
+  width: 8px;
+  height: 8px;
+  background: var(--series-b);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.relay-axis .relay-target {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+@container (max-width:510px) {
+  .relay-pair {
+    grid-template-columns: minmax(0, 1fr) 76px 76px;
+    gap: 6px;
+  }
+  .relay-scale,
+  .relay-axis {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .relay-scale {
+    padding: 0 3%;
+  }
+  .relay-axis:before {
+    top: -3px;
+    bottom: -3px;
+  }
+  .relay-line,
+  .relay-pair {
+    font-size: 13px;
+  }
+  .relay-line {
+    gap: 6px;
+  }
+}
+@container (max-width:351px) {
+  .relay-line {
+    grid-template-columns: minmax(0, 1fr) 73px 73px;
+  }
+  .relay-line.relay-four {
+    grid-template-columns: minmax(0, 1fr) 44px 42px 48px;
+  }
+  .relay-line > span:not(:first-child),
+  .relay-pair > span:nth-last-child(-n + 2) {
+    font-size: 12px;
+  }
+  .relay-pair {
+    grid-template-columns: minmax(0, 1fr) 66px 66px;
+  }
+}

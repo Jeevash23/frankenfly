@@ -1,0 +1,133 @@
+.study-page {
+  max-width: 1160px;
+  margin: 0 auto;
+  overflow-wrap: anywhere;
+}
+.study-page fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.book-grid,
+.book-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 18px 34px;
+  border-top: 1px solid var(--line-strong);
+  padding-top: 18px;
+  margin: 20px 0;
+}
+.book-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 12px 0;
+}
+.book-tools {
+  margin: 0 0 24px;
+}
+.book-line select,
+.study-page input,
+.study-page textarea,
+.book-line label {
+  max-width: 100%;
+  min-width: 0;
+}
+.book-line > select,
+.book-line > .lab-field {
+  flex: 1 1 140px;
+}
+.book-line > a {
+  min-width: 0;
+  font-size: 13px;
+}
+.study-page textarea {
+  resize: vertical;
+  width: 100%;
+  font: inherit;
+  line-height: 1.5;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  border-radius: 6px;
+  color: inherit;
+  padding: 9px;
+}
+.study-page .book-question {
+  font: 400 clamp(25px, 3vw, 36px)/1.16 var(--serif);
+  letter-spacing: -0.02em;
+  border: none;
+  padding: 2px 0;
+  color: var(--ink-strong);
+}
+.study-page .lab-field {
+  margin: 9px 0;
+}
+.study-page details,
+.study-page .attachment,
+.findings {
+  border-top: 1px solid var(--line-strong);
+  padding: 14px 0;
+}
+.study-page summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+.study-page .check-row {
+  margin: 10px 0;
+}
+.study-page figure {
+  min-width: 0;
+  margin: 0;
+}
+.study-page figure a,
+.study-page figure p,
+.study-page figure .book-line {
+  font: var(--text-min)/1.6 var(--mono);
+  color: var(--ink-label);
+}
+.study-page figure svg {
+  width: 100%;
+  display: block;
+}
+.study-page figure dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line-strong);
+  font-size: 13px;
+}
+.study-page figure dd {
+  margin: 0;
+  text-align: right;
+  font-family: var(--mono);
+}
+.study-page a {
+  color: var(--ink-strong);
+  text-underline-offset: 3px;
+}
+.study-page .lab-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+  margin: 16px 0;
+}
+.evidence-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+.evidence-table th,
+.evidence-table td {
+  border-bottom: 1px solid var(--line-strong);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+  padding: 9px;
+  min-width: 155px;
+  max-width: 320px;
+}
+.evidence-table td {
+  font-family: var(--mono);
+}

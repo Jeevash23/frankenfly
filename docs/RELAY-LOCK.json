@@ -1,0 +1,60 @@
+{
+  "bank_sha256": "8ac09a499f466e5adb382899e1568a706adbb7cbfc7977c84f9dc9425b68bc41",
+  "created_utc": "2026-12-22T02:25:12.150401+00:00",
+  "development_sha256": "4e89d880156a65f36cbcc7a9662fddfb11100b769096e62a9e18d38e6636ceb4",
+  "draws": 499,
+  "families": [
+    "weights",
+    "degree",
+    "sign",
+    "target",
+    "segment",
+    "local_sign",
+    "identity",
+    "lineage"
+  ],
+  "inputs": {
+    "files": {
+      "backend/src/digitalfly/maze.py": "99619da79d7e00ad6be942f7764601955d0fbf1cd730bf82c0005b26f393c7ce",
+      "backend/src/digitalfly/nulls.py": "39bd3969f23f85d21c0a30c1a6667b413bef98aa10a2e8e87f6af40d4dafa8e1",
+      "backend/src/digitalfly/relay_data.py": "7c63c9e97dc8514f6ecfb967bc1717ed353fc258b30d4fb9caf6dd8388a0d1de",
+      "backend/src/digitalfly/relay_model.py": "6711ebe6a842784f6102be378751b0e1462bd8e74c7ca246520e5040b6426d38",
+      "backend/src/digitalfly/relay_score.py": "8dd37a9d660f3e5fee95a70201bfaf98b98171b4a7f01b416d5ce6c4aa38bb9d",
+      "backend/src/digitalfly/relay_study.py": "fb93356dc5c72942d82fcc6a9c5bbb7076f97531ecde2c7a73fa219198dad8f3",
+      "data/banc/downloads.json": "c910140154a6fed1c832bcfef24071cb70ddcd3080a0d51408df08fb46adaad2",
+      "data/malecns/downloads.json": "95ba31441b9418afd622aecfa4dd08a9908477a7cd6cd4ca8283d0444379e62e",
+      "data/malecns/panel.json": "e3987bbf3380be770fb1469a2059ac83e96c5018c184397b0d28688bd3a66d28",
+      "docs/RELAY-PLAN.md": "bf1303209ef8c177205ae632049a4becb1c41604cca34acb0dd2c7a642ed5b91",
+      "scripts/confirm_maze.py": "e6a4027ad00d22a95004875ee81fdce69b4f6b0f0d731a749290ed9f7de2732f",
+      "scripts/confirm_relay.py": "add124828a370a26f7c0dbcdd9d8359f2f3c71e92df0731dc8e067828baaca2c"
+    },
+    "numpy": "2.5.3",
+    "pyarrow": "25.0.1",
+    "python": "3.12.14",
+    "scipy": "1.18.1"
+  },
+  "primary": "Smaller of RMSE and MAE gains against the separately best anatomical references",
+  "references": [
+    "own",
+    "direct",
+    "unsigned",
+    "composition",
+    "average",
+    "binary",
+    "counts",
+    "segment_mean",
+    "lineage_mean",
+    "fine_mean"
+  ],
+  "required": [
+    "coverage",
+    "references",
+    "shuffles",
+    "margin",
+    "breadth",
+    "influence",
+    "glutamate"
+  ],
+  "seed": 20261222,
+  "source_revision": "3946bcde89d62f725c64c8e2d7e7fa470cbb9d60"
+}

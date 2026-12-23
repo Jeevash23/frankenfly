@@ -5,10 +5,12 @@
 export type RouteId =
   | 'overview'
   | 'workbench'
+  | 'live'
   | 'protocols'
   | 'openloop'
   | 'fit'
   | 'library'
+  | 'notebook'
   | 'reports'
   | 'jobs'
   | 'scorecard'
@@ -61,6 +63,17 @@ export const ROUTES: readonly RouteInfo[] = [
     keywords: 'simulation live fly arena stimulus interventions signals run pause',
   },
   {
+    id: 'live',
+    path: '/simulate/live-brain',
+    group: 'Simulate',
+    label: 'Live brain',
+    title: 'Live brain',
+    description:
+      'Switch parts of any brain off and on as it runs, and watch the rest react. No body.',
+    keywords:
+      'live run any brain larva worm human cortex switch silence activate toggle watch react pace real time',
+  },
+  {
     id: 'protocols',
     path: '/experiments/protocols',
     group: 'Experiments',
@@ -98,6 +111,16 @@ export const ROUTES: readonly RouteInfo[] = [
     description:
       'Every saved run, with tags, replay checks and ZIP, NWB, manifest and methods export.',
     keywords: 'runs saved export nwb zip manifest methods replay tags',
+  },
+  {
+    id: 'notebook',
+    path: '/experiments/notebook',
+    group: 'Experiments',
+    label: 'Notebook',
+    title: 'Research notebook',
+    description:
+      'Keep a question with its evidence, measure responses over time and compare brains.',
+    keywords: 'notebook hypothesis observations trace comparison studies validation agents',
   },
   {
     id: 'reports',
@@ -193,7 +216,7 @@ export const ROUTES: readonly RouteInfo[] = [
     label: 'Live circuit',
     title: 'Live circuit',
     description:
-      'The walking controller’s circuit as it runs, with its activity and manipulations.',
+      'The walking fly’s circuit as it steers the body. Any brain with no body runs on Live brain.',
     keywords: 'activity rates silence activate manipulation network',
   },
   {

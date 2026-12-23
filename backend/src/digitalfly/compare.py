@@ -263,7 +263,14 @@ def detect_spikes(voltage, fs: int, height: float = 2.5, prominence: float = 15.
     1 s median absolute deviation (averaged over three offset chunkings), then scipy's find_peaks.
     As in their code, the rolling MAD (not the median) is subtracted before dividing; a high-passed trace's
     median is near zero, so this only shifts the height threshold by about one MAD."""
-    from scipy.signal import butter, buttord, filtfilt, find_peaks
+    from scipy.signal import find_peaks
+    z = _rolling_voltage(voltage, fs)
+    peaks, _ = find_peaks(z, height=height, wlen=int(window_s * int(fs)), prominence=prominence)
+    return peaks
+
+
+def _rolling_voltage(voltage, fs):
+    from scipy.signal import butter, buttord, filtfilt
     v = np.asarray(voltage, dtype=np.float64)
     fs = int(fs)
     order, wn = buttord(wp=100, ws=.05, gpass=3, gstop=30, fs=fs)
@@ -279,9 +286,7 @@ def detect_spikes(voltage, fs: int, height: float = 2.5, prominence: float = 15.
     mad = np.mean(mads, axis=0)
     centres = (np.arange(len(mad)) + .5) * fs
     rolling = np.maximum(np.interp(np.arange(len(v)), centres, mad), 1e-12)
-    z = (v - rolling) / rolling
-    peaks, _ = find_peaks(z, height=height, wlen=int(window_s * fs), prominence=prominence)
-    return peaks
+    return (v - rolling) / rolling
 
 
 def firing_rate(spikes: np.ndarray, fs: int, t_out, t0: float = 0.0, bin_s: float = .0125, sigma_s: float = .025) -> np.ndarray:
@@ -307,6 +312,8 @@ def rayshubskiy_recording(path: str | Path, readout: str = "DNa02", bin_s: float
     if positive_yaw not in ("right", "left"):
         raise ValueError("positive_yaw is 'right' or 'left'.")
     import scipy.io
+    if "a1_a2_d_" in Path(path).name:
+        raise ValueError("Same-side DNa02 and DNa01 channels require paired-steering, not right minus left.")
     data = scipy.io.loadmat(path, squeeze_me=True)
     for key in ["ephys_A", "ephys_B", "ephys_SR", "ball_SR", "t_ball", "t_ephys", "yaw"]:
         if key not in data:
@@ -363,3 +370,167 @@ def save_recording(recording: Recording, path: str | Path):
         writer.writerow(COLUMNS + ["valid"] * flagged)
         for row in zip(recording.t, recording.left, recording.right, recording.rotation, recording.valid):
             writer.writerow([f"{row[0]:.4f}", f"{row[1]:.4f}", f"{row[2]:.4f}", f"{row[3]:.4f}"] + [int(row[4])] * flagged)
+
+
+def _rate_baseline(x, y, bin_s):
+    """Rayshubskiy-style lagged linear readout. Fit intercept and scale only on the source.
+
+    Generic recording imports have no raw voltages. Their preprocessing cannot be
+    audited here, so the lead describes the rate timestamps only.
+    """
+    first = math.ceil(.15/bin_s)
+    if first >= x.shape[1]:
+        return None
+    design = x[:, first:]
+    mean = design.mean(axis=0)
+    centered = design-mean
+    gram = centered.T @ centered
+    strength = np.trace(gram)/len(gram) or 1.
+    w = np.linalg.solve(gram+strength*np.eye(len(gram)), centered.T @ (y-y.mean()))
+    return dict(first_step=first, weights=w.tolist(), intercept=float(y.mean()-mean @ w),
+                timing="Rate timestamps only. Centered or unknown upstream smoothing. Retrospective.")
+
+
+def _rate_prediction(data, design):
+    return design[:, data["first_step"]:] @ data["weights"]+data["intercept"]
+
+
+def transfer_turning(model: Recording, fly: Recording, max_lag_s: float = .5) -> dict:
+    """Freeze the simulated readout-to-turn fit and score predictions on a separate recording."""
+    if model.units != "spikes/s" or fly.units != model.units or model.readout != fly.readout:
+        raise ValueError("Transfer requires the same readout in spikes/s. Choose a spiking run.")
+    if model.bin_s != fly.bin_s or not 0 <= max_lag_s < min(len(model.t), len(fly.t)) * model.bin_s:
+        raise ValueError("Match the bin widths and choose a lag shorter than both recordings.")
+    fit = fit_turning(model, max_lag_s)
+    lag = round(fit["lag_s"] / model.bin_s)
+    keep = np.lib.stride_tricks.sliding_window_view(fly.valid, lag + 1).all(axis=1)
+    y = fly.rotation[lag:][keep]
+    if len(y) < 3:
+        raise ValueError("Too few valid recording samples for the model's lag.")
+    predicted = fit["gain"] * fly.difference[:len(keep)][keep] + fit["offset_deg_s"]
+    residual = predicted - y
+    sse = float(residual @ residual)
+    sst = float(np.sum((y - y.mean())**2))
+    # Score both mappings on the intersection of complete histories, retaining the old row above.
+    comparison = None
+    steps = round(max_lag_s/model.bin_s)
+    if (model.readout == "DNa02" and math.ceil(.15/model.bin_s) <= steps < min(len(model.t), len(fly.t)) and
+            all(np.lib.stride_tricks.sliding_window_view(r.valid, steps+1).all(1).sum() >= 3
+                for r in (model, fly))):
+        linear = _rate_baseline(*_turn_windows(model, steps), model.bin_s)
+        x, target = _turn_windows(fly, steps)
+        single = fit["gain"]*x[:, lag]+fit["offset_deg_s"]
+        comparison = dict(samples=len(target), filter=linear, single=_turn_score(target, single),
+                          linear=_turn_score(target, _rate_prediction(linear, x)))
+    return dict(train=model.source, test=fly.source, fit=fit, samples=len(y), matched_filter=comparison,
+                rmse_deg_s=float(np.sqrt(sse/len(y))), bias_deg_s=float(residual.mean()),
+                zero_turn_rmse_deg_s=float(np.sqrt(np.mean(y**2))), r2=1-sse/sst if sst else None,
+                note="Lag, gain and offset fixed from simulation. Only the readout-to-turn mapping is tested. "
+                     "Recorded neural activity is the input. A match cannot validate the whole brain.")
+
+
+def _turn_windows(recording: Recording, steps: int):
+    """Rows correspond to target times. Column k is right minus left k steps earlier."""
+    from numpy.lib.stride_tricks import sliding_window_view
+    if len(recording.t) <= steps:
+        raise ValueError("Recording shorter than the requested history.")
+    keep = sliding_window_view(recording.valid, steps + 1).all(axis=1)
+    if keep.sum() < 3:
+        raise ValueError("Too few uninterrupted valid samples for this history.")
+    return sliding_window_view(recording.difference, steps + 1)[keep, ::-1], recording.rotation[steps:][keep]
+
+
+def _turn_score(y, prediction):
+    error = prediction - y
+    mse = float(np.mean(error ** 2))
+    variance = float(y.var())
+    return {"rmse_deg_s": math.sqrt(mse), "bias_deg_s": float(error.mean()),
+            "mae_deg_s": float(np.mean(abs(error))), "r2": 1 - mse / variance if variance else None}
+
+
+def turning_benchmark(model: Recording, calibration: Recording, tests: list[Recording],
+                      alternate: Recording | None = None, max_lag_s: float = .5) -> dict:
+    """One development fly fixes the lag. Never fit on the test animals, even for offsets or scaling.
+
+    Compare all rules on the same uninterrupted histories. The primary comparison changes only
+    the simulated fit's lag. The secondary ridge decoder has no intercept, enforcing left/right
+    reflection symmetry. All inputs are offline firing rates, which can include centred smoothing.
+    """
+    import hashlib
+
+    if not tests or not math.isfinite(max_lag_s) or not 0 <= max_lag_s <= 1:
+        raise ValueError("Give held-out recordings and a maximum lag from 0 to 1 second.")
+    steps = round(max_lag_s / model.bin_s)
+    if steps > 100:
+        raise ValueError("At most 100 lag steps are supported.")
+    records = [model, calibration, *tests] + ([alternate] if alternate is not None else [])
+    if any(r.units != "spikes/s" or r.readout != model.readout or r.bin_s != model.bin_s for r in records):
+        raise ValueError("Match the readout, bin widths and units (spikes/s) across flies and runs.")
+    if len({r.source for r in records}) != len(records) or any(not r.source for r in records):
+        raise ValueError("Give distinct named recordings and runs for calibration and testing.")
+    seen = set()
+    for r in records:
+        digest = hashlib.sha256()
+        for values in (r.left, r.right):
+            digest.update(np.ascontiguousarray(values).tobytes())
+        if digest.digest() in seen:
+            raise ValueError("Repeated neural trace. Keep recordings separate even when renamed.")
+        seen.add(digest.digest())
+    for r in (model, alternate):
+        if r is not None and (len(r.t) < steps + 3 or not r.valid.all()):
+            raise ValueError("Use complete simulated runs longer than the maximum lag.")
+
+    frozen = fit_turning(model, max_lag_s)
+    other = fit_turning(alternate, max_lag_s) if alternate is not None else None
+    x, y = _turn_windows(calibration, steps)
+    if len(y) < 2 * (steps + 1) or not np.ptp(y) or not np.ptp(x[:, 0]):
+        raise ValueError("Calibration needs a longer varying recording of both activity and turning.")
+    gain, offset = frozen["gain"], frozen["offset_deg_s"]
+    original = round(frozen["lag_s"] / model.bin_s)
+    # Find the best delay for this simulated gain and offset, with identical rows at every lag.
+    losses = [float(np.mean((gain * col + offset - y)**2)) for col in x.T]
+    lag = int(np.argmin(losses))
+    gram = x.T @ x
+    penalty = float(np.trace(gram) / len(gram))
+    kernel = np.linalg.solve(gram + penalty * np.eye(len(gram)), x.T @ y)
+    mean_turn = float(y.mean())
+    linear = _rate_baseline(x, y, model.bin_s) if model.readout == "DNa02" else None
+
+    def evaluate(r, design, target):
+        at_lag = design[:, lag]
+        shifted = gain * at_lag + offset
+        predictions = {
+            "zero": 0., "development_mean": mean_turn, "offset_only": offset,
+            "original": gain * design[:, original] + offset,
+            "lag_only": shifted, "lag_no_offset": shifted - offset, "symmetric_filter": design @ kernel,
+        }
+        if linear is not None:
+            predictions["rayshubskiy_filter"] = _rate_prediction(linear, design)
+        if other:
+            i = round(other["lag_s"] / model.bin_s)
+            predictions["alternate_run"] = other["gain"] * design[:, i] + other["offset_deg_s"]
+
+        def correlation(col):
+            return float(np.corrcoef(col, target)[0, 1]) if np.ptp(col) and np.ptp(target) else None
+
+        return {"source": r.source, "samples": len(target), "rates": rate_summary(r),
+                "correlation_original": correlation(design[:, original]), "correlation_lag_only": correlation(at_lag),
+                "scores": {name: _turn_score(target, pred) for name, pred in predictions.items()}}
+
+    development = evaluate(calibration, x, y)
+    del x, y
+    rows = [evaluate(fly, *_turn_windows(fly, steps)) for fly in tests]
+    averages = {}
+    for name in development["scores"]:
+        values = [row["scores"][name]["rmse_deg_s"] for row in rows]
+        averages[name] = {"mean_rmse_deg_s": float(np.mean(values)), "beats_zero": sum(
+            v < row["scores"]["zero"]["rmse_deg_s"] for row, v in zip(rows, values))}
+    return {"model": frozen, "model_rates": rate_summary(model), "alternate": other,
+            "development": development, "tests": rows, "across_test_recordings": averages,
+            "primary": "lag_only", "bin_s": model.bin_s, "max_lag_steps": steps, "rate_baseline": linear,
+            "calibrated_lag_s": round(lag * model.bin_s, 6), "development_mean_deg_s": mean_turn,
+            "development_mse_by_lag": losses, "filter_weights": kernel.tolist(), "ridge_penalty": penalty,
+            "note": "Offline mapping from recorded neural activity to turning. Lag selected on the development "
+                    "recording with simulated gain and offset fixed. Secondary filters fit development only. "
+                    "The 150 ms minimum filter lag refers to rate timestamps. Centered preprocessing can look ahead. "
+                    "Averages weight each test recording equally. Use separate flies. No whole-animal validation."}

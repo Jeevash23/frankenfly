@@ -1,0 +1,62 @@
+[
+  {
+    "name": "fly1-joint_angles__210902_PR_Fly1.pkl",
+    "source": "NeLy-EPFL NeuroMechFly walking",
+    "release": "6fdc6212bcf5b71fcd47bca119876c92092c2cd6",
+    "url": "https://raw.githubusercontent.com/NeLy-EPFL/NeuroMechFly/6fdc6212bcf5b71fcd47bca119876c92092c2cd6/data/joint_tracking/walking/fly1/df3d/joint_angles__210902_PR_Fly1.pkl",
+    "bytes": 26005264,
+    "sha256": "5f4d736828f7c22865da5b82171ddcab94ae125526db9347594709ee5376d477",
+    "license": "Apache-2.0 (repository)",
+    "retrieved_utc": "2026-12-19"
+  },
+  {
+    "name": "fly1-ground_truth_contact.pkl",
+    "source": "NeLy-EPFL NeuroMechFly walking",
+    "release": "6fdc6212bcf5b71fcd47bca119876c92092c2cd6",
+    "url": "https://raw.githubusercontent.com/NeLy-EPFL/NeuroMechFly/6fdc6212bcf5b71fcd47bca119876c92092c2cd6/data/joint_tracking/walking/fly1/ground_truth_contact.pkl",
+    "bytes": 7276,
+    "sha256": "71ced9d1ded152dd513c38c6d90ef42e6d73102f2106ecc3e17b9fe645796294",
+    "license": "Apache-2.0 (repository)",
+    "retrieved_utc": "2026-12-19"
+  },
+  {
+    "name": "fly2-joint_angles__210902_PR_Fly2.pkl",
+    "source": "NeLy-EPFL NeuroMechFly walking",
+    "release": "6fdc6212bcf5b71fcd47bca119876c92092c2cd6",
+    "url": "https://raw.githubusercontent.com/NeLy-EPFL/NeuroMechFly/6fdc6212bcf5b71fcd47bca119876c92092c2cd6/data/joint_tracking/walking/fly2/df3d/joint_angles__210902_PR_Fly2.pkl",
+    "bytes": 26005264,
+    "sha256": "e7267d487fb2650b3b1e58871685e3b6c669632ce42b87edbf260fc0def55cb6",
+    "license": "Apache-2.0 (repository)",
+    "retrieved_utc": "2026-12-19"
+  },
+  {
+    "name": "fly2-ground_truth_contact.pkl",
+    "source": "NeLy-EPFL NeuroMechFly walking",
+    "release": "6fdc6212bcf5b71fcd47bca119876c92092c2cd6",
+    "url": "https://raw.githubusercontent.com/NeLy-EPFL/NeuroMechFly/6fdc6212bcf5b71fcd47bca119876c92092c2cd6/data/joint_tracking/walking/fly2/ground_truth_contact.pkl",
+    "bytes": 7288,
+    "sha256": "2b32841b9f9c4400d030c4893b4ffe2d36e191e8c7ab414439b55e308f277e87",
+    "license": "Apache-2.0 (repository)",
+    "retrieved_utc": "2026-12-19"
+  },
+  {
+    "name": "fly3-joint_angles__210902_PR_Fly3.pkl",
+    "source": "NeLy-EPFL NeuroMechFly walking",
+    "release": "6fdc6212bcf5b71fcd47bca119876c92092c2cd6",
+    "url": "https://raw.githubusercontent.com/NeLy-EPFL/NeuroMechFly/6fdc6212bcf5b71fcd47bca119876c92092c2cd6/data/joint_tracking/walking/fly3/df3d/joint_angles__210902_PR_Fly3.pkl",
+    "bytes": 26005264,
+    "sha256": "f7e058c9aa170122b5ff983a1ffb6f1cf90059c5e5f02ac047e53e070141bfe2",
+    "license": "Apache-2.0 (repository)",
+    "retrieved_utc": "2026-12-19"
+  },
+  {
+    "name": "fly3-ground_truth_contact.pkl",
+    "source": "NeLy-EPFL NeuroMechFly walking",
+    "release": "6fdc6212bcf5b71fcd47bca119876c92092c2cd6",
+    "url": "https://raw.githubusercontent.com/NeLy-EPFL/NeuroMechFly/6fdc6212bcf5b71fcd47bca119876c92092c2cd6/data/joint_tracking/walking/fly3/ground_truth_contact.pkl",
+    "bytes": 7288,
+    "sha256": "0dac251fef9f30f39eb2445d9bfc7ac7ab4d822d46c0f6f45a63342b4a905806",
+    "license": "Apache-2.0 (repository)",
+    "retrieved_utc": "2026-12-19"
+  }
+]

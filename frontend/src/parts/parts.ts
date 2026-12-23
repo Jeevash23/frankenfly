@@ -74,6 +74,7 @@ const SUPERSCRIPT: Record<string, string> = {
 // small or large ones as "4.00×10⁻⁸".
 export function amountText(value: number, relative: boolean): string {
   if (!Number.isFinite(value)) return '—';
+  if (value < 0) return `−${amountText(-value, relative)}`; // a minus sign, not a hyphen
   if (!relative) return Math.round(value).toLocaleString('en-GB');
   if (value === 0) return '0';
   const a = Math.abs(value);
@@ -142,7 +143,15 @@ export type PartsView = {
   level: 'super_class' | 'cell_type';
   // Whether the address chose the level; if not, the page picks one for the brain.
   explicit: boolean;
+  // The view of the whole brain: its map, or the grid of who connects to whom. An address that
+  // names the grid's level or groups opens the grid.
+  view: 'map' | 'grid';
+  // The map's level: auto picks one for the brain's size.
+  map: MapLevel;
 };
+
+export type MapLevel = 'auto' | 'neuron' | 'cell_type' | 'class';
+const MAP_LEVELS: readonly string[] = ['auto', 'neuron', 'cell_type', 'class'];
 
 // In the address, groups are joined by "|", and "*" means every group (an empty name is a real
 // group in some brains: the neurons the data gives no class).
@@ -159,6 +168,9 @@ export function readView(params: URLSearchParams): PartsView {
   };
   const rows = list('rows');
   const level = params.get('level');
+  const explicit = level === 'cell_type' || level === 'super_class' || params.has('rows');
+  const view = params.get('view');
+  const map = params.get('map') ?? 'auto';
   return {
     circuit: params.get('circuit') || null,
     part: params.get('part') || null,
@@ -168,7 +180,9 @@ export function readView(params: URLSearchParams): PartsView {
       level === 'cell_type' || (level !== 'super_class' && params.has('rows'))
         ? 'cell_type'
         : 'super_class',
-    explicit: level === 'cell_type' || level === 'super_class' || params.has('rows'),
+    explicit,
+    view: view === 'grid' || view === 'map' ? view : explicit ? 'grid' : 'map',
+    map: (MAP_LEVELS.includes(map) ? map : 'auto') as MapLevel,
   };
 }
 
@@ -182,7 +196,16 @@ export function viewParams(view: PartsView): Record<string, string> {
     if (view.columns.join('|') !== view.rows.join('|'))
       out.columns = view.columns.length ? view.columns.join('|') : ALL;
   }
+  // The view is written only when the rest of the address would open the other one.
+  if (view.view !== (view.explicit ? 'grid' : 'map')) out.view = view.view;
+  if (view.map !== 'auto') out.map = view.map;
   return out;
+}
+
+// The map's request. A level too large for the brain falls back to the automatic one, which the
+// answer says, so that an old or hand-made link never ends at a refusal.
+export function mapQuery(circuit: string, level: MapLevel): string {
+  return new URLSearchParams({circuit, level, fallback: 'true'}).toString();
 }
 
 export function matrixQuery(circuit: string, view: PartsView, limit: number): string {

@@ -1,0 +1,27 @@
+{
+  "description": "Joint DNa01 and DNa02 firing fit on fly 03. Engineered dual readout with a 160 ms delay.",
+  "config": {
+    "engine": "flygym",
+    "neural_model": "connectome",
+    "seed": 3,
+    "connectome_parameters": {
+      "circuit": "fafb783-steering-balanced",
+      "dynamics": "spiking",
+      "motor_delay_ms": 160,
+      "spiking": {
+        "input_rate_hz": 16,
+        "synapse_weight_mv": 0.275
+      },
+      "readout_weights": {
+        "DNa02": 1,
+        "DNa01": 0.5,
+        "DNp09": 0
+      }
+    },
+    "stimulus": {
+      "x": 12,
+      "y": 8,
+      "intensity": 1
+    }
+  }
+}

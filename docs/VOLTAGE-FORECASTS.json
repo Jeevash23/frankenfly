@@ -1,0 +1,68 @@
+{
+  "inputs": {
+    "liessem-DopaMeander.deflate": "0c72d37b73714584b60872859cf883a5530cde00f1261b74a834fcf6110a5b39",
+    "liessem-MDN.deflate": "058dddc5d96ddfa23bee4739cd1a4e02439a94b6d7727f196243cd6f52a15c0e"
+  },
+  "manifest": "c5f98b5b51476d6bb6c958c743155c242406edc9629671d656e5a55f2d8205d0",
+  "plan": "a4db277cbd24b5ace219ba5891307a74dda14ef23b60987e40cc1c3aedbd2ff8",
+  "records": {
+    "DopaMeander": {
+      "hashes": {
+        "Decayed yaw": "fbc9996b4032cf779985022edc7748c3e451695002183c7daecb24e411478fc3",
+        "Older forward": "e64e69371e7812f16e4e0b34f4c339c798b4df357ff6056250d5d08929b6f335",
+        "Older yaw": "ba53effaeaa6c237136bd1e166dfd12ab97547c3640933965d83d79a4fe039ad",
+        "Persistent forward": "5edd5ef90dcec90dfd722c6383afe18a6ec70e795c16f561017c78bd873f3fe5",
+        "Updated forward": "d39490611c03f98fefcb447346a14d9706ae1f3cc411edc3d7ef97d967a55679",
+        "Updated yaw": "d09a64a304251ba78684d8cb861c447d1a55787682384cc86b9dc4211e0a7f7f",
+        "Zero forward": "28ec4c29a2692114abc27107488860188bcc7ae97b3bef18ccf402ee0bfe145b",
+        "Zero yaw": "28ec4c29a2692114abc27107488860188bcc7ae97b3bef18ccf402ee0bfe145b",
+        "distances": "7419483fa018022c14fb87de111e685102b48e99dd0bfb80fe4536ccb6fa17fc",
+        "epochs": "30841868113b48e90a3e901bb84021f2cc132f83cc4e97579d48d0a6af8d81e0",
+        "events3": "1d2a588a641e3cf4fd404be9bfd50ee551ed528b4e28c1d1e04e5624b730b712",
+        "events6": "5d134f335e042a105a9de2ff6a79f383c5516bb8a85c61eb6d0eae2ca7a0522d",
+        "events9": "c41e584404771dcc8fc1333566dd253a67e8b6e2e501e3ab9c800189f153084b",
+        "index": "d88c528c5e818d425492041e45ee191bf01215f4e67e62b82b4dbcc353bac76c",
+        "pairs": "b77682a1c89726968a6e15171487c58e1f13718ed7a232c613563487af5c78d7",
+        "voltage": "7506f8d0e05c41c3829e02598e498e87ff048c2d1936ff541c0b805813ecb75b"
+      },
+      "reduction": {
+        "bins": 127786,
+        "hash": "8cc82eda42226c714f5c258b1c8ff3294af517bfe2d0a76804fa436f54928224",
+        "ids": 27,
+        "missing": 0,
+        "omitted": 32064,
+        "runs": 27,
+        "samples": 255604064
+      }
+    },
+    "MDN": {
+      "hashes": {
+        "Decayed yaw": "5dae7cbfbd474a670c7b92c33cdf84e652fc6753ec8177badef16bb11c338adc",
+        "Older forward": "4de43db34677f3bcb4572a06af2b832b14e1ffe6c503b230cba7a924bfa9625b",
+        "Older yaw": "e7db97057228523d114e6107d4153d11a1a760be55837a4afc7fd8c16d55349d",
+        "Persistent forward": "909a9580c3f51586d68ac1e0c7b0bdfb65f905084f4aa4b344fc54a5d74e4845",
+        "Updated forward": "b59801c483bce9b73ffb4eaaca58c9d90dd793fa66c5a3108903c2021888a0d8",
+        "Updated yaw": "e0cee684be1c481a8a101491e667b8b678d660820177423ba241660e928712be",
+        "Zero forward": "ab49046daf1b8a75fd2d5f4ce248bc26ab8f236e8985ec0653fa1afa8ab64b24",
+        "Zero yaw": "ab49046daf1b8a75fd2d5f4ce248bc26ab8f236e8985ec0653fa1afa8ab64b24",
+        "distances": "fe4099c12e007b388735c7eb3ebc6a158d74329c7d0dbd9708f3b901cd415ab3",
+        "epochs": "bef6a796bba72c8c0386936a6d10653ebb05513b7cc82d332504df034e73abbc",
+        "events3": "c5732efe044e511b4689c25f94770b6739ff03739e1b21e2e9a5133f1c5eba1c",
+        "events6": "772305570390504b99a364214b6d3131431777f104daab7bae33bb8f505fdee3",
+        "events9": "c5eb36ce3de78afabbb3625941836757a58765be83e419a1e7ab0fcc691e5bd0",
+        "index": "7ce8464186eb0191eb7c464ae4cb4e7d9a91f7923f0a402585a1c6625926f47b",
+        "pairs": "1799b60117c5baabb45575239f82c24d376b94efb248e4f98ae2b22ec45468bc",
+        "voltage": "6f8bf7b3065512430de1baae8ff62147acf3f9fb469e9e91659b8b8ddfdf09a4"
+      },
+      "reduction": {
+        "bins": 141886,
+        "hash": "c491e47400b67fe2c0f14db83f19bc39943f65bf66d9a26e47a698efb7ff64c9",
+        "ids": 22,
+        "missing": 0,
+        "omitted": 26016,
+        "runs": 22,
+        "samples": 283798016
+      }
+    }
+  }
+}

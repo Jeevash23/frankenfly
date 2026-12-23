@@ -1,0 +1,140 @@
+{
+  "doi": "10.7910/DVN/BBNPYX",
+  "license": "CC0 1.0",
+  "version": 1,
+  "rate_hz": 400,
+  "files": [
+    {
+      "name": "201217_bolt-Chr_Fly01_F_T001_BodyCoords3D.csv",
+      "source": "https://dataverse.harvard.edu/api/access/datafile/10142744",
+      "size": 817079,
+      "sha256": "e1cb0d2fde595ff725a59cce8806c225c146986006466589699cbc516ac2b1d3",
+      "date": "201217",
+      "fly": 1,
+      "trial": 1,
+      "phase": "development",
+      "md5": "78e7eed3edb16030c9a8f6d3cfa2d098"
+    },
+    {
+      "name": "201217_bolt-Chr_Fly01_F_T002_BodyCoords3D.csv",
+      "source": "https://dataverse.harvard.edu/api/access/datafile/10142630",
+      "size": 851198,
+      "sha256": "2f0242769d334e3d3fc975cf73ac49c390d8348293d25da3b9f4c10317a4d8c6",
+      "date": "201217",
+      "fly": 1,
+      "trial": 2,
+      "phase": "development",
+      "md5": "6d361d7d526d087848a2694cab463122"
+    },
+    {
+      "name": "201217_bolt-Chr_Fly02_M_T002_BodyCoords3D.csv",
+      "source": "https://dataverse.harvard.edu/api/access/datafile/10142666",
+      "size": 830004,
+      "sha256": "44a892eea67d86a3872b663dbbba2409438304e54ecd2637d410a86539ba3fbc",
+      "date": "201217",
+      "fly": 2,
+      "trial": 2,
+      "phase": "development",
+      "md5": "da8232620a1677553b88d0170c3fda28"
+    },
+    {
+      "name": "201217_bolt-Chr_Fly02_M_T005_BodyCoords3D.csv",
+      "source": "https://dataverse.harvard.edu/api/access/datafile/10142625",
+      "size": 849277,
+      "sha256": "fb545378013ea825fa773a46c31198b3a83eb3050990627a520025e15656fc6e",
+      "date": "201217",
+      "fly": 2,
+      "trial": 5,
+      "phase": "development",
+      "md5": "5d3a935c1df396691b995f020f3c6a7d"
+    },
+    {
+      "name": "201217_bolt-Chr_Fly03_M_T001_BodyCoords3D.csv",
+      "source": "https://dataverse.harvard.edu/api/access/datafile/10142574",
+      "size": 576096,
+      "sha256": "736c6441d7524ec90b9fb5872a5cb61894c2517c03ac1610ccc1931dafdb2092",
+      "date": "201217",
+      "fly": 3,
+      "trial": 1,
+      "phase": "development",
+      "md5": "37a7dbe86c7716fb4306492bc81a8668"
+    },
+    {
+      "name": "201217_bolt-Chr_Fly04_F_T005_BodyCoords3D.csv",
+      "source": "https://dataverse.harvard.edu/api/access/datafile/10142542",
+      "size": 654651,
+      "sha256": "d96f68f81df808327472ef29099c2d58f4a9c5f4660574f7bb298e02155c8aca",
+      "date": "201217",
+      "fly": 4,
+      "trial": 5,
+      "phase": "development",
+      "md5": "b8e2f79938720931d6dc3a4f6ad1bc23"
+    },
+    {
+      "name": "201217_bolt-Chr_Fly04_F_T012_BodyCoords3D.csv",
+      "source": "https://dataverse.harvard.edu/api/access/datafile/10142550",
+      "size": 487504,
+      "sha256": "dc7192e5e07995025297054d21550930844386eccddad357669f5ed97703203b",
+      "date": "201217",
+      "fly": 4,
+      "trial": 12,
+      "phase": "development",
+      "md5": "8af9fed7ddd27b7d5bad7d774cffe279"
+    },
+    {
+      "name": "201217_bolt-Chr_Fly05_M_T007_BodyCoords3D.csv",
+      "source": "https://dataverse.harvard.edu/api/access/datafile/10142766",
+      "size": 640616,
+      "sha256": "bf57bd4ac67ed49163fc86421b04a903b26e356ade0f19306994547596c6dae0",
+      "date": "201217",
+      "fly": 5,
+      "trial": 7,
+      "phase": "development",
+      "md5": "145ef2d445eb96fd8475b4ca0065b903"
+    },
+    {
+      "name": "201217_bolt-Chr_Fly05_M_T009_BodyCoords3D.csv",
+      "source": "https://dataverse.harvard.edu/api/access/datafile/10142746",
+      "size": 551563,
+      "sha256": "64433eea54675e9661733abf902f4d239b99b0374d2b863adb69fcb6c44c883a",
+      "date": "201217",
+      "fly": 5,
+      "trial": 9,
+      "phase": "development",
+      "md5": "c78a0a3f4247aa43a8f2786581ddc3ec"
+    },
+    {
+      "name": "201217_bolt-Chr_Fly06_F_T004_BodyCoords3D.csv",
+      "source": "https://dataverse.harvard.edu/api/access/datafile/10142563",
+      "size": 725096,
+      "sha256": "bced9364686071421eb87079ce82fa104ab22dbce965ce887f9e06f7ffcad02d",
+      "date": "201217",
+      "fly": 6,
+      "trial": 4,
+      "phase": "development",
+      "md5": "76a29938d0f2490b730bf2e1313b2323"
+    },
+    {
+      "name": "201217_bolt-Chr_Fly06_F_T005_BodyCoords3D.csv",
+      "source": "https://dataverse.harvard.edu/api/access/datafile/10142749",
+      "size": 730329,
+      "sha256": "713595c1985901869ae4fe6c3e82cdc1d58b385557d54f1e1ab310fe133e4c49",
+      "date": "201217",
+      "fly": 6,
+      "trial": 5,
+      "phase": "development",
+      "md5": "a84ff6e7b56aac00d5cd2a31bf8771ab"
+    },
+    {
+      "name": "201217_bolt-Chr_Fly07_F_T012_BodyCoords3D.csv",
+      "source": "https://dataverse.harvard.edu/api/access/datafile/10142626",
+      "size": 995235,
+      "sha256": "25210d25a0af3b617f8b52fd1659437d2c42dd9e70e422f27988fe5c2fc42392",
+      "date": "201217",
+      "fly": 7,
+      "trial": 12,
+      "phase": "development",
+      "md5": "640810e77732244e23ab95937f7a0eb2"
+    }
+  ]
+}

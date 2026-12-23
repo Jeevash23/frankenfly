@@ -100,6 +100,8 @@ export interface ConnectomeLive {
   circuit_sha256: string;
   dynamics: 'rate' | 'spiking';
   unit_names: string[];
+  cord_gain?: number[] | null;
+  cord_legs?: number[] | null;
   readout_types: string[];
   type_rates: number[];
   turn: number;
@@ -132,6 +134,9 @@ export interface ConnectomeParameters {
   readout_weights: Record<string, number> | null;
   readout_pool: 'sum' | 'mean';
   motor_delay_ms: number;
+  proprioception?: boolean | 'stance';
+  dynamic_vnc?: boolean;
+  motor_inhibition: number;
   motor_tau_ms: number;
 }
 
@@ -376,6 +381,11 @@ export interface CellTypePage {
   super_classes: string[];
 }
 
+export interface Comparison {
+  measurements: Measurement[];
+  mapping?: string;
+}
+
 export interface ConditionSummary {
   condition: string;
   n: number;
@@ -410,6 +420,9 @@ export interface ConnectomeParametersInput {
   readout_weights?: Record<string, number> | null;
   readout_pool?: 'sum' | 'mean';
   motor_delay_ms?: number;
+  proprioception?: boolean | 'stance';
+  dynamic_vnc?: boolean;
+  motor_inhibition?: number;
   motor_tau_ms?: number;
 }
 
@@ -434,6 +447,9 @@ export interface ConnectomeSettings {
   readout_weights?: Record<string, number> | null;
   readout_pool?: 'sum' | 'mean' | null;
   motor_delay_ms?: number | null;
+  proprioception?: boolean | 'stance' | null;
+  dynamic_vnc?: boolean | null;
+  motor_inhibition?: number | null;
   motor_tau_ms?: number | null;
 }
 
@@ -632,6 +648,10 @@ export interface EditedCircuit {
   label: string | null;
 }
 
+export interface Evidence {
+  reports: string[];
+}
+
 export interface ExportRequest {
   share_safe?: boolean;
 }
@@ -772,7 +792,15 @@ export interface JobAccepted {
 export interface JobInfo {
   id: string;
   kind:
-    'build' | 'replay' | 'scorecard' | 'open-loop' | 'open-loop-scan' | 'nulls' | 'import' | 'fit';
+    | 'build'
+    | 'replay'
+    | 'scorecard'
+    | 'open-loop'
+    | 'open-loop-scan'
+    | 'nulls'
+    | 'import'
+    | 'fit'
+    | 'open-loop-trace';
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
   label: string;
   target: string | null;
@@ -783,6 +811,255 @@ export interface JobInfo {
   log_tail: string[];
   result: unknown;
   error: string | null;
+}
+
+/**
+ * One chunk: its samples (every recording time after the time before it, up to the time now), the switches it
+ * applied as resolved, what is in force now, and how long it took.
+ */
+export interface LiveAdvance {
+  seq: number;
+  now_ms: number;
+  remaining_ms: number;
+  switches_used: number;
+  samples: LiveSamples;
+  events: LiveEvent[];
+  in_force: LiveInForce;
+  compute_ms: number;
+  speed: LiveSpeed;
+  max_chunk_ms: number;
+}
+
+/** POST /api/live/{id}/advance: apply the switches from now, then step `steps` milliseconds. */
+export interface LiveAdvanceRequest {
+  seq: number;
+  steps: number;
+  switches?: LiveSwitch[];
+}
+
+export interface LiveEnded {
+  ended: boolean;
+  reason: string;
+}
+
+/** A switch as the timetable resolved it (toolkit.open_loop_timetable). */
+export interface LiveEvent {
+  event: number;
+  at_ms: number;
+  action: string;
+  cell_type: string;
+  side: string;
+  value: number | null;
+  text: string;
+  neurons: number;
+  effect: string;
+  replaces?: Record<string, unknown>[] | null;
+  ends?: Record<string, unknown>[] | null;
+  keeps?: Record<string, unknown>[] | null;
+  start?: boolean;
+}
+
+export interface LiveInForce {
+  interventions: LiveItem[];
+  drive: LiveItem[];
+}
+
+export interface LiveItem {
+  cell_type: string;
+  side: string;
+  mode: string | null;
+  value: number | null;
+}
+
+/** POST /api/live/{id}/keep: keep a paused session from expiring. */
+export type LiveKeep = Record<string, never>;
+
+export interface LiveList {
+  limits: Record<string, unknown>;
+  paces: number[];
+  sessions: Record<string, unknown>[];
+}
+
+export interface LivePart {
+  cell_type: string;
+  super_class: string;
+  cell_class: string;
+  neurons: number;
+  left: number;
+  right: number;
+  sided: boolean;
+}
+
+/**
+ * POST /api/live/{id}/restart: back to rest at 0 ms, the switches in force now kept from the start or cleared.
+ */
+export interface LiveRestartRequest {
+  seq: number;
+  keep?: boolean;
+}
+
+/**
+ * Every part's mean activity (and its left and right means where it has both sides) at each sample time, in
+ * both runs: one float32 array, little-endian, base64, of shape [2 runs (without, with the changes), 3 (mean,
+ * left, right), samples, parts], NaN where a part has no side. The session itself keeps float64; a saved report
+ * keeps nine significant digits.
+ */
+export interface LiveSamples {
+  t_ms: number[];
+  encoding: 'float32-le-base64';
+  shape: number[];
+  data: string;
+}
+
+/**
+ * POST /api/live/{id}/save: save the run so far as an ordinary open-loop-trace report, through the trace job.
+ */
+export interface LiveSaveRequest {
+  seq: number;
+  measure?: string[];
+}
+
+export interface LiveSpeed {
+  ms_per_step: number;
+  measured: boolean;
+  pace_max: number;
+}
+
+/**
+ * POST /api/live: start a live run of a brain from rest. The parameters are chosen as for an open-loop
+ * experiment (the circuit's suggested ones, or a fitted brain as fitted, then `parameters`).
+ */
+export interface LiveStartRequest {
+  circuit: string;
+  suggested?: boolean;
+  parameters?: ConnectomeSettings | null;
+  fitted?: boolean;
+  seed?: number;
+  drive?: DriveItem[];
+  manipulations?: CellTypeInterventionInput[];
+}
+
+/**
+ * A session: what it runs, its parts, its limits, the time now, what is in force and every switch so far.
+ */
+export interface LiveState {
+  id: string;
+  instance_id: string;
+  seq: number;
+  circuit: string;
+  title: string;
+  species: string | null;
+  dynamics: string;
+  seed: number;
+  fitted: boolean;
+  record_every_ms: number;
+  now_ms: number;
+  limit_ms: number;
+  max_chunk_ms: number;
+  switches_used: number;
+  limits: Record<string, unknown>;
+  paces: number[];
+  parts: LivePart[];
+  in_force: LiveInForce;
+  initial: LiveInForce;
+  events: LiveEvent[];
+  samples: LiveSamples;
+  speed: LiveSpeed;
+  memory_mb: number;
+  labels: Record<string, string>;
+  units: string;
+  counts: Record<string, unknown>;
+  signs: Record<string, unknown>;
+  weights?: Record<string, unknown> | null;
+  standing?: Record<string, unknown>[] | null;
+  fitted_state?: Record<string, unknown> | null;
+  note: string;
+}
+
+/**
+ * A switch to apply from the session's time now: a trace's switch (TraceEvent) without its time.
+ */
+export interface LiveSwitch {
+  action: 'silence' | 'scale' | 'activate' | 'release' | 'drive' | 'stop-drive';
+  cell_type: string;
+  side?: 'both' | 'left' | 'right';
+  value?: number | null;
+}
+
+export interface MapDrawing {
+  rank: string;
+  text: string;
+  input: string | null;
+  unreached: number;
+  partly_reached: number;
+  mirrored: boolean;
+  rows: MapRow[];
+  stripes: MapStripe[];
+  centre: MapStripe | null;
+  columns: number;
+  lines: number;
+}
+
+export interface MapLeftOut {
+  edges: number;
+  amount: number;
+}
+
+export interface MapLevel {
+  level: string;
+  nodes: number;
+  available: boolean;
+  text: string;
+}
+
+export interface MapNode {
+  key: string;
+  name: string;
+  part: string | null;
+  group: string;
+  cell_class: string;
+  side: string;
+  id: string | null;
+  neurons: number;
+  parts: string[] | null;
+  transmitter: string;
+  sign: string;
+  amount_in: number;
+  amount_out: number;
+  self_amount: number;
+  rank: number | null;
+  unreached: number;
+  row: number | null;
+  x: number;
+  y: number;
+  z: number | null;
+}
+
+export interface MapPositions {
+  unit: string;
+  space: string;
+  text: string | null;
+  label: string | null;
+  unit_assumed: boolean;
+  unit_text: string | null;
+  axes: Record<string, string> | null;
+  axes_text: string;
+  low: number[];
+  high: number[];
+  spread: number;
+}
+
+export interface MapRow {
+  label: string;
+  rank: number | null;
+  y0: number;
+  y1: number;
+}
+
+export interface MapStripe {
+  group: string;
+  x0: number;
+  x1: number;
 }
 
 export interface MatrixAxis {
@@ -796,6 +1073,15 @@ export interface MatrixLeftOut {
   rows: number;
   columns: number;
   amount: number;
+}
+
+export interface Measurement {
+  report_id: string;
+  cell_type: string;
+  side?: 'both' | 'left' | 'right';
+  start_ms?: number;
+  end_ms?: number | null;
+  observation?: Observation | null;
 }
 
 export interface Member {
@@ -853,6 +1139,20 @@ export interface NeuroglancerRequest {
   limit?: number;
 }
 
+export interface Notebook {
+  question: string;
+  hypothesis?: string;
+  prediction?: string;
+  controls?: string;
+  evidence?: string;
+  conclusion?: string;
+  unresolved?: string;
+  reports?: string[];
+  comparison?: Comparison | null;
+  id?: string | null;
+  revision?: number;
+}
+
 /**
  * POST /api/experiments/nulls: score the measured circuit against null (rewired) versions of its wiring.
  */
@@ -887,6 +1187,15 @@ export interface NullsRequest {
   builtin?: boolean | null;
   open_loop?: OpenLoopScore | null;
   workers?: number;
+}
+
+export interface Observation {
+  source: string;
+  units: string;
+  times: number[];
+  values: number[];
+  series?: 'baseline' | 'manipulated' | 'change';
+  held_out?: boolean;
 }
 
 /**
@@ -937,6 +1246,27 @@ export interface OpenLoopScore {
   drive?: DriveItem[];
   manipulations?: CellTypeInterventionInput[];
   measure: string[];
+}
+
+/**
+ * POST /api/experiments/open-loop-trace: open loop over time. Each measured part's mean activity through the run,
+ * with and without the manipulations, and switches at chosen times.
+ */
+export interface OpenLoopTraceRequest {
+  ms?: number;
+  average_ms?: number;
+  seed?: number;
+  circuit: string;
+  suggested?: boolean;
+  parameters?: ConnectomeSettings | null;
+  drive?: DriveItem[];
+  manipulations?: CellTypeInterventionInput[];
+  measure?: string[];
+  fitted?: boolean;
+  probe?: Probe | null;
+  uncertainty?: Uncertainty | null;
+  events?: TraceEvent[];
+  record_every_ms?: number | null;
 }
 
 export interface PairedDifference {
@@ -1081,6 +1411,43 @@ export interface PartsClass {
   weight_out: number;
 }
 
+export interface PartsMap {
+  circuit: string;
+  title: string;
+  species: string;
+  sha256: string;
+  relative: boolean;
+  words: Words;
+  level: string;
+  level_text: string;
+  levels: MapLevel[];
+  layout: string;
+  layout_text: string;
+  positions: MapPositions | null;
+  drawing: MapDrawing | null;
+  groups: string[];
+  signed: boolean;
+  nodes: MapNode[];
+  edges: number[][];
+  direction: string;
+  edge_cap: number;
+  per_node: number;
+  per_node_kept: number;
+  asked_level: string;
+  fell_back: boolean;
+  edges_total: number;
+  edges_shown: number;
+  amount_total: number;
+  amount_shown: number;
+  self_amount: number;
+  left_out: MapLeftOut;
+  largest: number;
+  smallest: number;
+  weights: string;
+  labels: Record<string, string>;
+  edited?: EditedCircuit | null;
+}
+
 export interface PartsMatrix {
   circuit: string;
   level: string;
@@ -1108,6 +1475,15 @@ export interface PresetRequest {
   name: string;
   description?: string;
   config: RunConfigInput;
+}
+
+export interface Probe {
+  kind: 'cut' | 'gap' | 'patch';
+  source: string;
+  target: string;
+  strength?: number;
+  source_id?: string | null;
+  target_id?: string | null;
 }
 
 export interface ProtocolEventInput {
@@ -1320,6 +1696,18 @@ export interface StimulusInput {
 
 export type StrictModel = Record<string, never>;
 
+/**
+ * One switch of a trace's timetable, from `at_ms` on (engineered): silence, scale or activate a cell type (with
+ * its value), release one (ending its manipulation), drive one at a value or stop driving it.
+ */
+export interface TraceEvent {
+  at_ms: number;
+  action: 'silence' | 'scale' | 'activate' | 'release' | 'drive' | 'stop-drive';
+  cell_type: string;
+  side?: 'both' | 'left' | 'right';
+  value?: number | null;
+}
+
 export interface Transmitter {
   name: string;
   neurons: number;
@@ -1336,6 +1724,13 @@ export interface TrialRecord {
   neural_model?: 'engineered' | 'connectome';
   cell_type?: string | null;
   partial?: boolean;
+}
+
+/** A single reproducible wiring assumption shared by both arms of the experiment. */
+export interface Uncertainty {
+  seed: number;
+  spread?: number;
+  unknown_excitatory_probability?: number | null;
 }
 
 /** Fit the same targets on shuffled versions of the brain, by the same procedure and budget. */
@@ -1387,11 +1782,18 @@ export interface RequestBodies {
   'POST /api/experiments/nulls': NullsRequest;
   'POST /api/experiments/open-loop': OpenLoopRequest;
   'POST /api/experiments/open-loop-scan': OpenLoopScanRequest;
+  'POST /api/experiments/open-loop-trace': OpenLoopTraceRequest;
   'POST /api/explore/neuroglancer': NeuroglancerRequest;
   'POST /api/export': ExportRequest;
   'POST /api/fits': FitSaveRequest;
   'POST /api/interventions': InterventionsInput;
   'POST /api/jobs/{job_id}/cancel': StrictModel;
+  'POST /api/live': LiveStartRequest;
+  'POST /api/live/{session_id}/advance': LiveAdvanceRequest;
+  'POST /api/live/{session_id}/keep': LiveKeep;
+  'POST /api/live/{session_id}/restart': LiveRestartRequest;
+  'POST /api/live/{session_id}/save': LiveSaveRequest;
+  'POST /api/notebooks': Notebook;
   'POST /api/parameters': NeuralParametersInput;
   'POST /api/pause': StrictModel;
   'POST /api/reset': RunConfigInput;
@@ -1405,6 +1807,9 @@ export interface RequestBodies {
   'POST /api/speed': Speed;
   'POST /api/step': StrictModel;
   'POST /api/stimulus': StimulusInput;
+  'POST /api/studies/compare': Comparison;
+  'POST /api/studies/evidence': Evidence;
+  'POST /api/studies/plan': OpenLoopTraceRequest;
 }
 
 /** Responses with a documented shape. */
@@ -1416,7 +1821,14 @@ export interface Responses {
   'GET /api/edits': EditList;
   'POST /api/edits/preview': EditReport;
   'GET /api/fits': FitList;
+  'GET /api/live': LiveList;
+  'GET /api/live/{session_id}': LiveState;
+  'DELETE /api/live/{session_id}': LiveEnded;
+  'POST /api/live/{session_id}/advance': LiveAdvance;
+  'POST /api/live/{session_id}/keep': LiveEnded;
+  'POST /api/live/{session_id}/restart': LiveState;
   'GET /api/parts': PartsBrain;
+  'GET /api/parts/map': PartsMap;
   'GET /api/parts/matrix': PartsMatrix;
   'GET /api/parts/members': MemberPage;
   'GET /api/parts/type': PartDetail;

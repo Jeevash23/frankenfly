@@ -27,8 +27,8 @@ abstract: >-
   Results describe these models, not validated biology.
 authors:
   - alias: Jeevash23
-version: 0.8.0
-date-released: '2026-12-16'
+version: 0.12.0
+date-released: '2026-12-23'
 license: Apache-2.0
 repository-code: 'https://github.com/Jeevash23/frankenfly'
 keywords:

@@ -1,0 +1,32 @@
+[
+  {
+    "name": "0README.md",
+    "url": "https://zenodo.org/api/records/21821328/files/0README.md/content",
+    "release": "10.5281/zenodo.21821328",
+    "license": "CC BY 4.0",
+    "bytes": 3090,
+    "md5": "87468da2ebedee66a9ea15a042b45918",
+    "sha256": "42aabbdc0828e9b56f96e8239a791ff5c23f1d1fc3a4ec6b1a4e2841a90d5c99",
+    "retrieved_utc": "2026-12-21"
+  },
+  {
+    "name": "code.tar.xz",
+    "url": "https://zenodo.org/api/records/21821328/files/code.tar.xz/content",
+    "release": "10.5281/zenodo.21821328",
+    "license": "GPL-3.0-or-later",
+    "bytes": 182016,
+    "md5": "f0102beac551b61c86ee089a2284503e",
+    "sha256": "cf6ef0529badfe28a0165b065ab92e387fde2ac75b16f10c095a0f91f09e3ae7",
+    "retrieved_utc": "2026-12-21"
+  },
+  {
+    "name": "traces.tar.xz",
+    "url": "https://zenodo.org/api/records/21821328/files/traces.tar.xz/content",
+    "release": "10.5281/zenodo.21821328",
+    "license": "CC BY 4.0",
+    "bytes": 15800384,
+    "md5": "0207facff58cd4721b15b95e85200c5c",
+    "sha256": "d09f918cee908e4354bb4fc92abb377a2bd6a7bad9c9eded8818fc75be101946",
+    "retrieved_utc": "2026-12-21"
+  }
+]

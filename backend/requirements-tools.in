@@ -3,4 +3,4 @@
 -c requirements.lock
 pip>=26.2
 pip-tools==7.6.2
-setuptools==84.0.0
+setuptools==84.1.0

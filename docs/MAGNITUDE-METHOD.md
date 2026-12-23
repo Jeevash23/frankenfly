@@ -1,0 +1,9 @@
+# Retrospective audit of turning magnitude
+
+20 December 2026. This is a mathematical sensitivity analysis designed after inspecting the steering outcomes. It is not a preregistration. No additional model weights, velocity calibration, or out-of-sample claim follow from this calculation.
+
+Use the locked primary dynamic leg forecast and its original matched static reference at +100 to +200 ms in each of six groups. They are [Chen](FOOTHOLD.md), [Aymanns trial 002](FOOTHOLD.md), [Aymanns trials 003–005](NATIVE.md), both [FlyMABe test groups](SOCIAL.md) and the [separate 33 videos](CONSISTENCY.md). For Chen, combine trials of an animal before calculating errors. For Aymanns 003–005 use the camera-clock target and each of the 15 sessions separately, retaining the primary scoring weights because each animal contributes exactly three sessions. For FlyMABe pool the original cutoffs in each video and retain the three splits. Do not average across studies.
+
+Bound the mean RMSE and mean MAE constrained to at least 80% of the observed mean absolute size. Use absolute-error weights in thirds and quarters and take the stronger of the two valid lower bounds. For a second calculation allow separate mappings for the two states defined by the most recent 100 ms of leg support rotation, below 10°/s in absolute value or otherwise. This is an extra degree of freedom in the calibration. In the 15-session group also calculate MAE limits for a common curve by sign per fly and one across flies. The sessions have the same number of cutoffs. Avoid replacing the mean RMSE with an RMSE on pooled samples.
+
+Compare the bounds with each **original** zero and matched static score. The comparisons hold the reference forecasts fixed. Report each group's results including inconclusive bounds. For code and proofs see [the magnitude analysis](MAGNITUDE.md).

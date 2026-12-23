@@ -1,0 +1,9 @@
+# Does the behavioral speed rule help simulated leg-based forecasts?
+
+Retrospective translation check, 20 December 2026. The source steering results are known. This plan applies the [wind-tunnel follow-up rule](DIRECTION-PLAN.md) to the four existing pose benchmarks before scoring that follow-up. No steering labels enter the rule. No threshold tuning here. Keep the original benchmarks and targets unchanged.
+
+- Reuse the 26 Chen flies, the five Aymanns repeat sessions, the 53 free-running flies and 13 pairs. Use the same clocks, 150 ms windows, units and file checks as in [contact](FOOTHOLD.md) and [overground](OVERGROUND.md). Do not pool the cohorts. Omit the single stair example from this comparison.
+- Preserve the static and dynamic outputs. Apply the same multiplier to both. Estimate forward speed from weighted support velocities corrected for rotation over the preceding 100 ms, as in the earlier travel rule. Use its absolute value v as an approximation to ground speed. This omits lateral motion. The rule gives min(1, v²) × clip((8 − v) / 5, 0, 1) with speed in mm/s. The earlier travel comparator keeps its original handling of backward movement.
+- Compare tapered dynamic with zero, tapered static, original static and dynamic, and the travel rule on both original inputs. Report animal-weighted RMSE and MAE, paired 95% bootstrap intervals over units and counts of joint improvements. The same mean and 90th percentile absolute size rule (80–125% of measured) is separate.
+- To test timing, also multiply the original dynamic estimate by one constant per unit that gives exactly the tapered mean absolute prediction. Only the forecasts, including subsequent forecasts, enter this **noncausal control**. It cannot be deployed. Look for any gains over simply shrinking the output to the same size.
+- This compares two uses of inferred translation in the same offline model. It cannot validate a neural mechanism or an independent dataset.

@@ -31,11 +31,11 @@ Reference validation covers macOS/ARM64 (v0.2), x86-64 Linux with EGL rendering 
 | psutil | 7.2.2 |
 | certifi | 2026.10.19 |
 | pytest / httpx | 9.1.1 / 0.28.1 |
-| pip / pip-tools / setuptools | 26.2.2 / 7.6.2 / 84.0.0 |
+| pip / pip-tools / setuptools | 26.2.2 / 7.6.2 / 84.1.0 |
 | pyarrow (circuit build only, not the app) | 25.0.1 |
 | Node requirement | 22.12–26; CI uses 24 and 22.12.0 |
 | React / React DOM | 19.3.1 |
-| Vite / React plugin | 7.3.7 / 5.2.0 |
+| Vite / React plugin | 7.3.8 / 5.2.0 |
 | TypeScript | 5.9.3 |
 | Prettier (formatting) | 3.9.10 |
 | Playwright test runner (`@playwright/test`, end-to-end tests only) | 1.56.1, with its Chromium 141 (browser revision 1194): install it once with `cd frontend && npx playwright install chromium`, then `npm --prefix frontend run build` and `npm --prefix frontend run e2e` |
@@ -124,7 +124,7 @@ As with the NWB lock, check that the diff against `backend/requirements.lock` on
 
 The CI security job runs pip-audit (installed from the hashed `.github/requirements-audit.txt`) over the runtime, data, FlyVis (`requirements-vision.lock`), NWB (`requirements-nwb.lock`), MCP (`requirements-mcp.lock`) and tools locks without installing them, and `npm audit --audit-level=high` over the frontend lockfile. pip-audit cannot look up the vision lock's `+cpu` PyTorch builds and lists them as skipped; the same versions on PyPI have no advisories.
 
-**Pillow exception.** Pillow 12.3.0 has eight advisories in its TIFF, PDF-append, GIF, PPM/ImageMorph and EPS code, all fixed only in Pillow 13.0.0. FlyGym 2.1.0 requires `pillow<13` and there is no 12.x backport, so the audit ignores those eight IDs; `.github/workflows/ci.yml` lists each with its reason. None is reachable: Connectarium encodes JPEG frames (and the demo GIF) from arrays and decodes only its own JPEG frames; it never opens TIFF, PDF, GIF, PPM/PGM or EPS input. Do not override FlyGym's cap. Drop the exception when a FlyGym release allows Pillow 13; Pillow changes only the JPEG frame bytes, not the telemetry that replay compares.
+**Pillow exception.** On 23 December 2026 Pillow 12.3.0 had 43 advisories. All but one are fixed in Pillow 13.0.0, and that one has no fixed version yet. FlyGym 2.1.0 requires `pillow<13` and there is no 12.x backport, so this release still installs 12.3.0. All 43 were read against every use of Pillow in the app and in FlyGym. Each needs a crafted image, font or PDF from someone else, or a function that is never called. The audit ignores those 43 IDs, which `.github/workflows/ci.yml` lists with their reasons, and still fails on any new one. What the code opens is limited. Connectarium encodes JPEG frames (and the demo GIF) from arrays and decodes its own JPEG frames. One offline study, `backend/src/digitalfly/synchronized.py`, also opens TIFF stacks and JPEG frames from a public recording, and only after the archive's SHA-256 matches the recorded one. Nothing opens an image a user uploads. Do not override FlyGym's cap. Drop the exception when a FlyGym release allows Pillow 13; Pillow changes only the JPEG frame bytes, not the telemetry that replay compares.
 
 Dependabot (`.github/dependabot.yml`) opens weekly pull requests for pip, npm and GitHub Actions, with minor and patch updates grouped. It never bumps NumPy, SciPy, Numba, llvmlite, MuJoCo, FlyGym, PyTorch, torchvision or pyarrow: they change replay numbers, so bump them deliberately, re-record the reference runs and run `scripts/replay.py`. Dependabot cannot regenerate the backend `.lock` files; regenerate them with the commands above before merging a pip update. CI's `pip check` fails while `pyproject.toml` and the lock disagree.
 

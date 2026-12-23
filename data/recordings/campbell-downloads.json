@@ -1,0 +1,35 @@
+[
+  {
+    "name": "README.md",
+    "role": "design",
+    "url": "https://zenodo.org/api/records/8166598/files/README.md/content",
+    "release": "10.5281/zenodo.8166598",
+    "license": "CC BY 4.0",
+    "bytes": 2686,
+    "md5": "29dd59a2711ea63ef48aff8ff94f8ebe",
+    "sha256": "53b90ed08fa206e011f60a2a9d9a5999b06f8aef596b2b7fb619f249d84f6a53",
+    "retrieved_utc": "2026-12-21"
+  },
+  {
+    "name": "fly_dataset_main.zip",
+    "role": "format and processing pilot",
+    "url": "https://zenodo.org/api/records/8166598/files/fly_dataset_main.zip/content",
+    "release": "10.5281/zenodo.8166598",
+    "license": "CC BY 4.0",
+    "bytes": 783701,
+    "md5": "ba709dc3129dea4a22e33bef5c9616ce",
+    "sha256": "328a9a4da9661e18aa43257098d10af8b6725005288dd7333fd183a144090c1f",
+    "retrieved_utc": "2026-12-21"
+  },
+  {
+    "name": "fly_supplementary_datasets.tar.gz",
+    "role": "reserved",
+    "url": "https://zenodo.org/api/records/8166598/files/fly_supplementary_datasets.tar.gz/content",
+    "release": "10.5281/zenodo.8166598",
+    "license": "CC BY 4.0",
+    "bytes": 14766080,
+    "md5": "e86ac811a54fcd0bd57f7dc2a93317a2",
+    "sha256": "38c10390786312c4dde74049816e3d688fb1d076c965276c0c477c3236b3791e",
+    "retrieved_utc": "2026-12-21"
+  }
+]

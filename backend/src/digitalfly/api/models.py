@@ -229,10 +229,15 @@ class ConnectomeParameters(StrictModel):
     readout_weights: dict[CellTypeName, Annotated[float, Field(ge=-5, le=5)]] | None = Field(default=None, max_length=8)
     readout_pool: Literal["sum", "mean"] = "sum"
     motor_delay_ms: float = Field(default=0, ge=0, le=500)  # descending command → walking controller
+    proprioception: bool | Literal["stance"] = Field(default=False, exclude_if=lambda value: not value)
+    dynamic_vnc: bool = Field(default=False, exclude_if=lambda value: not value)
+    motor_inhibition: float = Field(default=0, ge=0, le=1)  # opposing motor pool, before delay and clip
     motor_tau_ms: float = Field(default=0, ge=0, le=1000)  # first-order low-pass on that command; 0 = none
 
     @model_validator(mode="after")
     def distinct_populations(self):
+        if self.proprioception and not self.dynamic_vnc:
+            raise ValueError("Joint feedback requires the dynamic VNC.")
         for group in (self.readout_types, self.input_types, self.speed_types):
             if group and len(set(group)) != len(group):
                 raise ValueError("List each cell type once per population.")
@@ -260,6 +265,11 @@ class ConnectomeParameters(StrictModel):
         for name in readout:
             if not (len(data.members(name, "left")) and len(data.members(name, "right"))):
                 raise ValueError(f"{name} needs neurons on both sides to read out turning.")
+        if self.dynamic_vnc:
+            from digitalfly.neural.cord import checked
+            checked(data, readout)
+            if self.dynamics != "spiking":
+                raise ValueError("Dynamic VNC requires spiking dynamics.")
         unweighted = sorted(set(self.readout_weights or {}) - set(readout))
         if unweighted:
             raise ValueError(f"Readout weights name cell types that are not read out: {', '.join(unweighted)}.")
@@ -359,6 +369,8 @@ class RunConfig(StrictModel):
 
     @model_validator(mode="after")
     def supported_sensor(self):
+        if self.connectome_parameters.proprioception and (self.engine != "flygym" or self.neural_model != "connectome"):
+            raise ValueError("Joint feedback requires the FlyGym body and connectome model.")
         if self.engine == "toy" and self.sensor_model in ("vision", "flyvis"):
             raise ValueError("Compound-eye vision requires the FlyGym body and an OpenGL context.")
         if self.sensor_model == "flyvis":
@@ -667,6 +679,8 @@ class ConnectomeLive(StrictModel):
     circuit_sha256: str
     dynamics: Literal["rate", "spiking"]
     unit_names: list[str]
+    cord_gain: list[float] | None = Field(default=None, exclude_if=lambda value: value is None)
+    cord_legs: list[float] | None = Field(default=None, exclude_if=lambda value: value is None)
     readout_types: list[str]
     type_rates: list[float]  # mean activity of every cell type, in the circuit's type order
     turn: float

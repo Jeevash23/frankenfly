@@ -1,0 +1,222 @@
+{
+  "plan": "2113cc4d04dc2223a48d8450fb73c2966f29559e1a1625c52ef62fb5b5261e96",
+  "manifest": "5bc011c2d46e9a4d6a1454fe6a5e0ac1d105988ba8fade6adae92668e459ab36",
+  "records": {
+    "087": {
+      "date": "2020-02-28",
+      "input_sha256": "f2dca1a3ecf19f22b5839bed4b1c7a543978b17e9112eb623dfe49b6a00b8153",
+      "windows": 17958,
+      "hashes": {
+        "index": "6d153f77b334ac7759af0c23d556061fc0fcfee6154b09edabfffb38fae1995d",
+        "speed": "cd48fb1ade2ba28087a87ad46ddbbb9cc3f1b859d3e1dcd035efa49176069fd1",
+        "gain": "8126cdf2ca2364c4f7a32bef53984ba4e15759eebc4d7636ee21a14ceca537fa",
+        "recent": "0efa071da9ba3e66bbe5cd6acadd017d7aead1d5591ecfa61b3ce03dfb0ee104",
+        "older": "873956c44bf7e0648879e8f2a38b0b94789570548a62539e90f965ca98b59c99",
+        "long": "1a966ccd831b82c37785357271e74eff90c4ac71a0ceba1ac15a2b24a9eba690",
+        "Zero": "390830aec7c61e4fbcddbf823a2e338c526cb2a6b596197c9b5a955445d7f5ec",
+        "Decayed yaw": "8d676d2a15c8d223cd40054b7b360097d88b09949c78a5dd2116b04f07157c3a",
+        "Tapered yaw": "d599c013cff863355187935d6bd25ac6d1787774e7359c19aa3d0d5f9a92a9c9"
+      },
+      "checks": {
+        "pairs": 89999,
+        "same_mae_rad": 0.052821996164,
+        "opposite_mae_rad": 0.0,
+        "step_mae_mm": 9.067783e-06,
+        "mean_step_mm": 0.09889547112,
+        "mean_rotation_rad": 0.026410998082
+      }
+    },
+    "089": {
+      "date": "2020-06-18",
+      "input_sha256": "93a07c2fcf2c2eb9b10e426b27f3e2c577f04bff2af184543db0efde02a792ba",
+      "windows": 17958,
+      "hashes": {
+        "index": "6d153f77b334ac7759af0c23d556061fc0fcfee6154b09edabfffb38fae1995d",
+        "speed": "6ae83a2f45a841b00c2bc6957230a1fff99f0600921df2b4a4d560833b56dc2c",
+        "gain": "e37ff6009f667a9de624f6f2525349696f4d212bdce4100d17a23b0949b548cd",
+        "recent": "971e925cc90fee74106e82afbe2600f19377363a63b04ab6e5c920a17e171c9c",
+        "older": "7ae4435e1e8607b192663bc0168e12361b1b73482fb239b393fb86dcdc4c6a23",
+        "long": "af35ea0410ba3b185d76b7b141f4d6d0e0bdf97b515dc78adb4a8c70d66f6f1a",
+        "Zero": "390830aec7c61e4fbcddbf823a2e338c526cb2a6b596197c9b5a955445d7f5ec",
+        "Decayed yaw": "c8f3436f470a699f84c8e4a9084a5739454090bb7bc788aa9471f18602de7634",
+        "Tapered yaw": "01e86e63c61e62ca78618e28d917d7ca37f83d5d397bd0996d89224d8f3e0c8d"
+      },
+      "checks": {
+        "pairs": 89999,
+        "same_mae_rad": 0.024713916949,
+        "opposite_mae_rad": 0.0,
+        "step_mae_mm": 1.719807e-06,
+        "mean_step_mm": 0.053764588045,
+        "mean_rotation_rad": 0.012356958475
+      }
+    },
+    "094": {
+      "date": "2020-06-20",
+      "input_sha256": "4e8b4dac757f016c36d98e20475f238a917a21f2ab32b22bafd426380227948b",
+      "windows": 17958,
+      "hashes": {
+        "index": "6d153f77b334ac7759af0c23d556061fc0fcfee6154b09edabfffb38fae1995d",
+        "speed": "41c5d48d3b73468dd584d138875c2d3354b51cdab06444f5aea9d5a0c78cffe9",
+        "gain": "b18e5b27e7de7537447574b550062a848d9f50848f7c8ad2285cd4c3bffc995b",
+        "recent": "6e08137689692a478f32e27581ab34bae6f811a21ba4ca85fcb2d4ffe0a21f78",
+        "older": "19c41d7bda7c62edde9ed903a1a9fb3627d6d6fca26a12fcf9c34c7a5e5b1bcb",
+        "long": "cbd6c323973d8d87329dcc92b600d1766698283427d5fdd10a20f53d5a16f40b",
+        "Zero": "390830aec7c61e4fbcddbf823a2e338c526cb2a6b596197c9b5a955445d7f5ec",
+        "Decayed yaw": "d2ce0017cf0d4d4f8fde27f96bcc91e529739522edddb386192d5659c001fd0b",
+        "Tapered yaw": "120e78d381234597fd953116ce02771d7b16f521cc4245163c319062d6524aa5"
+      },
+      "checks": {
+        "pairs": 89999,
+        "same_mae_rad": 0.018259321172,
+        "opposite_mae_rad": 0.0,
+        "step_mae_mm": 3.463471e-06,
+        "mean_step_mm": 0.052151726626,
+        "mean_rotation_rad": 0.009129660586
+      }
+    },
+    "097": {
+      "date": "2020-06-27",
+      "input_sha256": "8894d2d02ac0e1b854e78d77519c4d97acbab9a05b5896a5d6f8dbbeedde9768",
+      "windows": 17958,
+      "hashes": {
+        "index": "6d153f77b334ac7759af0c23d556061fc0fcfee6154b09edabfffb38fae1995d",
+        "speed": "1d4f4bb3a5abd26a99cd4f0e49d853ad5169b056c341a4fb3c236df526f05dd5",
+        "gain": "54600c9596876939f4414ff97ddc84fc9e8d05b0869bf7a085c9f77376772572",
+        "recent": "42e009319fd14d7d7705bfe3239a1ebb396397921d9372239b6d4fadec4d528a",
+        "older": "8b99ba25f934af92a5582db234bbb1cc2a37abdb539e40a64752a6c9ca420a2b",
+        "long": "1db83b14020d14dd24b827b4740c3e0099871966767d9cc67856ad526b9bdb71",
+        "Zero": "390830aec7c61e4fbcddbf823a2e338c526cb2a6b596197c9b5a955445d7f5ec",
+        "Decayed yaw": "cddd9988417c1b56428dae573f795fd76d570f4926a56a64995607777d60fc52",
+        "Tapered yaw": "50ec1c44ad21112bb9fc7299de75cfe096e585bbc579c0b23433ad46e2c12af4"
+      },
+      "checks": {
+        "pairs": 89999,
+        "same_mae_rad": 0.021119746739,
+        "opposite_mae_rad": 0.0,
+        "step_mae_mm": 2.147683e-06,
+        "mean_step_mm": 0.048152348619,
+        "mean_rotation_rad": 0.01055987337
+      }
+    },
+    "098": {
+      "date": "2020-06-27",
+      "input_sha256": "41b92f76f863f1a7287ff916652261d52ca20e7f819a1e4b41bfd1a3780aa6c3",
+      "windows": 17958,
+      "hashes": {
+        "index": "6d153f77b334ac7759af0c23d556061fc0fcfee6154b09edabfffb38fae1995d",
+        "speed": "1c3d8e463b946c40b250eceed0f37d56ba7fcef4a0e3822810ec7338e198b995",
+        "gain": "80c9a734a14b4aae3f76bfe3f9001cc5f37054bddefdbed531cf3d13b118994a",
+        "recent": "e26ff4ae7e12d628c351394026a22240fb24e4e615faff8c9735920b01f093c4",
+        "older": "e08af456e1482a16fb6715a6a22e6dd2f1e5db3ffb7da69458444f502462b401",
+        "long": "ef892d0a3e0b2286f6e15357a18a25064c9ecb09c76ed4aeea323ce346dc6211",
+        "Zero": "390830aec7c61e4fbcddbf823a2e338c526cb2a6b596197c9b5a955445d7f5ec",
+        "Decayed yaw": "4ea01a020a322010794744370760ed67a8cafed9f6477c55f83a8a1c6364b09a",
+        "Tapered yaw": "620b0b6137a29d095a7ba134bea8fb7787b7bfb7e6d3dcf06a23958ad93a9e55"
+      },
+      "checks": {
+        "pairs": 89999,
+        "same_mae_rad": 0.036076239914,
+        "opposite_mae_rad": 0.0,
+        "step_mae_mm": 6.149126e-06,
+        "mean_step_mm": 0.069688940359,
+        "mean_rotation_rad": 0.018038119957
+      }
+    },
+    "099": {
+      "date": "2020-06-27",
+      "input_sha256": "df8243628f41c576f1d8ad0425e13054cb1135b2da4fb7f8ef7aba659de4d583",
+      "windows": 17958,
+      "hashes": {
+        "index": "6d153f77b334ac7759af0c23d556061fc0fcfee6154b09edabfffb38fae1995d",
+        "speed": "144b2149ba8bee43d2f0fcfda4cbc532270ed7309f3176215bcfc646a6d2e052",
+        "gain": "29e3a7ebdff1bdb2c6835c1fe630bdd27031a7e73fafb281334284250c562534",
+        "recent": "c950a593d9be0fac045944f41e794aa752d86d80d96705db13eedd34c81fa764",
+        "older": "7d3d0b2a8e88dcbda703ec78d81816f1aa15a3ea13de94c2e2e14c8c7c100245",
+        "long": "1e9e0081ec446ebe3acb1c966ac584de5acf83750fd1b365ea9d2002d9ac9d12",
+        "Zero": "390830aec7c61e4fbcddbf823a2e338c526cb2a6b596197c9b5a955445d7f5ec",
+        "Decayed yaw": "ef156c96204e125ebb1fed537b44144b73e9d82ce5c2b5897194364c628cb383",
+        "Tapered yaw": "8f7f99264564487dda0ab49b9729b2e9beacfca08327423fed9b36bfa4d1e9af"
+      },
+      "checks": {
+        "pairs": 89999,
+        "same_mae_rad": 0.037171009989,
+        "opposite_mae_rad": 0.0,
+        "step_mae_mm": 7.770125e-06,
+        "mean_step_mm": 0.066969416245,
+        "mean_rotation_rad": 0.018585504995
+      }
+    },
+    "100": {
+      "date": "2020-07-02",
+      "input_sha256": "c97086d651c0e294fc1bc445ed226eb78a893391621f662ffa9f382609f93380",
+      "windows": 17958,
+      "hashes": {
+        "index": "6d153f77b334ac7759af0c23d556061fc0fcfee6154b09edabfffb38fae1995d",
+        "speed": "45e69d4bf7112ea7d9460241111a5b9b638ae41ac724e4e075b0950c3758b48f",
+        "gain": "1a5cebc86e1c834cc3a690ecdd2d6656b1c1be587095fb8e863e9c966b32e236",
+        "recent": "3292eb2f52d12763e127422a0c86ba90f53e8b576b90f5de38a2b9dc21fefc3d",
+        "older": "bed2b187a0b2d4085fc4631bba47d7c310c6f65ab2f38a1e904b1000b422a462",
+        "long": "8ea87aa2d74e3eac5f2b99546e716df7566b5d9f0d4e32bf9ce8694ea21b9275",
+        "Zero": "390830aec7c61e4fbcddbf823a2e338c526cb2a6b596197c9b5a955445d7f5ec",
+        "Decayed yaw": "039f8e0e0cd9bbbcb9ba15084f97689c229d70d781936be1470b0ad45a687f38",
+        "Tapered yaw": "12545c5011758fc247af04b7e543524d783a65d1b8af2febc972bcc1c26046e4"
+      },
+      "checks": {
+        "pairs": 89999,
+        "same_mae_rad": 0.058147318248,
+        "opposite_mae_rad": 0.0,
+        "step_mae_mm": 1.4150262e-05,
+        "mean_step_mm": 0.093567263093,
+        "mean_rotation_rad": 0.029073659124
+      }
+    },
+    "101": {
+      "date": "2020-07-02",
+      "input_sha256": "8eb9f279658b9792709a660303750ed7067e66009ea3f892fbd45a554f1ecb57",
+      "windows": 17958,
+      "hashes": {
+        "index": "6d153f77b334ac7759af0c23d556061fc0fcfee6154b09edabfffb38fae1995d",
+        "speed": "c578cb62879c6a71ba24088800725d709ce2c36bc7e683bf5bcb2f3e802a52b2",
+        "gain": "a90ac4f0119fac9409309a5c26c4e5c063ca3e3b5d6d2439eb047f45cc84e081",
+        "recent": "d1a220526d4c7cc0c99aadd3e5540eb9638e6949b7cb81162ea700c25a84eebd",
+        "older": "8dabd9bcbd545289169174c2015a355a1d3101c608de2fae41f5aadda3c1dc50",
+        "long": "3d43f75ed9fe581dddaf5be1cfc4983342fa78f06fb88775b8cf2b96ee0afefd",
+        "Zero": "390830aec7c61e4fbcddbf823a2e338c526cb2a6b596197c9b5a955445d7f5ec",
+        "Decayed yaw": "3164dc91b7b026869a9aca8bfd6e1d0b4ada585a2d31138020c3a8dc36fcfb5f",
+        "Tapered yaw": "cfe236de7fac013cc1c7678272c29ef54df71750fdedcf088e97c464ab61b416"
+      },
+      "checks": {
+        "pairs": 89999,
+        "same_mae_rad": 0.044233201393,
+        "opposite_mae_rad": 0.0,
+        "step_mae_mm": 7.287366e-06,
+        "mean_step_mm": 0.086713915445,
+        "mean_rotation_rad": 0.022116600696
+      }
+    },
+    "105": {
+      "date": "2020-07-04",
+      "input_sha256": "b51abc97d22e7d39c2dce0f66d0d55c7abdbf76f22878662e0723017f0da3b4c",
+      "windows": 17958,
+      "hashes": {
+        "index": "6d153f77b334ac7759af0c23d556061fc0fcfee6154b09edabfffb38fae1995d",
+        "speed": "7931999d520dc2322378aeb4964c4db710cb45fad5f3d63182b864f800d92451",
+        "gain": "78bde7d33d29f3e450b6c748a70253a74208f80ad6dcc44a6ab03a0be3119109",
+        "recent": "dcbfd50a122b2379e29334cfff2f71c6d58b5549dbb0a6bcb8c9a92a5c5a79e9",
+        "older": "2b26997f9675df5278179b5b66216e8e9aa81efc1ddc8388f0a25d92141d2b28",
+        "long": "62c065e99e6883a9d826d5ee35fc526af3991815556ce9031bb2223210879947",
+        "Zero": "390830aec7c61e4fbcddbf823a2e338c526cb2a6b596197c9b5a955445d7f5ec",
+        "Decayed yaw": "d3fbac5181418ec614f2673752b49695c255a4188dd2abef33ea4ce2a72f45d1",
+        "Tapered yaw": "2b0c050499b71b3dad0fc8d47c847d17a7e125430d65985853c42d6d01132503"
+      },
+      "checks": {
+        "pairs": 89999,
+        "same_mae_rad": 0.02218537133,
+        "opposite_mae_rad": 0.0,
+        "step_mae_mm": 3.157988e-06,
+        "mean_step_mm": 0.047605984491,
+        "mean_rotation_rad": 0.011092685665
+      }
+    }
+  }
+}

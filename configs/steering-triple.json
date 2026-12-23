@@ -1,0 +1,27 @@
+{
+  "description": "Balanced steering with DNa02 + 0.5 × DNa01 + 0.05 × DNp09. Fitted drive and synaptic weight, engineered weights and 160 ms delay. No DNp09 recording.",
+  "config": {
+    "engine": "flygym",
+    "neural_model": "connectome",
+    "seed": 3,
+    "connectome_parameters": {
+      "circuit": "fafb783-steering-balanced",
+      "dynamics": "spiking",
+      "motor_delay_ms": 160,
+      "spiking": {
+        "input_rate_hz": 24,
+        "synapse_weight_mv": 0.15
+      },
+      "readout_weights": {
+        "DNa02": 1,
+        "DNa01": 0.5,
+        "DNp09": 0.05
+      }
+    },
+    "stimulus": {
+      "x": 12,
+      "y": 8,
+      "intensity": 1
+    }
+  }
+}

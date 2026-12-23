@@ -9,7 +9,8 @@ from digitalfly.data import presets
 from digitalfly.main import create_app
 
 ROOT = Path(__file__).resolve().parents[2]
-SHIPPED = ["default", "first-experiment", "flyvis-eyes", "spiking-dna02", "steering-circuit"]
+SHIPPED = ["default", "first-experiment", "flyvis-eyes", "spiking-dna02", "steering-calibrated",
+           "steering-circuit", "steering-dual", "steering-dynamic", "steering-feedback", "steering-joint", "steering-single", "steering-stance", "steering-triple", "steering-vnc"]
 NO_FLYVIS = (False, "FlyVis is not installed.")
 
 
@@ -38,6 +39,9 @@ def test_every_shipped_preset_is_valid(configs, monkeypatch):
     assert all(entry["source"] == "shipped" and entry["description"] for entry in listed.values())
     for name in SHIPPED:
         if name == "flyvis-eyes":
+            continue
+        if name in ("steering-dynamic", "steering-feedback", "steering-stance") and not (ROOT / ".cache/banc/cord-v1.json").is_file():
+            assert not listed[name]["available"] and "BANC" in listed[name]["reason"]
             continue
         assert listed[name]["available"] and "error" not in listed[name], listed[name]
         config = RunConfig.model_validate(presets.load(name)["config"])

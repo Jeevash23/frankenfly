@@ -1,3 +1,4 @@
+import {routeHash} from '../route';
 import {memo, useEffect, useMemo, useRef, useState, type KeyboardEvent} from 'react';
 import {ArrowRight, Network, Route, Search, TriangleAlert} from 'lucide-react';
 import type {Command, Config, ConnectomeParameters, InterventionChange, State} from '../types';
@@ -125,6 +126,7 @@ function ParameterForm({
       : null,
   });
   const motorFields = [
+    ['motor_inhibition', 'Opposing motor inhibition (engineered)', 0, 1, 0.05],
     ['motor_delay_ms', 'Motor delay (ms)', 0, 500, 1],
     ['motor_tau_ms', 'Motor low-pass τ (ms)', 0, 1000, 1],
   ] as const;
@@ -138,10 +140,10 @@ function ParameterForm({
     ...(params.speed_types.length ? ([['speed_gain', 'Speed gain', 0, 10, 0.1]] as const) : []),
   ] as const;
   const spikingFields = [
-    ['synapse_weight_mv', 'Weight per synapse (mV)', 0.001, 5, 0.005],
-    ['input_rate_hz', 'Input rate at sensor 1 (Hz)', 0, 1000, 5],
+    ['synapse_weight_mv', 'Weight per synapse (mV)', 0.001, 5, 0.001],
+    ['input_rate_hz', 'Input rate at sensor 1 (Hz)', 0, 1000, 1],
     ['rate_window_ms', 'Rate readout window (ms)', 5, 1000, 5],
-    ['rate_scale_hz', 'Rate treated as activity 1 (Hz)', 1, 1000, 5],
+    ['rate_scale_hz', 'Rate treated as activity 1 (Hz)', 1, 1000, 1],
   ] as const;
   const resetWithPopulations = () =>
     reset({
@@ -221,6 +223,41 @@ function ParameterForm({
         <fieldset className="motor-path">
           <legend>Motor path (engineered)</legend>
           <div className="parameter-fields">
+            {spiking && params.circuit === 'fafb783-steering-balanced' && (
+              <label>
+                Descending pathway
+                <select
+                  aria-label="Descending pathway"
+                  value={
+                    params.proprioception === 'stance'
+                      ? 'stance'
+                      : params.proprioception
+                        ? 'feedback'
+                        : params.dynamic_vnc
+                          ? 'dynamic'
+                          : 'direct'
+                  }
+                  disabled={disabled}
+                  onChange={(e) =>
+                    setParams({
+                      ...params,
+                      dynamic_vnc: e.target.value !== 'direct',
+                      proprioception:
+                        e.target.value === 'stance' ? 'stance' : e.target.value === 'feedback',
+                    })
+                  }
+                >
+                  <option value="direct">Direct readout</option>
+                  <option value="dynamic">Dynamic VNC · BANC</option>
+                  {state?.config.engine === 'flygym' && (
+                    <>
+                      <option value="feedback">Dynamic VNC + joint feedback</option>
+                      <option value="stance">Dynamic VNC + stance feedback</option>
+                    </>
+                  )}
+                </select>
+              </label>
+            )}
             {motorFields.map(([field, label, min, max, step]) => (
               <label key={field}>
                 {label}
@@ -259,7 +296,7 @@ function ParameterForm({
                   type="number"
                   min={-5}
                   max={5}
-                  step={0.1}
+                  step="any"
                   placeholder="1"
                   value={weights[type] ?? ''}
                   disabled={disabled}
@@ -268,6 +305,12 @@ function ParameterForm({
               </label>
             ))}
           </div>
+          {params.dynamic_vnc && (
+            <p className="microcopy">
+              Weights scale inputs to the cord. The steering-dynamic preset uses unit weights and a
+              120 ms delay.
+            </p>
+          )}
           {weightProblem && (
             <p className="microcopy" role="status">
               {weightProblem}
@@ -706,6 +749,11 @@ function CircuitDiagram({
             Sensor input & readout <b>engineered</b>
           </span>
         </div>
+        <p className="circuit-other">
+          This is the walking fly’s circuit as it steers its body. To switch parts of any brain off
+          and on with no body, larva, worm and human cortex included, open{' '}
+          <a href={routeHash('live')}>Live brain</a>.
+        </p>
         <div className="type-finder">
           <label className="type-search">
             <Search size={13} />
@@ -888,8 +936,14 @@ function CircuitDiagram({
           )}
           <text x={READOUT_X} y="520" textAnchor="middle" className="circuit-stage">
             turn = {fmt(parameters?.output_gain, 1)} ×{' '}
-            {parameters?.readout_pool === 'mean' ? 'mean' : 'Σ'}{' '}
-            {parameters?.readout_weights ? 'w × ' : ''}(R − L)
+            {parameters?.dynamic_vnc ? (
+              'VNC(R − L)'
+            ) : (
+              <>
+                {parameters?.readout_pool === 'mean' ? 'mean' : 'Σ'}{' '}
+                {parameters?.readout_weights ? 'w × ' : ''}(R − L)
+              </>
+            )}
           </text>
           <text x={READOUT_X} y="536" textAnchor="middle" className="dna02-label">
             {fmt(state?.connectome?.turn)}{' '}
@@ -1094,17 +1148,31 @@ function CircuitDiagram({
             </p>
           </div>
         )}
+        {state?.connectome?.cord_legs && (
+          <LegPools
+            values={state.connectome.cord_legs}
+            gains={state.connectome.cord_gain}
+            stance={parameters?.proprioception === 'stance'}
+          />
+        )}
         <ParameterForm state={state} command={command} reset={reset} disabled={controlsDisabled} />
         <p className="panel-copy">
           {dynamics === 'spiking'
             ? 'Leaky integrate-and-fire neurons with the constants of Shiu et al. 2024: each spike adds sign × synapses × the weight per synapse to its targets 1.8 ms later. Sensor values set the Poisson input rate of the input neurons on their side.'
             : 'Every connection weight is its predicted sign × synapse count × the global gain. Sensor values drive the input neurons on their side.'}{' '}
           Forward drive is the tonic term
-          {state?.config.connectome_parameters.speed_types.length ? ' plus the speed drive' : ''};
-          turning is the right − left difference{' '}
-          {parameters?.readout_pool === 'mean' ? 'averaged' : 'summed'} over{' '}
-          {readoutNames.join(', ')} (
-          {parameters?.readout_weights ? 'with the weights above' : 'equal weights'}, assumed)
+          {state?.config.connectome_parameters.speed_types.length ? ' plus the speed drive' : ''}.
+          {parameters?.dynamic_vnc ? (
+            ' Turning follows the signed motor pool contrast after adaptation'
+          ) : (
+            <>
+              {' '}
+              Turning uses the right − left difference{' '}
+              {parameters?.readout_pool === 'mean' ? 'averaged' : 'summed'} over{' '}
+              {readoutNames.join(', ')} (
+              {parameters?.readout_weights ? 'with the weights above' : 'equal weights'}, assumed)
+            </>
+          )}
           {parameters?.motor_delay_ms || parameters?.motor_tau_ms
             ? `, delayed ${parameters.motor_delay_ms ?? 0} ms and low-passed with τ ${parameters.motor_tau_ms ?? 0} ms before the clip`
             : ''}
@@ -1118,6 +1186,68 @@ function CircuitDiagram({
         <CircuitSource circuit={circuit} />
       </section>
     </div>
+  );
+}
+
+function LegPools({
+  values,
+  gains,
+  stance,
+}: {
+  values: number[];
+  gains?: number[] | null;
+  stance: boolean;
+}) {
+  const limit = Math.max(1, ...values.map(Math.abs));
+  return (
+    <section className="cord-pools" aria-label="Dynamic ventral nerve cord">
+      <h3>Leg motor pools</h3>
+      <p className="microcopy">305 relays · 363 motor cells · BANC v888</p>
+      {gains && (
+        <p className="microcopy">
+          {stance
+            ? 'Stance feedback is on. Tibia speed in legs touching the ground redistributes motor gain. The six gains average one.'
+            : 'Joint feedback is on. Faster tibia movement reduces that leg’s motor signal.'}{' '}
+          The gain rule is an assumption.
+        </p>
+      )}
+      <div className="cord-grid">
+        <span>Left</span>
+        <span>Leg</span>
+        <span>Right</span>
+        {['Front', 'Middle', 'Hind'].map((leg, i) => (
+          <div className="cord-row" key={leg}>
+            {[i, null, i + 3].map((k) =>
+              k === null ? (
+                <span key={leg}>{leg}</span>
+              ) : (
+                <span
+                  key={k}
+                  className="cord-value"
+                  aria-label={leg + (k < 3 ? ' left' : ' right')}
+                >
+                  <span className="cord-scale" aria-hidden="true">
+                    <span
+                      style={{
+                        width: (Math.abs(values[k]) / limit) * 50 + '%',
+                        left: 50 + (Math.min(0, values[k]) / limit) * 50 + '%',
+                        background: k < 3 ? 'var(--series-a)' : 'var(--series-b)',
+                      }}
+                    />
+                  </span>
+                  {values[k].toFixed(3)}
+                  {gains && <span className="cord-gain">Joint gain ×{gains[k].toFixed(2)}</span>}
+                </span>
+              ),
+            )}
+          </div>
+        ))}
+      </div>
+      <p className="microcopy">
+        Signed changes in weighted input (Hz) before transport delay. Bars share a scale centered on
+        zero. Kinetics and synaptic signs are assumed.
+      </p>
+    </section>
   );
 }
 

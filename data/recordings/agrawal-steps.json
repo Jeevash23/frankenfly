@@ -1,0 +1,564 @@
+{
+  "source": {
+    "name": "Ephys data/13Balpha_extfirst_rampandhold.mat",
+    "start": 2649282764,
+    "size": 174682921,
+    "compressed": 171627197,
+    "crc": 2416057767,
+    "method": 8,
+    "end": 2820910034,
+    "sha256": "a7126e84ffeab6afe1407c92e9c4f0fc7a6d83a45af0c04208f1c0a94a40d6c0",
+    "range_sha256": "d3792b2bb1da5180a09fd567e22812c47b636815c87b833e6449bc8e35df642d",
+    "license": "CC0",
+    "release": "10.5281/zenodo.4307018",
+    "url": "https://zenodo.org/api/records/4307018/files/Ephys_data.zip/content"
+  },
+  "development": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "reserved": [
+    8,
+    9,
+    10,
+    12,
+    13,
+    14,
+    15
+  ],
+  "excluded": {
+    "11": "85 more angles than triggers at 50 Hz"
+  },
+  "records": {
+    "1": {
+      "fps": 59.9988,
+      "sr": 20000,
+      "stimulus": "ramp and hold stimulus, leg starts extended",
+      "FrametoSample": {
+        "clas": 6,
+        "type": 5,
+        "shape": [
+          1,
+          13129
+        ],
+        "bytes": 52516,
+        "sha256": "9c84ddbae94331759b146238d5589c9d669ddd89f21d66965bffe21e46163e59"
+      },
+      "LegAngles": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          13126
+        ],
+        "bytes": 105008,
+        "sha256": "1d230beeab34a45ed1453eb57bfc46e9d8a0b35ec5038823d53d01e03c24e4c6"
+      },
+      "VoltageData": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          6708224
+        ],
+        "bytes": 53665792,
+        "sha256": "38d33efb938860b1f289975c230b679bd42f5917e45f39d97338fb2e24329e87"
+      }
+    },
+    "2": {
+      "fps": 59.9988,
+      "sr": 20000,
+      "stimulus": "ramp and hold stimulus, leg starts extended",
+      "FrametoSample": {
+        "clas": 6,
+        "type": 5,
+        "shape": [
+          1,
+          13134
+        ],
+        "bytes": 52536,
+        "sha256": "eb8573eb4e5d5f597f6f1ddcc0c4c877aef39059617de32fc36009aa70043dfa"
+      },
+      "LegAngles": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          13126
+        ],
+        "bytes": 105008,
+        "sha256": "3f93861431fd575bbfd968323e2538917c1fe91cedae36c9c07e97acd39a07de"
+      },
+      "VoltageData": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          6069248
+        ],
+        "bytes": 48553984,
+        "sha256": "0b42df246e7e49b7903d0c29ac7691336ab541828e8ae12223b83137cacc313f"
+      }
+    },
+    "3": {
+      "fps": 75.0018,
+      "sr": 20000,
+      "stimulus": "ramp and hold stimulus, leg starts extended",
+      "FrametoSample": {
+        "clas": 6,
+        "type": 5,
+        "shape": [
+          1,
+          16438
+        ],
+        "bytes": 65752,
+        "sha256": "d1b5a62adbadff1ed81446900a3fb5b611e3f24dd021e248ccdeb7f985712046"
+      },
+      "LegAngles": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          16427
+        ],
+        "bytes": 131416,
+        "sha256": "f4af2f68da1af0e43eea1b969d8720f6285a548ea3054940626e7c18a33cb03e"
+      },
+      "VoltageData": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          4793344
+        ],
+        "bytes": 38346752,
+        "sha256": "9a6a3106c7fc93af6c237cccc02337426204f41bdc35b5f319834986b64c182c"
+      }
+    },
+    "4": {
+      "fps": 59.9988,
+      "sr": 20000,
+      "stimulus": "ramp and hold stimulus, leg starts extended",
+      "FrametoSample": {
+        "clas": 6,
+        "type": 5,
+        "shape": [
+          1,
+          13129
+        ],
+        "bytes": 52516,
+        "sha256": "ef32d27184a52ea4f82014c91b00f08134e917c6b72f318362b809ad3208bc32"
+      },
+      "LegAngles": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          13126
+        ],
+        "bytes": 105008,
+        "sha256": "0406fd301ec2c9cbd94d693ff6f55c664ca5b2df16461b4de8acd25b50b81564"
+      },
+      "VoltageData": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          5173248
+        ],
+        "bytes": 41385984,
+        "sha256": "0af68f2edb776bad469a1a050bc8a55050745a143793bf58672a3d8e0a2e1c9b"
+      }
+    },
+    "5": {
+      "fps": 75.0018,
+      "sr": 20000,
+      "stimulus": "ramp and hold stimulus, leg starts extended",
+      "FrametoSample": {
+        "clas": 6,
+        "type": 5,
+        "shape": [
+          1,
+          17048
+        ],
+        "bytes": 68192,
+        "sha256": "fd3f6198d92c3abcb2f98b32a4b4ccb28472e8d2e0e4a8a6902b2419e2414945"
+      },
+      "LegAngles": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          17042
+        ],
+        "bytes": 136336,
+        "sha256": "fa3f22429ce9d0ca60f1da4520d3cdf913d1c4b3374513cad91d07563ba1ec58"
+      },
+      "VoltageData": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          5278720
+        ],
+        "bytes": 42229760,
+        "sha256": "0d24508a6630ad1220af37168f6722601cac19266054181e6fbea7a49b0404ce"
+      }
+    },
+    "6": {
+      "fps": 75.0018,
+      "sr": 20000,
+      "stimulus": "ramp and hold stimulus, leg starts extended",
+      "FrametoSample": {
+        "clas": 6,
+        "type": 5,
+        "shape": [
+          1,
+          17026
+        ],
+        "bytes": 68104,
+        "sha256": "dade9efe42d0066d1127dc4bc6d117b5eec649d17a6a47191f17227b2367a23c"
+      },
+      "LegAngles": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          17005
+        ],
+        "bytes": 136040,
+        "sha256": "f6dba887f12a0024b8ce41c2af559451183aa66f2cc21028dfa68eceef2bc6d3"
+      },
+      "VoltageData": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          5020672
+        ],
+        "bytes": 40165376,
+        "sha256": "9bf5607c94bb164abc28154488bc4472400da9878ad27796aef598bd15749aa5"
+      }
+    },
+    "7": {
+      "fps": 75.0018,
+      "sr": 20000,
+      "stimulus": "ramp and hold stimulus, leg starts extended",
+      "FrametoSample": {
+        "clas": 6,
+        "type": 5,
+        "shape": [
+          1,
+          15632
+        ],
+        "bytes": 62528,
+        "sha256": "83cc097537bc97b6c81bcefdb1ffc0fde97934f1334fe23bb9a493e0460a1660"
+      },
+      "LegAngles": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          15626
+        ],
+        "bytes": 125008,
+        "sha256": "3b0bdbcf4b9416aa986f37327a373fa0547dd45844cc55e5c04f551d16d5daaa"
+      },
+      "VoltageData": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          4968448
+        ],
+        "bytes": 39747584,
+        "sha256": "fa36cfb7e6ec9073e9f01c6c24a237a4efc5a2c0f8140212fca2d038e48f6aad"
+      }
+    },
+    "8": {
+      "fps": 75.0018,
+      "sr": 20000,
+      "stimulus": "ramp and hold stimulus, leg starts extended",
+      "FrametoSample": {
+        "clas": 6,
+        "type": 5,
+        "shape": [
+          1,
+          16646
+        ],
+        "bytes": 66584,
+        "sha256": "0038b33e94d6998d8f67a6a90738d587bb61fd4367e52c8e91251e07c6c7ce18"
+      },
+      "LegAngles": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          16641
+        ],
+        "bytes": 133128,
+        "sha256": "7e9c1fd68f6458f29bb61649ab99cde067962bbc0121c2bc72405b4328cbda74"
+      },
+      "VoltageData": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          5049344
+        ],
+        "bytes": 40394752,
+        "sha256": "d3162adfaf7613d8852a2593dbb97403d299404637d7edd6b5d6266eefd6f992"
+      }
+    },
+    "9": {
+      "fps": 75.0018,
+      "sr": 20000,
+      "stimulus": "ramp and hold stimulus, leg starts extended",
+      "FrametoSample": {
+        "clas": 6,
+        "type": 5,
+        "shape": [
+          1,
+          16293
+        ],
+        "bytes": 65172,
+        "sha256": "48d54be39dc5a1a873f23ffe4724bb0ff9102be1538f291565f3dc90d8d2f56a"
+      },
+      "LegAngles": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          16288
+        ],
+        "bytes": 130304,
+        "sha256": "de9a6f3718e964de1d49ae4029fd1aad15a78736f303663c460ae5d1ea70c05a"
+      },
+      "VoltageData": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          5255168
+        ],
+        "bytes": 42041344,
+        "sha256": "9573ac9d421e0f292837a098b287112f37a85e84331bef9ecc4093182aa01316"
+      }
+    },
+    "10": {
+      "fps": 75.0018,
+      "sr": 20000,
+      "stimulus": "ramp and hold stimulus, leg starts extended",
+      "FrametoSample": {
+        "clas": 6,
+        "type": 5,
+        "shape": [
+          1,
+          16918
+        ],
+        "bytes": 67672,
+        "sha256": "c08bdcebcfac304032dc5341e9862e88c3e7a3bbd450552bbada566913a6252c"
+      },
+      "LegAngles": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          16914
+        ],
+        "bytes": 135312,
+        "sha256": "ab18cf592fc9bad520bfd8fcbb053f905b6b383506f15c7c11907b5a1714c4ae"
+      },
+      "VoltageData": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          4716544
+        ],
+        "bytes": 37732352,
+        "sha256": "6a140e5d26e709d77e6a2edac5017dbfb0868526fc7922c1b6b6134cd7fca772"
+      }
+    },
+    "11": {
+      "fps": 50.0,
+      "sr": 20000,
+      "stimulus": "ramp and hold stimulus, leg starts extended",
+      "FrametoSample": {
+        "clas": 6,
+        "type": 5,
+        "shape": [
+          1,
+          8295
+        ],
+        "bytes": 33180,
+        "sha256": "2f0823c6ac93e9d7b2a75b72d79b0f75f1b18c3a14f8ad9f979f42bc9fb35c86"
+      },
+      "LegAngles": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          8380
+        ],
+        "bytes": 67040,
+        "sha256": "501452165413a0ff5e5c22934140b70542ba847b66280d2ed35e480af6c06a46"
+      },
+      "VoltageData": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          3465697
+        ],
+        "bytes": 27725576,
+        "sha256": "7c34d839f3bcf2ac2d10d0b865e5413231f2be0045f399ad72d76ce76cdfab25"
+      }
+    },
+    "12": {
+      "fps": 50.0,
+      "sr": 20000,
+      "stimulus": "ramp and hold stimulus, leg starts extended",
+      "FrametoSample": {
+        "clas": 6,
+        "type": 5,
+        "shape": [
+          1,
+          11055
+        ],
+        "bytes": 44220,
+        "sha256": "fd789372bdfd762d3ce7534aa71d5745c88a3465e9d5cb26bd06f39893737aed"
+      },
+      "LegAngles": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          11054
+        ],
+        "bytes": 88432,
+        "sha256": "0edfdaf6b7517a52adc7164e081d2c04f17f66f40c98316d06e2da72be3d0b18"
+      },
+      "VoltageData": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          4808704
+        ],
+        "bytes": 38469632,
+        "sha256": "4162bbed5cc13101320f243117fbe1fe81986b59c5ec981df76049dda5cd1209"
+      }
+    },
+    "13": {
+      "fps": 50.0,
+      "sr": 20000,
+      "stimulus": "ramp and hold stimulus, leg starts extended",
+      "FrametoSample": {
+        "clas": 6,
+        "type": 5,
+        "shape": [
+          1,
+          13127
+        ],
+        "bytes": 52508,
+        "sha256": "33176d33d6fa7b4916d371c93e8c402602dc3616773a25ef32232b75eb1427eb"
+      },
+      "LegAngles": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          13126
+        ],
+        "bytes": 105008,
+        "sha256": "7b090962c7921b8247586d94e6bf3516683f553cf2e64bb37f1963d1a3380a71"
+      },
+      "VoltageData": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          8877056
+        ],
+        "bytes": 71016448,
+        "sha256": "35e5415b4f61dbe446f1b208e701f3b31848098a49fb9125e142160b40b45735"
+      }
+    },
+    "14": {
+      "fps": 50.0,
+      "sr": 20000,
+      "stimulus": "ramp and hold stimulus, leg starts extended",
+      "FrametoSample": {
+        "clas": 6,
+        "type": 5,
+        "shape": [
+          1,
+          11014
+        ],
+        "bytes": 44056,
+        "sha256": "fe93e77cf4fd4185fc0b2be459174db7e7f347f71472fea4aa162a24b1b32a9a"
+      },
+      "LegAngles": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          11013
+        ],
+        "bytes": 88104,
+        "sha256": "f4933b6a5fdb52819aa12e6b0976d8393df9dcbfaffdf9bb870829652dc93b56"
+      },
+      "VoltageData": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          4918272
+        ],
+        "bytes": 39346176,
+        "sha256": "5f54adc4bfcbd5bbd6ca3e0d21225338e9631cccce4a44688ebbf67b9d5aea18"
+      }
+    },
+    "15": {
+      "fps": 50.0,
+      "sr": 20000,
+      "stimulus": "ramp and hold stimulus, leg starts extended",
+      "FrametoSample": {
+        "clas": 6,
+        "type": 5,
+        "shape": [
+          1,
+          10959
+        ],
+        "bytes": 43836,
+        "sha256": "351a6b2cd40adeb298886f30b94e525dbb8670f1dc0515414acd9d345d990dd7"
+      },
+      "LegAngles": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          10958
+        ],
+        "bytes": 87664,
+        "sha256": "d7edfdaadf6198fbedbf1ec7412164caa9caf428680d90641986c3775a7db401"
+      },
+      "VoltageData": {
+        "clas": 6,
+        "type": 9,
+        "shape": [
+          1,
+          4700160
+        ],
+        "bytes": 37601280,
+        "sha256": "1038e24dde77506c8dbbbb4f3ff8ac3d5b9285a3f5914baa97996bd7f144ff21"
+      }
+    }
+  }
+}

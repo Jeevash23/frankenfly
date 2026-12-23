@@ -166,3 +166,83 @@ def test_the_circuit_builder_fetch_retries_and_exits_in_one_line(server, waits, 
     with pytest.raises(SystemExit) as failed:
         builder.fetch(server.url)
     assert str(failed.value.code).startswith("Download failed: ") and "\n" not in str(failed.value.code)
+
+
+def test_recording_cohorts_are_scoped_and_listing_never_fetches(monkeypatch, tmp_path, capsys):
+    fetch = load_script("fetch_recording")
+    monkeypatch.setattr(fetch, "CACHE", tmp_path/"recordings")
+    monkeypatch.setattr(fetch, "download", lambda *a, **kw: pytest.fail("offline request fetched a file"))
+    with pytest.raises(SystemExit):
+        fetch.main([])
+    fetch.main(["--list"])
+    text = capsys.readouterr().out
+    assert "fujiwara2022-Data2.zip" in text and "mabe-usertrain-tips.bin" in text
+    fetch.main(["mabe-usertrain-tips.bin", "--list"])
+    assert "1,701,958,080 bytes" in capsys.readouterr().out
+    for name, count in (("contact-test", 26), ("contact-session", 15), ("stride-test", 1),
+                        ("correction-test", 2), ("gait-contact", 6), ("persistence-test", 2),
+                        ("direction-test", 2), ("kinetics-test", 41), ("social-test", 16), ("voltage-test", 2),
+                        ("consistency-test", 8), ("native-test", 105), ("magnitude-test", 170), ("quiet-test", 131),
+                        ("serotonin-test", 37), ("scene-test", 8), ("ball-test", 9)):
+        fetch.main(["--cohort", name, "--list"])
+        summary, *files = capsys.readouterr().out.splitlines()
+        assert len(files) == count and summary.startswith(f"{count} file")
+        with pytest.raises(SystemExit, match="is missing"):
+            fetch.main(["--cohort", name, "--offline"])
+        capsys.readouterr()
+    assert not list(tmp_path.iterdir())
+
+
+def test_only_the_pinned_member_is_read_and_both_digests_are_required(tmp_path, monkeypatch):
+    import zlib
+    fetch = load_script("fetch_recording")
+    compressor = zlib.compressobj(wbits=-15)
+    raw = compressor.compress(DATA)+compressor.flush()
+    archive = b"unused"+raw+b"not downloaded"
+    entry = dict(name="test.mat", compressed_bytes=len(raw), offset=6, archive_bytes=len(archive),
+                 url="memory", bytes=len(DATA), compressed_sha256=hashlib.sha256(raw).hexdigest(),
+                 sha256=hashlib.sha256(DATA).hexdigest())
+    requested = []
+
+    def read(url, start, end, agent):
+        requested.append((start, end))
+        return archive[start:end]
+
+    monkeypatch.setattr(fetch, "fetch_bytes", read)
+    (tmp_path/"test.mat.deflate.part").write_bytes(raw[:10])
+    fetch.fetch(tmp_path, entry, offline=False)
+    assert requested == [(16, len(raw)+6)]
+    assert (tmp_path/"test.mat").read_bytes() == DATA
+    assert not list(tmp_path.glob("*.part"))
+    with pytest.raises(SystemExit, match="SHA-256 differs"):
+        fetch.fetch(tmp_path, dict(entry, name="other.mat", compressed_sha256="0"*64), offline=False)
+    assert not list(tmp_path.glob("other.mat*"))
+    with pytest.raises(SystemExit, match="bounds"):
+        fetch.fetch(tmp_path, dict(entry, name="oversize.mat", bytes=1), offline=False)
+    with pytest.raises(SystemExit, match="byte range"):
+        fetch.fetch(tmp_path, dict(entry, name="range.mat", offset=-1), offline=False)
+    with pytest.raises(SystemExit, match="SHA-256 differs"):
+        fetch.fetch(tmp_path, dict(entry, name="bad.mat", sha256="0"*64), offline=False)
+
+
+def test_recording_range_resumes_without_reading_the_remaining_archive(tmp_path, monkeypatch):
+    fetch = load_script("fetch_recording")
+    archive = b"leading" + DATA + b"unused"
+    r = dict(name="subset.bin", url="memory", offset=7, archive_bytes=len(archive), bytes=len(DATA),
+             sha256=hashlib.sha256(DATA).hexdigest())
+    calls = []
+    def read(url, start, end, **options):
+        calls.append((start, end))
+        return archive[start:end]
+    monkeypatch.setattr(fetch, "fetch_bytes", read)
+    (tmp_path/"subset.bin.part").write_bytes(DATA[:120])
+    fetch.fetch(tmp_path, r, offline=False)
+    assert (tmp_path/"subset.bin").read_bytes() == DATA
+    assert calls == [(127, 7+len(DATA))]
+    with pytest.raises(SystemExit, match="byte range"):
+        fetch.fetch(tmp_path, dict(r, name="past.bin", offset=len(archive)), offline=False)
+    with pytest.raises(SystemExit, match="SHA-256 differs"):
+        fetch.fetch(tmp_path, dict(r, name="wrong.bin", offset=0), offline=False)
+    monkeypatch.setattr(fetch, "fetch_bytes", lambda *args, **kwargs: DATA[:12])
+    with pytest.raises(SystemExit, match="Unexpected number"):
+        fetch.fetch(tmp_path, dict(r, name="short.bin"), offline=False)

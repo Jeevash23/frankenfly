@@ -87,5 +87,11 @@ export function useExperiment(key: string, jobs: Job[], loaded: boolean, refresh
     }
   }, [storage]);
 
-  return {submit, sending, error, readError, job, detail, clear, started};
+  // An error belongs to the request that caused it: choosing another brain clears it.
+  const clearError = useCallback(() => {
+    setError('');
+    setReadError('');
+  }, []);
+
+  return {submit, sending, error, readError, job, detail, clear, clearError, started};
 }

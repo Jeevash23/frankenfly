@@ -10,7 +10,8 @@ from digitalfly.api.models import RunConfig
 from digitalfly.client import Client, ClientError
 
 TOY = {"engine": "toy", "neural_model": "connectome", "seed": 3, "speed": 2}
-READ_ONLY = {"status", "list_circuits", "list_jobs", "get_scorecards", "list_runs", "get_run", "comparison_summary",
+READ_ONLY = {"compare_evidence", "plan_experiment", "validate_experiment", "suggest_controls", "get_trace_window",
+             "compare_reports", "check_robustness", "list_notebooks", "get_notebook", "status", "list_circuits", "list_jobs", "get_scorecards", "list_runs", "get_run", "comparison_summary",
              "list_presets", "explore_partners", "explore_route", "explore_influence", "neuroglancer_link",
              "list_plugins", "run_metrics", "list_reports", "get_report", "list_recipes", "list_cell_types",
              "preview_edit", "list_edits", "list_fits"}
@@ -178,6 +179,29 @@ def test_agents_reach_open_loop_and_nulls_but_never_a_score_file_or_another_fold
     assert "--seed" in seen[-1][0]  # --seed and --set are not abbreviations of a refused option
 
 
+def test_agents_run_an_open_loop_trace_with_switches_but_no_events_file(toolbox, monkeypatch, tmp_path):
+    """A trace takes its switches inline (--at). Its --events reads a file, so it is refused like --out, and the
+    returned report leaves the series in the saved files."""
+    seen, real = [], toolbox._run_process
+    monkeypatch.setattr(toolbox, "_run_process", lambda line, timeout, stem: seen.append((line, stem)) or {})
+    toolbox.call("run_toolkit", {"command": "open-loop-trace",
+                                 "arguments": ["--set", "circuit=fafb783-dna02", "--at", "100:silence AOTU025"]})
+    line, stem = seen[-1]
+    assert line[2] == "open-loop-trace" and "--at" in line and line[-2] == "--out" and stem.parent.name == "mcp"
+    for arguments in (["--events", "/etc/passwd"], ["--even=x.json"], ["--out", "/tmp/x"]):
+        with pytest.raises(server.ToolFailure, match="is not available to agents|chosen by the server"):
+            toolbox.call("run_toolkit", {"command": "open-loop-trace", "arguments": arguments})
+    assert len(seen) == 1
+    monkeypatch.setattr(toolbox, "_run_process", real)
+    monkeypatch.setattr(server, "ROOT", tmp_path)
+    result = toolbox.call("run_toolkit", {"command": "open-loop-trace", "timeout_s": 300, "arguments": [
+        "--set", "circuit=fafb783-dna02", "--drive", "LC10a=0.5", "--measure", "DNa02", "--ms", "120",
+        "--at", "40:silence AOTU025", "--at", "80:release AOTU025"]})
+    assert result["returncode"] == 0, result["output"]
+    assert result["report"]["trace"] == {"samples": 121, "parts": 1, "series": result["report"]["trace"]["series"]}
+    assert [e["text"] for e in result["report"]["events"]] == ["silence AOTU025", "release AOTU025"]
+
+
 def test_agents_import_committed_recipes_by_name_only(toolbox, monkeypatch):
     seen = []
     monkeypatch.setattr(toolbox, "_run_process", lambda line, timeout, stem: seen.append(line) or {"returncode": 0})
@@ -220,3 +244,50 @@ def test_the_mcp_protocol_lists_and_calls_the_tools(toolbox):
     assert refused.is_error and "404" in refused.content[0].text
     assert invalid.is_error  # validated against the tool's schema before anything runs
     assert [e["tool"] for e in toolbox.audit.entries() if e["event"] == "call"] == ["status", "get_run"]
+
+
+def test_get_report_leaves_a_traces_series_in_the_files(toolbox, tmp_path):
+    """The page reads a trace's series whole; an agent gets their size and where they are, not megabytes."""
+    from digitalfly import toolkit
+    from digitalfly.api.models import ConnectomeParameters
+    result = toolkit.open_loop_trace(ConnectomeParameters(circuit="fafb783-dna02"), [], [("LC10a", "both", .5)],
+                                     None, 300, 50, significant=9,
+                                     events=[{"at_ms": 100, "action": "silence", "cell_type": "AOTU025"}])
+    folder = tmp_path / "runs" / "toolkit"
+    folder.mkdir(parents=True)
+    report = {"command": "open-loop-trace", **result}
+    (folder / "big-open-loop-trace.json").write_text(json.dumps(report))
+    assert len(json.dumps(report)) > 1_000_000
+    got = toolbox.call("get_report", {"report_id": "big-open-loop-trace"})
+    assert len(json.dumps(got)) < 120_000
+    assert got["summary"]["trace"]["samples"] == len(result["trace"]["t_ms"])
+    assert got["summary"]["trace"]["parts"] == len(result["trace"]["parts"])
+    assert "series" in got["summary"]["trace"] and got["truncated"]["trace"] == -1
+    assert got["summary"]["events"][0]["text"] == "silence AOTU025"
+
+
+def test_agent_study_roundtrip_and_budget(toolbox, tmp_path):
+    args = dict(question="What changes?", circuit="fafb783-dna02", drive="LC10a", silence="AOTU025", measure="DNa02")
+    plan = toolbox.call("plan_experiment", args)
+    experiment = {"experiment":plan["experiment"]}
+    assert toolbox.call("validate_experiment", experiment)["neuron_steps"] == 3000000
+    assert toolbox.call("suggest_controls", experiment)["variants"]
+    with pytest.raises(server.ToolFailure, match="budget"):
+        toolbox.call("start_trace", dict(experiment, max_neuron_steps=1))
+    from test_studies import fixture
+    directory = tmp_path / "runs/toolkit"
+    directory.mkdir(exist_ok=True, parents=True)
+    for i, key in enumerate("ab"):
+        (directory / f"{key}.json").write_text(json.dumps(fixture(i)))
+    m = dict(report_id="a", cell_type="X",start_ms=2,end_ms=5)
+    assert toolbox.call("get_trace_window", m)["rows"][0]["peak"] == -1
+    assert toolbox.call("check_robustness",dict(report_ids=["a","b"],cell_type="X"))["changed"] == ["seed"]
+    r = toolbox.call("create_notebook",dict(question="Study",reports=["a"],comparison={"measurements":[m]}))
+    book = r["book"]
+    assert toolbox.call("list_notebooks")["notebooks"][0]["id"] == book["id"]
+    ref = {"notebook_id":book["id"]}
+    assert toolbox.call("get_notebook",ref)["book"] == book
+    book["conclusion"] = "More data needed"
+    assert toolbox.call("revise_notebook",{"book":book})["book"]["revision"] == 2
+    saved = toolbox.call("export_study",ref)
+    assert json.loads(Path(saved["path"]).read_text())["reports"]["a"] == fixture()

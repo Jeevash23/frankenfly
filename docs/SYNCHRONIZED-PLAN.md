@@ -1,0 +1,19 @@
+# Synchronized DNa01 replay · fixed comparison
+
+19 December 2026. Freeze before looking at any of these optical-flow outcomes. Use [Chen, Hermans et al.](https://doi.org/10.1038/s41467-018-06857-z), [Dataverse v1.0](https://doi.org/10.7910/DVN/ITSOAQ), CC0. Choose the first chronological archive from each animal in advance (IDs 3220786, 3220803, 3220812, 3220824). Evaluate all four separately and weight flies equally. No fitting, searching for a good lag, using a second sensor as a label for training, or selecting walking or turning bouts.
+
+## Inputs
+
+Use bilateral registered GCaMP6s and tdTomato images of the DNa01 pair. Identify left and right image regions blinded to yaw. Compute per-side green/red ratios, normalize to the smallest 2.5 s window of mean green divided by mean red, then express as percent change. Assume one percentage point of right minus left corresponds to one Hz of contrast for the existing decoder. Also report half and twice this conversion. This is a fixed transfer assumption across modalities, with no spike calibration. ROI localization and the fluorescence baseline are offline preprocessing.
+
+Use the ThorSync camera step and every third microscope frame count, the authors' camera clock offset to the first pulse, and a 100 Hz common grid. Hold each neural and video observation until the next timestamp. Use no future samples for motion. Score only common coverage, excluding 0.5 s of model warm-up and incomplete target windows. Keep the prediction arrays and their hashes fixed before opening optical flow. All methods see identical evaluation times.
+
+Single-view camera images cannot recover six independent tibia angles or contact. Select three horizontal regions under the body and above the ball from camera images alone. Compute frame-to-frame change of bright leg masks as the fraction of their union that changed, divided by elapsed seconds. Use zero for empty unions. Treat each unit of change as one radian equivalent for the speed gate. Assign each region to both corresponding leg pools, using the head direction to order front, middle and hind. Apply the existing speed rule with 0.4 maximal inhibition, 30 units/s scale and 30 ms smoothing. This is a video proxy for proprioceptive feedback, without stance labels or sensory neuron measurements.
+
+## Predictions and endpoint
+
+Keep the existing BANC DNa01 impulse response, one-second adaptation, 10 Hz soft input threshold, 25 Hz saturation, one degree per spike and transport settings. The primary predictor is the 150 ms recurrent VNC with six pool gains from the leg video. Compare against the 160 ms static control with the same steady gain as in the previous study. Include static with the same video gains on the steady leg outputs, VNC without feedback, VNC with half-trial circularly shifted gains, VNC with each gain held at its trial mean, and zero. The shifted and mean controls are offline diagnostics. Report sign reversal as a sensitivity check only.
+
+Use positive-right yaw per Figure 5 and main text, arithmetic mean of the two horizontal flow sensors scaled by 1.49 and 1.43 respectively, times 360 degrees per rotation. Average over centered 100 ms windows for the primary comparison. These windows are shorter than the decoder delay. Report a 50 ms target sensitivity too.
+
+Success requires lower mean per-fly RMSE **and** MAE in degrees/s than the original static model on the primary settings. Report individual paired differences, wins and descriptive 95% paired bootstrap intervals resampling four flies 5,000 times with seed 42. Check the feedback and same-input controls before attributing an effect to movement timing or recurrence. Secondary analyses cannot replace the primary result. The slow indicator, single camera, assumed signs, gains and feedback make this an offline replay test. It cannot demonstrate the effect of perturbing a real fly's sensory loop.

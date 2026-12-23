@@ -119,3 +119,260 @@ test('the front page pokes the real fly model and says what changed, with its as
   // The plates follow the circuit list: the adult fly is always there.
   await expect(page.getByRole('article', {name: 'The adult fly'})).toBeVisible();
 });
+
+test('a steering report shows both errors and a choice of matched controls', async ({page}) => {
+  const item = {
+    id: 'wiring-test',
+    source: 'command line',
+    command: 'motor-study',
+    created: '2026-12-21T00:00:00Z',
+    circuit: null,
+    bytes: 1024,
+    files: ['json', 'md'],
+  };
+  const stat = {n: 98, mean: 12, p_lower: 0.13, quantiles: {'0.025': 9, '0.975': 14}};
+  const families = Object.fromEntries(
+    ['weights', 'degree', 'target', 'sign'].map((k) => [k, {rmse: stat, mae: stat}]),
+  );
+  const first = {
+    units: 10,
+    windows: 12000,
+    measured: {rmse: 10, mae: 8},
+    own: {rmse: 9, mae: 7},
+    zero: {rmse: 13, mae: 11},
+    p_joint: 0.13,
+    p_worst: 0.14,
+    beats_own: false,
+    families,
+  };
+  const groups = {first, second: {...first, measured: {rmse: 9, mae: 6}}};
+  const wiring = {
+    version: 1,
+    exploratory: true,
+    own: 'same leg',
+    seed: 10,
+    draws_per_family: 99,
+    groups,
+  };
+  await page.route('**/api/reports?*', (route) =>
+    route.fulfill({json: {reports: [item], total: 1, unreadable: 0}}),
+  );
+  await page.route('**/api/reports/wiring-test', (route) =>
+    route.fulfill({
+      json: {
+        ...item,
+        summary: {wiring},
+        markdown: '# Historical report',
+        truncated: {},
+        downloads: {},
+        error: null,
+      },
+    }),
+  );
+  await openApp(page, '#/experiments/reports?id=wiring-test');
+  const figure = page.getByRole('figure', {name: 'Forecast wiring controls'});
+  await expect(figure.getByText('10.0000°/s')).toBeVisible();
+  await expect(figure.getByText(/4 unsupported draws/)).toBeVisible();
+  await figure.getByRole('button', {name: 'MAE'}).click();
+  await expect(figure.getByText('8.0000°/s')).toBeVisible();
+  await figure.getByRole('combobox').selectOption('second');
+  await expect(figure.getByText('6.0000°/s')).toBeVisible();
+  await page.setViewportSize({width: 390, height: 850});
+  await expect(figure.getByText('Shuffled targets')).toBeVisible();
+  expect(await figure.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy();
+  await page.getByText('The full report', {exact: true}).click();
+  await expect(page.getByRole('heading', {name: 'Historical report'})).toBeVisible();
+});
+
+test('maze report switches score direction and keeps the full text', async ({page}) => {
+  const item = {
+    id: 'maze-figure-test',
+    source: 'command line',
+    command: 'maze-study',
+    created: '2026-12-21T00:00:00Z',
+    circuit: null,
+    bytes: 1024,
+    files: ['json', 'md'],
+  };
+  const summary = {
+    command: item.command,
+    phase: 'confirmation',
+    status: 'inconclusive',
+    failure: {type: 'ValueError'},
+    completed: ['ShortMazeFixture'],
+    required: ['ShortMazeFixture', 'Next', 'Last'],
+    rows: [
+      {
+        cohort: 'ShortMazeFixture',
+        records: 82,
+        choices: 20100,
+        reference_loss: 0.625,
+        updated_loss: 0.5,
+        reference_brier: 0.1875,
+        updated_brier: 0.25,
+        reference_accuracy: 0.625,
+        updated_accuracy: 0.5,
+      },
+    ],
+  };
+  await page.route('**/api/reports?*', (route) =>
+    route.fulfill({json: {reports: [item], total: 1, unreadable: 0}}),
+  );
+  await page.route('**/api/reports/maze-figure-test', (route) =>
+    route.fulfill({
+      json: {
+        ...item,
+        summary,
+        markdown: '# Frozen comparison',
+        truncated: {},
+        downloads: {},
+        error: null,
+      },
+    }),
+  );
+  await openApp(page, '#/experiments/reports?id=maze-figure-test');
+  const figure = page.getByRole('figure', {name: 'Y-maze exit forecasts'});
+  await expect(figure.getByText('Inconclusive')).toBeVisible();
+  await expect(figure.getByText(/Stopped after 1 of 3 files/)).toBeVisible();
+  await expect(figure.getByText(/\+0\.125000/)).toBeVisible();
+  await figure.getByRole('button', {name: 'Brier score'}).click();
+  await expect(figure.getByText(/−0\.062500/)).toBeVisible();
+  await figure.getByRole('button', {name: 'Accuracy'}).click();
+  await expect(figure.getByText(/−12\.500 pp/)).toBeVisible();
+  await expect(page.getByText('Frozen comparison')).toBeVisible();
+  expect(await figure.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test('right-leg report separates predicted shares from recorded movement', async ({page}) => {
+  const item = {
+    id: 'leg-figure-test',
+    source: 'command line',
+    command: 'leg-response',
+    created: '2026-12-21T00:00:00Z',
+    circuit: null,
+    bytes: 1024,
+    files: ['json', 'md'],
+  };
+  const summary = {
+    command: item.command,
+    phase: 'development',
+    status: 'exploratory',
+    rows: [
+      {
+        line: 'DNa01',
+        flies: 3,
+        pulses: 30,
+        change_front_leg: -0.03,
+        change_middle_leg: 0.15,
+        change_hind_leg: 0.02,
+        signed_front_leg: 0.5,
+        signed_middle_leg: 0.22,
+        signed_hind_leg: 0.28,
+        unsigned_front_leg: 0.4,
+        unsigned_middle_leg: 0.25,
+        unsigned_hind_leg: 0.35,
+        direct_front_leg: 0.9,
+        direct_middle_leg: 0.03,
+        direct_hind_leg: 0.07,
+      },
+    ],
+  };
+  await page.route('**/api/reports?*', (route) =>
+    route.fulfill({json: {reports: [item], total: 1, unreadable: 0}}),
+  );
+  await page.route('**/api/reports/leg-figure-test', (route) =>
+    route.fulfill({
+      json: {
+        ...item,
+        summary,
+        markdown: '# Sustained movement',
+        truncated: {},
+        downloads: {},
+        error: null,
+      },
+    }),
+  );
+  await openApp(page, '#/experiments/reports?id=leg-figure-test');
+  const figure = page.getByRole('figure', {name: 'Right-leg response profiles'});
+  await expect(figure.getByText('Development only')).toBeVisible();
+  await expect(figure.getByText(/−3\.0%/)).toBeVisible();
+  const select = figure.getByRole('combobox', {name: 'Right leg measure'});
+  for (const [key, percent] of [
+    ['signed', '50.0%'],
+    ['unsigned', '40.0%'],
+    ['direct', '90.0%'],
+  ]) {
+    await select.selectOption(key);
+    await expect(figure.getByText(percent)).toBeVisible();
+    await expect(figure.getByText(/Share of the predicted/)).toBeVisible();
+  }
+  expect(await figure.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test('changing an odor reference preserves the original threshold and outcome', async ({page}) => {
+  const summary = {
+    command: 'odor-rank',
+    phase: 'confirmation',
+    status: 'fail',
+    flies: 9,
+    dates: 7,
+    channels: {cell: {gain: 0.0009, interval: [-0.0001, 0.002]}},
+    rules: {
+      'gain_at_least_0.001': false,
+      positive_interval: false,
+      two_thirds_of_flies: true,
+      lower_absolute_error: true,
+      beats_baselines: true,
+      matched_controls: true,
+      survives_background_subtraction: true,
+    },
+    rows: Array.from({length: 9}, (_, i) => ({
+      fly: 'g' + i,
+      date: '2025-01-0' + ((i % 7) + 1),
+      odors: 12,
+      combined: 0.26,
+      specific: i < 6 ? 0.262 : 0.2587,
+      general: 0.27,
+      optical: 0.28,
+      two_ranks: 0.262,
+    })),
+  };
+  const item = {
+    id: 'odor-figure-test',
+    source: 'command line',
+    command: summary.command,
+    created: '2026-12-21T00:00:00Z',
+    circuit: null,
+    bytes: 1024,
+    files: ['json', 'md'],
+  };
+  await page.route('**/api/reports?*', (route) =>
+    route.fulfill({json: {reports: [item], total: 1, unreadable: 0}}),
+  );
+  await page.route('**/api/reports/odor-figure-test', (route) =>
+    route.fulfill({
+      json: {
+        ...item,
+        summary,
+        markdown: '# Held-out dates',
+        truncated: {},
+        downloads: {},
+        error: null,
+      },
+    }),
+  );
+  await openApp(page, '#/experiments/reports?id=odor-figure-test');
+  const figure = page.getByRole('figure', {name: 'Repeat odor responses'});
+  await expect(figure.getByText(/lowered error in 6 of 9/)).toBeVisible();
+  const select = figure.getByRole('combobox', {name: 'Compare both histories with'});
+  for (const reference of ['general', 'optical', 'two_ranks', 'specific']) {
+    await select.selectOption(reference);
+    await expect(
+      figure.getByText(reference === 'specific' ? /6 of 9 flies/ : /9 of 9 flies/),
+    ).toBeVisible();
+    await expect(figure.getByText('Did not pass')).toBeVisible();
+    await expect(figure.getByText('+0.090', {exact: true})).toBeVisible();
+    await expect(figure.getByText('5 of 7')).toBeVisible();
+    expect(await figure.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  }
+});

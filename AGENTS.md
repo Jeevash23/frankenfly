@@ -22,6 +22,7 @@ Every command prints a Markdown report and saves JSON (plus CSV for tables) unde
 | --- | --- |
 | List the circuits (brains) on this computer | `backend/.venv/bin/python scripts/toolkit.py circuits` |
 | Drive or silence cell types and measure others, any animal, no body | `scripts/toolkit.py open-loop --set circuit=NAME --drive "TYPE=0.5" --silence TYPE --measure TYPE` |
+| Watch activity over time, switching parts on and off at chosen times | `scripts/toolkit.py open-loop-trace --set circuit=NAME --drive "TYPE=0.5" --at "200:silence TYPE" --at "350:release TYPE" --measure TYPE` |
 | Rank every cell type by its effect on a target | `scripts/toolkit.py open-loop-scan --set circuit=NAME --drive "TYPE=0.5" --target TYPE --workers 2` |
 | How much of a circuit has a sign, by super class | `scripts/toolkit.py sign-coverage NAME` |
 | Ask whether a result depends on the wiring | `scripts/toolkit.py nulls --set circuit=NAME --draws 100 --workers 2` |
@@ -45,8 +46,9 @@ A circuit imported without a body runs in `open-loop`, `open-loop-scan`, `nulls`
 - Read-only tools carry the read-only hint. No tool deletes or overwrites saved runs, presets or measured circuits. `save_edit` writes an edited brain and `delete_edit` deletes one, by name only, and neither ever touches anything else.
 - `start_fit` fits a brain with its targets given inline, `save_fit` saves a fit report as a fitted brain (`edit-fit-NAME`) and `list_fits` lists them. A fitted setting is fitted, never measured. Report it with its verdict (pinned, not pinned, not seen), the held-out error and the wiring test's verdict.
 - An edited brain is a what-if. Report results on it with its `edited` label and its parent, never as measured wiring.
-- `run_toolkit` runs the toolkit commands above in a separate process. The server chooses where results go (`runs/toolkit/mcp/`), caps workers at 4, and runs one command at a time.
+- `run_toolkit` runs the toolkit commands above in a separate process. A trace takes its switches with `--at`, and its `--events` file option is refused. The server chooses where results go (`runs/toolkit/mcp/`), caps workers at 4, and runs one command at a time.
 - `import_recipe` imports a committed connectome recipe by name. It takes no file paths.
+- Agents do not need a live session (the **Live brain** page and `/api/live`, made for a person at the screen). Run `open-loop-trace` with its switches as `--at` instead, which gives the same numbers, and the MCP server has no live tools.
 - A `nulls` score file is code, so `--score` and `--save` are refused through the server. Run those from the command line. The open-loop score (`--open-measure` and the other `--open-` options) is not code and is allowed.
 - `list_reports` and `get_report` read saved toolkit reports, including those of experiments started in the app. `list_recipes` and `list_cell_types` list the committed recipes and a circuit's cell types.
 - The running app also starts these experiments itself, as background jobs (`POST /api/experiments/...`, [docs/USAGE.md](docs/USAGE.md#experiments-and-reports-through-the-api)).
@@ -79,3 +81,7 @@ The setup lines for Claude Code and other clients are on the app's **Agents & MC
 | `backend/src/digitalfly/mcp.py`, `plugins.py` | The MCP server and the plugin API |
 | `frontend/src/` | The app's interface (React and TypeScript) |
 | `data/circuits/`, `data/connectomes/` | Committed circuits, and recipes and download records for other animals |
+
+## Research notebooks and paired interventions
+
+Use `plan_experiment`, `validate_experiment`, `suggest_controls` and `start_trace` to plan and budget traces. Use `get_trace_window`, `compare_reports`, `check_robustness` and `compare_evidence` to inspect results. Notebook tools append revisions. See [the study guide](docs/STUDIES.md#agents-and-api) before exporting private notes or recording metadata.

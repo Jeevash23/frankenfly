@@ -1,0 +1,15 @@
+[
+  {
+    "name": "deangelis2020-bristle.mat",
+    "source_name": "20190121_R38B08(Bristle)-Chrimson_20171103-20171112.mat",
+    "dataset": "DeAngelis et al. 2020, freely walking fly limb activation",
+    "doi": "10.5061/dryad.nzs7h44nk",
+    "release": "10.5281/zenodo.5007120",
+    "license": "CC0-1.0",
+    "url": "https://zenodo.org/api/records/5007120/files/20190121_R38B08(Bristle)-Chrimson_20171103-20171112.mat/content",
+    "bytes": 738299959,
+    "md5": "aa2ef54a74e33b4ce79ccdf3462b8c7a",
+    "sha256": "bfcd112afbf7ae5bca062c5addec044a133d1191fed939ab2946c23566532561",
+    "retrieved_utc": "2026-12-21"
+  }
+]

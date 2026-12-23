@@ -1,0 +1,41 @@
+{
+  "bank_sha256": "824e8be9e5543ca06db8def906df5187a392c305a5db545d09457a78486f8ba1",
+  "created_utc": "2026-12-21T08:56:58.301888+00:00",
+  "decision": "Every gate in LEG-PLAN.md required.",
+  "development_sha256": "5dd2937ba4d271c1ea778c149541782d30f0f149df5dd09cf6fdeac272e7bef9",
+  "draws": 999,
+  "excluded": [
+    "388dc67316aab968a57113e29595c0f9ec43d460d73237b39211667dc3c72bf3",
+    "eb02b1b08ef765cc2dbef332d1634567d7ad614dd51df3797264e5c54d283b65",
+    "445a65a14b79d5bda3f7c31063917c79a930b17db6e61a95821b123ce721c7b0",
+    "546f25ae2bed9d0ad22910231b8207923b6c3968daf30df402ddc329b3244335"
+  ],
+  "inputs": {
+    "files": {
+      "backend/src/digitalfly/_tracking_columns.py": "4ea0421278db03552a30c08db815c0fe302735655f880be2478dea8525d90283",
+      "backend/src/digitalfly/leg_motion.py": "3fe48f34f4eae4dc82cd9ef72846701e08bf5e67e365bc2380aa4d3dfb707f29",
+      "backend/src/digitalfly/leg_projection.py": "119b0d689a841faf72093213abdfc96a04d3e864d13894f5ed01cff4f6f431fb",
+      "backend/src/digitalfly/leg_receipt.py": "c27d525b7e94c1cb01d8f772e366ff2265c71be9e3e331fb76e242f8105261de",
+      "backend/src/digitalfly/leg_study.py": "59973eca778444d4f54cad6d3779f825e50ebf7d553c3361c51f6c0834f59f37",
+      "backend/src/digitalfly/maze.py": "99619da79d7e00ad6be942f7764601955d0fbf1cd730bf82c0005b26f393c7ce",
+      "backend/src/digitalfly/nulls.py": "39bd3969f23f85d21c0a30c1a6667b413bef98aa10a2e8e87f6af40d4dafa8e1",
+      "backend/src/digitalfly/vnc.py": "fa0b150ab93dbb162d2e6b2df66efc040c11785415b33776a088120bbddf04e5",
+      "data/banc/descending-downloads.json": "04fb6cf02b731e07d680614c3c2b3ced90baf8f11ff93f9d7e054dae7006e31e",
+      "data/banc/downloads.json": "c910140154a6fed1c832bcfef24071cb70ddcd3080a0d51408df08fb46adaad2",
+      "data/recordings/leg-downloads.json": "970c4dd23fa288e077df217e0f4c55f607ae157c6015ea0cff1ab9d27ac9145f",
+      "data/recordings/leg-selection.json": "9fb1b858fbe7870f2d900fecb854155bf3e7b1d4bca066bbbfc7cdb7bf1c3be2",
+      "docs/LEG-DESIGN.md": "9fb159921df494517fd250a1068955902c338f9d65743c8c2006e25e46835a78",
+      "docs/LEG-PLAN.md": "38f316d3cc239e43bc5850e560be5d2f29acdbdbe50e5922babd1db565a911a0",
+      "scripts/confirm_legs.py": "595a52f481aead51f0a99d765a0aac1e70f0a4a1782e2c254e776b393c6509e9",
+      "scripts/confirm_maze.py": "e6a4027ad00d22a95004875ee81fdce69b4f6b0f0d731a749290ed9f7de2732f"
+    },
+    "numpy": "2.5.3",
+    "pyarrow": "25.0.1",
+    "python": "3.12.14",
+    "scipy": "1.18.1",
+    "threads": "1"
+  },
+  "primary": "Signed spatial interaction similarity across five lines",
+  "seed": 20261222,
+  "source_revision": "9423b30962fb40e3f29eda9ea310402c65bc7f5c"
+}

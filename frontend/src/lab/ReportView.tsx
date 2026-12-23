@@ -1,3 +1,4 @@
+import {routeHash} from '../route';
 import {useEffect, useState} from 'react';
 import type {ReportDetail} from '../api.gen';
 import {
@@ -16,7 +17,14 @@ import {NullsFigure, OpenLoopFigure, ScanFigure} from './figures';
 import {Downloads, Labels, MarkdownView} from './parts';
 import {FitDrawing} from './FitFigures';
 import {isFit} from './fit';
+import {ForecastFigure} from './ForecastFigure';
+import {RecordedFigure} from './RecordedFigure';
+import {asWiring} from './forecast';
+import {isTrace} from './trace';
+import {TraceView} from './TraceView';
+import {ErrorBoundary} from '../shell/ErrorBoundary';
 import './fit.css';
+import './trace.css';
 
 // The per-draw scores of a shuffled-wiring report, read from its CSV when it is small enough to
 // read in the page; larger ones show the spread from the statistics instead.
@@ -55,6 +63,7 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
   const kind = drawnKind(detail.command);
   const summary = detail.summary as Record<string, unknown> | null;
   const csv = useDrawCsv(detail);
+  const wiring = asWiring(detail.command, summary?.wiring);
   const labels = (summary?.labels as Record<string, string> | undefined) ?? null;
   // A fit's note is the question it was made for, not a caveat: its caveat is the usual one.
   const note = kind !== 'fit' && typeof summary?.note === 'string' ? summary.note : undefined;
@@ -80,6 +89,9 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
           {commandTitle(detail.command)}
         </h3>
       )}
+      <a className="secondary-button" href={routeHash('notebook', {attach: detail.id})}>
+        Add to notebook
+      </a>
       {detail.error && <p className="lab-note error">{detail.error}</p>}
       {typeof (summary?.fitted_state as {text?: unknown} | undefined)?.text === 'string' && (
         <p className="lab-note fit-state">{(summary!.fitted_state as {text: string}).text}</p>
@@ -90,9 +102,16 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
       {summary && kind === 'open-loop-scan' && Array.isArray(summary.rows) && (
         <ScanFigure result={summary as unknown as ScanResult} />
       )}
+      {summary && kind === 'open-loop-trace' && isTrace(summary) && (
+        <ErrorBoundary name="trace drawing">
+          <TraceView result={summary} />
+        </ErrorBoundary>
+      )}
       {summary && kind === 'nulls' && isNulls(summary) && (
         <NullsFigure result={summary} csv={csv} circuit={detail.circuit} />
       )}
+      {wiring && <ForecastFigure key={detail.id} data={wiring} />}
+      <RecordedFigure key={`study-${detail.id}`} command={detail.command} summary={summary} />
       {summary && kind === 'fit' && isFit(summary) && <FitDrawing result={summary} />}
       {kind !== 'nulls' && (labels || note) && <Labels labels={labels} note={note} />}
       {kind === 'nulls' && (
@@ -109,7 +128,7 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
       )}
       <Downloads downloads={detail.downloads} label={commandTitle(detail.command)} />
       {detail.markdown ? (
-        <details className="report-markdown" open={!kind}>
+        <details className="report-markdown" open={!kind && !wiring}>
           <summary>The full report</summary>
           <MarkdownView source={detail.markdown} />
         </details>

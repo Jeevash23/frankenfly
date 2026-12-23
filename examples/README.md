@@ -28,3 +28,7 @@ backend/.venv/bin/python -m pip uninstall digitalfly-example-plugin
 ```
 
 [PLUGINS.md](../docs/PLUGINS.md) is the plugin API reference. `backend/tests/test_plugins.py` discovers and exercises the example without installing it.
+
+## Research notebooks and paired interventions
+
+Use `backend/.venv/bin/python examples/notebook.py` with the running app. The [worked study](../docs/STUDIES.md) compares two circuit selections from the same fly.

@@ -1,0 +1,23 @@
+# Sensory and gait phase transfer at 150 ms
+
+19 December 2026. Lock before parsing measured yaw. This study is a new test after the previous five-fly model missed its 150 ms criterion. It deliberately uses different animals. No training or per-animal fitting.
+
+## Recordings
+
+Use [Chen et al. 2023](https://doi.org/10.1038/s41593-023-01281-z) [synchronized public data](https://doi.org/10.7910/DVN/MR7CH8), v1.0, CC0. Use all trials from the three example driver lines in the [authors' pairwise turning script](https://github.com/NeLy-EPFL/Ascending_neuron_screen_analysis_pipeline/blob/1dd7cbdc347f5484e22ff4ab1a5f4f132b397c76/scripts_for_public/Fig7c-turning_prediction_trace.R) and the next six paired lines in their [matrix script](https://github.com/NeLy-EPFL/Ascending_neuron_screen_analysis_pipeline/blob/1dd7cbdc347f5484e22ff4ab1a5f4f132b397c76/scripts_for_public/Fig7a-turning_mat.R). These are enriched for paired imaging and include published turning examples. Each line contributes one animal. Check dates, lines, Fly and Trial indices. Use regions 2 and 3 for SS29893 and 0 and 1 elsewhere. Only SS51046 is specifically interpreted as the paper's turn pair. These are ascending neurons. An increase on the second versus first trace is assumed rightward for signed neural controls only. ROI laterality is uncertain.
+
+The source CSV combines targets and predictors. Keep it intact and verify hashes. Parse only identifiers, frame timestamps, joint angles and fluorescence in the prediction pass. Commit the hashes of all forecast arrays before parsing the Yaw column in a separate pass. Never use Pitch, Roll, classifications or optical flow as inputs. Upstream pose filtering and fluorescence interpolation were offline. A three-frame guard on calcium is an extra precaution, not a guarantee of causal preprocessing.
+
+## Fixed mechanism
+
+Use the pinned BANC v888 graph with at least five contacts per edge. Add position (claw) and direction (hook) chordotonal afferents to existing leg relays and motor cells, weighted by fraction of postsynaptic input. Assume excitatory sensory transmission and the existing transmitter conventions. Derive six position-excursion and six rectified movement proxies from the femur–tibia angle. Signed velocity and displacement about a running center give a cycle-phase estimate. The phase modulates sensory transmission and the time constant of a motor state. These are engineered inputs and dynamics. No directly measured firing rates, forces, contacts or stance labels are implied.
+
+Drive the six pools through a 20 ms signed recurrent cord at six substeps per camera sample. Normalize each pool's steady position and movement response to give each class equal weight. Include proximal joint motion. Larger outside strides motivate a positive-right left-minus-right movement contrast. Use a bounded 25°/s output and a leg activity gate. A bounded unsigned change in paired ascending activity modulates confidence. The static comparator has identical inputs, phase, steady gain, caps and gating, with no cord or motor memory. Controls include no feedback projection, no phase, no recurrence, no motor memory, a simple low-pass, no neural signal, shifted neural signal, signed neural only, and zero. A half-trial rotation is an offline diagnostic only.
+
+## Targets and decision
+
+The authors average optical flow over camera intervals. Inputs at frame i predict mean Yaw × 360 over frames i+3, i+4, i+5, centered 150 ms after i at 30 Hz. Use nominal frame order and check timestamps. Skip the first two seconds of each trial and incomplete targets. No crossing gaps, selecting bouts or sign changes. Include stillness. Pool samples within each animal, then average animal RMSE and MAE equally. Require both errors strictly lower than both matched static and zero. Report per-fly scores, paired changes, leave-one-out results and descriptive 95% intervals from 5,000 whole-fly bootstrap draws with seed 42. Report wrong-direction costs, turn onset after quiet movement and the three demonstration lines separately. Check ±one-frame target sensitivity without replacing the locked comparison.
+
+## Separate identified-neuron check
+
+Use the four previously studied bilateral DNa02 whole-cell recordings (08, 12, 13, 14), with existing 15 mV detection, smoothed rates, stimulus exclusions and no threshold search. Compare right-minus-left changes after one-second adaptation through the original DNa02 dynamics and matched steady output, 25°/s saturation, 150 ms horizon and centered 100 ms target. Include zero. These animals lack synchronized joint inputs. Never combine them with the nine-fly cohort or use them as independent evidence for the sensory model.

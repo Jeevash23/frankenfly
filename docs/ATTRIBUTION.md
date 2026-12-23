@@ -1,5 +1,21 @@
 # Upstream attribution
 
+[Siliciano et al. (2026)](https://doi.org/10.1038/s41586-026-10827-7) describe the [Ruta laboratory navigation data](https://zenodo.org/records/20751812) released under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [timing analysis](PLUME-PILOT.md) uses two [unchanged HDF5 files](../data/recordings/plume-clock.json) from the first imaging fly. The reconstructed image times, exposure estimates, movement predictions and summaries are derived here.
+
+[Phelps et al. (2021)](https://doi.org/10.1016/j.cell.2020.12.013) and [Azevedo et al. (2024)](https://doi.org/10.1038/s41586-024-07389-x) describe the female adult nerve cord (FANC). We used three [CAVE v1816 annotation tables](../data/fanc/LICENSE.md) under CC BY 4.0 to check which labels were available.
+
+[Berg, Beckett, Costa, Schlegel et al. (2026)](https://doi.org/10.1016/j.cell.2026.08.015) and the Janelia FlyEM, Cambridge Drosophila Connectomics and Google teams released [MaleCNS v1.0](https://male-cns.janelia.org/download/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [relay comparison](RELAY-PLAN.md) uses these data and [BANC v888](../data/banc/LICENSE.md) to derive relative leg-nerve profiles, with no matched interneuron IDs. See [selection and changes](../data/malecns/LICENSE.md).
+
+[Haustein et al. (2024)](https://doi.org/10.3389/fbioe.2024.1357598) released [400 Hz body-relative leg coordinates](https://doi.org/10.7910/DVN/BBNPYX) under CC0 1.0. The development screen uses only the [twelve earlier bouts](../data/recordings/haustein-downloads.json) to derive time-ordered movement features and future displacement errors.
+
+[Chan, Kalle Kossio and Tavosanis](https://doi.org/10.1016/j.celrep.2026.117911) shared [mushroom body imaging and analysis](https://doi.org/10.5281/zenodo.21821328). The traces are CC BY 4.0. The authors’ code is GPL v3 or later. We used the stimulus metadata, read the published methods and wrote an independent reader and comparison. See [the screening record](ODOR-SCREEN.md).
+
+[Braun et al., 2024](https://doi.org/10.1038/s41586-024-07523-9) shared [headless-fly tracking tables and experimental design](https://doi.org/10.7910/DVN/6IL0X3) under CC0. We calculate guarded changes in speed at right-leg landmarks and compare them with modeled motor drive. The [BANC version 3.0 release](https://doi.org/10.7910/DVN/7WTH1N) includes the corresponding cell annotations, connections and reviewed FAFB matches under CC BY 4.0. See [the design](LEG-DESIGN.md) and [BANC attribution](../data/banc/LICENSE.md).
+
+[DeAngelis, Zavatone-Veth, Gonzalez-Suarez and Clark, 2020](https://doi.org/10.7554/eLife.54183) provided [bristle stimulation data](https://doi.org/10.5061/dryad.nzs7h44nk), CC0. [Lebovich and colleagues, 2024](https://doi.org/10.1101/2024.09.04.611038) provided [Y-maze trajectories](https://doi.org/10.5281/zenodo.13352340), CC BY 4.0. We calculated new grouped prediction errors and counts. [Screening notes](BEHAVIOR-SCREEN.md) describe the changes. All analysis code here was written independently.
+
+[Pugliese et al., 2026](https://doi.org/10.1038/s41586-026-11195-y) provided [the DNg100 dataset](https://doi.org/10.5281/zenodo.22260924) under CC BY 4.0. The [design inventory](PUGLIESE-DESIGN.md) derives only trial, stimulus and recording counts. See [their analysis code](https://github.com/smpuglie/Pugliese_2026) for the sampling units.
+
 - **NeLy-EPFL FlyGym / NeuroMechFly 2.1.0**, Apache License 2.0. [Source and authors](https://github.com/NeLy-EPFL/flygym/tree/v2.1.0). [Local license](FLYGYM-LICENSE.txt). The body construction, reset posture and upstream controller usage in `scripts/smoke_flygym.py` and `backend/src/digitalfly/simulation/engines.py` follow [tutorial 4d](https://neuromechfly.org/tutorials/4d_turning_controller/). This project changes the ground colors and camera for display; the standard body/controller remains upstream code. Package-distributed meshes/data keep their package license and attribution. Nothing is redistributed here outside the normal installed package.
 - **MuJoCo**, accessed through its installed package and FlyGym; retains its upstream license. [Official source](https://github.com/google-deepmind/mujoco).
 - **Instrument Serif**, **Instrument Sans** and **IBM Plex Mono**, served from this computer (`frontend/src/fonts/`), SIL Open Font License. [Instrument Serif license](INSTRUMENT-SERIF-LICENSE.txt), [Instrument Sans license](INSTRUMENT-SANS-LICENSE.txt), [IBM Plex Mono license](IBM-PLEX-MONO-LICENSE.txt).
@@ -53,5 +69,60 @@ The spiking dynamics in `backend/src/digitalfly/neural/connectome.py` re-impleme
 
 ## Recorded-fly comparison added in v0.5
 
-- **Data.** One paired DNa02 recording from Rayshubskiy et al. 2025 (*eLife* 13:RP102230, [doi:10.7554/eLife.102230](https://doi.org/10.7554/eLife.102230)), Harvard Dataverse [doi:10.7910/DVN/0NCLP1](https://doi.org/10.7910/DVN/0NCLP1), CC0 1.0. `scripts/fetch_recording.py` downloads it into the ignored `.cache/recordings/`; it is not redistributed. See [data/recordings/LICENSE.md](../data/recordings/LICENSE.md).
-- **Code.** `detect_spikes`, `firing_rate` and `rayshubskiy_recording` in `backend/src/digitalfly/compare.py` are adapted from the authors' secondary analysis code ([wilson-lab/rayshubskiy_elife_102230_secondary_analysis_code](https://github.com/wilson-lab/rayshubskiy_elife_102230_secondary_analysis_code), Copyright (c) 2025 Wilson Lab, MIT). The notice is in [NOTICE](../NOTICE).
+- **Data.** Four paired DNa02 recordings (flies 08, 12, 13 and 14) and four same-side DNa02/DNa01 recordings (flies 01–04) from Rayshubskiy et al. 2025 (*eLife* 13:RP102230, [doi:10.7554/eLife.102230](https://doi.org/10.7554/eLife.102230)), Harvard Dataverse [doi:10.7910/DVN/0NCLP1](https://doi.org/10.7910/DVN/0NCLP1), CC0 1.0. `scripts/fetch_recording.py` downloads the selected file into the ignored `.cache/recordings/` directory. Raw recordings stay local. See [data/recordings/LICENSE.md](../data/recordings/LICENSE.md).
+- **Code.** The reference check in `digitalfly.steering.reference_voltage` follows the Wilson Lab MIT-licensed processing code and the [import notebook](https://github.com/wilson-lab/rayshubskiy_elife_102230_secondary_analysis_code/blob/main/import_preprocess_data.ipynb) identifies the channels. `detect_spikes`, `firing_rate` and `rayshubskiy_recording` in `backend/src/digitalfly/compare.py` are adapted from the authors' secondary analysis code ([wilson-lab/rayshubskiy_elife_102230_secondary_analysis_code](https://github.com/wilson-lab/rayshubskiy_elife_102230_secondary_analysis_code), Copyright (c) 2025 Wilson Lab, MIT). The notice is in [NOTICE](../NOTICE).
+
+## Steering validation
+
+- Bates, Phelps, Kim, Yang et al. [BANC publication data](https://doi.org/10.7910/DVN/7WTH1N), CC BY 4.0. Derived bilateral pooling weights and leg pathway scores use v888 metadata and the v3 edge list. [License and changes](../data/banc/LICENSE.md).
+- Collie et al. [motion-pulse data](https://doi.org/10.5281/zenodo.15474938), CC BY 4.0. The direction convention follows the [authors' preprocessing](https://github.com/wilson-lab/CollieWilson/blob/65d72773121ffe148b56b8ba4f594a7a51c51789/Data_Analysis_Code/pipelines/preprocess_motionpulse.m#L102-L130). [License and changes](../data/recordings/LICENSE.md).
+
+### Simultaneous DNa01 recordings
+
+Ramdya, Pavan (2018). [DNa01 neurons](https://doi.org/10.7910/DVN/ITSOAQ), Harvard Dataverse v1.0, CC0 1.0. [Chen, Hermans et al., Nature Communications](https://doi.org/10.1038/s41467-018-06857-z). See [recording provenance](../data/recordings/LICENSE.md) and the authors' [sensor calibration and timing methods](https://github.com/NeLy-EPFL/Imaging-Drosophila-VNC-and-CC/blob/3802aa8d48765fdcb11ef45f109f627ec6b84037/ROI_selection/P4-Alignment.py). Our ROI tracker, video proxy and offline scoring implementation are independent.
+
+The [DNa01 update test](STEERING.md#dna01-updates-and-movement-confidence) uses first and second sessions from the same four flies in that archive. The log-ratio differences and video movement gate are engineered model inputs.
+
+### Joint and population replay
+
+Aymanns F, Chen C-L and Ramdya P (2022), [eLife 11:e81527](https://doi.org/10.7554/eLife.81527). [Brain_only_GAL4_population_data v1.0](https://doi.org/10.7910/DVN/QQMNQK), Harvard Dataverse, CC0 1.0. Trial 001 of all five flies. We read the authors' camera-aligned fluorescence, region centers, processed leg pose, FicTrac settings and rotation files. See the [authors' preprocessing](https://github.com/NeLy-EPFL/DN_population_analysis/tree/2374d51722612d3250b1ac81feeedd65e13ab330) and [joint plan](JOINT-PLAN.md) for assumptions. The angular readout and feedback are engineered.
+
+### Sensory and phase replay
+
+[Chen et al. 2023](https://doi.org/10.1038/s41593-023-01281-z), [Neural and behavior data v1.0](https://doi.org/10.7910/DVN/MR7CH8), Harvard Dataverse, CC0. We follow the pair lists and optical flow units from the authors' [analysis scripts](https://github.com/NeLy-EPFL/Ascending_neuron_screen_analysis_pipeline/tree/1dd7cbdc347f5484e22ff4ab1a5f4f132b397c76/scripts_for_public). The BANC v888 v3 derivative is credited in [the cord license](../data/banc/LICENSE.md). The sensory design draws on [proprioceptor tuning](https://pmc.ncbi.nlm.nih.gov/articles/PMC6481666/), [movement-dependent inhibition](https://doi.org/10.1038/s41586-025-09554-2) and [lateral stride changes](https://doi.org/10.1016/j.cell.2024.08.033). The model's specific kinetics and motor signs are assumptions.
+
+The muscle replay adds eleven paired lines from the same CC0 dataset. Its effective muscle parameters, gait-averaged forces and neural extrapolator are assumed. The selective suppression of movement feedback follows the qualitative finding of [Dallmann et al.](https://doi.org/10.1038/s41586-025-09554-2). The added gain and kinetics have no claim to direct physiological calibration.
+
+### Contact and sensory replays
+
+The [contact study](FOOTHOLD.md) uses all remaining Chen lines and the camera poses, settings and rotations from trial 002 of all five Aymanns flies under the same CC0 terms as above. We interpret the pose conventions using [df3dPostProcessing](https://github.com/NeLy-EPFL/df3dPostProcessing) and check support against [NeuroMechFly annotations](https://github.com/NeLy-EPFL/NeuroMechFly/tree/6fdc6212bcf5b71fcd47bca119876c92092c2cd6/data/joint_tracking/walking). BANC v888 is credited in the [cord license](../data/banc/LICENSE.md). Activation times are model assumptions informed by [Azevedo et al.](https://doi.org/10.7554/eLife.56754).
+
+The [HS analysis](STRIDE.md) uses [Fujiwara, Brotas and Chiappe, Neuron (2022)](https://doi.org/10.1016/j.neuron.2022.04.008). Their [Zenodo release](https://doi.org/10.5281/zenodo.6365304) is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We re-bin stride phases, compute voltage and leg contrasts, realign recorded events and evaluate new forecasts and controls. See the [recording license](../data/recordings/LICENSE.md) for the original archive names and checksums.
+
+### Local 3D walking tracks
+
+[Ispizua et al. (2026), Whole-body 3D kinematics of freely behaving Drosophila](https://doi.org/10.64898/2026.05.03.722293), preprint. The [authors’ archive](https://drive.google.com/drive/folders/1flBiyFmJYWPA6EIN4Xoh_2Lc5VT2_AoV?usp=sharing) and [processing repository](https://github.com/elliottabe/3d_tracking_dataset/tree/d346fcc50bc67e41ef57f98a44c0f53bebb2ab8f) supply the original coordinate conventions for the [overground analysis](OVERGROUND.md). We use independent code for body coordinates, contacts, signed forecasts, speed and heading measurements. Source files remain local. The download did not identify a dataset redistribution license.
+
+### Wind-tunnel locomotion
+
+[Gattuso et al., PNAS 2025](https://doi.org/10.1073/pnas.2407626122). The [Nagel, Gattuso, van Hassel and Freed data release](https://doi.org/10.5281/zenodo.15047774) uses [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We extracted the four empty-driver control files and derived histories, angle increments, error scores, speed comparisons and trial-conditioned direction statistics from the no-light trials. [Original MATLAB code](https://github.com/nagellab/Gattusoetal2025/tree/c72b9e31ecd5df22749b7ca76ba89cafed7239ad) informed naming, units and speed bands. The Python forecasts and tests are additional analyses. See [recording metadata](../data/recordings/LICENSE.md), [persistence](PERSISTENCE.md) and [turn direction](DIRECTION.md).
+
+### Social behavior
+
+The [group-video test](SOCIAL.md), [travel consistency test](CONSISTENCY.md) and [arena test](SCENE.md) use Kristin Branson's [FlyMABe2022 v3](https://doi.org/10.57967/hf/9656), collected by Alice Robie and Katie Schretter and processed by Robie, Adam Taylor and Branson. The [license and changes](../data/recordings/LICENSE.md#group-interaction-videos) cover extraction of landmarks in all four splits and our derived forecasts. Both FlyMABe and the separate BANC graph are CC BY 4.0.
+
+### Walking voltage
+
+The [voltage study](VOLTAGE.md) uses [Liessem et al. (2026)](https://doi.org/10.1016/j.cub.2026.06.045), [Figshare release 1](https://doi.org/10.6084/m9.figshare.29625239.v1), CC BY 4.0. See [license and transformations](../data/recordings/LICENSE.md#dopameander-and-mdn-voltage). We used the investigators' walking analysis scripts to identify units. The Python event counter, comparisons and forecasts are our own.
+
+### Treadmill neural timing
+
+The [native timing study](NATIVE.md) derives population signals, foot movements, angular velocities and forecast comparisons from [Aymanns, Chen and Ramdya (2022)](https://doi.org/10.7554/eLife.81527), [Harvard Dataverse v1.0](https://doi.org/10.7910/DVN/QQMNQK), CC0. See [recording details](../data/recordings/LICENSE.md#native-scans-and-treadmill-sessions). The source images do not identify the simulated DNa01 and DNa02 pathways.
+
+### Walking and optical control
+
+[Howard and colleagues](https://doi.org/10.1016/j.cub.2019.10.042) provided green activity, red fluorescence and ball velocities in [Zenodo 3497587](https://doi.org/10.5281/zenodo.3497587), CC BY 4.0. The [timing plan](SEROTONIN-PLAN.md) accounts for the published processing window. See [the authors and transformations](../data/recordings/LICENSE.md#serotonergic-activity-and-motion).
+
+### Treadmill motion in the dark
+
+The [speed transfer test](BALL-PLAN.md) uses four FicTrac fields from [Brezovec, Berger, Druckmann and Clandinin, DANDI 000727](https://doi.org/10.48324/dandi.000727/0.240106.0043) under CC BY 4.0. See [the source and changes](../data/recordings/LICENSE.md#ball-motion-in-darkness). The ball motion controls come from a separate tracking system from the arena landmarks.

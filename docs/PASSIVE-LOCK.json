@@ -1,0 +1,46 @@
+{
+  "created_utc": "2026-12-21T17:01:18.573581+00:00",
+  "decision": "All eleven checks in PASSIVE-PLAN.md are required.",
+  "development_sha256": "4e58e519f7f51adaec6b9947d721a146490f8e37a900018cd97c55f8809f40e0",
+  "fit_sha256": "f6ebf3810639bf2ea26da5ef46b4dfd71768556e0e979c38f529d4f45817b7a5",
+  "inputs": {
+    "archive": "a7126e84ffeab6afe1407c92e9c4f0fc7a6d83a45af0c04208f1c0a94a40d6c0",
+    "files": {
+      "backend/src/digitalfly/maze.py": "99619da79d7e00ad6be942f7764601955d0fbf1cd730bf82c0005b26f393c7ce",
+      "backend/src/digitalfly/passive_archive.py": "13ddbd7bb55582365d24a8563f2ebbad8d75e370347370d5a975320f261a6059",
+      "backend/src/digitalfly/passive_model.py": "92b28d399a2373ae9a60a3b910156c5e014085bb5b17e8b42519f98df0b3e47b",
+      "backend/src/digitalfly/passive_stats.py": "c95a1126e24ecb3ec385e147913e1ee139f32f882bb9480cb6ebd949673fa72b",
+      "backend/src/digitalfly/passive_steps.py": "7b67ef4adeaa0d050d7c653fc0de8bc7f48aab855dadf84a7209471c09927d8b",
+      "backend/src/digitalfly/passive_study.py": "a8a4b2f4b089bb7c21e74f444a1c621976bcbdf861d8ef09ae6a517606a9b13e",
+      "data/recordings/agrawal-steps.json": "20a1b8fea2ac340aed268bf7aecd00f8391e5eeb9e3b335b12ba7157d88b0f00",
+      "docs/PASSIVE-PLAN.md": "092655ae5f00cc82f739a6e7b526afd93c32cae62f7c590699a5cb3f05e2c7fd",
+      "docs/PROPRIOCEPTION-SCREEN.md": "fc349565b967cd9e8d78f84a935ed6fb3e6886e80b0ec4e6afa1767a3ee88fa9",
+      "scripts/confirm_maze.py": "e6a4027ad00d22a95004875ee81fdce69b4f6b0f0d731a749290ed9f7de2732f",
+      "scripts/confirm_passive.py": "6dcd8fa80741a1253524f79442df50e32010cd7d42de5f15c24756bc4f679124"
+    },
+    "numpy": "2.5.3",
+    "python": "3.12.14",
+    "scipy": "1.18.1",
+    "source": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "test": [
+      8,
+      9,
+      10,
+      12,
+      13,
+      14,
+      15
+    ],
+    "threads": "1"
+  },
+  "primary": "Mean recording RMSE reduction over the best unmatched reference in mV",
+  "source_revision": "7472f2c1e707a7de7e50cd8163dd868911de49d1"
+}

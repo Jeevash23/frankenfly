@@ -106,7 +106,12 @@ export type CustomCondition = {
   connectome_parameters: Partial<Record<CustomParameter, number>> | null;
 };
 export type CustomParameter =
-  'output_gain' | 'input_gain' | 'tonic_drive' | 'motor_delay_ms' | 'motor_tau_ms';
+  | 'output_gain'
+  | 'input_gain'
+  | 'tonic_drive'
+  | 'motor_delay_ms'
+  | 'motor_tau_ms'
+  | 'motor_inhibition';
 // A saved run (GET /api/runs); GET /api/runs/{key} adds its decimated trajectory
 // ([time_s, x_mm, y_mm, speed_mm_s]). Older runs may lack configuration fields added since.
 // `verified` is the latest replay check (POST /api/runs/{key}/replay), null when never checked.
@@ -115,7 +120,16 @@ export type Verification = ReplayVerdict;
 // A background job: a circuit build, a replay check or a scorecard, in its own process (GET /api/jobs).
 export type Job = {
   id: string;
-  kind: 'build' | 'replay' | 'scorecard' | 'open-loop' | 'open-loop-scan' | 'nulls' | 'import';
+  kind:
+    | 'build'
+    | 'replay'
+    | 'scorecard'
+    | 'open-loop'
+    | 'open-loop-scan'
+    | 'open-loop-trace'
+    | 'nulls'
+    | 'import'
+    | 'fit';
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
   label: string;
   target: string | null;

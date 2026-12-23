@@ -1,0 +1,34 @@
+{
+  "created_utc": "2026-12-21T17:35:23.086986+00:00",
+  "development_sha256": "bef6d4d333d44015b9e2b595780fa77205b3c5491a50e996e2dc939414d5799a",
+  "inputs": {
+    "archive": "7a400c33d9a4c8139ba0d0793156015bb295b4d8625aee762d3b459990060105",
+    "files": {
+      "backend/src/digitalfly/maze.py": "99619da79d7e00ad6be942f7764601955d0fbf1cd730bf82c0005b26f393c7ce",
+      "backend/src/digitalfly/passive_archive.py": "13ddbd7bb55582365d24a8563f2ebbad8d75e370347370d5a975320f261a6059",
+      "backend/src/digitalfly/vibration_archive.py": "ffbbb99f04346c67583879cafe1b2afc9e9824e4749a4f727bac753411617216",
+      "backend/src/digitalfly/vibration_spectrum.py": "226e85d9c236dfdfcd5d6a8be390ce712b7cb6aea3ea4c1225783b7d9d53efa6",
+      "backend/src/digitalfly/vibration_stats.py": "1df3e59b650ce8df5dd7f29e7ef68ec711d4bd426564b0323104aa8b1432a6bd",
+      "backend/src/digitalfly/vibration_study.py": "6f82a67cdd3f1f1f98c85a6013d04d1e172baec62b52cc28ee47281e73c86f7b",
+      "data/recordings/agrawal-vibration.json": "79b50bf5123bd8c88be0e2a1abd0a317e925e2917506aa18657bca0ad0e7b323",
+      "docs/VIBRATION-PLAN.md": "6b97285b3f167ef8318615bd369ee503c5b9c1d1e82469cbb9ebd35aa7f83ef2",
+      "scripts/confirm_maze.py": "e6a4027ad00d22a95004875ee81fdce69b4f6b0f0d731a749290ed9f7de2732f",
+      "scripts/confirm_vibration.py": "fefa0a635cbd387a18cbcb773303bf63fd0e1476e1e238e829255bf4622bbc43"
+    },
+    "numpy": "2.5.3",
+    "python": "3.12.14",
+    "scipy": "1.18.1",
+    "threads": "1"
+  },
+  "primary": "Median aligned 400 Hz peak amplitude above the largest control in microvolts",
+  "required": [
+    "coverage",
+    "magnitude",
+    "interval",
+    "signs",
+    "phase",
+    "timing",
+    "sensitivity"
+  ],
+  "source_revision": "9c8563dd0b36f81cae9dab0f606a09ff240e3659"
+}

@@ -1,0 +1,214 @@
+{
+  "plan": "19ef052874f4c78e1abea8cfeb714658ed0bf474b2db3c3e7ba28bd6e843b4ea",
+  "graph": "aed9b73f2a7a5367a9dd5baa639f6723e4bc0520818e5d7d0e9d33c30ec61cf7",
+  "audit": {
+    "Full_courtship_dataset.h5": {
+      "tracks": 369,
+      "trimmed frames": 28,
+      "admitted": 305,
+      "nonupright windows in admitted tracks": 921,
+      "windows": 19311,
+      "nonfinite input": 21,
+      "no upright windows": 21,
+      "source quality": 8,
+      "short": 14
+    },
+    "Stairs_dataset.h5": {
+      "tracks": 17,
+      "trimmed frames": 0,
+      "admitted": 17,
+      "nonupright windows in admitted tracks": 0,
+      "windows": 1378
+    }
+  },
+  "sources": {
+    "Full_courtship_dataset.h5": "5858daa62592ac23e95f8ac31b745d01fd2440fe6de58315f555302a0305021d",
+    "Stairs_dataset.h5": "422b443cabaeb0570dae6074d1210c0ba6a02ac85847bf089d27af698d21b909"
+  },
+  "sizes": {
+    "Pair-01": 3488,
+    "Pair-02": 2932,
+    "Pair-03": 550,
+    "Pair-04": 192,
+    "Pair-05": 1590,
+    "Pair-06": 3048,
+    "Pair-07": 742,
+    "Pair-08": 662,
+    "Pair-09": 1995,
+    "Pair-10": 1671,
+    "Pair-11": 423,
+    "Pair-12": 1490,
+    "Pair-13": 528,
+    "Stairs": 1378
+  },
+  "hashes": {
+    "Pair-01": {
+      "Dynamic with travel limit": "9f00c5f6480744895bf635184c1f792f7840cf8f89574a6de7b79b89d086c29e",
+      "Static with travel limit": "bd3830bd6eddc15cf8860b449e3de5777571611eedadcae3158cb8343a3d3fc4",
+      "Recent support with travel limit": "ecf5de7242174f6471dd5fbb4c36c3405b0039cab0a9e3ee264b154c5191e906",
+      "Recent support with fixed decay": "a8d90e2e76799331d1c5c94ccdee7e27c174bffa471edfa5876b19a8e826b2b8",
+      "Foot speed": "b13f180efdbb4f5110033cd8a850340820ca938f32319faf87e8fe3fe24c440b",
+      "Dynamic contact": "40ea8442992f439ae6f4a87f4e611cfc6fac6b2b8347133b0117d8ed3c841d6b",
+      "Static contact": "21febcda693f89da6dc7ded2e9957298a49ee4fd657a2802f6877967248277a8",
+      "Zero": "c024c08bf7e6ea74fa7512ebbf74de42aa8bc0d780dd1ffc15c48c43553822df",
+      "Recent support": "2e91a9a00c96ddee76419537be489e5ee892be0161d3b6b045f2b7ccac807943",
+      "Sample index": "c33cfd75b9db05e10a6e6cec9efa6112ff429d35e05edff68f166d6b2a2e4d11"
+    },
+    "Pair-02": {
+      "Dynamic with travel limit": "c4236c26d72d1cf6c4613e51eb8482cf088d514314b191e30c339301f4fd38f9",
+      "Static with travel limit": "342cee737781c2086b03e5fd1f1e32b11eb2d9459b27123bc0b3180e6e27d2ed",
+      "Recent support with travel limit": "789f4dcaa064f2a5df15a8d032715d57a484bc12d2c77c236be151b83d4584e8",
+      "Recent support with fixed decay": "677ab558b2b4d4fc67c73f2f83503cad4468eba26e351dbde05835808669c4cb",
+      "Foot speed": "d69a5442700b45ec1fe4eb9283c772e0747e49848b1261f49c5622202eeb617f",
+      "Dynamic contact": "e6ca5fd88359a43f69ba86b61e7a740156a850aed47bfdcc103cc4a76a0b45e8",
+      "Static contact": "edffc9175e543cef072c88f3938773b1d553703fa1d4096246aede7ab562d5cb",
+      "Zero": "05c9b8532e7f7e667b798230baf428efc84aa469a90c278a8c1e4f66e6c0f759",
+      "Recent support": "b3b43df94895405b2af334991bbc5b323efb5242aecaebfae405a3e66a9ee35f",
+      "Sample index": "59640a0d752fa3f931ce351f490835e9df72d90b76f0435ce9f47875842e27a9"
+    },
+    "Pair-03": {
+      "Dynamic with travel limit": "a2e6347c8fcdd0b750f9d10ab8ee661c68ce272e9aedfed1567b17a44cf7b92c",
+      "Static with travel limit": "622dc01ef280640f5e4b6ca22b656a0645a6e2837a8d05c9c4c11087ff0a9268",
+      "Recent support with travel limit": "e7ee80b2ac49b2304a76a90ea727744f55923e0e676142e36a29c671bc556232",
+      "Recent support with fixed decay": "9b03d18a8c3f869244e60a9305cf14b190b61e9bf6cb5298ca0ff29ad452124e",
+      "Foot speed": "1a32e95174dbfb141cb34f0b7c5289c355392a7cbd5e8243989fa3ba2a8c541f",
+      "Dynamic contact": "c31f481f547182539c0763ef90633f2d21583ccaff90760ba9896e2b6db194eb",
+      "Static contact": "6522cd0f48bf6486fce31457e7c0ab9fc46ea3a4fe93af6bf9eb4217a6f777d9",
+      "Zero": "34fa1826a0a171d2579b65040894c503d1bfc945f90690b95a979dd136dd0dfd",
+      "Recent support": "752af42d6d1a39924db0baabe3b76d3d540ff5228964f8b01d4b0f2ffa1cd5de",
+      "Sample index": "5c8c788fa4b3f9c9553d1338028ba36dc8e3859f8ebf9ef4b553c270b63b1d29"
+    },
+    "Pair-04": {
+      "Dynamic with travel limit": "bed6d9f3bfc133484bb2f090935a21d9438522e0b06817ce2ee714f1b326c8ba",
+      "Static with travel limit": "31aae54f703e926e5a4e83e2eb3cf21210569b0ec433226a93862531fb810d59",
+      "Recent support with travel limit": "14ba640fcf652f2e097b29b40df580563bab1a4580509de30fa5b3e782e6db6a",
+      "Recent support with fixed decay": "1f8600acb563ae8f0d83786fb9509c1e8a271734a1fcf05301e87330fead320e",
+      "Foot speed": "0f3a452f8a9d27a76fd3bf1c728fd35d161632ccb141096ae94e0547e3eb8490",
+      "Dynamic contact": "5b814ddb4cd23d570bc2c1fd6a83aa9c265ae8575cdb78e7a911e866750191b4",
+      "Static contact": "eb8272050476de8f45a43b61ad09815526743fa5051422455a9d4cc77682e7fb",
+      "Zero": "80422bc3d307b4a25bdafcc84ac7fb01cb55a09810e8b0f37bb12e0edb5c48ca",
+      "Recent support": "8e4f7de6f804f5f08671214ac74b7d02252d5f6cbd97ed2b32d36af177f8bc75",
+      "Sample index": "54404f275ce69b471e28a99cb28eb224fa66a3333a8043be67cc3eeabe73d898"
+    },
+    "Pair-05": {
+      "Dynamic with travel limit": "7c958f057bc87b5c175e31c660c317cfac32c2b11fc7ec7cc02e881627ce7911",
+      "Static with travel limit": "e62dc24a5a72ef55d93008f04ad0ef34ffc17703a0ed04fbc2eecac911b03030",
+      "Recent support with travel limit": "a0cef56d7deda84826ec445b96eff8e763937d970e14c6d9931e67336f473111",
+      "Recent support with fixed decay": "bb21494f6706020ee0ffae0e5ba3861df08e09cb10e872512d57c8d5ddd56000",
+      "Foot speed": "82a4d6ecad8d7c93b61afb498b191db5942f854c12252ef397c55aaa3cdf9c24",
+      "Dynamic contact": "d283141441ed61606929f6fba3fcf247afe496020601368ceeb3fda5aa25d0b8",
+      "Static contact": "22911be0f3fb90d0525ed747794e3ac526c9620fe70c69871941ce66dd70a6e8",
+      "Zero": "e14d894d923e06f4e4de3b5d8c65f92994fcf19f997e0e0de7d38610324e5e1f",
+      "Recent support": "bfb1d901d9d7b6279101ff7484c807e3c325cbe6f93067d411b9e0e8cdf2a2a5",
+      "Sample index": "bf47e77fd8e69989662f2192e131dd8c3b668d2b7e22a7b0e816149baf8e260c"
+    },
+    "Pair-06": {
+      "Dynamic with travel limit": "073c2c5400c6fd13ca286c3f8c2f5a38b377128d3c6f6983e90e343e6a24bb37",
+      "Static with travel limit": "c54464d743968552aaf116ff10c8e3f08651323c64c9f1380a2c51ffadc1e768",
+      "Recent support with travel limit": "5773bb06a28b11269d1348f6e4cc4e1f9c792d102328b4753db3da0ee14ca54c",
+      "Recent support with fixed decay": "1d55de5b3d4fd96c98f06e2ba48d2c9d76eea7e70e1179919279462e4cc888f2",
+      "Foot speed": "7551fe092249bf4aa9e80c25b6095d048c5aea75101ecdad2c87e40cc90ff134",
+      "Dynamic contact": "3f88eddbce0b8159d80f83df1bc6dbb10e3d4b47db7d0267073e99bf1687e47a",
+      "Static contact": "496514ee907ad862b863e29f9b495368840570743651130b46c46f9228615878",
+      "Zero": "2e3f4a61a4458cf45c7a3735546bdb064439b026e5e2578782320b638c378835",
+      "Recent support": "a4e66d247145ec28fa5294e5b52cd8360a1c0b6e0dcba95efd260937f6285749",
+      "Sample index": "5dcf65953a4196bb94ad77ad8fae2242e5b1a07726950fa98662faf0590b7b3f"
+    },
+    "Pair-07": {
+      "Dynamic with travel limit": "515e7aeb321c166777036ec7fa7e6d179abf2a53e94f981bcdcaec5d622a210b",
+      "Static with travel limit": "0136eea7169e81b532db9cd07b185721b7150e77b6485890c45ee7f5783a80db",
+      "Recent support with travel limit": "e2a0a6e9a1a311ae42350cd0650d3fc3ca5646c5ff99634c0608ec495f55d1d4",
+      "Recent support with fixed decay": "e218f3a4ae0b4b6d7a526f95179d2aebed652152d30b476c9b7eef9364ad65f0",
+      "Foot speed": "939bf904c16baab67edcb0b49e04d5e745fc23300d00febe0e00a8e9779583ee",
+      "Dynamic contact": "70580f1b9f2114475913b0885b07d01dfc7893f18caaf0c0601b8e540d35b26a",
+      "Static contact": "5aa71a5fbfac8a87fcfe64959ee0c04905cb7c0db1f614b7cf3d4f9b16d0729f",
+      "Zero": "c1e8b3fa9c385db0176b8815c85d54ffc76fe696053cdf51ecb2eeea3f84021b",
+      "Recent support": "e4a09b2cd848de3a6f304c9342b2577c9e7dfb28bd8439d4dde98e427a11cc38",
+      "Sample index": "c8ef7d02e02bdf19e3a3f750673b6ff6004d7869571b4d82fb1a3a51a638a0cb"
+    },
+    "Pair-08": {
+      "Dynamic with travel limit": "28092a12e2b213019372dfdd43de357227ba462c02e520dc020bf690552290bb",
+      "Static with travel limit": "b2de5d5be89ad0aa619db67abd87234b598c9c7df98cafb1ce7511f8a6a24b99",
+      "Recent support with travel limit": "536e34ac86ea5fb6892772ac08dacea25ebf0ed09f131a1c2deb2cb344f26f90",
+      "Recent support with fixed decay": "e8dfbb877a3f6a33a8158482f2ea3120d4ffdc7a41baac42392d430248fb5a81",
+      "Foot speed": "3173ea380444b6acf744f8c307bd5532de33202c9d76c9cb14aa963e28aeae4c",
+      "Dynamic contact": "f026883e158e37314efc82f5f596e2d0b59fc80a5b6c22aaf4c320d297ff6ee4",
+      "Static contact": "a89d511ab7518d0ad47b4688200f34825ff031fe2346f21f73ad9d995e4ec54e",
+      "Zero": "267d881b975f3fd2538d2ad676425aa3399267af38c1e0c17fc84f67e13a55d4",
+      "Recent support": "2a858243c82e52e611dfaddedb5fef9e86af4a0dd25daa6d95eefb9264f9a268",
+      "Sample index": "1b8944b73e9fabe9d86e88232129d4f46803de0ed7007118342250ebe08ce08d"
+    },
+    "Pair-09": {
+      "Dynamic with travel limit": "e8070a8cf13669fb3f017f8e6c3f8185f46a874fe32acacd137d0a3e499406ec",
+      "Static with travel limit": "48ea25660b998cdc14a21b5931a875bdea4019f2df0df4617f0ff9cfd800d233",
+      "Recent support with travel limit": "b6bc9052b485c5e74aacfe4d4f70826d8addf368880d21a55088b39fc7a97756",
+      "Recent support with fixed decay": "f00be7d74f40b0480ff7dd876f0770ef4b3958d093ecbab5fe26261f5317319f",
+      "Foot speed": "0e5b28248932821a7fdcd511c0eab069ec90460499a6e94bbacfff118190e150",
+      "Dynamic contact": "6247d21ad53d7ed0397f347e6ad49c611c4852079e6367e9d9f017abae94d8d3",
+      "Static contact": "126f02f0fbc4f603051d22a01d5a77dfd2b45ab9229a72af74d2c022cb874f41",
+      "Zero": "095437f8731f065bf29236d7e9b0e81f61ebad78d6535d49dc1907931f857c8d",
+      "Recent support": "bbaae97293b7eb3d3f76379ab49f61f7924e164aff0fc243ccdc6151165d96cd",
+      "Sample index": "05719045a64160b7adb2e61b4b12060627a31c8d84a28598e09f6433000f2d14"
+    },
+    "Pair-10": {
+      "Dynamic with travel limit": "00cf6448b5583c365a895be1dfecff6fd6400cf321e587a62dd2b36f76059403",
+      "Static with travel limit": "9a877acdaf248c0026b37696cd84f74699fdfa4a2fe4e086fb9d7558f5f81733",
+      "Recent support with travel limit": "344cd2db4956946eb304511807368b357724fad6f49969b0f780e420c54196db",
+      "Recent support with fixed decay": "480e068766a33c48155db7c4ed859bd92062c06ef21856b355b76963e614a897",
+      "Foot speed": "035d9277c0a8bc50b84dfe49aea2c9009ea4fe7a199b0c99d6c202fe18631be7",
+      "Dynamic contact": "ca6a20186c933a11df943cae9593be92e07f2bba1c041f58376e06674e3809c4",
+      "Static contact": "7f5cfc4f4e88ab4dcd8ed29b7ef714d489dd0570cc98d77376fed82bd1b7f0fd",
+      "Zero": "1cadefc732088161a4be3312d19769a72f8ba5e54929751c3237ef9fd3be3e03",
+      "Recent support": "bc11daf675fd09e2db2bf383987270594200544a6471142a66f6063b47c63fc3",
+      "Sample index": "7436ff8fb841f8ce69f77b073ebf479f0c3a0ccee327b796bed2adeda9d78278"
+    },
+    "Pair-11": {
+      "Dynamic with travel limit": "2f1c3f2060049db8e43a17afa6642813d1c3e35d4dee3686980bed0e8f92c71a",
+      "Static with travel limit": "2e762fb2c7838f39bbd208853072fbb4243e9750c92575b6323344d763119b70",
+      "Recent support with travel limit": "d2434bfa10071ea8318143020df8ba910fc4fda2a36e7bd6032da8916cb18213",
+      "Recent support with fixed decay": "753268f2d2f2ad66beb50e6ceed4462e098d2050b914db4701cedd85a1f770b8",
+      "Foot speed": "16090f006514b5e3331305c156dd1a907c31b26ad33f4156c964f8946cf36711",
+      "Dynamic contact": "46d2e653a3c8bb4445f1cefbfd2708cfbd3f58bb8971d1caa1cd64d9ba636d92",
+      "Static contact": "1a3393d12e67274968a761414a65a46c9f2259209a3484c121d5c73931ef1a07",
+      "Zero": "8ba9d3fbd7cdb45a3a2d4827e33b90eb19c8dfeb175258547930f2ac733244fe",
+      "Recent support": "71bbe5b65f677069b50a7e0e1c0a8a789c6934076b8210a5f5b3860074c8cd97",
+      "Sample index": "60e86bff669549578e9d34d3175e316d7d1eb3b254f92df0e17b9a46ca99c803"
+    },
+    "Pair-12": {
+      "Dynamic with travel limit": "0f87b0fc424acc4d7b7f98f5f094864aa718ea9f6a85bb56c5310b02da9c9516",
+      "Static with travel limit": "8323464c802572a6f39f3925629219f7230d64e3d1bd94d892914272427e7d07",
+      "Recent support with travel limit": "8fd259e867b21152e5b7bda56745df6f4fb4ebaf6c80f939bdb1158a377bfc40",
+      "Recent support with fixed decay": "b0ca84acfcdd1f97e307f823149c3f8fdaba531fcc56e7a03c4d54d1f188cf8b",
+      "Foot speed": "9175ce6e47264ec2dce7d4803a5a5ffcc8cc8098dbc4f7624a53a61c075c02ee",
+      "Dynamic contact": "eb1af241b56aeee55da32e79b4bd5e5dca7527790c2ffc817c508fda8d7cf24c",
+      "Static contact": "989c765b1f3269d3f18eebfc4b9887074e6a57d33ab37573b61e731be416382b",
+      "Zero": "03db2178b7954c1a45a1695b6055e3b00842422baa389a1d7dd048ae42544a3d",
+      "Recent support": "c1b2429ec05dad6ad1bb362555a00971367298d15adaad700d2f12181a2f86e2",
+      "Sample index": "293c959e7fc2d2eb4cfd227e4fe9f62325f760fb7783206d6f0c34884413503b"
+    },
+    "Pair-13": {
+      "Dynamic with travel limit": "156f430b804db36a3600b084930bc809dea05aaae529e54117e3864508dd3ee8",
+      "Static with travel limit": "4f938709a61761f02ea95b5a9b0085f63b38806504947834d4e15d4211e29b57",
+      "Recent support with travel limit": "6b8a78dc903c367770bec0a84522fb794411abac2da28dce3ea1d7e806135951",
+      "Recent support with fixed decay": "d646cc14de62604c619ddecf68894ab85e87247f679b5c6268db925a81053766",
+      "Foot speed": "0ad2e8323a3bf017e8d630631b81e647fe4d3b6fc29da694ad8d086274d9f11e",
+      "Dynamic contact": "de4072a14cce136752d7f718c54c4f17510f556bfee2dc54d61f4c6b9f36cb93",
+      "Static contact": "c9e35fd729c479452e5bb7de30f36463a5fda61d8f1a1c77b8e72427dff3fa9e",
+      "Zero": "0d71643bfaa0cd6f10b638daa12819f01a0f6a53a07835eb11532b45ed90a244",
+      "Recent support": "2441e34c856b2caee86d56d65ad0183059b748a20cb1f64d39ce17b02ac24014",
+      "Sample index": "9e11df9e4da8c8a7c8296d0a0f813347c7254e4da99f85b84457cc826f708efc"
+    },
+    "Stairs": {
+      "Dynamic with travel limit": "bdb8107700d675f32ecd810e484b95cbce47d9164a754137a2bacf85529fb39c",
+      "Static with travel limit": "d8e827877b90bdc09cbeb04d8ed9a4f8524683d804806bfc23c34c38bf145ff7",
+      "Recent support with travel limit": "6f10e83ff6a7c4b71b0ca7f6432b9429595e05a5029888cc22e62b3cc81dd70b",
+      "Recent support with fixed decay": "eee39325e8c31034d0c27ab56bb1eee8ef04e66a370e66bcce6dbd772c598e12",
+      "Foot speed": "de163a7d79ec4f6493fa96f81a6cc08822f84b3cc8ae565eb1222881945cd40e",
+      "Dynamic contact": "cb2a4677414d1c3803376093a151ea88ddfccb66ee953f82ec88168d52b27377",
+      "Static contact": "d724883a3301b10864ee837701b25b5aeae17cfb1b676c60bc4921bbb03fe54c",
+      "Zero": "8c3e760bbf4759a39346bea623b11d1cd6c26430b77e245798db8e7fae545b3f",
+      "Recent support": "a9932b370dc7087e4d4092611cd2f2140ea7ee3d280529c9ddb92fd5c25a7ffc",
+      "Sample index": "3a783945cea3c0ba4197e2ba79aaec877a12c3916eaed4a80a572b0f0f93ab4d"
+    }
+  }
+}

@@ -59,6 +59,10 @@ export function AgentsPage() {
           <li>start comparisons, toolkit trials and sweeps, and score models on the scorecard;</li>
           <li>query the connectivity explorer;</li>
           <li>
+            plan and check a trace, set a neuron-step budget, measure a time window and compare
+            saved results in the <a href={routeHash('notebook')}>research notebook</a>.
+          </li>
+          <li>
             run open-loop experiments and shuffled-wiring comparisons on any circuit, and import a
             committed connectome recipe such as the larva;
           </li>

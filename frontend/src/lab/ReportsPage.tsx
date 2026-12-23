@@ -24,7 +24,7 @@ const PAGE = 40;
 const SOURCE_ICON = {app: MousePointerClick, agent: Bot, 'command line': Terminal};
 
 // The jobs that write reports; when one of them finishes, the list is read again.
-const REPORTING = new Set(['open-loop', 'open-loop-scan', 'nulls', 'scorecard']);
+const REPORTING = new Set(['open-loop', 'open-loop-scan', 'open-loop-trace', 'nulls', 'scorecard']);
 
 // Every saved toolkit report, newest first, filtered by who made it, the command and the brain.
 // One opens beside the list (below it on a phone) with its drawing, labels and downloads. This is
@@ -49,6 +49,10 @@ export function ReportsPage({
   }));
   const [shown, setShown] = useState(PAGE);
   const [selected, setSelected] = useState<string | null>(focus);
+  // Another report named in the address (typed, or a link followed) opens that report.
+  useEffect(() => {
+    if (focus) setSelected(focus);
+  }, [focus]);
   const [detail, setDetail] = useState<ReportDetail | null>(null);
   const [detailError, setDetailError] = useState('');
   const finished = jobs.filter((j) => REPORTING.has(j.kind) && j.status === 'done').length;
@@ -234,8 +238,9 @@ export function ReportsPage({
             <div className="lab-empty quiet">
               <p className="lab-empty-title">Choose a report.</p>
               <p>
-                Open-loop experiments, scans and shuffled-wiring comparisons open as drawings with
-                their numbers. Other reports open as text. Each has its files to download.
+                Open-loop experiments, runs over time, scans and shuffled-wiring comparisons open as
+                drawings with their numbers. Other reports open as text. Each has its files to
+                download.
               </p>
             </div>
           )}

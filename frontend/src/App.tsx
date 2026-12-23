@@ -11,11 +11,13 @@ import {PluginsPanel} from './experiments/PluginsPanel';
 import {RunLibrary} from './experiments/RunLibrary';
 import {ScorecardPanel} from './experiments/Scorecard';
 import {AgentsPage} from './extend/AgentsPage';
+import {NotebookPage} from './lab/NotebookPage';
 import {ReportsPage} from './lab/ReportsPage';
 import {OpenLoopPage} from './lab/OpenLoopPage';
 import {AnimalsPage} from './lab/AnimalsPage';
 import {NullsPage} from './lab/NullsPage';
 import {FitPage} from './lab/FitPage';
+import {LiveBrainPage} from './live/LiveBrainPage';
 import {PartsPage} from './parts/PartsPage';
 import {EditPage} from './edit/EditPage';
 import {useSets} from './parts/useHighlight';
@@ -533,6 +535,14 @@ export default function App() {
                   openModelNotes={() => setModelNotes(true)}
                   openExperiments={() => go('protocols')}
                 />
+              ) : page === 'live' ? (
+                <LiveBrainPage
+                  jobs={jobs}
+                  jobsLoaded={jobsLoaded}
+                  refreshJobs={refreshJobs}
+                  cancelJob={(id) => void cancelJob(id)}
+                  focusCircuit={route.params.get('circuit')}
+                />
               ) : page === 'protocols' ? (
                 <Experiments
                   state={state}
@@ -583,6 +593,8 @@ export default function App() {
                   cancelJob={(id) => void cancelJob(id)}
                   focusCircuit={route.params.get('circuit')}
                 />
+              ) : page === 'notebook' ? (
+                <NotebookPage attach={route.params.get('attach')} />
               ) : page === 'reports' ? (
                 <ReportsPage
                   jobs={jobs}

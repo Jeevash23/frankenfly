@@ -6,6 +6,90 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-23
+
+The first public release since 0.8.0. It includes everything listed under 0.11.0 below, which was only ever a local build, and so was the work numbered 0.9 and 0.10.
+
+- **In the app.** Open loop over time, a map of the whole brain, the Live brain page and research notebooks.
+- **Studies with recorded flies.** About twenty small offline studies, each with its plan, its controls and its result. Most missed their own criteria, and the pages say so. In 22 comparisons the measured nerve cord wiring did no better than shuffled wiring ([docs/FORECAST-AUDIT.md](docs/FORECAST-AUDIT.md)).
+
+Results remain properties of these models, not biology.
+
+### Fixed
+
+- **`--resume` recognises rows saved by 0.8.0 again.** A setting added since then had changed every configuration hash, so finished trials were run a second time.
+- **An exported study no longer holds your home folder's path.** Local paths in the attached reports are shortened, as share-safe run exports already do.
+- **Live brain on a slow computer.** The page follows the server when it lowers the most it steps at a time, so running a lost run again no longer stops part way. Run after a failed step takes that step again, where the page used to hang.
+- A damaged notebook database gives a clear message in the notebook list.
+- A download whose compressed bytes are wrong is deleted, so running the command again starts afresh.
+- Tests that need the optional nerve cord graph are skipped without it.
+
+### Security
+
+- Vite 7.3.8 closes a critical hole in its development server. filelock, hydra-core, opentelemetry-api, pyasn1, semver and setuptools are raised past their advisories. Pillow stays at 12.3.0 because FlyGym does not allow 13 yet. Its 43 advisories were reviewed and none can be reached with somebody else's file ([docs/DEPENDENCIES.md](docs/DEPENDENCIES.md#security-audits-and-exceptions)).
+
+### Added
+
+- Add `imaging-clock` to the toolkit and local agent. Inspect timing of interpolated neural signals, camera gaps and centered behavior in [the navigation pilot](docs/PLUME-PILOT.md). Change the target time in Reports to see the effect of an exposure or timing buffer.
+- Add `relay-map` to the toolkit and agent for a comparison of six relative leg-nerve patterns across anatomical reconstructions. Check the BANC mirror screen, verify a sealed transfer and export a per-leg CSV. Include ten deterministic controls and eight shuffle families. Inspect all 71 types, both errors, the wiring controls and a separate sensitivity check in Reports. [Plan](docs/RELAY-PLAN.md) and [locked result](docs/RELAY-RESULTS.md).
+- Add `pfl3-steering` to the toolkit and agent. Verify a single transfer from saved error totals. Inspect the two steering errors, individual flies, turn magnitudes and spike reporting delays in Reports and Notebook. The [steering comparison](docs/PFL3-RESULTS.md) includes a read-only chart showing which control settings minimize each error.
+- Audit PFL3 spike times and frame alignment on two development recordings with `spike-latency`. Report availability separately from peak time.
+- Check voltage responses to repeated leg movements and imposed vibration. Add `leg-voltage` and `leg-vibration`, recording-level controls in Reports and notebooks, agent access to saved measurements, and safeguards against reusing a locked cohort.
+- Add `odor-rank --cross-study` to compare response histories across two imaging protocols. The recorded decision can be checked from stored scores without reopening any validation recording.
+- Compare optical response histories across dates with a checked numeric reader, matched controls and a single locked decision. Add `odor-rank` to verify stored results and reproduce development through the toolkit or MCP. Show each fly’s gain in Reports with a choice of reference.
+- Show maze errors and right-leg response charts in Reports and attached notebooks, including an explicit warning for interrupted comparisons.
+- Compare supported right-leg movement after stimulation of five descending lines with signed and unsigned BANC projections. Add direct, motion, behavior and shuffled controls, a four-fly pilot and read-only verification through the toolkit and MCP.
+- Add Y-maze exit forecasts and read-only verification through the toolkit and MCP. Preserve the [interrupted transfer](docs/MAZE-RESULTS.md) as inconclusive.
+- Check Pugliese stimulus metadata without decoding behavior and document why the proposed pathway comparison stopped.
+- Keep the Live brain trace numbers synchronized with the last painted sample when a run pauses or replays.
+- Show four shuffled graph comparisons, own pathway, zero, rank probabilities and matched errors by default on offline BANC point forecasts. Add linear neural and motion baselines, a 22-comparison replay and a Reports chart for the two errors.
+- Correct the interpretation of the steering studies after comparisons to shuffled wiring, direct paths, stronger motion references and a cross-fly neural filter. Document centered smoothing and provide a script that distinguishes zero yaw from three zero ball channels.
+- Add `ball-test` to the download, replay, agent and Notebook commands. It checks whether the fixed speed correction predicts large turns and interval coverage in another lab’s recordings.
+- Add `native-test`, `magnitude-test`, `quiet-test`, `serotonin-test` and `scene-test` for measured camera clocks, turn size limits, optical controls and prediction near the arena boundary. Expose scores, sampling units and whole-recording comparisons in local reports, the Research Notebook and structured agent results.
+- Add `social-test`, `consistency-test` and `voltage-test` to `motor-study`. Preserve video and date counts in the group analyses and distinguish forward from angular speed in the Notebook and agent tools. Fetch selected archive ranges with integrity checks.
+- Add eleven opt-in `motor-study` replays for support, 150 ms steering, free walking, neural timing, wind-tunnel behavior, relay signs and archived perturbations. Include animal-level comparisons, early-response controls, prediction intervals and local forecast fingerprints. Existing simulation defaults are unchanged.
+- Verify or list recording cohorts in `scripts/fetch_recording.py`. Preserve sample counts, scientific labels and structured results in Notebook comparisons and oversized agent responses.
+- Add an offline muscle and neural forecast study with verified inputs, separate amplitude criteria, held-calcium controls and paired animal-level errors.
+- Add optional sensory projections, phase-dependent offline VNC dynamics, two frozen 150 ms comparisons, and a separate bilateral DNa02 replay to motor-study, Notebook and MCP.
+- Add the optional joint-test motor study for camera-aligned leg pose, population activity, physical angular calibration and matched VNC controls.
+- Add frame-development and frame-test to motor-study for DNa01 updates, motion timing controls, stage magnitudes and paired zero-turn comparisons. The earlier decoder and live presets are unchanged.
+- Add an optional synchronized DNa01 replay with video feedback controls, per-fly errors and prediction hashes to the toolkit, Notebook and MCP.
+- Add opt-in stance feedback, timing and recurrence comparisons, eight DNa01 recordings and three walking examples by manifest, plus matched seed summaries in the toolkit, Notebook and MCP.
+- Add the optional FlyGym tibia feedback preset, live gain display, seven single DNa02 recording manifests and the frozen `single-transfer` comparison in the CLI, Notebook and MCP.
+- Add the opt-in `steering-dynamic` preset, a verified BANC recurrent subnetwork and live leg motor pools. Add `cord-transfer` with frozen predictions, controls, per-fly intervals, Notebook and MCP support. Correct the Live circuit form increments for 16 Hz drive and the default 100 Hz readout scale.
+- Add opt-in steering-joint and steering-vnc presets, paired rate fitting, AI visual spike checks, BANC leg pathways and a second-study test with separate frozen and adapted scores. Existing defaults, recorded circuits and detector behavior remain unchanged.
+- Check spike detection against reference normalization, calibrate spiking drive and weight on fixed sensory input and evaluate DNa01 and DNa02 across flies. Add four matched-experiment presets, four same-side recordings to the download manifest, training-only threshold selection, CLI and agent support, and `jump --preset` for repeatable trials. The original simulator and spike detector remain the defaults.
+- Add three verified paired DNa02 recordings to the download manifest and a held-out turning benchmark. `compare --calibrate-lag` selects a delay on a separate recording and scores matched samples. `--alternate-run` tests a second simulator fit. Notebook comparisons show mean errors. Simulation defaults and `--transfer` remain unchanged.
+
+## [0.11.0] - 2026-12-19
+
+A local build that was never published. It reached the public in 0.12.0.
+
+### Research workflows
+
+- The 0.9 notebook work adds version history, study export, report and run comparisons, measurements over selected time windows and agent tools for planning, checking, running and reviewing studies.
+- The 0.10 validation work adds recorded series, transfer of a frozen turning fit, explicit cross-circuit mappings, seed intervals and paired draws of uncertain signs and weights.
+- The 0.11 interventions add directed cuts, donor patches, assumed electrical coupling and opposing motor inhibition. All are opt-in. See [the study guide](docs/STUDIES.md) for the assumptions and limits.
+
+### Added
+
+- **Open loop over time.** `toolkit.open_loop_trace` and `scripts/toolkit.py open-loop-trace` record every measured part's mean activity through an open-loop run, with and without the manipulations, and take a timetable of switches (`--at "200:silence TYPE"`, `--at "350:release TYPE"`, scale, activate, drive and stop-drive, or an `--events` file). The baseline keeps every drive and drive switch and drops only the manipulations. A switch never resets the state. A trace keeps at most 50,000 numbers and 1,000 samples, about 250 by default. Markdown, compact JSON and a long or wide CSV are saved. `step_open_loop` advances a running model a chunk at a time with the switches given at each call ([docs/CONNECTOMES.md](docs/CONNECTOMES.md#open-loop-over-time)).
+- **In the app.** `POST /api/experiments/open-loop-trace` runs it as a background job, checked in full before it is queued, and `GET /api/reports/{id}` returns a trace's series whole. The Open loop page gains an Over time step with switches, a small timetable and a time estimate, and draws the answer as traces of the parts that matter and a film of every part with one cursor, play, pause and keyboard steps. Reports opens a saved trace the same way. The traces (`TraceFigure`), the film (`ActivityFilm`) and its scrubber (`TimeScrubber`) take plain props, for other views to reuse. The MCP server runs `open-loop-trace` and refuses its `--events` file option. The Python client gains `open_loop_trace`.
+
+- **After an independent review.** A switch for one side keeps the other side of a both-sides change or drive, and every switch says what it replaced, ended and kept. Ticking Over time no longer rewrites the form's change, and unticking sends exactly the form. The timetable is checked in the browser row by row, Add a switch only adds rows the server takes, empty number fields are said instead of sent as 0, and the form is kept as a draft. A damaged saved trace is said in a sentence, `get_report` leaves a trace's series in the files, the size refusal names the number of parts that fits, and series keep nine significant digits. The film reads parts out from the keyboard, names few parts on tiles and keeps parts changed by hand off the difference scale. Older bugs fixed on the way: the steering circuit's starting example drove cell types it lacks, an error stayed after a change of brain, and Reports did not follow a changed address.
+
+- **A map of the whole brain on the Parts page.** **Map** and **Grid** switch between the map and the matrix. A brain of at most 400 neurons or regions is drawn node by node, one of at most 2,000 cell types by cell type and side, and a larger one by class and side. A brain whose file records positions is drawn at them, labelled measured positions, with views from above, the left and the front, left and right marked and a scale bar in the file's unit, and the human cortex's assumed millimetres are quoted from its file. Every other brain is labelled a drawing of the wiring, not anatomy, with rows from the input (or by trophic level), mirror halves and a column per super class, the same every time for the same file. Connections stay faint until a part is chosen or pointed at, and the caption says which connections the cap kept (each node's two strongest, or its strongest, or the strongest overall) and what it left out. An assumed unit is said where the unit appears, in the file's own words. Keyboard, pointer, touch, a text list of every node, and painting by synapses in or out. The front page's plates link to their map ([USAGE](docs/USAGE.md#a-brain-in-parts)).
+- `GET /api/parts/map` answers the map, read only, and a reusable `BrainMap` component draws it on a canvas. Painted values (`liveMapValues`) repaint without React, for pages that show activity over time or a live run.
+- **A brain live.** The **Live brain** page (`#/simulate/live-brain`) runs any brain with no body as you watch, the larva, the worm, the human cortex and the whole fly brain included, and switches parts off and on as it runs, from the map, a search by name or a saved set. Two runs from rest, with and without the changes, are stepped a chunk at a time at a chosen pace (10 to 200 simulated ms a second), and the brain map is painted from the newest samples by activity or by the difference from the run without the changes, with what is switched by hand ringed in red. Traces of the parts that matter grow below it, every switch is logged with what it replaced or kept, **Save this run** saves it as an ordinary open-loop trace through the trace job, and **Open as an experiment** carries it into Open loop. A live run in any chunks gives the same series, bit for bit, as `open-loop-trace` in one go with the same timetable. It keeps a trace's limits (10,000 ms, 64 switches, 32 changes at once), ends when idle for 2 minutes, takes its requests in order by a sequence number, and ends in a sentence when its brain changes on disk. At most 4 run at once ([docs/CONNECTOMES.md](docs/CONNECTOMES.md#a-brain-live)).
+- **After an independent review of the live brain.** A switch made before a run's first step changes what holds from 0 ms, where it was refused. A refused switch is dropped alone, with its sentence beside its control. A switch lands about a fifth of a second after it is made on the small brains, and the page shows it waiting until the time shown reaches it. Pause plays out what was fetched, so a save keeps the time shown. The memory guard holds starts that arrive together, and a refused start ends no other run. A run the app no longer has stays on the page and can be run again. An unreadable brain file ends a run in a sentence. Live requests are strict and refused in sentences, and edits, fits, imports and builds over a brain in a live run are refused with the page named. The phone and tablet layout gained a sheet for the part's card, the map shows the first switch's difference by itself, and strong names on the brain map no longer cover other nodes, with every name the Parts page showed before kept. `open_loop_timetable` resolves each switch through `_apply_switch`, with the same answers.
+- `digitalfly.live` and `POST /api/live`, `POST /api/live/{id}/advance`, `/restart`, `/save`, `/keep`, `GET` and `DELETE /api/live/{id}` and `GET /api/live`. Agents use `open-loop-trace` instead, and the MCP server has no live tools. `toolkit.open_model` builds an open-loop model outside the per-process cache, and the cached builder now calls it. The brain map can mark switched and driven parts, ring its chosen part in ink and paint less active in blue. The Live circuit page and the front page's plates link to the new page.
+
+Nothing that existed changes its numbers. `open_loop`, `open_loop_scan`, shuffled draws, a small fit, the circuit list and the summaries of 72 saved reports hashed the same before and after, on the four committed fly circuits and the local larva, worm and human circuits.
+
+### Changed
+
+- The Parts page opens on the map. An address that names the matrix's level or groups still opens the matrix.
+
 ## [0.8.0] - 2026-12-16
 
 Version-bump commit `45fc392`.
@@ -419,7 +503,9 @@ Version-bump commit `8f60a4d`, the first commit in this repository.
 - Graceful Quit and Save current run & quit; a local-only server bound to 127.0.0.1.
 - Apache-2.0 `LICENSE` and `NOTICE`, and the third-party data licenses in `data/atlas/LICENSE.md`.
 
-[Unreleased]: https://github.com/Jeevash23/frankenfly/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/Jeevash23/frankenfly/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/Jeevash23/frankenfly/compare/v0.8.0...v0.12.0
+[0.11.0]: https://github.com/Jeevash23/frankenfly/compare/v0.8.0...v0.12.0
 [0.8.0]: https://github.com/Jeevash23/frankenfly/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Jeevash23/frankenfly/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Jeevash23/frankenfly/compare/v0.5.0...v0.6.0

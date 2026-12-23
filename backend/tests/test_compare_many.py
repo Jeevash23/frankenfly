@@ -73,3 +73,29 @@ def test_fit_summaries_pool_gains_only_in_one_unit():
     assert summary["signs"] == {"positive": 1, "negative": 1} and summary["lag_s"]["sd"] == 0
     assert compare.spread([1, None, 3]) == {"n": 2, "mean": 2., "sd": pytest.approx(2 ** .5), "min": 1., "max": 3.}
     assert compare.spread([None]) is None and not compare.compare_groups([fly], [rate])["same_sign"]
+
+
+def test_calibrated_compare_scores_held_out_files_and_rejects_copies(tmp_path):
+    dev, test = tmp_path / "dev.csv", tmp_path / "test.csv"
+    write_fly(dev, 2, .18, 42)
+    write_fly(test, 3, .11, 43)
+    config = toolkit.configure({"engine": "toy", "neural_model": "connectome", "seed": 2},
+                               **{"connectome_parameters.dynamics": "spiking"})
+    model = toolkit.jumping_target_run(config, duration_s=2, every_s=1, seed=5, export_dir=tmp_path)["path"]
+    args = ["--run", model, "--calibrate-lag", str(dev), "--recording", str(test), "--out", str(tmp_path / "test-fit")]
+    done = run_compare(*args)
+    assert done.returncode == 0, done.stderr
+    saved = json.loads((tmp_path / "test-fit.json").read_text())
+    assert "fits" not in saved
+    assert saved["turning_test"]["development"]["source"] == "dev.csv"
+    assert [r["source"] for r in saved["turning_test"]["tests"]] == ["test.csv"]
+    with (tmp_path / "test-fit.csv").open() as handle:
+        rows = list(csv.DictReader(handle))
+    assert {r["recording"] for r in rows} == {"test.csv"}
+    expected = {"zero", "development_mean", "offset_only", "original", "lag_only", "lag_no_offset",
+                "symmetric_filter", "rayshubskiy_filter"}
+    assert len(rows) == len(expected) and {r["predictor"] for r in rows} == expected
+    assert saved["turning_test"]["rate_baseline"]["first_step"] == 15
+    test.write_bytes(dev.read_bytes())
+    duplicate = run_compare(*args)
+    assert duplicate.returncode and "distinct recordings" in duplicate.stderr
