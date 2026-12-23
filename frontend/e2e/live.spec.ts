@@ -127,6 +127,15 @@ test('a run the app no longer has is kept on the page and can be run again', asy
   await expect(record).toContainText('ended on a Live brain page');
   await expect(page.locator('.live-log-list')).toContainText('silence AOTU025');
   await expect(page.locator('.lt-row', {hasText: 'DNa02'})).toBeVisible();
+  // The server lowers the most it steps at a time once it has measured the brain. The page follows.
+  let lowered = false;
+  await page.route('**/api/live/*/advance', async (route) => {
+    if (lowered && route.request().postDataJSON().steps > 20)
+      return route.fulfill({status: 422, json: {detail: 'This brain steps at most 20 ms here.'}});
+    const answer = await route.fetch();
+    lowered = true;
+    return route.fulfill({response: answer, json: {...(await answer.json()), max_chunk_ms: 20}});
+  });
   // Run it again from the start: the same switches at the same times, the same numbers.
   await record.getByRole('button', {name: 'Run it again from the start'}).click();
   await expect(transport.locator('.live-status p').first()).toContainText('Paused', {
@@ -138,4 +147,21 @@ test('a run the app no longer has is kept on the page and can be run again', asy
     before!,
   );
   await expect(page.locator('.live-log-list')).toContainText('silence AOTU025');
+});
+
+test('Run takes a failed step again', async ({page}) => {
+  test.setTimeout(120_000);
+  await openApp(page, '#/simulate/live-brain?circuit=fafb783-dna02');
+  const transport = page.getByRole('region', {name: 'Transport'});
+  await expect(transport).toBeVisible({timeout: 60_000});
+  await page.route('**/api/live/*/advance', (route) =>
+    route.fulfill({status: 503, json: {detail: 'The app is busy.'}}),
+  );
+  await transport.getByRole('button', {name: 'Run', exact: true}).click();
+  const failed = page.getByRole('alert').filter({hasText: 'The step was not taken twice.'});
+  await expect(failed).toBeVisible({timeout: 15_000});
+  await page.unroute('**/api/live/*/advance');
+  await transport.getByRole('button', {name: 'Run', exact: true}).click();
+  await expect(failed).toBeHidden();
+  await expect(page.locator('.live-time span').first()).not.toHaveText('0');
 });

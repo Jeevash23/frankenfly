@@ -827,6 +827,7 @@ export interface LiveAdvance {
   in_force: LiveInForce;
   compute_ms: number;
   speed: LiveSpeed;
+  max_chunk_ms: number;
 }
 
 /** POST /api/live/{id}/advance: apply the switches from now, then step `steps` milliseconds. */

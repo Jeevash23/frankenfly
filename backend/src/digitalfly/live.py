@@ -242,6 +242,7 @@ class LiveAdvance(StrictModel):
     in_force: LiveInForce
     compute_ms: float
     speed: LiveSpeed
+    max_chunk_ms: int = Field(description="The most one advance may step from now on, from the speed measured so far")
 
 
 class LiveEnded(StrictModel):
@@ -643,7 +644,7 @@ class Session:
         answer = {"seq": self.seq, "now_ms": self.now, "remaining_ms": LIMITS["ms"] - self.now,
                   "switches_used": len(self.events), "samples": self._samples(times, columns),
                   "events": [_clean_event(e) for e in [*self.folded, *fresh]], "in_force": self.in_force(),
-                  "compute_ms": round(compute, 2), "speed": self.speed()}
+                  "compute_ms": round(compute, 2), "speed": self.speed(), "max_chunk_ms": self.max_chunk}
         self.last = (request.seq, key, answer)
         return answer
 

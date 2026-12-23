@@ -304,6 +304,8 @@ export class LiveRun {
       this.snapshots = [{from: 0, inForce: answer.in_force}];
     }
     this.speed = answer.speed;
+    // The server measures the brain's speed as it steps, so the most it takes at a time can change.
+    this.info = {...this.info, max_chunk_ms: answer.max_chunk_ms};
     this.kept = keptPace(this.kept, body.steps, wallMs);
     this.roundTrip = this.roundTrip * 0.7 + Math.max(1, wallMs - answer.compute_ms) * 0.3;
     this.pending = this.pending.filter((p) => !sent.has(p));
@@ -325,6 +327,7 @@ export class LiveRun {
 
   run() {
     if (!this.live) return;
+    if (this.failed) return this.retry(); // a step that failed is taken again before any other
     if (this.atLimit && this.playhead >= this.history.last - 1e-9) this.status = 'limit';
     else {
       this.status = 'running';
@@ -613,12 +616,17 @@ export async function runAgain(old: LiveRun): Promise<{run: LiveRun} | {error: s
   setRun(run);
   for (const step of plan) {
     run.pending = step.switches;
-    const ok = await run.advance(step.steps);
-    if (!ok) {
-      run.replaying = null;
-      return {
-        error: run.refusal?.text || run.notice || run.reason || 'The run could not be made again.',
-      };
+    // The most the server takes at a time can fall below the plan's once it has measured the brain.
+    for (let left = step.steps; left > 0;) {
+      const steps = Math.min(left, run.info.max_chunk_ms);
+      if (!(await run.advance(steps))) {
+        run.replaying = null;
+        return {
+          error:
+            run.refusal?.text || run.notice || run.reason || 'The run could not be made again.',
+        };
+      }
+      left -= steps;
     }
     run.replaying = {done: run.now, of: total};
     run.playhead = run.now;
