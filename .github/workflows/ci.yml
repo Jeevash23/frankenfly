@@ -193,9 +193,10 @@ jobs:
       - name: Audit the Python locks
         run: |
           # Pillow 12.3.0 advisories, all fixed only in Pillow 13, which FlyGym 2.1.0 (pillow<13)
-          # does not allow yet. None is reachable: Connectarium only encodes JPEG frames (and the
-          # demo GIF) from arrays and decodes only its own JPEG frames. It never opens PDF, GIF,
-          # PPM/PGM, TIFF or EPS input. Remove these when FlyGym allows Pillow 13.
+          # does not allow yet. Connectarium encodes JPEG frames (and the demo GIF) from arrays and
+          # decodes its own JPEG frames. One offline study opens TIFF and JPEG files from a public
+          # archive whose SHA-256 is checked first. It never opens PDF, GIF, PPM/PGM or EPS input.
+          # Remove these when FlyGym allows Pillow 13.
           ignore=(
             GHSA-p4wg-p73j-c528  # CVE-2026-112895: PdfParser recursion when appending to a PDF
             GHSA-65qm-jvmh-6pqg  # CVE-2026-112400: GIF seek keeps a rejected size (GIF decoding)
