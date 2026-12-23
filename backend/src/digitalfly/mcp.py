@@ -940,7 +940,9 @@ class Toolbox:
         Their --development modes use early IDs only. relay-map verifies signed anatomical contrasts from stored
         leg-nerve profiles. Its --development mode uses only BANC. It does not evaluate the reserved anatomy.
         imaging-clock checks when the first plume fly’s images became available. Set --horizon-ms (1 to 5000)
-        and --guard-ms (0 to 1000) to compare the target with the last plane, exposure end and a buffer."""
+        and --guard-ms (0 to 1000) to compare the target with the last plane, exposure end and a buffer.
+        relay-map, pfl3-steering, spike-latency, maze-study, leg-response, leg-voltage, leg-vibration and odor-rank
+        check saved results that are not in the repository, so in a fresh clone they stop on a missing file."""
         if command not in TOOLKIT_COMMANDS and not (":" in command and command.count(":") == 1):
             raise ValueError(f"run_toolkit runs {', '.join(sorted(TOOLKIT_COMMANDS))} or a plugin command (plugin:name), "
                              f"not {command!r}.")

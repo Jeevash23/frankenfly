@@ -52,6 +52,8 @@ def measure(row, path, sha256):
 def _bank(root):
     lock = json.loads((root / LOCK).read_text())
     path = root / RUN / "bank.json"
+    if not path.is_file():
+        raise ValueError("Missing leg response receipt bank.json. Saved results are not in the repository.")
     if maze.digest(path) != lock["bank_sha256"]:
         raise ValueError("Changed wiring predictions.")
     bank = json.loads(path.read_text())
