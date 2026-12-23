@@ -94,6 +94,14 @@ def test_worker_processes_inherit_the_thread_cap(monkeypatch):
     assert os.environ["OMP_NUM_THREADS"] == "77" and "OPENBLAS_NUM_THREADS" not in os.environ  # restored
 
 
+def test_config_hashes_match_the_ones_0_8_0_saved():
+    """Recorded with 0.8.0, so --resume keeps skipping the trials an older release saved."""
+    assert toolkit.config_hash(RunConfig(engine="toy", neural_model="connectome")) == "e81b7b742c3011fe"
+    opposed = RunConfig.model_validate({"engine": "toy", "neural_model": "connectome",
+                                        "connectome_parameters": {"motor_inhibition": .5}})
+    assert toolkit.config_hash(opposed) != "e81b7b742c3011fe"
+
+
 def test_config_hashes_identify_trials():
     config = toolkit.configure({"engine": "toy", "neural_model": "connectome"}, stimulus=toolkit.target(45, 12))
     key = toolkit.config_hash(config, duration_s=2)

@@ -90,7 +90,7 @@ def test_sweep_hashes_leave_the_default_backend_out():
     from digitalfly import toolkit
     config = RunConfig(engine="toy", neural_model="connectome")
     dumped = config.model_dump(mode="json")
-    del dumped["connectome_parameters"]["backend"]
+    del dumped["connectome_parameters"]["backend"], dumped["connectome_parameters"]["motor_inhibition"]
     settings = {k: float(v) if isinstance(toolkit.TRIAL_SETTINGS[k], float) else v
                 for k, v in toolkit.TRIAL_SETTINGS.items()}
     before = hashlib.sha256(json.dumps({"config": dumped, "settings": settings,

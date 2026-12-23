@@ -121,13 +121,14 @@ def circuit_sha256(circuit: str) -> str:
 
 
 def hashable(dumped: dict) -> dict:
-    """A dumped RunConfig or ConnectomeParameters as hashes see it: the default CPU backend is left out, so trials
-    and variants keep the hashes they had before the backend setting existed (--resume still skips them)."""
+    """A dumped RunConfig or ConnectomeParameters as hashes see it: settings added later are left out at their
+    default, so trials and variants keep the hashes they had before (--resume still skips them)."""
     connectome = dumped.get("connectome_parameters", dumped)
-    if connectome.get("backend") == "cpu":
-        connectome = {k: v for k, v in connectome.items() if k != "backend"}
-        return {**dumped, "connectome_parameters": connectome} if "connectome_parameters" in dumped else connectome
-    return dumped
+    kept = {k: v for k, v in connectome.items()
+            if not (k == "backend" and v == "cpu") and not (k == "motor_inhibition" and v == 0)}
+    if len(kept) == len(connectome):
+        return dumped
+    return {**dumped, "connectome_parameters": kept} if "connectome_parameters" in dumped else kept
 
 
 def config_hash(config: RunConfig | dict, **kwargs) -> str:
