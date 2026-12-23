@@ -207,9 +207,11 @@ def test_runs_and_reports_share_a_descriptive_evidence_table(tmp_path):
 def test_a_damaged_notebook_database_is_reported_not_a_crash(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
     from digitalfly import main
+    from digitalfly.api.models import RunConfig
     (tmp_path / "runs/notebooks").mkdir(parents=True)
     (tmp_path / "runs/notebooks/studies.sqlite3").write_bytes(b"not a database" * 100)
     monkeypatch.setattr(main, "ROOT", tmp_path)
-    with TestClient(main.app, base_url="http://127.0.0.1:8000") as client:
+    monkeypatch.setattr("digitalfly.simulation.experiment.ROOT", tmp_path)
+    with TestClient(main.create_app(RunConfig(engine="toy"), render=False), base_url="http://127.0.0.1:8000") as client:
         answer = client.get("/api/notebooks")
     assert answer.status_code == 503 and "Notebook storage" in answer.json()["detail"]
