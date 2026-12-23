@@ -2,6 +2,8 @@
 
 **22 December 2026 UTC · one locked anatomical transfer · passed all seven checks.** The signed relay estimate trained on the female BANC reconstruction predicted a pattern in the male reconstruction across 71 named descending neuron types. It reduced RMSE by **4.26%** and MAE by **6.21%** compared with the closest reference, which used raw contact counts with the same inferred signs. The advantage over that reference was concentrated in a subset of types.
 
+**Correction, 22 December 2026, after the decision.** An independent rebuild from the raw files gave the same errors and the same male pattern. The lead over raw contact counts is not secure. Resampling the 71 types gives an RMSE gain of 0.0021 with a 95% interval of −0.0024 to 0.0065, and an MAE gain of 0.0022 with an interval of −0.0010 to 0.0055. The gain over the lineage and degree mean holds (RMSE 0.0066, 0.0026 to 0.0107). Two near neighbours should be read beside this page. [Albayrak](https://doi.org/10.5281/zenodo.25104956) compares the inhibitory share of relays from descending neurons in the same two animals. [Modi](https://doi.org/10.5281/zenodo.24550559) tests how far a simulated descending neuron screen repeats across three connectomes. Read this result as a wiring pattern that repeats between two animals.
+
 These are two wiring diagrams with related annotations. There were no measured muscle responses or turning traces in this comparison. The result gives no new evidence that a connectome-based model beats motion history on a living fly. See the [separate 150 ms steering test](PFL3-RESULTS.md).
 
 ## What did we ask?
