@@ -28,6 +28,7 @@ def test_circular_boundary_has_rotational_and_reflection_symmetry_and_bounded_sp
             model.location(*args)
 
 
+@pytest.mark.banc
 def test_shared_wall_forecast_preserves_leg_clocks_and_uses_no_future_landmark():
     t = np.arange(950)/150.
     p = np.column_stack((23.+.6*np.cos(t), 4.*np.sin(2.*t)))

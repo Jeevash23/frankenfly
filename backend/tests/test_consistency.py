@@ -31,6 +31,7 @@ def trajectory():
     return pos, axis, axis*2., pos[:, None]+tips
 
 
+@pytest.mark.banc
 def test_new_clock_keeps_old_predictions_and_freezes_future():
     inputs = trajectory()
     bank = pose.kernels()
@@ -55,6 +56,7 @@ def test_new_clock_keeps_old_predictions_and_freezes_future():
         model.leg_signals(inputs[-1][:pose.MINIMUM-1], bank)
 
 
+@pytest.mark.banc
 def test_prior_split_overlap_stops_before_prediction(monkeypatch):
     monkeypatch.setattr(social_data, "arrays", lambda *args, **kwargs: {})
     monkeypatch.setattr(social_data, "videos", lambda a: [("seen", "day", {})])

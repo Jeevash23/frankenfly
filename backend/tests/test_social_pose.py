@@ -50,6 +50,7 @@ def test_pair_solver_recovers_rigid_motion_and_reflecting_flips_yaw():
         pose.ground(data*np.nan)
 
 
+@pytest.mark.banc
 def test_clock_and_no_future_motion_in_any_forecast():
     n = 930
     x, d, feet, _ = scene(n)

@@ -15,6 +15,13 @@ NEURONS = [
 EDGES = [(2, 0, 10), (3, 1, 12), (4, 1, 6), (5, 0, 7), (2, 6, 8), (3, 7, 8), (2, 8, 5), (3, 8, 5), (8, 4, 6), (9, 0, 5)]
 
 
+def pytest_runtest_setup(item):
+    if item.get_closest_marker("banc"):
+        from digitalfly.neural import cord
+        if not cord.CACHE.is_file():
+            pytest.skip("Needs the optional BANC graph. Build it with scripts/build_vnc.py.")
+
+
 def toy_circuit(name="toy-brain"):
     lookups = {key: sorted({n[k] for n in NEURONS}) for k, key in
                [(1, "cell_type"), (2, "super_class"), (3, "side"), (4, "transmitter")]}

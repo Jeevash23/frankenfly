@@ -17,6 +17,7 @@ def simulated(n=2000):
                 tips=np.repeat(base[None], 6, axis=0), frames=t, ids=np.tile([2, 4], (n, 1)))
 
 
+@pytest.mark.banc
 def test_slots_are_separate_and_resets_do_not_span_tracking_gaps():
     v = simulated()
     v["ids"][900:, 0] = 8
@@ -37,6 +38,7 @@ def test_slots_are_separate_and_resets_do_not_span_tracking_gaps():
         data.target(v, dict(signals, index=signals["index"]+len(y)*1000))
 
 
+@pytest.mark.banc
 def test_frame_jump_and_inactive_id_are_never_joined():
     frames = np.arange(1300)
     valid = np.ones(1300, dtype=bool)

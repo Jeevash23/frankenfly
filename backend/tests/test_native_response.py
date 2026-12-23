@@ -62,6 +62,7 @@ def test_motion_ratio_obeys_floor_and_uses_newest_values_first():
         model.gains(z[:, :19], neural)
 
 
+@pytest.mark.banc
 def test_previous_inputs_remain_bitwise_equal_and_no_later_poses_can_leak():
     rng = np.random.default_rng(68)
     claw = rng.normal(0., .1, (2900, 6, 3))
