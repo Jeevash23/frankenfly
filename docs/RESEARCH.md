@@ -1,4 +1,4 @@
-# Connectarium research workspace — v0.8
+# Connectarium research workspace
 
 > **Correction · 21 December 2026.** The steering studies linked below form an exploratory benchmark. The wider controls found no reproducible advantage specific to BANC wiring, and stronger motion features removed the Howard calcium lead. Consult the [timing warnings](DATA-WARNINGS.md) before using processed signals. [Audit and controls](FORECAST-AUDIT.md)
 
@@ -14,7 +14,7 @@ The [foot-motion screen](FOOT-MOTION-SCREEN.md) found a small gain from joint or
 
 ## Relay patterns in anatomical reconstructions
 
-The [BANC mirror screen](RELAY-DEVELOPMENT.md) asks where the sign balance differs across leg nerves for 71 named descending types. Its [transfer plan](RELAY-PLAN.md) freezes all six coordinates before inspecting the second graph. A value above zero means a more positive balance than expected from that pathway’s unsigned destinations and total sign mix. It does not measure movement or the sign of an actual motor response. The [one anatomical transfer](RELAY-RESULTS.md) passed all seven checks. For 39 of 71 types both errors improved over raw contact counts. The later influence analysis shows that the overall gain over counts depends on a small subset.
+The [BANC mirror screen](RELAY-DEVELOPMENT.md) asks where the sign balance differs across leg nerves for 71 named descending types. Its [transfer plan](RELAY-PLAN.md) freezes all six coordinates before inspecting the second graph. A value above zero means a more positive balance than expected from that pathway’s unsigned destinations and total sign mix. It does not measure movement or the sign of an actual motor response. The [one anatomical transfer](RELAY-RESULTS.md) passed all seven checks. For 39 of 71 types both errors improved over raw contact counts. The lead over raw contact counts is not secure, because the 95% intervals for both gains include zero. Read the result as a wiring pattern that repeats between two animals.
 
 ## Bilateral steering, single cells and spike availability
 
@@ -962,7 +962,7 @@ Replace `YOUR_RUN_FOLDER` with the name of a run you exported locally. The runni
 
 v0.3 added real connectivity with documented transmitter/sign assumptions; v0.4 added any circuit up to the whole brain, published spiking dynamics, a steering circuit that reaches targets and tools to analyze them; v0.5 added FlyVis eyes and a comparison with one recorded fly; v0.6 adds per-side manipulations of any cell type, an engineered motor path, side-balanced circuits and an analysis of which results survive changes to the modelling assumptions; v0.7 adds a [validation scorecard](#validation-scorecard) of published perturbation results, which the current models mostly pass only by construction or fail. The default motor readout is still engineered, the side biases are only partly explained by the sampling effects above, FlyVis does not yet tell the circuits where a target is, and only the separate turning analysis has been calibrated on recorded data. One recording shows the model's turning following its DNa02 activity far faster, and its spiking DNa02 firing far more, than in the fly. The next scientific step is a **validated circuit**: dynamics fitted to recorded activity, a sensory encoding grounded in the visual projection neurons' measured responses, a descending-to-motor mapping that includes the other steering neurons, and predictions tested against measured fly behavior and neural data, including held-out interventions. A larger neuron count alone does not provide this validation.
 
-The app does not simulate the nerve cord, sex-specific behavior, flight, feeding, learning, courtship or mating. The real body supports walking and turning under the upstream leg controller. A retinotopic FlyVis bridge, fits to more recordings, measured male biomechanics, odor sensing and multi-animal experiments remain future work.
+By default the app does not simulate the nerve cord. Optional steering presets add a simplified cord model that has not been validated. It does not simulate sex-specific behavior, flight, feeding, learning, courtship or mating. The real body supports walking and turning under the upstream leg controller. A retinotopic FlyVis bridge, fits to more recordings, measured male biomechanics, odor sensing and multi-animal experiments remain future work.
 
 The official MaleCNS download list gives about **1.1 GB** for the full wiring table, **12.7 GB** for synapse locations and **6.8 GB** for partner records. These optional datasets are outside the bundled sample's scope. The published resources linked from the atlas remain available for inspecting broader data externally; the app never downloads them automatically.
 

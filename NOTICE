@@ -5,7 +5,8 @@ This project's source code and documentation are licensed under the Apache
 License, Version 2.0 (see LICENSE).
 
 That license does not cover the third-party scientific data in data/atlas/,
-data/circuits/ and data/recordings/. Those files keep their original
+data/circuits/ and data/recordings/, or the wiring tables listed in
+data/connectomes/, data/banc/, data/malecns/ and data/fanc/. Those files keep their original
 licenses: CC BY-NC 4.0 (non-commercial) for all FlyWire-derived files,
 including the circuits, their FlyVis bridges (*.flyvis.json) and
 data/atlas/female.json; CC BY 4.0 for the MaleCNS skeletons; GPL-3.0 for the
@@ -45,6 +46,8 @@ This project includes code adapted from:
   backend/src/digitalfly/compare.py port the authors' spike detection,
   firing-rate estimation, channel assignment and yaw calibration
   (process_voltage_spike_detection, detect_spikes, bin_spikes, estimate_fr).
+  reference_voltage in backend/src/digitalfly/steering.py ports their voltage
+  normalization.
 
   netneurotools (https://github.com/netneurolab/netneurotools)
   Copyright (c) 2018, Network Neuroscience Lab

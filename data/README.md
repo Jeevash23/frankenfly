@@ -6,7 +6,8 @@ Everything committed under `data/` is third-party scientific data, a file derive
 | --- | --- | --- |
 | `atlas/` | Anatomy for the atlas view: twelve neuron skeletons (DNa02, DNp01 and DNp09, two per type per sex), brain and nerve-cord surfaces, the display files `female.json` and `male.json` built from them, and their sources, hashes and cell-type mapping | Per file: CC BY-NC 4.0, CC BY 4.0 and GPL-3.0; see [atlas/LICENSE.md](atlas/LICENSE.md) |
 | `circuits/` | The connectome model's two FlyWire v783 circuits, their FlyVis bridges and the record of the downloads they are built from | CC BY-NC 4.0; see [circuits/LICENSE.md](circuits/LICENSE.md) |
-| `recordings/` | Metadata only: where to download each recorded-fly dataset, with its hashes, license and citation | Data CC0 1.0; see [recordings/LICENSE.md](recordings/LICENSE.md) |
+| `recordings/` | Metadata only: where to download each recorded-fly dataset, with its hashes, license and citation | Per source, CC0 1.0 or CC BY 4.0; see [recordings/LICENSE.md](recordings/LICENSE.md) |
+| `banc/`, `malecns/`, `fanc/` | Metadata only: where to download the nerve cord and whole nervous system wiring tables, with hashes and citations, and the list of cell types used in one comparison | CC BY 4.0; see the `LICENSE.md` in each folder |
 | `connectomes/` | Metadata only: recipes that import other animals' wiring tables, and where their source files come from, with hashes and licences | Per source; the larva is CC BY 4.0. See [connectomes/LICENSE.md](connectomes/LICENSE.md) |
 | `examples/` | A clearly labeled synthetic fixture for the connectivity import format | CC0 1.0, as the file declares |
 
@@ -29,7 +30,7 @@ Structural reconstructions for display, not an executable connectome: the female
 
 ## recordings/
 
-`downloads.json` lists each recorded-fly dataset Connectarium can compare with: today one paired left/right DNa02 recording from Rayshubskiy et al. 2025. No recording is committed. `scripts/fetch_recording.py NAME` downloads the file into the ignored `.cache/recordings/` and keeps it only if its size, MD5 and SHA-256 match. Keep raw recordings there: git ignores everything in `data/recordings/` except `downloads.json` and `LICENSE.md`. See [comparing with real flies](../docs/RESEARCH.md#comparing-with-real-flies).
+`downloads.json` and the other `*-downloads.json` files list the recorded-fly datasets Connectarium can compare with. No recording is committed. `scripts/fetch_recording.py NAME` downloads the file into the ignored `.cache/recordings/` and keeps it only if its size, MD5 and SHA-256 match. Keep raw recordings there: git ignores new files in `data/recordings/`, apart from the lists and the licence note already there. See [comparing with real flies](../docs/RESEARCH.md#comparing-with-real-flies).
 
 ## connectomes/
 

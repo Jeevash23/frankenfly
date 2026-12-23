@@ -1,6 +1,6 @@
 # Screening two independent behavioral questions
 
-**21 December 2026 · exploration only.** No confirmation outcomes were used for these screens. The [ledger](EXPLORATION-LOG.md) counts each question, including those stopped at the literature check. Code and logs for these provisional screens are in the local workspace under `outputs/screen/`. The [bristle](../data/recordings/bristle-downloads.json) and [maze](../data/recordings/maze-downloads.json) manifests identify the source measurements.
+**21 December 2026 · exploration only.** No confirmation outcomes were used for these screens. The [ledger](EXPLORATION-LOG.md) counts each question, including those stopped at the literature check. Code and logs for these provisional screens are not in the repository. The [bristle](../data/recordings/bristle-downloads.json) and [maze](../data/recordings/maze-downloads.json) manifests identify the source measurements.
 
 ## Does a stimulus location along a leg help?
 

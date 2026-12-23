@@ -69,4 +69,4 @@ The first three cohorts used 100 draws per family. Four sensory-target draws lac
 
 The smallest joint p was 0.07784 for contact-test before correction. Even dropping the target family, the smallest adjusted p was 0.61477. Several individual comparisons favored the original wiring and others favored the shuffles. This is a negative benchmark result for these forecasts. It is not an equivalence test, and does not cover live body simulations. The magnitudes describe this implementation with its assumed inputs, gains and readouts.
 
-The working checkout keeps the independent scripts and reports in the ignored local audit directory. Original study pages and immutable plans remain available. The [research ledger](EXPLORATION-LOG.md) records what happened after the audit.
+The independent audit scripts and reports are not in the repository. Original study pages and immutable plans remain available. The [research ledger](EXPLORATION-LOG.md) records what happened after the audit.

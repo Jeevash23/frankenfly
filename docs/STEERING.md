@@ -46,7 +46,7 @@ The data are from [Rayshubskiy et al.](https://doi.org/10.7554/eLife.102230), [H
 
 Flies 01 and 04 each have two distinct 1,725 s acquisitions in one file. Both clocks restart together. Detrending, noise estimation, event detection, smoothing and masking run separately within each block where applicable. One boundary sample is invalidated so no 500 ms history can span the reset. Both blocks remain in the same animal fold. Flies 02 and 03 have one acquisition each.
 
-On a fresh install, fetch only the files you need. The installed research checkout already holds verified copies. All eight take about 3.67 GB. Run each analysis separately to limit peak memory.
+On a fresh install, fetch only the files you need. All eight take about 3.67 GB. Run each analysis separately to limit peak memory.
 
 ```sh
 py=backend/.venv/bin/python
@@ -131,7 +131,7 @@ The joint and static presets work without downloads. The studies require the fou
 
 ```sh
 p=backend/.venv/bin/python
-"$p" scripts/toolkit.py joint-calibration --run runs/compare/20261219T054248-59854951-799487
+"$p" scripts/toolkit.py joint-calibration --run runs/compare/YOUR_RUN
 "$p" scripts/toolkit.py validate-steering --external
 "$p" scripts/toolkit.py vnc-paths
 ```
@@ -218,7 +218,7 @@ For the recording test, use the impulse response at 100 Hz and assume one degree
 
 ### Run it locally
 
-The graph and both recording sets are cached on the development laptop. On another machine, follow the download instructions in the joint calibration section above, then run `backend/.venv/bin/python scripts/build_vnc.py`. This verifies the source files and writes the pinned graph to `.cache/banc/cord-v1.json`. The graph alone suffices for the interactive preset.
+Follow the download instructions in the joint calibration section above, then run `backend/.venv/bin/python scripts/build_vnc.py`. This verifies the source files and writes the pinned graph to `.cache/banc/cord-v1.json`. The graph alone suffices for the interactive preset.
 
 ```sh
 ./scripts/start.sh --config steering-dynamic --open
@@ -233,8 +233,8 @@ p=backend/.venv/bin/python
 "$p" scripts/toolkit.py cord-transfer
 "$p" scripts/toolkit.py cord-transfer --paired
 "$p" scripts/toolkit.py cord-transfer \
-  --run runs/compare/20261219T101354-1812a5ec-8a8c70 \
-  --run runs/compare/20261219T101357-f9542459-5ced48
+  --run runs/compare/YOUR_FIRST_RUN \
+  --run runs/compare/YOUR_SECOND_RUN
 ```
 
 To regenerate a simulation, use the following command for seeds 3 and 4 in turn, substituting the resulting run paths above.
@@ -244,7 +244,7 @@ backend/.venv/bin/python scripts/toolkit.py jump --preset steering-dynamic \
   --duration 30 --jump-seed 11 --set seed=3 --export-dir runs/compare
 ```
 
-Each analysis saves Markdown, JSON and CSV under `runs/toolkit/`. On this laptop the two saved reports are `frozen-transfer` and `cord-paired`. Open **Reports** or compare their outcomes in **Notebook**. Agents can call `run_toolkit` with `cord-transfer`. Source files and licensing are listed in the recording and BANC manifests.
+Each analysis saves Markdown, JSON and CSV under `runs/toolkit/`. Open **Reports** or compare their outcomes in **Notebook**. Agents can call `run_toolkit` with `cord-transfer`. Source files and licensing are listed in the recording and BANC manifests.
 
 ## Seven unseen flies and joint feedback
 
@@ -286,7 +286,7 @@ Same 30-second protocol and jump seed 11. Each jump is relative to current pose,
 
 ### Reproduce the checks
 
-The development laptop has the graph and recordings. On a new installation follow the graph setup above and fetch the additional single-cell files using this loop.
+Follow the graph setup above and fetch the additional single-cell files using this loop.
 
 ```sh
 for n in 01 03 04 05 06 07 08; do
@@ -347,7 +347,7 @@ The unilateral files lacked an electrode on the opposite side. Following inspect
 
 ### Commands and provenance
 
-The development laptop has the three neural cohorts, the walking files and the 24 exports cached. To try the live stance model use `./scripts/start.sh --config steering-stance --open`. Run and pause the fly. Open **Connectome → Live circuit → Leg motor pools** and switch **Descending pathway**. The timing and unilateral prediction rules apply only to the offline benchmark. Both original live pathways retain their previous settings.
+To try the live stance model use `./scripts/start.sh --config steering-stance --open`. Run and pause the fly. Open **Connectome → Live circuit → Leg motor pools** and switch **Descending pathway**. The timing and unilateral prediction rules apply only to the offline benchmark. Both original live pathways retain their previous settings.
 
 ```sh
 p=backend/.venv/bin/python

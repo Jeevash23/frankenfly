@@ -41,7 +41,7 @@ We assigned all available odor names within each group by maximizing the summed 
 
 The paper describes pseudo-random sequences. Reusing a pseudo-random sequence across preparations is compatible with that description. An independent count from `code/metadata.json` found 38 session entries with 18 distinct sequences. Three sequences account for 19 of the 38. Onset time within a session, fractional item index and index after removing repeated keys gave 91–92% on pair choices and 77–78% on group assignment. Thus strong performance on our task is possible using a design variable alone. **This does not show that the authors’ grouping result is caused by order**, or that the calcium signal itself is an artifact. It prevents interpreting our matching scores as evidence that the neural readout adds value.
 
-These are screens with multiple readouts. All alternatives remain documented in the local `outputs/screen/odor` folder. They have no confirmatory p-values.
+These are screens with multiple readouts. They have no confirmatory p-values.
 
 ## 15 · Predict the relationship between two labeled responses
 
