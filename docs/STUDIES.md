@@ -8,7 +8,7 @@ In **Experiments → Open loop**, select the DNa02 fly circuit, enable **Watch i
 2. Select **Measure this trace**, select DNa02 and choose the silencing window. Select **Measure window**. Compare this with the final 100 ms. A brief response followed by recovery can be large in one window and small in the other.
 3. Run the same experiment on the side-balanced circuit. Attach its report to the same draft. Explain how the two populations correspond, then select **Compare responses**. Side balancing changes the circuit selection. Both use the same specimen.
 4. Record evidence that goes against the prediction as well as evidence in its favour. Save another revision. Reopen an earlier revision with the revision selector or branch it with **Save a copy**.
-5. **Export study** bundles the saved question, notes, analysis, source digests, report JSON and walking-run metadata. To include full telemetry, download the walking run ZIP separately. Review paths, licences and private notes before sharing. No cloud service is involved.
+5. **Export study** bundles the saved question, notes, analysis, source digests, report JSON and walking-run metadata. To include full telemetry, download the walking run ZIP separately. Local paths in the reports are shortened. Review licences and private notes before sharing. No cloud service is involved.
 
 For a scripted example using only the shipped circuits, start the app and run:
 

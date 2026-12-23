@@ -1009,7 +1009,7 @@ def create_app(config: RunConfig | None = None, render: bool = True):
 
     @app.get("/api/notebooks")
     def notebooks():
-        return {"notebooks": studies.list_books(ROOT)}
+        return {"notebooks": study_call(studies.list_books, ROOT)}
 
     @app.post("/api/notebooks", status_code=201)
     def notebook_save(body: studies.Notebook):

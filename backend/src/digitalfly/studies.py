@@ -281,14 +281,16 @@ def save_book(root, book):
 
 
 def export(root, key, revision=None):
+    from digitalfly.simulation.experiment import shareable
     result = get_book(root, key, revision)
     data, hashes = load_many(root, result["book"]["reports"])
     if hashes != result["sha256"]:
         raise ValueError("A report changed since this revision. Export stopped.")
-    return dict(result, format="connectarium-study-1", reports=data,
+    return dict(result, format="connectarium-study-1", reports=shareable(data),
                 method="Right-endpoint integration on (start_ms, end_ms]. Latency and sustained recovery at 10% "
                        "of absolute peak. Source digests refer to original file bytes.",
-                notice="Local study. Review notes, provenance, paths and data licences before sharing.")
+                notice="Local study. Local paths in the reports are shortened. Review notes, provenance and data "
+                       "licences before sharing.")
 
 
 def plan(request, question=""):

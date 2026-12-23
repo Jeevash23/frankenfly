@@ -844,8 +844,8 @@ export function NotebookPage({attach}: {attach: string | null}) {
         </div>
         <p className="lab-hint">
           Saved revisions stay on this computer. Exports include the linked JSON reports and run
-          metadata. Download telemetry separately. Review notes, local paths and data licences
-          before sharing.
+          metadata, with local paths shortened. Download telemetry separately. Review notes and data
+          licences before sharing.
         </p>
       </fieldset>
     </div>
