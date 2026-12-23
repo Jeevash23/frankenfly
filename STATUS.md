@@ -134,6 +134,23 @@ The [steering study](docs/STEERING.md) adds a spike audit, two 22-setting calibr
 
 ## Validation summary
 
+### v0.12
+
+v0.12 was checked on the reference laptop (x86-64 Linux, CachyOS, Python 3.12, Node 26) on 23 December 2026, from a separate checkout without the optional downloads:
+
+| Check | v0.12 result |
+| --- | --- |
+| Backend suite without physics | 1,463 passed, 47 skipped. The skipped tests need optional data or a CUDA environment |
+| FlyGym physics | 11 passed, 2 skipped |
+| Frontend | Formatting, TypeScript and the production build passed. 252 unit tests passed, and the generated API types are up to date |
+| Browser end to end | 49 Playwright tests passed in headless Chromium, 3 skipped without their optional data |
+| Replay | An independent reviewer replayed three runs recorded with 0.8.0 on the toy body with error 0. Five toy trial configurations and open-loop runs of the DNa02 circuit gave the same numbers in both versions |
+| Dependency audit | Clean apart from Pillow 12.3.0, which FlyGym holds below 13 ([details](docs/DEPENDENCIES.md#security-audits-and-exceptions)) |
+
+Two independent reviews, one of the code and one of the documentation, found nothing that had to stop the release. The defects they confirmed in the app were fixed, and are listed in the [changelog](CHANGELOG.md).
+
+**Not verified for v0.12:** the CUDA environment, macOS, and numbers from the FlyGym body against 0.8.0. The internals of the offline study modules were not reviewed again for this release.
+
 ### v0.8
 
 v0.8 was checked on the reference laptop (x86-64 Linux, CachyOS, Python 3.12, Node 26) at commit `c87f9f4`, with the whole fly brain built and the larva, the worm and the human cortex imported from their recipes:
