@@ -6,63 +6,64 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-23
+
+The first public release since 0.8.0. It includes everything listed under 0.11.0 below, which was only ever a local build, and so was the work numbered 0.9 and 0.10.
+
+- **In the app.** Open loop over time, a map of the whole brain, the Live brain page and research notebooks.
+- **Studies with recorded flies.** About twenty small offline studies, each with its plan, its controls and its result. Most missed their own criteria, and the pages say so. In 22 comparisons the measured nerve cord wiring did no better than shuffled wiring ([docs/FORECAST-AUDIT.md](docs/FORECAST-AUDIT.md)).
+
+Results remain properties of these models, not biology.
+
+### Fixed
+
+- **`--resume` recognises rows saved by 0.8.0 again.** A setting added since then had changed every configuration hash, so finished trials were run a second time.
+- **An exported study no longer holds your home folder's path.** Local paths in the attached reports are shortened, as share-safe run exports already do.
+- **Live brain on a slow computer.** The page follows the server when it lowers the most it steps at a time, so running a lost run again no longer stops part way. Run after a failed step takes that step again, where the page used to hang.
+- A damaged notebook database gives a clear message in the notebook list.
+- A download whose compressed bytes are wrong is deleted, so running the command again starts afresh.
+- Tests that need the optional nerve cord graph are skipped without it.
+
+### Security
+
+- Vite 7.3.8 closes a critical hole in its development server. filelock, hydra-core, opentelemetry-api, pyasn1, semver and setuptools are raised past their advisories. Pillow stays at 12.3.0 because FlyGym does not allow 13 yet ([docs/DEPENDENCIES.md](docs/DEPENDENCIES.md#security-audits-and-exceptions)).
+
+### Added
+
 - Add `imaging-clock` to the toolkit and local agent. Inspect timing of interpolated neural signals, camera gaps and centered behavior in [the navigation pilot](docs/PLUME-PILOT.md). Change the target time in Reports to see the effect of an exposure or timing buffer.
 - Add `relay-map` to the toolkit and agent for a comparison of six relative leg-nerve patterns across anatomical reconstructions. Check the BANC mirror screen, verify a sealed transfer and export a per-leg CSV. Include ten deterministic controls and eight shuffle families. Inspect all 71 types, both errors, the wiring controls and a separate sensitivity check in Reports. [Plan](docs/RELAY-PLAN.md) and [locked result](docs/RELAY-RESULTS.md).
-
 - Add `pfl3-steering` to the toolkit and agent. Verify a single transfer from saved error totals. Inspect the two steering errors, individual flies, turn magnitudes and spike reporting delays in Reports and Notebook. The [steering comparison](docs/PFL3-RESULTS.md) includes a read-only chart showing which control settings minimize each error.
-
 - Audit PFL3 spike times and frame alignment on two development recordings with `spike-latency`. Report availability separately from peak time.
 - Check voltage responses to repeated leg movements and imposed vibration. Add `leg-voltage` and `leg-vibration`, recording-level controls in Reports and notebooks, agent access to saved measurements, and safeguards against reusing a locked cohort.
-
 - Add `odor-rank --cross-study` to compare response histories across two imaging protocols. The recorded decision can be checked from stored scores without reopening any validation recording.
-
 - Compare optical response histories across dates with a checked numeric reader, matched controls and a single locked decision. Add `odor-rank` to verify stored results and reproduce development through the toolkit or MCP. Show each fly’s gain in Reports with a choice of reference.
-
 - Show maze errors and right-leg response charts in Reports and attached notebooks, including an explicit warning for interrupted comparisons.
-
 - Compare supported right-leg movement after stimulation of five descending lines with signed and unsigned BANC projections. Add direct, motion, behavior and shuffled controls, a four-fly pilot and read-only verification through the toolkit and MCP.
-
 - Add Y-maze exit forecasts and read-only verification through the toolkit and MCP. Preserve the [interrupted transfer](docs/MAZE-RESULTS.md) as inconclusive.
-
 - Check Pugliese stimulus metadata without decoding behavior and document why the proposed pathway comparison stopped.
-
 - Keep the Live brain trace numbers synchronized with the last painted sample when a run pauses or replays.
-
 - Show four shuffled graph comparisons, own pathway, zero, rank probabilities and matched errors by default on offline BANC point forecasts. Add linear neural and motion baselines, a 22-comparison replay and a Reports chart for the two errors.
-
 - Correct the interpretation of the steering studies after comparisons to shuffled wiring, direct paths, stronger motion references and a cross-fly neural filter. Document centered smoothing and provide a script that distinguishes zero yaw from three zero ball channels.
 - Add `ball-test` to the download, replay, agent and Notebook commands. It checks whether the fixed speed correction predicts large turns and interval coverage in another lab’s recordings.
-
 - Add `native-test`, `magnitude-test`, `quiet-test`, `serotonin-test` and `scene-test` for measured camera clocks, turn size limits, optical controls and prediction near the arena boundary. Expose scores, sampling units and whole-recording comparisons in local reports, the Research Notebook and structured agent results.
-
 - Add `social-test`, `consistency-test` and `voltage-test` to `motor-study`. Preserve video and date counts in the group analyses and distinguish forward from angular speed in the Notebook and agent tools. Fetch selected archive ranges with integrity checks.
-
 - Add eleven opt-in `motor-study` replays for support, 150 ms steering, free walking, neural timing, wind-tunnel behavior, relay signs and archived perturbations. Include animal-level comparisons, early-response controls, prediction intervals and local forecast fingerprints. Existing simulation defaults are unchanged.
 - Verify or list recording cohorts in `scripts/fetch_recording.py`. Preserve sample counts, scientific labels and structured results in Notebook comparisons and oversized agent responses.
-
 - Add an offline muscle and neural forecast study with verified inputs, separate amplitude criteria, held-calcium controls and paired animal-level errors.
-
 - Add optional sensory projections, phase-dependent offline VNC dynamics, two frozen 150 ms comparisons, and a separate bilateral DNa02 replay to motor-study, Notebook and MCP.
-
 - Add the optional joint-test motor study for camera-aligned leg pose, population activity, physical angular calibration and matched VNC controls.
-
 - Add frame-development and frame-test to motor-study for DNa01 updates, motion timing controls, stage magnitudes and paired zero-turn comparisons. The earlier decoder and live presets are unchanged.
-
 - Add an optional synchronized DNa01 replay with video feedback controls, per-fly errors and prediction hashes to the toolkit, Notebook and MCP.
-
 - Add opt-in stance feedback, timing and recurrence comparisons, eight DNa01 recordings and three walking examples by manifest, plus matched seed summaries in the toolkit, Notebook and MCP.
-
 - Add the optional FlyGym tibia feedback preset, live gain display, seven single DNa02 recording manifests and the frozen `single-transfer` comparison in the CLI, Notebook and MCP.
-
 - Add the opt-in `steering-dynamic` preset, a verified BANC recurrent subnetwork and live leg motor pools. Add `cord-transfer` with frozen predictions, controls, per-fly intervals, Notebook and MCP support. Correct the Live circuit form increments for 16 Hz drive and the default 100 Hz readout scale.
-
 - Add opt-in steering-joint and steering-vnc presets, paired rate fitting, AI visual spike checks, BANC leg pathways and a second-study test with separate frozen and adapted scores. Existing defaults, recorded circuits and detector behavior remain unchanged.
-
 - Check spike detection against reference normalization, calibrate spiking drive and weight on fixed sensory input and evaluate DNa01 and DNa02 across flies. Add four matched-experiment presets, four same-side recordings to the download manifest, training-only threshold selection, CLI and agent support, and `jump --preset` for repeatable trials. The original simulator and spike detector remain the defaults.
-
 - Add three verified paired DNa02 recordings to the download manifest and a held-out turning benchmark. `compare --calibrate-lag` selects a delay on a separate recording and scores matched samples. `--alternate-run` tests a second simulator fit. Notebook comparisons show mean errors. Simulation defaults and `--transfer` remain unchanged.
 
 ## [0.11.0] - 2026-12-19
+
+A local build that was never published. It reached the public in 0.12.0.
 
 ### Research workflows
 
@@ -502,7 +503,9 @@ Version-bump commit `8f60a4d`, the first commit in this repository.
 - Graceful Quit and Save current run & quit; a local-only server bound to 127.0.0.1.
 - Apache-2.0 `LICENSE` and `NOTICE`, and the third-party data licenses in `data/atlas/LICENSE.md`.
 
-[Unreleased]: https://github.com/Jeevash23/frankenfly/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/Jeevash23/frankenfly/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/Jeevash23/frankenfly/compare/v0.8.0...v0.12.0
+[0.11.0]: https://github.com/Jeevash23/frankenfly/compare/v0.8.0...v0.12.0
 [0.8.0]: https://github.com/Jeevash23/frankenfly/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Jeevash23/frankenfly/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Jeevash23/frankenfly/compare/v0.5.0...v0.6.0
