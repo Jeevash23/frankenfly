@@ -22,6 +22,7 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 - On a phone the brain map is tall enough for a name in every row. Thin rows had none.
 - The note about a report that has just arrived in a notebook outlasts a reload, and so does the choice to take it to another notebook. The buttons beside it fit a phone.
 - The axis of a shuffled-wiring drawing shows its whole title in a notebook.
+- The clock of the **Live brain** page could stop 1 ms early from rounding, such as 154 for 155.
 
 ### Changed
 
