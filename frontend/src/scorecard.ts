@@ -45,6 +45,8 @@ export type Scorecard = {
     dynamics: 'rate' | 'spiking' | null;
     readout_types: string[];
     label: string;
+    // Model settings scored in place of the defaults, by the command line.
+    settings?: Record<string, unknown>;
   };
   summary: Record<ScorecardStatus, number> & {scored: number; text: string};
   tests: ScorecardResult[];
@@ -113,9 +115,18 @@ export const inOrder = (cards: Scorecard[]): Scorecard[] =>
       a.key.localeCompare(b.key),
   );
 
+// A model's label with its custom settings named, so that two scorings of one circuit can be told apart.
+function modelLabel({label, settings}: Scorecard['model']): string {
+  const named = Object.entries(settings ?? {}).map(
+    ([k, v]) =>
+      `${k.replaceAll('_', ' ')} ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`,
+  );
+  return named.length ? label.replace('custom settings', named.join(', ')) : label;
+}
+
 // A model's name over its column, in two lines: the circuit, then the rest.
 export function columnName(card: Scorecard): [string, string] {
-  const [name, ...rest] = card.model.label.split(' · ');
+  const [name, ...rest] = modelLabel(card.model).split(' · ');
   return [name, [...rest, card.engine === 'toy' ? 'toy body' : 'FlyGym body'].join(', ')];
 }
 
@@ -131,6 +142,22 @@ export function gridCell(result: ScorecardResult | undefined): {
   const {value = null, unit = ''} = result.measured ?? {};
   if (value === null || !Number.isFinite(value)) return {mark, number: ''};
   return {mark, number: unit.includes('÷') ? num(value) : signed(value)};
+}
+
+// The marks a grid needs a key for: the common six, and the two rare ones where a result has them.
+export function gridKey(cards: Scorecard[]): [GridMark, string][] {
+  const found = new Set(cards.flatMap((c) => c.tests.map((t) => t.status)));
+  return [
+    ['pass', STATUS_TEXT.pass],
+    ['hollow', 'Pass by construction'],
+    ['partial', STATUS_TEXT.partial],
+    ['fail', STATUS_TEXT.fail],
+    ['not_testable', STATUS_TEXT.not_testable],
+    ['blocked', STATUS_TEXT.blocked],
+    ...(['inconclusive', 'error'] as const)
+      .filter((s) => found.has(s))
+      .map((s): [GridMark, string] => [s, STATUS_TEXT[s]]),
+  ];
 }
 
 // The unit of a test's number without its note in brackets, from the first model that has one.
@@ -154,7 +181,7 @@ export function finishedScorecards(before: Job[], after: Job[]): number {
 
 // "fafb783-dna02 · rate · toy body".
 export function cardLabel(card: Scorecard): string {
-  return `${card.model.label} · ${card.engine === 'toy' ? 'toy body' : 'FlyGym body'}`;
+  return `${modelLabel(card.model)} · ${card.engine === 'toy' ? 'toy body' : 'FlyGym body'}`;
 }
 
 // What the result cell says: the measured number, or why there is none.

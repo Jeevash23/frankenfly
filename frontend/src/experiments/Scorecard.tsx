@@ -9,6 +9,7 @@ import {
   earned,
   finishedScorecards,
   gridCell,
+  gridKey,
   inOrder,
   keyFor,
   pickCard,
@@ -245,7 +246,7 @@ function ScorecardGrid({listing, chosen}: {listing: ScorecardListing; chosen: st
           </tbody>
           <tfoot>
             <tr>
-              <th scope="row">Passes that are not by construction</th>
+              <th scope="row">Passes that are not by construction, of the tests scored</th>
               {cards.map((c) => (
                 <td key={c.key}>
                   {earned(c)} of {c.summary.scored}
@@ -256,21 +257,14 @@ function ScorecardGrid({listing, chosen}: {listing: ScorecardListing; chosen: st
         </table>
       </div>
       <p className="score-key" aria-hidden>
-        {(
-          [
-            ['pass', 'Pass'],
-            ['hollow', 'Pass by construction'],
-            ['partial', 'Partial'],
-            ['fail', 'Fail'],
-            ['not_testable', 'Not testable'],
-            ['blocked', 'Blocked'],
-          ] as const
-        ).map(([kind, words]) => (
+        {gridKey(cards).map(([kind, words]) => (
           <span key={kind}>
             <Mark kind={kind} /> {words}
           </span>
         ))}
-        <span className="quiet">Grey results follow from the engineered readout</span>
+        <span className="quiet">
+          Grey numbers follow from how the model was built, not from its wiring
+        </span>
       </p>
       <section className="score-detail" aria-live="polite" aria-label="The chosen result">
         <p className="lab-kicker">{cardLabel(card)}</p>
@@ -306,7 +300,8 @@ function ScorecardGrid({listing, chosen}: {listing: ScorecardListing; chosen: st
   );
 }
 
-// A result's mark. Full is a pass, half is in part, hollow is by construction.
+// A result's mark. Full is a pass, half is in part, hollow is by construction. A run that broke has a
+// mark of its own, so that it is not read as a model that failed.
 function Mark({kind}: {kind: GridMark}) {
   return (
     <svg className="score-mark" viewBox="0 0 12 12" width={12} height={12} aria-hidden>
@@ -314,8 +309,10 @@ function Mark({kind}: {kind: GridMark}) {
         <circle cx={6} cy={6} r={4.2} className={kind === 'pass' ? 'full' : undefined} />
       )}
       {kind === 'partial' && <path className="full" d="M6 1.8a4.2 4.2 0 0 0 0 8.4Z" />}
-      {(kind === 'fail' || kind === 'error') && <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />}
-      {(kind === 'not_testable' || kind === 'inconclusive') && <path d="M3 6h6" />}
+      {kind === 'fail' && <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />}
+      {kind === 'not_testable' && <path d="M3 6h6" />}
+      {kind === 'error' && <path d="M6 1.5v5.5M6 9v1.5" />}
+      {kind === 'inconclusive' && <path d="M3.8 4.2a2.2 2.2 0 1 1 3.4 1.8Q6 6.8 6 7.8M6 9.4v1.4" />}
       {kind === 'blocked' && <path d="M3 9l6-6" />}
     </svg>
   );

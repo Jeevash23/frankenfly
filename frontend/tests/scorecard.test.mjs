@@ -6,6 +6,7 @@ import {
   earned,
   finishedScorecards,
   gridCell,
+  gridKey,
   inOrder,
   keyFor,
   pickCard,
@@ -126,6 +127,16 @@ test('models keep their places in the grid, and only passes from the wiring are 
     ['engineered-toy', 'connectome-a-rate-flygym', 'connectome-b-rate-toy'],
   );
   assert.deepEqual(columnName(cards[1]), ['a', 'rate, custom settings, FlyGym body']);
+  // Two scorings of one circuit are told apart by their settings.
+  const custom = {model: {label: 'a · rate · custom settings', settings: {global_gain: 0.002}}};
+  assert.deepEqual(columnName({...custom, engine: 'toy'}), [
+    'a',
+    'rate, global gain 0.002, toy body',
+  ]);
+  assert.equal(cardLabel({...custom, engine: 'toy'}), 'a · rate · global gain 0.002 · toy body');
+  // A run that broke or could not be judged has a mark and a word of its own, only where there is one.
+  assert.equal(gridKey(cards).length, 6);
+  assert.deepEqual(gridKey([{tests: [{status: 'error'}]}]).at(-1), ['error', 'Did not run']);
   assert.deepEqual(columnName(cards[2]), ['Engineered six-unit model', 'toy body']);
   assert.equal(earned(cards[0]), 1);
   assert.equal(testUnit(cards, 'b'), 'mm/s forward');
