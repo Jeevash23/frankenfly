@@ -29,6 +29,10 @@ test('the app loads without console errors and shows its version', async ({
 
 test('run, pause and step', async ({page, request}) => {
   await openApp(page);
+  // Before a run there is nothing to read, and the page says how to start one.
+  await expect(page.getByText(/^Press Run to measure the path/)).toBeVisible();
+  await expect(page.getByText('Path length', {exact: true})).toBeHidden();
+  await expect(page.getByText(/× real time · /)).toHaveCount(0);
   await page.getByRole('button', {name: /Run simulation/}).click();
   await expect(page.getByText('RUNNING', {exact: true})).toBeVisible();
   await expect.poll(async () => (await status(request)).sample.step).toBeGreaterThan(0);
@@ -45,6 +49,8 @@ test('run, pause and step', async ({page, request}) => {
   const before = (await status(request)).sample.step;
   await page.getByRole('button', {name: 'Step', exact: true}).click();
   await expect.poll(async () => (await status(request)).sample.step).toBe(before + 1);
+  await expect(page.getByText('Path length', {exact: true})).toBeVisible();
+  await expect(page.getByText(/× real time · \d+\.\d s of wall time$/)).toBeVisible();
   expect((await status(request)).status).toBe('paused');
 });
 

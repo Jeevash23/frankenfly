@@ -220,20 +220,6 @@ export function WorldPanel({
             <small>mm/s</small>
           </strong>
         </div>
-        <div>
-          <span>Real-time factor</span>
-          <strong>
-            {fmt(state?.real_time_factor)}
-            <small>×</small>
-          </strong>
-        </div>
-        <div>
-          <span>Active wall time</span>
-          <strong>
-            {fmt(state?.wall_s, 1)}
-            <small>s</small>
-          </strong>
-        </div>
       </div>
       <div className="model-driver" aria-label="What drives the fly">
         <strong>Driving the fly</strong>
@@ -242,6 +228,11 @@ export function WorldPanel({
             ? `Controller-only baseline: the ${modelPhrases[model]} is computed but bypassed`
             : `${modelNames[model]} · ${modelDrivers[model]}`}
         </span>
+        {!!sample?.step && (
+          <span className="model-pace">
+            {fmt(state?.real_time_factor)}× real time · {fmt(state?.wall_s, 1)} s of wall time
+          </span>
+        )}
       </div>
     </section>
   );

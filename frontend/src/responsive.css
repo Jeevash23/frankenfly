@@ -255,13 +255,6 @@
     border-top: 1px solid var(--line-soft);
     padding-top: 7px;
   }
-  .telemetry-strip {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 17px;
-  }
-  .telemetry-strip > div:nth-child(2) {
-    border: 0;
-  }
   .signal-body {
     grid-template-columns: 1fr;
     padding-inline: 15px;

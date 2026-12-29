@@ -17,6 +17,8 @@ const GaitRaster = memo(
   function GaitRaster({legs, history}: {run: string; legs: string[]; history: Sample[]}) {
     const end = history.at(-1)?.t ?? 0;
     const start = Math.max(0, end - 4);
+    // The first pose alone is one moment, not contact over time.
+    const ran = end > (history[0]?.t ?? 0);
     return (
       <svg viewBox="0 0 520 142" role="img" aria-label="Six leg contact traces from MuJoCo physics">
         {legs.map((leg, i) => (
@@ -25,7 +27,7 @@ const GaitRaster = memo(
               {leg.toUpperCase()}
             </text>
             <line x1="35" x2="514" y1={14 + i * 19} y2={14 + i * 19} stroke="var(--chart-grid)" />
-            {history
+            {(ran ? history : [])
               .filter((s) => s.t >= start)
               .map((s, j) =>
                 s.body_signals.contact?.[i] ? (
@@ -42,12 +44,20 @@ const GaitRaster = memo(
               )}
           </g>
         ))}
-        <text x="35" y="137">
-          {fmt(start, 1)} s
-        </text>
-        <text x="479" y="137">
-          {fmt(end, 1)} s
-        </text>
+        {ran ? (
+          <>
+            <text x="35" y="137">
+              {fmt(start, 1)} s
+            </text>
+            <text x="507" y="137" textAnchor="end">
+              {fmt(end, 1)} s
+            </text>
+          </>
+        ) : (
+          <text x="35" y="137">
+            Press Run to record contacts.
+          </text>
+        )}
       </svg>
     );
   },
@@ -62,6 +72,7 @@ const GaitRaster = memo(
 export function BodyMeasurements({state}: {state: State | null}) {
   const signals = state?.sample?.body_signals;
   const history = state?.history ?? [];
+  const ran = !!state?.sample?.step;
   return (
     <section className="panel body-panel">
       <div className="panel-heading">
@@ -69,26 +80,34 @@ export function BodyMeasurements({state}: {state: State | null}) {
           <Activity size={16} />
           <h2>Body measurements</h2>
         </div>
-        <span className="subtle-label">MuJoCo observations</span>
+        <span className="subtle-label">
+          {state?.config.engine === 'flygym' ? 'MuJoCo observations' : 'Kinematic body'}
+        </span>
       </div>
-      <div className="metric-row">
-        {(
-          [
-            ['Path length', 'path_length_mm', 'mm'],
-            ['Displacement', 'displacement_mm', 'mm'],
-            ['Mean speed', 'mean_speed_mm_s', 'mm/s'],
-            ['Net turn', 'net_turn_deg', '°'],
-          ] as const
-        ).map(([label, key, unit]) => (
-          <div key={key}>
-            <span>{label}</span>
-            <strong>
-              {fmt(state?.metrics[key])}
-              <small>{unit}</small>
-            </strong>
-          </div>
-        ))}
-      </div>
+      {ran ? (
+        <div className="metric-row">
+          {(
+            [
+              ['Path length', 'path_length_mm', 'mm'],
+              ['Displacement', 'displacement_mm', 'mm'],
+              ['Mean speed', 'mean_speed_mm_s', 'mm/s'],
+              ['Net turn', 'net_turn_deg', '°'],
+            ] as const
+          ).map(([label, key, unit]) => (
+            <div key={key}>
+              <span>{label}</span>
+              <strong>
+                {fmt(state?.metrics[key])}
+                <small>{unit}</small>
+              </strong>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="panel-copy">
+          Press Run to measure the path, the displacement, the speed and the turn.
+        </p>
+      )}
       {signals?.contact ? (
         <div className="gait-grid">
           <div>
@@ -99,7 +118,8 @@ export function BodyMeasurements({state}: {state: State | null}) {
               history={history}
             />
             <p className="microcopy">
-              Contact threshold: 0.01 µN. Colored segments are sampled contacts.
+              Contact threshold: 0.01 µN. Filled segments are sampled contacts, black on the left
+              and blue on the right.
             </p>
           </div>
           <div className="leg-readouts">

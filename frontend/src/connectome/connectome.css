@@ -124,6 +124,10 @@
   color: var(--ink-muted);
   line-height: 1.5;
 }
+.model-pace {
+  margin-left: auto;
+  white-space: nowrap;
+}
 .model-driver strong {
   font-weight: 600;
   color: var(--ink-heading);

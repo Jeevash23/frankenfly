@@ -632,7 +632,7 @@ input::-webkit-inner-spin-button {
 }
 .telemetry-strip {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   border-top: 1px solid var(--line);
   background: var(--surface);
   padding: 15px 0;

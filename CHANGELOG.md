@@ -31,6 +31,7 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 - A notebook shows each attached report as its result in a sentence with its drawing, where it used to show a file name. The table that compares reports starts with their results, writes settings in words, and gives a shuffled-wiring comparison its brain, its drive and its percentiles.
 - The **Overview** lists the latest reports with their results and the latest notebooks. The simulation takes one line with its Run button, and the quick actions moved to the command palette, where they already were.
 - The **Explorer** draws each path as names with the sign and the synapses on every arrow, and has one set of actions for the cell or path you choose. A path can be tested in Open loop, which drives its start, silences its middle and measures its end. Why the Workbench cannot act is said once.
+- The **Workbench** asks for a run where it used to show rows of zeros, and its contact chart stays empty until there is contact over time to draw. The two computer timings moved to the small line that says what drives the fly. The toy body is no longer said to be observed by MuJoCo.
 
 ### Security
 
