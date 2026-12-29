@@ -1,7 +1,7 @@
 // The same open-loop experiment at other global gains (POST /api/experiments/open-loop-gains), as
 // plain functions the tests can check. GainsFigure.tsx draws them.
 import type {ConnectomeSettings, OpenLoopGainsRequest} from '../api.gen.ts';
-import type {Intervention, OpenLoopResult} from './lab.ts';
+import {num, type Intervention, type OpenLoopResult} from './lab.ts';
 
 export type GainsRow = {
   cell_type: string;
@@ -51,6 +51,59 @@ export function isGains(s: unknown): s is GainsResult {
 // A gain's place on the log axis, 0 at the lowest and 1 at the highest.
 export const gainAt = (gains: number[], gain: number): number =>
   Math.log(gain / gains[0]) / Math.log(gains[gains.length - 1] / gains[0]);
+
+// The gains a run takes when none are named (toolkit.gain_values): a quarter of its own to four times
+// it in steps of √2, up to the largest the model takes.
+const LARGEST = 1;
+export const defaultGains = (own: number): number[] =>
+  Array.from({length: 9}, (_, i) => own * 2 ** ((i - 4) / 2)).filter((g) => g <= LARGEST);
+
+// What the button will run, in words. A brain whose gain is near 1 has less room above it.
+export function gainsWords(own: number): string {
+  const gains = defaultGains(own);
+  const top =
+    gains.length === 9
+      ? 'four times it'
+      : gains[gains.length - 1] === own
+        ? 'its own'
+        : num(gains[gains.length - 1]);
+  return (
+    `This runs the same experiment at ${gains.length} gains, from a quarter of that to ${top}.` +
+    (gains.length === 9 ? '' : ` The model takes no gain above ${LARGEST}.`)
+  );
+}
+
+// Where the numbers under the gain axis go: the experiment's own gain always, an end only where it
+// does not touch it. `advance` is the width of a character.
+export type GainLabel = {gain: number; text: string; x: number; anchor: 'start' | 'middle' | 'end'};
+export function gainLabels(
+  gains: number[],
+  own: number,
+  left: number,
+  wide: number,
+  advance = 7.3,
+): GainLabel[] {
+  const last = gains[gains.length - 1];
+  const label = (gain: number): GainLabel => ({
+    gain,
+    text: num(gain),
+    x: left + gainAt(gains, gain) * wide,
+    anchor: gain === gains[0] ? 'start' : gain === last ? 'end' : 'middle',
+  });
+  const span = (l: GainLabel): [number, number] => {
+    const w = l.text.length * advance;
+    const from = l.anchor === 'start' ? l.x : l.anchor === 'end' ? l.x - w : l.x - w / 2;
+    return [from, from + w];
+  };
+  const middle = label(own);
+  // An own gain close to an end is kept inside the frame.
+  const [from, to] = span(middle);
+  if (from < left) Object.assign(middle, {x: left, anchor: 'start'});
+  if (to > left + wide) Object.assign(middle, {x: left + wide, anchor: 'end'});
+  const [a, b] = span(middle);
+  const ends = [gains[0], last].filter((g) => g !== own).map(label);
+  return [...ends.filter((e) => span(e)[1] + advance < a || span(e)[0] - advance > b), middle];
+}
 
 // The types a drawing shows: findings first, then those set by hand, at most `limit`.
 export const drawnRows = (rows: GainsRow[], limit: number): GainsRow[] =>

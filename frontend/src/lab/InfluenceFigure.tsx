@@ -2,7 +2,7 @@ import {useMemo, useState, type KeyboardEvent, type PointerEvent} from 'react';
 import type {ScanInfluence} from '../api.gen';
 import {routeHash} from '../route';
 import {useJson} from '../parts/useJson';
-import {count, percent, relative, scanBars, signed, type ScanResult} from './lab';
+import {axisRoom, count, percent, relative, scanBars, signed, type ScanResult} from './lab';
 import {axis, expected, nearest, outliers, placeNames, tally, tickText, walk} from './influence';
 import {useWidth} from './parts';
 import './influence.css';
@@ -10,8 +10,6 @@ import './influence.css';
 const BOTTOM = 24;
 const TOP = 6;
 const R = 2.6;
-// The width of a character of the axis numbers, with the room between them and the plot.
-const TICK = {advance: 7.3, gap: 8};
 
 const verb = (scan: ScanResult) =>
   (scan.mode === 'silence'
@@ -70,10 +68,7 @@ function Scatter({report, scan, data}: {report: string; scan: ScanResult; data: 
     [points, log],
   );
   // Room for the longest number, so that none loses its sign or a digit at the edge.
-  const LEFT = Math.max(
-    44,
-    Math.ceil(Math.max(...y.ticks.map((t) => tickText(t).length)) * TICK.advance) + TICK.gap,
-  );
+  const LEFT = axisRoom(y.ticks.map(tickText));
   const wide = width - LEFT - 12;
   const x = useMemo(
     () =>
@@ -197,7 +192,7 @@ function Scatter({report, scan, data}: {report: string; scan: ScanResult; data: 
                   y1={at}
                   y2={at}
                 />
-                <text className="influence-tick" x={LEFT - TICK.gap} y={at + 4} textAnchor="end">
+                <text className="influence-tick" x={LEFT - 8} y={at + 4} textAnchor="end">
                   {tickText(t)}
                 </text>
               </g>

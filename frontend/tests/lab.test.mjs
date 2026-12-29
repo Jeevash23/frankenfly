@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  axisRoom,
   commandTitle,
   drawValues,
   drawnKind,
@@ -312,6 +313,14 @@ test('shuffled wiring keeps the wiring and the weight-placement effects apart', 
   assert.equal(standing(stats(1, 96)), 'Near the upper edge of the draws.');
   assert.equal(standing(stats(1, 4)), 'Near the lower edge of the draws.');
   assert.equal(standing(null), 'No score.');
+});
+
+test('an axis leaves room for its longest number', () => {
+  // The human cortex: "0.00054" is seven characters of 7.2 px, and was cut to ".00054".
+  assert.ok(axisRoom(['0', '0.00054']) >= 7 * 7.2 + 8);
+  assert.ok(axisRoom(['+0.0001', '−0.00015']) >= 8 * 7.2 + 8);
+  assert.equal(axisRoom(['0', '0.52']), 44);
+  assert.equal(axisRoom([]), 44);
 });
 
 test('a value beyond every draw says that its p is the lowest so many draws can give', () => {

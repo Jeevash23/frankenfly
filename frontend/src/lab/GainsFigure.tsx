@@ -1,7 +1,16 @@
 import {useState} from 'react';
 import type {Job} from '../types';
-import {count, num, percent, relative, type OpenLoopResult} from './lab';
-import {drawnRows, gainAt, gainsRequest, isGains, type GainsResult, type GainsRow} from './gains';
+import {axisRoom, count, num, percent, relative, type OpenLoopResult} from './lab';
+import {
+  drawnRows,
+  gainAt,
+  gainLabels,
+  gainsRequest,
+  gainsWords,
+  isGains,
+  type GainsResult,
+  type GainsRow,
+} from './gains';
 import {JobProgress, useWidth} from './parts';
 import {useExperiment} from './useExperiment';
 import {routeHash} from '../route';
@@ -11,7 +20,6 @@ import './gains.css';
 const H = 150;
 const TOP = 10;
 const FLOOR = H - 26;
-const LEFT = 44;
 const RIGHT = 14;
 
 // Does the result hold at other gains? One small drawing for each measured type: its activity
@@ -23,6 +31,8 @@ export function GainsFigure({result, brief = false}: {result: GainsResult; brief
   const rows = drawnRows(result.rows, limit);
   const changed = result.interventions.length > 0;
   const {gains, gain} = result;
+  // One left edge for every drawing, with room for the longest number.
+  const left = axisRoom(rows.map((r) => num(peak(r))));
   return (
     <figure className={`lab-figure gains-figure${brief ? ' brief' : ''}`}>
       <p className="lab-legend tf-legend" aria-hidden>
@@ -40,7 +50,14 @@ export function GainsFigure({result, brief = false}: {result: GainsResult; brief
       </p>
       <div className="gains-panels">
         {rows.map((r) => (
-          <GainsPanel key={r.cell_type} row={r} gains={gains} gain={gain} changed={changed} />
+          <GainsPanel
+            key={r.cell_type}
+            row={r}
+            gains={gains}
+            gain={gain}
+            changed={changed}
+            left={left}
+          />
         ))}
       </div>
       {!brief && result.rows.length > limit && !all && (
@@ -91,28 +108,29 @@ export function GainsFigure({result, brief = false}: {result: GainsResult; brief
   );
 }
 
+const peak = (row: GainsRow) => Math.max(...row.baseline, ...row.manipulated) || 1;
+
 function GainsPanel({
   row,
   gains,
   gain,
   changed,
+  left: LEFT,
 }: {
   row: GainsRow;
   gains: number[];
   gain: number;
   changed: boolean;
+  left: number;
 }) {
   const [box, measured] = useWidth<HTMLDivElement>(300);
   const width = Math.max(180, Math.round(measured));
-  const most = Math.max(...row.baseline, ...row.manipulated) || 1;
+  const most = peak(row);
   const x = (g: number) => LEFT + gainAt(gains, g) * (width - LEFT - RIGHT);
   const y = (v: number) => FLOOR - (Math.max(0, v) / most) * (FLOOR - TOP);
   const path = (values: number[]) =>
     values.map((v, i) => `${i ? 'L' : 'M'}${x(gains[i]).toFixed(1)} ${y(v).toFixed(1)}`).join('');
   const own = gains.indexOf(gain);
-  const ends = [gains[0], gain, gains[gains.length - 1]].filter(
-    (g, i, list) => list.indexOf(g) === i,
-  );
   const line = (values: number[], kind: string) => (
     <g className={kind}>
       <path d={path(values)} />
@@ -146,15 +164,15 @@ function GainsPanel({
         <line className="gains-own" x1={x(gain)} x2={x(gain)} y1={TOP} y2={FLOOR + 4} />
         {changed && line(row.baseline, 'gains-without')}
         {line(row.manipulated, 'gains-with')}
-        {ends.map((g, i) => (
+        {gainLabels(gains, gain, LEFT, width - LEFT - RIGHT).map((l) => (
           <text
-            key={g}
-            x={x(g)}
+            key={l.gain}
+            x={l.x}
             y={H - 6}
-            textAnchor={g === gain ? 'middle' : i ? 'end' : 'start'}
-            className={g === gain ? 'own' : undefined}
+            textAnchor={l.anchor}
+            className={l.gain === gain ? 'own' : undefined}
           >
-            {num(g)}
+            {l.text}
           </text>
         ))}
       </svg>
@@ -162,7 +180,7 @@ function GainsPanel({
   );
 }
 
-// The step after an open-loop result: its own experiment at nine gains, run from here and drawn
+// The step after an open-loop result: its own experiment at other gains, run from here and drawn
 // here. The page remembers it for each result.
 export function OtherGains({
   report,
@@ -196,7 +214,7 @@ export function OtherGains({
         <>
           <p className="lab-hint">
             The global gain is engineered, and this result used {num(body.parameters!.global_gain)}.
-            This runs the same experiment at nine gains, from a quarter of that to four times it.
+            {gainsWords(body.parameters!.global_gain!)}
           </p>
           <button
             type="button"

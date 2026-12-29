@@ -44,6 +44,11 @@ export function percent(share: number | null): string {
   return p > 0 ? `+${p}%` : `${MINUS}${Math.abs(p)}%`;
 }
 
+// The room an axis needs beside it for its numbers (in the mono face at --text-min, with a gap of
+// 8 px), so that no digit or sign is cut off at the edge.
+export const axisRoom = (labels: string[], least = 44): number =>
+  Math.max(least, Math.ceil(Math.max(0, ...labels.map((l) => l.length)) * 7.3) + 8);
+
 // Whole numbers in the book's way: "1,256".
 export const count = (n: number) => n.toLocaleString('en-GB');
 
