@@ -45,7 +45,8 @@
   color: var(--ink-label);
 }
 /* A section's contents line up with its rule. */
-.panel > :not(.world-canvas, .brain-view, .circuit-stage, .eye-panel) {
+.panel
+  > :not(.world-canvas, .brain-view, .circuit-stage, .eye-panel, .equation, .mini-badge, .run-tag) {
   padding-left: 0;
   padding-right: 0;
 }

@@ -633,7 +633,7 @@ input[type='checkbox'] {
 }
 .equation {
   display: block;
-  margin: 0 20px 20px;
+  margin: 0 0 20px;
   padding: 16px;
   background: var(--surface-2);
   border: 1px solid var(--line);
@@ -1301,7 +1301,7 @@ fieldset.condition-list {
   gap: 12px;
   margin-top: 14px;
 }
-.max-speed {
+.comparison-body > .max-speed {
   margin-top: 20px;
 }
 .comparison-body .schedule-problem,

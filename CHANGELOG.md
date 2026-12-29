@@ -17,6 +17,7 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 - A scorecard run in the app is listed in Reports as a scorecard with its model, made by this app. It used to be an unnamed report from the command line.
 - The weekly check of the pinned downloads works again. It reads every download list and recording manifest, and fails only when a file is gone or its size changed. Outages are warnings. Run it with `python3 scripts/check_links.py`.
 - The browser tests run the app in a temporary copy and leave no notebooks, runs or reports in yours.
+- Equations and tags have their padding back, **Add to notebook** sits beside the downloads at its own width, and the axis numbers of the small target map can be read.
 
 ### Changed
 

@@ -24,9 +24,9 @@ import {
 import {OpenLoopFigure, ScanFigure} from './figures';
 import {
   CellTypeField,
-  Downloads,
   JobProgress,
   Labels,
+  ReportActions,
   SectionHead,
   circuitTitle,
   useCircuits,
@@ -1087,10 +1087,11 @@ export function OpenLoopPage({
                     : undefined
                 }
               />
-              <a className="secondary-button" href={routeHash('notebook', {attach: run.detail.id})}>
-                Add to notebook
-              </a>
-              <Downloads downloads={run.detail.downloads} label="this experiment" />
+              <ReportActions
+                id={run.detail.id}
+                downloads={run.detail.downloads}
+                label="this experiment"
+              />
               <p className="lab-links">
                 <a href={routeHash('reports', {id: run.detail.id})}>
                   Open it in Reports <ArrowRight size={13} aria-hidden />

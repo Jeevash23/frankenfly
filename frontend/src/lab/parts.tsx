@@ -4,6 +4,7 @@ import type {CellTypePage} from '../api.gen';
 import type {Job} from '../types';
 import {request} from '../api';
 import {jobActive} from '../jobs';
+import {routeHash} from '../route';
 import {FILE_WORDS, labelParts, lastWords} from './lab';
 import {parseMarkdown, type Inline} from './markdown';
 
@@ -127,6 +128,29 @@ export function Labels({labels, note}: {labels?: Record<string, string> | null; 
       <p className="lab-caveat">
         <span aria-hidden>⁂</span> {note ?? 'Results describe this simulation, not the animal.'}
       </p>
+    </div>
+  );
+}
+
+// What to do with a finished report, in one row: the next step, the notebook, and its files.
+export function ReportActions({
+  id,
+  downloads,
+  label,
+  children,
+}: {
+  id: string;
+  downloads: Record<string, string>;
+  label: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="report-actions">
+      {children}
+      <a className="secondary-button" href={routeHash('notebook', {attach: id})}>
+        Add to notebook
+      </a>
+      <Downloads downloads={downloads} label={label} />
     </div>
   );
 }

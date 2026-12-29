@@ -1,4 +1,3 @@
-import {routeHash} from '../route';
 import {useEffect, useState} from 'react';
 import type {ReportDetail} from '../api.gen';
 import {
@@ -14,7 +13,7 @@ import {
   type ScanResult,
 } from './lab';
 import {NullsFigure, OpenLoopFigure, ScanFigure} from './figures';
-import {Downloads, Labels, MarkdownView} from './parts';
+import {Labels, MarkdownView, ReportActions} from './parts';
 import {FitDrawing} from './FitFigures';
 import {isFit} from './fit';
 import {ForecastFigure} from './ForecastFigure';
@@ -90,9 +89,6 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
           {commandTitle(detail.command)}
         </h3>
       )}
-      <a className="secondary-button" href={routeHash('notebook', {attach: detail.id})}>
-        Add to notebook
-      </a>
       {detail.error && <p className="lab-note error">{detail.error}</p>}
       {typeof (summary?.fitted_state as {text?: unknown} | undefined)?.text === 'string' && (
         <p className="lab-note fit-state">{(summary!.fitted_state as {text: string}).text}</p>
@@ -127,7 +123,11 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
           {truncated.map(([key, n]) => (n >= 0 ? `${count(n)} ${key}` : `the ${key}`)).join(', ')}.
         </p>
       )}
-      <Downloads downloads={detail.downloads} label={commandTitle(detail.command)} />
+      <ReportActions
+        id={detail.id}
+        downloads={detail.downloads}
+        label={commandTitle(detail.command)}
+      />
       {detail.markdown ? (
         <details className="report-markdown" open={!kind && !wiring}>
           <summary>The full report</summary>

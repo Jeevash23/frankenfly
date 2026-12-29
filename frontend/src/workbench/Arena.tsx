@@ -63,10 +63,10 @@ export function Arena({
       </defs>
       <rect width="300" height="300" fill={`url(#${compact ? 'grid-mini' : 'grid-main'})`} />
       <path d="M150 0V300M0 150H300" stroke="var(--chart-axis)" strokeWidth=".7" />
-      <text x="286" y="143" className="map-axis">
+      <text x="298" y={compact ? 141 : 143} textAnchor="end" className="map-axis">
         x
       </text>
-      <text x="156" y="13" className="map-axis">
+      <text x="156" y={compact ? 20 : 13} className="map-axis">
         y
       </text>
       <polyline
@@ -117,10 +117,10 @@ export function Arena({
             ))}
         </g>
       )}
-      <text x="8" y="291" className="map-axis">
+      <text x="2" y={compact ? 172 : 163} className="map-axis">
         −40
       </text>
-      <text x="272" y="291" className="map-axis">
+      <text x="298" y={compact ? 172 : 163} textAnchor="end" className="map-axis">
         40 mm
       </text>
     </svg>
