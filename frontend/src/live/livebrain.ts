@@ -130,6 +130,11 @@ export class LiveHistory {
   }
 }
 
+// A time without the rounding left by adding frames up, which can stop 155 ms at 154.9999999999998.
+export const steadyMs = (time: number): number => Math.round(time * 1e6) / 1e6;
+// The whole milliseconds passed, as the clock shows them.
+export const wholeMs = (time: number): number => Math.floor(steadyMs(time));
+
 // ---- What each node of the map reads ----------------------------------------------------------------
 
 // A node reads one part (a neuron shows its cell type's mean, a cell type on a side its side's mean)

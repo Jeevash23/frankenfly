@@ -3,7 +3,7 @@ import {Pin, PinOff, X} from 'lucide-react';
 import {num, percent, relative} from '../lab/lab';
 import {useWidth} from '../lab/parts';
 import {useThemeColors, withAlpha} from '../useThemeColors';
-import {msWords} from './livebrain';
+import {msWords, steadyMs} from './livebrain';
 import type {LiveRun} from './useLiveRun';
 
 // Activity against time as the run goes, one ruled row per part: the run without the changes as a
@@ -213,7 +213,7 @@ export function LiveTraces({
           const i = index.get(row.name);
           if (!el || i === undefined) return;
           const at = Math.min(end, h.last);
-          el.dataset.atMs = String(at);
+          el.dataset.atMs = String(steadyMs(at));
           const b = h.mean(0, i, at);
           const v = h.mean(1, i, at);
           const share = relative(b, v);

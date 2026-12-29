@@ -27,7 +27,9 @@ import {
   saveInterval,
   savePlan,
   scaleTop,
+  steadyMs,
   switchText,
+  wholeMs,
   LIVE_FORM,
 } from '../src/live/livebrain.ts';
 import {formProblem, readOpenLoopDraft} from '../src/lab/openloop.ts';
@@ -410,4 +412,11 @@ test('letting go of a switch that only waits cancels it, and a drive moved at 0 
     lim,
   );
   assert.deepEqual(r.pending, [{action: 'release', cell_type: 'KC'}]);
+});
+
+test('the clock does not lose a millisecond to the rounding of added frames', () => {
+  assert.equal(wholeMs(154.9999999999998), 155);
+  assert.equal(steadyMs(154.9999999999998), 155);
+  assert.equal(wholeMs(154.9), 154);
+  assert.equal(wholeMs(0), 0);
 });

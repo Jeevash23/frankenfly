@@ -44,6 +44,7 @@ import {
   type Mode,
   type Paint,
   type Side,
+  wholeMs,
 } from './livebrain';
 import {
   attachRun,
@@ -283,7 +284,7 @@ export function LiveBrainPage({
         painted = run.playhead;
         paintedAt = t;
       }
-      const text = Math.floor(run.playhead).toLocaleString('en-GB');
+      const text = wholeMs(run.playhead).toLocaleString('en-GB');
       if (text !== shown && clock.current) {
         shown = text;
         clock.current.textContent = text;
@@ -572,7 +573,7 @@ export function LiveBrainPage({
         </div>
         <div className="live-clock" aria-label="Time">
           <span className="live-time">
-            <span ref={clock}>{Math.floor(run.playhead).toLocaleString('en-GB')}</span>
+            <span ref={clock}>{wholeMs(run.playhead).toLocaleString('en-GB')}</span>
             <small> ms</small>
           </span>
           <span className="live-track" aria-hidden>
