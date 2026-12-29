@@ -14,7 +14,7 @@ from digitalfly.api.models import (BatchRequest, CellTypeIntervention, Connectom
                                    ProtocolEvent, RunConfig, SensorState, SpikingParameters)
 from digitalfly.main import create_app
 from digitalfly.neural import connectome
-from digitalfly.neural.connectome import LIF, ConnectomeCircuit
+from digitalfly.neural.connectome import ConnectomeCircuit
 from digitalfly.simulation.experiment import Experiment
 
 ROOT = Path(__file__).resolve().parents[2]

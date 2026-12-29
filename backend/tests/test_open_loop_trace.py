@@ -4,7 +4,6 @@ switched), for chunking and recording intervals that must not change the dynamic
 each other without resetting the state, and for every refusal. Circuits: the committed fly circuits, the synthetic
 mini brain of test_open_brain (no body, a self-connection) and, when imported here, the worm and the human cortex."""
 import json
-import math
 import subprocess
 import sys
 from pathlib import Path

@@ -6,10 +6,8 @@ import json
 import os
 import subprocess
 import sys
-import textwrap
 from pathlib import Path
 from types import SimpleNamespace
-import numpy as np
 import pytest
 from digitalfly import edits, nulls
 from digitalfly.api.models import ConnectomeParameters

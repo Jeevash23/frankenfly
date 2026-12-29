@@ -122,6 +122,7 @@ def video(raw, crop):
         if len(ids) != len(clock) or not np.all(np.diff(ids) == 1):
             raise ValueError("Camera sequence does not match its clock.")
         motion = np.zeros((len(clock), 3))
+        previous = None
         for i, name in enumerate(names):
             with Image.open(io.BytesIO(camera.read(name))) as frame:
                 strip = np.asarray(frame.convert("L").crop((0, top, 640, bottom))) > 160

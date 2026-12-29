@@ -129,7 +129,7 @@ def _readout_rows(meta: dict, names: list[str]) -> list[dict]:
 
 def build(directory: Path):
     """The NWBFile of a saved run folder."""
-    pynwb = _require()
+    _require()
     from pynwb import NWBFile, TimeSeries
     from pynwb.behavior import BehavioralTimeSeries, CompassDirection, Position
     from pynwb.epoch import TimeIntervals

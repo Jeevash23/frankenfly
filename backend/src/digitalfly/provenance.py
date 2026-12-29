@@ -248,7 +248,7 @@ def build_manifest(meta: dict, files: dict[str, Path | None], key: str | None = 
                       "digitalfly:hashScope": source.get("hash_scope"), "digitalfly:retrieved": source.get("retrieved_utc"),
                       "digitalfly:gitCommit": source.get("git_commit")}
             source_entities.append({k: v for k, v in entity.items() if v is not None})
-        dataset, release = (neural.get("dataset") or "").split(" · ")[0], None
+        dataset = (neural.get("dataset") or "").split(" · ")[0]
         dataset_entity = {"@id": "#connectome", "@type": "Dataset", "name": dataset or "connectome",
                           "description": neural.get("coverage"), "license": neural.get("license"),
                           "hasPart": [{"@id": e["@id"]} for e in source_entities],

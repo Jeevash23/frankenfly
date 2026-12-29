@@ -1,7 +1,6 @@
 """Shuffled-wiring comparisons (digitalfly.nulls): each null family keeps exactly what it claims, draws reproduce,
 the preservation report catches broken draws, draws are loadable circuit files, and the harness is deterministic."""
 from collections import Counter
-import hashlib
 import json
 import subprocess
 import sys

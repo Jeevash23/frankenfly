@@ -1,7 +1,6 @@
 """Frozen timing controls and paired closed-loop trials. See docs/MOTOR-PLAN.md."""
 import csv
 import json
-from pathlib import Path
 
 import numpy as np
 from scipy.signal import lfilter

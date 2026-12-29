@@ -56,8 +56,7 @@ from scipy.optimize import least_squares
 from digitalfly import toolkit
 from digitalfly.api.models import CellTypeIntervention, CellTypeName, ConnectomeParameters, Interventions, StrictModel
 from digitalfly.data.experiments import (NULL_FAMILIES, CircuitChoice, DriveItem, OpenLoopTiming, Refused,
-                                         _check_drive, _check_manipulations, _check_plain, _check_types,
-                                         resolve_parameters)
+                                         _check_drive, _check_manipulations, _check_plain, resolve_parameters)
 from digitalfly.neural import connectome
 from digitalfly.neural.connectome import ConnectomeCircuit, kept, load_circuit, relative_scale, transmitter_signs
 

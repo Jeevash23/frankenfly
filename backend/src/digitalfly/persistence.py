@@ -1,5 +1,4 @@
 """Wind-tunnel locomotion, recorded kinematics only. No pose or neural inputs."""
-from pathlib import Path
 import json
 
 import numpy as np

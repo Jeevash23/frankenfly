@@ -11,7 +11,6 @@ import numpy as np
 import pytest
 from digitalfly import edits, fit, partsmap
 from digitalfly.neural import connectome
-from conftest import toy_circuit
 from fitbox import fitbox
 from test_parts import client, configs, local, ok, refused  # noqa: F401 (fixtures)
 from test_region_level import region_recipe

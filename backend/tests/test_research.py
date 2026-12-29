@@ -9,7 +9,6 @@ from digitalfly.api.models import (BatchRequest, Interventions, NeuralParameters
     ProtocolEvent, RunConfig, Stimulus)
 from digitalfly.data.research import ConnectivityGraph, graph_summary, run_detail, list_runs
 from digitalfly.main import create_app
-from digitalfly.neural.model import RateCircuit
 from digitalfly.simulation.engines import ROOT
 from digitalfly.simulation.experiment import Experiment
 

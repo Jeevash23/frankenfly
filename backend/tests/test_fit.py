@@ -3,7 +3,6 @@ shuffled wiring that fits as well, determinism, every limit and refusal, the bra
 brain that open_loop then runs as fitted."""
 import json
 from pathlib import Path
-import numpy as np
 import pytest
 from digitalfly import edits, fit, toolkit
 from digitalfly.api.models import ConnectomeParameters

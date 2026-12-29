@@ -3,7 +3,7 @@ import json
 
 import numpy as np
 
-from digitalfly import ball, contact_checks, direction, native_study, scene_study, social_study
+from digitalfly import ball, direction, native_study, scene_study, social_study
 from digitalfly import steering, synchronized, turn_range
 from digitalfly.ball import DECAY, POINTS, TAPER, ZERO
 

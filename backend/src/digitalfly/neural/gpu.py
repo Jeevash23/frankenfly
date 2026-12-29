@@ -207,7 +207,7 @@ class TorchSpikingState(_Device):
                  device_name: str):
         from digitalfly.neural.connectome import LIF
         self._setup(device_name)
-        torch, self.LIF = self.torch, LIF
+        self.LIF = LIF
         n = len(data.ids)
         self.data, self.n, self.inputs = data, n, inputs
         self.fused = fused_kernel(self.device)

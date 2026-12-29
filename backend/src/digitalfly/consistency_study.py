@@ -3,8 +3,7 @@ import numpy as np
 
 from digitalfly import consistency as model, contact_checks, direction, paired_motion, social_study as social
 from digitalfly import steering, synchronized, turn_range
-from digitalfly.consistency import DYNAMIC, POINTS, PRIMARY_REFS, RAW, STATIC
-from digitalfly.social_pose import ZERO
+from digitalfly.consistency import DYNAMIC, POINTS, PRIMARY_REFS, RAW
 from digitalfly.stride_study import describe
 
 LATEST = "Recent 40 ms"

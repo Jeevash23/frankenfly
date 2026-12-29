@@ -1,6 +1,5 @@
 """The typed State contract: real snapshots match the models and their JSON Schema, and the generated TypeScript
 is up to date."""
-import json
 import subprocess
 import sys
 import time

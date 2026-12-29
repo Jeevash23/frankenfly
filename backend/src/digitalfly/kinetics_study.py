@@ -4,7 +4,7 @@ from collections import defaultdict
 import numpy as np
 from scipy.signal import lfilter
 
-from digitalfly import foothold, foothold_study, motor_paths as paths, steering, synchronized
+from digitalfly import foothold_study, motor_paths as paths, steering, synchronized
 from digitalfly.foothold import DYNAMIC, STATIC, ZERO
 from digitalfly.neural import cord
 from digitalfly.stride_phase import estimate

@@ -4,7 +4,6 @@ dynamics, on the committed fly circuit, the synthetic mini brain (no body, a sel
 fitted brain run as fitted (and on the worm and the human cortex when they are imported here). Then the limits, the
 sequence numbers, two threads on one session, expiry, a brain removed or edited mid-run, the session cap, the
 endpoints, and saving, whose report must hold the session's own series."""
-import json
 import random
 import threading
 import time
@@ -12,7 +11,6 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from fastapi.testclient import TestClient
 
 from test_app_experiments import client, folders, follow  # noqa: F401  (fixtures)
 from test_open_brain import recipe
@@ -175,7 +173,7 @@ def test_an_edited_brain_runs_live_and_matches_its_trace(mini):
 
 def test_a_fitted_brain_runs_live_as_fitted(tmp_path, monkeypatch):
     from fitbox import fitbox
-    from test_fit import FAST, planted, request
+    from test_fit import planted, request
     from digitalfly import fit
     folder = tmp_path / "local"
     monkeypatch.setattr(connectome, "LOCAL_DIR", folder)
@@ -696,7 +694,7 @@ def test_saving_runs_the_trace_job_and_its_report_holds_the_sessions_series(clie
     plan = [(12, []), (9, [{"action": "silence", "cell_type": "InterB", "side": "left"}]),
             (20, [{"action": "drive", "cell_type": "SensA", "value": .8}]),
             (7, [{"action": "release", "cell_type": "InterB", "side": "left"}])]
-    t, columns = [0], [live.decode(state["samples"])]
+    t = [0]
     session = client.app.state.live.live[sid]
     raw = [[np.atleast_2d(c) for c in run] for run in session.first]
     for steps, switches in plan:

@@ -2,10 +2,8 @@
 hand on the toy circuit of conftest.py and on a six-region cortex with relative weights."""
 import json
 import os
-from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
-from digitalfly import parts
 from digitalfly.api.models import RunConfig
 from digitalfly.data import importer, partsets, presets
 from digitalfly.main import create_app

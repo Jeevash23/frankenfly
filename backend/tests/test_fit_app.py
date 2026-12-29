@@ -9,7 +9,7 @@ import pytest
 from fitbox import fitbox
 from test_app_experiments import client, folders, follow, refused, start  # noqa: F401 (fixtures)
 from test_mcp import AppClient
-from digitalfly import fit, mcp as server
+from digitalfly import mcp as server
 from digitalfly.data import experiments
 from digitalfly.neural import connectome
 
