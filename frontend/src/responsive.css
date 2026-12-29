@@ -773,6 +773,15 @@
   }
 }
 @container page (max-width: 640px) {
+  .explore-chosen {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .explore-paths li {
+    grid-template-columns: 26px minmax(0, 1fr);
+  }
+  .explore-path-meta {
+    grid-column: 2;
+  }
   .plates .recipe-plate {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;

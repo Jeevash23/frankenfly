@@ -1023,7 +1023,7 @@ export function OpenLoopPage({
 
           {filled && (
             <p className="lab-note">
-              Filled in from the Parts page. Check the drive before you run it.
+              Filled in from the page you came from. Check the drive before you run it.
             </p>
           )}
           {touched && problem && <p className="lab-note error">{problem}</p>}

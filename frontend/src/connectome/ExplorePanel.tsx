@@ -1,15 +1,5 @@
-import {useEffect, useMemo, useState} from 'react';
-import {
-  Copy,
-  ExternalLink,
-  Hammer,
-  LoaderCircle,
-  MoveUpRight,
-  Network,
-  Search,
-  VolumeX,
-  Zap,
-} from 'lucide-react';
+import {useEffect, useMemo, useState, type ReactNode} from 'react';
+import {Copy, ExternalLink, LoaderCircle, MoveUpRight, Search} from 'lucide-react';
 import type {InterventionChange, Side, State} from '../types';
 import {describeError} from '../errors';
 import {withCellType, manipulationLabel} from '../interventions';
@@ -28,6 +18,8 @@ import {
   totalText,
   units,
   manipulationBlocker,
+  openLoopCircuit,
+  pathExperiment,
   pathGroups,
   percent,
   queryNames,
@@ -45,6 +37,7 @@ import {
   type Weights,
 } from './explore';
 import {MarkedName, PickButton} from '../parts/Mark';
+import {routeHash} from '../route';
 import './connectome.css';
 
 type GraphInfo = {
@@ -63,6 +56,8 @@ type GraphInfo = {
   weights?: Weights;
 };
 type Result = {kind: Query; data: any; seconds: number};
+// What the actions over the results apply to: a path by its place in the list, or a cell.
+type Chosen = {path: number} | {cellType: string; side: Side; inCircuit: InCircuit; seed: string};
 type Link = {url: string; neurons: number; truncated: boolean; label: string};
 
 // The form and the last result survive switching tabs (not reloads).
@@ -180,6 +175,49 @@ function Choice<T extends string>({
   );
 }
 
+// "Open loop would drive LC10a, silence AOTU025 and measure DNa02."
+function experimentText(cellTypes: string[]): string {
+  const {drive, silence, measure} = pathExperiment(cellTypes);
+  return silence
+    ? `Open loop would drive ${drive}, silence ${silence.split('|').join(', ')} and measure ${measure}.`
+    : `Open loop would drive ${drive} and measure ${measure}.`;
+}
+
+// What to do with the chosen cell or path, once, with why the Workbench cannot act on it.
+function ChosenActions({
+  name,
+  hint,
+  blocker,
+  act,
+  children,
+}: {
+  name: string;
+  hint?: string;
+  blocker?: string | null;
+  act?: (mode: 'silence' | 'activate') => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="explore-chosen" role="group" aria-label={`Actions for ${name}`}>
+      <strong>{name}</strong>
+      <div className="explore-chosen-actions">
+        {children}
+        {act && !blocker && (
+          <>
+            <button type="button" className="text-button" onClick={() => act('silence')}>
+              Silence in the Workbench
+            </button>
+            <button type="button" className="text-button" onClick={() => act('activate')}>
+              Activate in the Workbench
+            </button>
+          </>
+        )}
+      </div>
+      {(hint || blocker) && <p>{hint ?? `No Workbench actions. ${blocker}`}</p>}
+    </div>
+  );
+}
+
 export function ExplorePanel({
   state,
   intervene,
@@ -221,6 +259,7 @@ export function ExplorePanel({
   const setResult = (r: Result | null) => {
     remembered.result = r;
     setResultState(r);
+    setChosen(null);
   };
   const dynamics = state?.config.connectome_parameters.dynamics ?? 'rate';
   const graph = graphs?.find((g) => g.key === form.graph);
@@ -347,56 +386,12 @@ export function ExplorePanel({
     }
   };
 
-  const Actions = ({
-    cellType,
-    side,
-    inCircuit,
-    seed,
-  }: {
-    cellType: string;
-    side: Side;
-    inCircuit: InCircuit;
-    seed: string;
-  }) => {
-    const blocker = disabled
-      ? 'Not connected to the simulation.'
-      : manipulationBlocker(state, cellType, side, inCircuit);
-    const where = side === 'both' ? cellType : `${cellType} (${side})`;
-    return (
-      <div className="explore-actions">
-        <button
-          type="button"
-          className="icon-button"
-          disabled={!!blocker}
-          title={blocker ?? `Silence ${where} in the Workbench`}
-          aria-label={`Silence ${where} in the Workbench`}
-          onClick={() => void act(cellType, side, 'silence')}
-        >
-          <VolumeX size={13} />
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          disabled={!!blocker}
-          title={blocker ?? `Activate ${where} in the Workbench`}
-          aria-label={`Activate ${where} in the Workbench`}
-          onClick={() => void act(cellType, side, 'activate')}
-        >
-          <Zap size={13} />
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          title={`Build a circuit around ${seed}`}
-          aria-label={`Build a circuit around ${seed}`}
-          onClick={() => build([seed])}
-        >
-          <Hammer size={13} />
-        </button>
-      </div>
-    );
-  };
-
+  // One set of actions, for the cell or the path chosen in the results.
+  const [chosen, setChosen] = useState<Chosen | null>(null);
+  const openCircuit = openLoopCircuit(
+    form.graph,
+    (graphs ?? []).filter((g) => g.available).map((g) => g.key),
+  );
   const data = result?.data;
   const rows: (TypeRow | NeuronRow)[] = result && result.kind !== 'paths' ? data.rows : [];
   const byNeuron = result?.kind !== 'paths' && data?.group === 'neuron';
@@ -407,13 +402,93 @@ export function ExplorePanel({
     [graphs, data],
   );
 
+  // Until something is chosen, the first path or row is.
+  const paths: any[] = result?.kind === 'paths' ? data.paths : [];
+  const first: any = rows[0];
+  const choice: Chosen | null =
+    chosen ??
+    (paths.length
+      ? {path: 0}
+      : first
+        ? {
+            cellType: first.cell_type,
+            side: rowSide(first),
+            inCircuit: first.in_running_circuit,
+            seed: byNeuron ? first.id : first.cell_type,
+          }
+        : null);
+  const cell = choice && !('path' in choice) ? choice : null;
+  const path = choice && 'path' in choice ? paths[choice.path] : null;
+  const isChosen = (seed: string) => cell?.seed === seed;
+
+  const actions = (
+    <>
+      {cell && (
+        <ChosenActions
+          name={cell.side === 'both' ? cell.cellType : `${cell.cellType} (${cell.side})`}
+          blocker={
+            disabled
+              ? 'Not connected to the simulation.'
+              : manipulationBlocker(state, cell.cellType, cell.side, cell.inCircuit)
+          }
+          act={(mode) => void act(cell.cellType, cell.side, mode)}
+        >
+          <a
+            className="secondary-button"
+            href={routeHash('openloop', {circuit: openCircuit, silence: cell.cellType})}
+            title={`On ${openCircuit}`}
+          >
+            Silence it in Open loop
+          </a>
+          <button type="button" className="secondary-button" onClick={() => build([cell.seed])}>
+            Build a circuit around it
+          </button>
+        </ChosenActions>
+      )}
+      {path && choice && 'path' in choice && (
+        <ChosenActions name={`Path ${choice.path + 1}`} hint={experimentText(path.cell_types)}>
+          <a
+            className="secondary-button"
+            href={routeHash('openloop', {
+              circuit: openCircuit,
+              ...pathExperiment(path.cell_types),
+            })}
+            title={`On ${openCircuit}`}
+          >
+            Test it in Open loop
+          </a>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() =>
+              build(path.neurons ? path.neurons.map((n: any) => n.id) : path.cell_types)
+            }
+          >
+            Build a circuit around it
+          </button>
+          {!graph?.dataset && (
+            <button
+              type="button"
+              className="text-button"
+              disabled={!!linking}
+              onClick={() =>
+                void neuroglancer(`path ${choice.path + 1}`, {groups: pathGroups(path)})
+              }
+            >
+              <ExternalLink size={12} /> Neuroglancer
+            </button>
+          )}
+        </ChosenActions>
+      )}
+    </>
+  );
+
   return (
     <div className="explore-layout">
       <section className="panel explore-panel">
         <div className="panel-heading">
           <div>
-            <Network size={16} />
-            <h2>Connectivity explorer</h2>
+            <h2>Query</h2>
           </div>
           <span className="mini-badge">
             {graph?.dataset ? 'IMPORTED · LOCAL' : 'FLYWIRE V783 · LOCAL'}
@@ -426,7 +501,7 @@ export function ExplorePanel({
             void run();
           }}
         >
-          <div className="explore-row">
+          <div className="explore-row explore-graph">
             <label className="field-label">
               Graph
               <select
@@ -702,8 +777,8 @@ export function ExplorePanel({
         {!result && !error && (
           <p className="panel-copy">
             Pick a graph and a query. The whole brain loads once (a few seconds); later queries take
-            under two seconds. Each row can silence or activate its cell type in the running
-            circuit, or start a circuit build around it.
+            under two seconds. Choose a cell or a path in the results to silence it, run it or build
+            a circuit around it.
           </p>
         )}
         {result && result.kind !== 'paths' && (
@@ -732,6 +807,7 @@ export function ExplorePanel({
                 <ExternalLink size={12} /> Query and rows in Neuroglancer
               </button>
             </p>
+            {actions}
             <div className="explore-table-wrap">
               <table className="circuit-table explore-table">
                 <thead>
@@ -750,9 +826,6 @@ export function ExplorePanel({
                     )}
                     <th>Sign</th>
                     <th>In running circuit</th>
-                    <th>
-                      <span className="visually-hidden">Actions</span>
-                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -761,14 +834,23 @@ export function ExplorePanel({
                     const seed = byNeuron ? row.id : row.cell_type;
                     const inCircuit: InCircuit = row.in_running_circuit;
                     return (
-                      <tr key={byNeuron ? row.id : row.cell_type}>
+                      <tr key={seed} data-chosen={isChosen(seed) || undefined}>
                         <td className="explore-part">
                           <PickButton
                             circuit={form.graph}
                             part={row.cell_type}
                             label={byNeuron ? `${row.cell_type}, the type of ${row.id}` : undefined}
                           />
-                          {row.cell_type}
+                          <button
+                            type="button"
+                            className="explore-name"
+                            aria-pressed={isChosen(seed)}
+                            onClick={() =>
+                              setChosen({cellType: row.cell_type, side, inCircuit, seed})
+                            }
+                          >
+                            {row.cell_type}
+                          </button>
                           <small>
                             {byNeuron
                               ? `${row.id} · ${row.side} · ${row.transmitter}`
@@ -798,14 +880,6 @@ export function ExplorePanel({
                             ? `${inCircuit.neurons} (${inCircuit.left} L / ${inCircuit.right} R)`
                             : '—'}
                         </td>
-                        <td>
-                          <Actions
-                            cellType={row.cell_type}
-                            side={side}
-                            inCircuit={inCircuit}
-                            seed={seed}
-                          />
-                        </td>
                       </tr>
                     );
                   })}
@@ -818,59 +892,60 @@ export function ExplorePanel({
           <>
             <p className="panel-copy explore-summary">
               {data.paths.length
-                ? `${data.mode === 'strongest' ? 'Strongest' : 'Shortest'} paths from ${data.source.join(', ')} to ${data.target.join(', ')}, between ${data.level === 'neuron' ? words.nodes : 'cell types'}.`
+                ? `${data.mode === 'strongest' ? 'Strongest' : 'Shortest'} paths from ${data.source.join(', ')} to ${data.target.join(', ')}, between ${data.level === 'neuron' ? words.nodes : 'cell types'}. Each arrow has the sign and the ${words.amount.toLowerCase()} of its step.`
                 : `No path from ${data.source.join(', ')} to ${data.target.join(', ')} within ${data.max_hops} steps.`}
             </p>
+            {actions}
             <ol className="explore-paths">
-              {data.paths.map((path: any, k: number) => (
-                <li key={k}>
+              {data.paths.map((p: any, k: number) => (
+                <li
+                  key={k}
+                  data-chosen={(choice && 'path' in choice && choice.path === k) || undefined}
+                >
+                  <button
+                    type="button"
+                    className="explore-rank"
+                    aria-pressed={!!choice && 'path' in choice && choice.path === k}
+                    aria-label={`Choose path ${k + 1}, ${p.cell_types.join(' to ')}`}
+                    onClick={() => setChosen({path: k})}
+                  >
+                    {k + 1}
+                  </button>
                   <div className="explore-path-steps">
-                    {path.cell_types.map((t: string, i: number) => {
-                      const neuron = path.neurons?.[i];
-                      const side: Side = neuron ? rowSide(neuron) : 'both';
+                    {p.cell_types.map((t: string, i: number) => {
+                      const neuron = p.neurons?.[i];
+                      const seed = neuron ? neuron.id : t;
                       return (
                         <span key={i} className="explore-step">
                           {i > 0 && (
-                            <span className="explore-arrow" title={stepTitle(path.edges[i - 1])}>
-                              {signText(path.edges[i - 1].sign)}
-                              {amountText(path.edges[i - 1])}→
+                            <span className="explore-arrow" title={stepTitle(p.edges[i - 1])}>
+                              {signText(p.edges[i - 1].sign)}
+                              {amountText(p.edges[i - 1])}
                             </span>
                           )}
-                          <span className="explore-node">
+                          <button
+                            type="button"
+                            className="explore-name"
+                            aria-pressed={isChosen(seed)}
+                            onClick={() =>
+                              setChosen({
+                                cellType: t,
+                                side: neuron ? rowSide(neuron) : 'both',
+                                inCircuit: p.in_running_circuit[i],
+                                seed,
+                              })
+                            }
+                          >
                             <MarkedName circuit={form.graph} part={t} />
                             {neuron && <small>{neuron.side}</small>}
-                            <Actions
-                              cellType={t}
-                              side={side}
-                              inCircuit={path.in_running_circuit[i]}
-                              seed={neuron ? neuron.id : t}
-                            />
-                          </span>
+                          </button>
                         </span>
                       );
                     })}
                   </div>
-                  <div className="explore-path-meta">
-                    {path.steps} {path.steps === 1 ? 'step' : 'steps'} · strength{' '}
-                    {compact(path.strength)} · net sign {signText(path.net_sign)}{' '}
-                    <button
-                      type="button"
-                      className="text-button"
-                      onClick={() =>
-                        build(path.neurons ? path.neurons.map((n: any) => n.id) : path.cell_types)
-                      }
-                    >
-                      <Hammer size={12} /> Build around this path
-                    </button>{' '}
-                    <button
-                      type="button"
-                      className="text-button"
-                      disabled={!!linking}
-                      onClick={() => void neuroglancer(`path ${k + 1}`, {groups: pathGroups(path)})}
-                    >
-                      <ExternalLink size={12} /> Neuroglancer
-                    </button>
-                  </div>
+                  <span className="explore-path-meta">
+                    strength {compact(p.strength)}, net sign {signText(p.net_sign)}
+                  </span>
                 </li>
               ))}
             </ol>

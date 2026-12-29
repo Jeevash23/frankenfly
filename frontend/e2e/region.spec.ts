@@ -111,6 +111,34 @@ test('the Explorer shows a region-level circuit by weight, in partners, paths an
   }
 });
 
+test('a path has one set of actions, and one of them tests it in Open loop', async ({page}) => {
+  await openApp(page, '#/connectome/explorer');
+  await page.getByLabel('Graph').selectOption('fafb783-dna02');
+  await page.getByRole('tab', {name: 'Paths'}).click();
+  await page.getByRole('button', {name: 'Find paths'}).click();
+  const results = page.locator('.explore-results');
+  const path = results
+    .locator('.explore-paths li')
+    .filter({hasText: /AOTU025/})
+    .first();
+  await expect(path).toBeVisible({timeout: 30_000});
+  // Names and numbers, no row of icons on every cell.
+  await expect(results.locator('.icon-button')).toHaveCount(0);
+  await path.getByRole('button', {name: 'AOTU025', exact: true}).click();
+  const cell = results.getByRole('group', {name: 'Actions for AOTU025'});
+  await expect(cell.getByRole('link', {name: 'Silence it in Open loop'})).toBeVisible();
+  await expect(
+    cell.getByText(/^No Workbench actions\. The Workbench runs the engineered/),
+  ).toBeVisible();
+  await path.getByRole('button', {name: /^Choose path/}).click();
+  await expect(results.getByText(/^Open loop would drive LC10a, silence AOTU025/)).toBeVisible();
+  await results.getByRole('link', {name: 'Test it in Open loop'}).click();
+  const form = page.getByRole('form', {name: 'Open-loop experiment'});
+  await expect(form.getByLabel('Driven cell type 1', {exact: true})).toHaveValue('LC10a');
+  await expect(form.getByLabel('Changed cell type 1', {exact: true})).toHaveValue('AOTU025');
+  await expect(form.getByText('DNa02', {exact: true}).first()).toBeVisible();
+});
+
 test('the Shuffled wiring page offers the region shuffles only for a brain they apply to', async ({
   page,
 }) => {

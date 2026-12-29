@@ -13,6 +13,8 @@ import {
   defaultForm,
   formProblem,
   manipulationBlocker,
+  openLoopCircuit,
+  pathExperiment,
   pathGroups,
   percent,
   queryUrl,
@@ -203,4 +205,18 @@ test('a graph with relative weights takes no synapse threshold', () => {
   assert.match(formProblem('partners', {...form, threshold: 5}, true), /relative weights/);
   assert.equal(formProblem('partners', {...form, threshold: 1}, true), null);
   assert.equal(formProblem('partners', {...form, threshold: 5}), null);
+});
+
+test('a path becomes the experiment that asks whether it carries the signal', () => {
+  assert.deepEqual(pathExperiment(['LC10a', 'AOTU025', 'DNa02']), {
+    drive: 'LC10a',
+    silence: 'AOTU025',
+    measure: 'DNa02',
+  });
+  // Each part between once, and never the ends (a path of neurons may pass a type twice).
+  assert.deepEqual(pathExperiment(['A', 'B', 'A', 'C', 'B', 'D']).silence, 'B|C');
+  assert.deepEqual(pathExperiment(['A', 'B']), {drive: 'A', measure: 'B'});
+  assert.equal(openLoopCircuit('larva', []), 'larva');
+  assert.equal(openLoopCircuit('brain', ['fafb783-dna02']), 'fafb783-dna02');
+  assert.equal(openLoopCircuit('brain', ['fafb783-whole-brain']), 'fafb783-whole-brain');
 });

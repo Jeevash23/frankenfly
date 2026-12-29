@@ -209,6 +209,28 @@ export function manipulationBlocker(
   return null;
 }
 
+// The brain Open loop runs an explored part on: the graph itself, or for FlyWire's whole brain the
+// circuit of all of it where it was built, else the DNa02 circuit that comes with the app.
+export const openLoopCircuit = (graph: string, available: string[]): string =>
+  graph !== 'brain'
+    ? graph
+    : available.includes('fafb783-whole-brain')
+      ? 'fafb783-whole-brain'
+      : 'fafb783-dna02';
+
+// The open-loop experiment a path suggests: drive where it starts, silence what lies between and
+// measure where it ends. Parts are joined as the Open loop page reads them.
+export function pathExperiment(cellTypes: string[]): {
+  drive: string;
+  silence?: string;
+  measure: string;
+} {
+  const drive = cellTypes[0];
+  const measure = cellTypes[cellTypes.length - 1];
+  const between = [...new Set(cellTypes.slice(1, -1))].filter((t) => t !== drive && t !== measure);
+  return {drive, ...(between.length ? {silence: between.join('|')} : {}), measure};
+}
+
 // The manipulation a row's Silence or Activate button sets, at the Workbench's default activation.
 export function rowManipulation(
   cellType: string,
