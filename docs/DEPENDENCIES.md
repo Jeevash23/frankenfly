@@ -128,7 +128,7 @@ The CI security job runs pip-audit (installed from the hashed `.github/requireme
 
 Dependabot (`.github/dependabot.yml`) opens weekly pull requests for pip, npm and GitHub Actions, with minor and patch updates grouped. It never bumps NumPy, SciPy, Numba, llvmlite, MuJoCo, FlyGym, PyTorch, torchvision or pyarrow: they change replay numbers, so bump them deliberately, re-record the reference runs and run `scripts/replay.py`. Dependabot cannot regenerate the backend `.lock` files; regenerate them with the commands above before merging a pip update. CI's `pip check` fails while `pyproject.toml` and the lock disagree.
 
-A weekly workflow (`.github/workflows/links.yml`, which can also be started by hand) sends a one-byte range request to every URL in `data/*/downloads.json` and every source in `scripts/build_circuit.py`, and fails if one is gone or no longer has its recorded size.
+A weekly workflow (`.github/workflows/links.yml`, which can also be started by hand) runs `scripts/check_links.py`. It sends a one-byte range request to every URL in the download lists and recording manifests under `data/` and every source in `scripts/build_circuit.py`. It fails if a file is gone or no longer has its recorded size. Server errors, refusals and documentation pages are warnings.
 
 ## Continuous integration
 
