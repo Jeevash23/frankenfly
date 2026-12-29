@@ -40,6 +40,7 @@ test('a comparison at full speed completes and shows its statistics', async ({pa
   await expect(
     statistics.getByRole('img', {name: /per condition: mean with 95% interval/}),
   ).toBeVisible();
+  await expect(statistics.locator('.summary-trial')).toHaveCount(4);
   await statistics.getByLabel('Metric to chart').selectOption({label: 'Net turn (°)'});
   await expect(statistics.getByRole('img', {name: /^Net turn/})).toBeVisible();
 
@@ -53,6 +54,15 @@ test('a comparison at full speed completes and shows its statistics', async ({pa
   await expect(page).toHaveURL(/#\/experiments\/library$/);
   await expect(page.getByLabel('Filter by comparison ID')).toHaveValue(batch.id);
   await expect(page.getByText(/Showing 4 of 4 matching runs/)).toBeVisible();
+
+  // A long table scrolls in its own box and never covers the paths drawn under it.
+  await expect(page.locator('.library-table-wrap')).toHaveCSS('overflow-y', 'auto');
+  await page.getByRole('table').getByRole('checkbox').nth(0).check();
+  await page.getByRole('table').getByRole('checkbox').nth(1).check();
+  const map = page.getByRole('img', {name: /^Paths of the selected runs seen from above/});
+  await expect(map.locator('.path-target')).toHaveCount(2); // the target reverses once
+  await expect(map.getByText('target, from 1 s')).toBeVisible();
+  await expect(map.locator('polyline')).toHaveCount(2);
 });
 
 test('a share-safe export is tagged, found by its tag and verified by replay', async ({

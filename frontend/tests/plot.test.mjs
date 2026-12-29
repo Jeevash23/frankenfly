@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {intervalChart, niceTicks, trace, targetFromPoint} from '../src/plot.ts';
+import {
+  intervalChart,
+  mapFrame,
+  niceTicks,
+  targetFromPoint,
+  targetPlaces,
+  trace,
+} from '../src/plot.ts';
 
 test('target mapping uses world units and clamps input to the safe arena', () => {
   const rect = {left: 10, top: 20, width: 200, height: 200};
@@ -77,4 +84,49 @@ test('interval charts share one axis that includes zero', () => {
     flat.ticks.map((t) => t.value),
     [0, 0.5, 1],
   );
+});
+
+test('a comparison chart keeps every trial on its axis, beside the means', () => {
+  const rows = [{estimate: 10, ci: [9, 11]}];
+  const chart = intervalChart(rows, 0, 100, [[10, 24]]);
+  assert.equal(chart.ticks[chart.ticks.length - 1].value, 30);
+  assert.deepEqual(chart.trials, [[33.33, 80]]);
+  assert.deepEqual(intervalChart(rows, 0, 100).trials, []);
+});
+
+test('the target is drawn at each place its schedule gives it, with when it moved there', () => {
+  const at = (x, y, intensity = 1) => ({x, y, intensity});
+  const reversal = {
+    stimulus: at(12, 8),
+    protocol: {
+      events: [
+        {step: 200, stimulus: at(12, -8)},
+        {step: 250, stimulus: null},
+        {step: 300, stimulus: at(12, 8)},
+        {step: 350, stimulus: at(0, 0, 0)},
+      ],
+    },
+  };
+  assert.deepEqual(targetPlaces([reversal, reversal, {stimulus: at(5, 5), protocol: null}]), [
+    {x: 12, y: 8, times: [0, 3]},
+    {x: 12, y: -8, times: [2]},
+    {x: 5, y: 5, times: [0]},
+  ]);
+});
+
+test('a map of paths has one scale, holds every point and keeps up as up', () => {
+  const {scale, at} = mapFrame(
+    [
+      [40, 0],
+      [0, -20],
+    ],
+    480,
+    360,
+    30,
+  );
+  assert.equal(scale, 10.5);
+  assert.deepEqual(at(40, 0), [450, 75]);
+  assert.deepEqual(at(0, -20), [30, 285]);
+  // A fly that never moved is not blown up to fill the map.
+  assert.equal(mapFrame([[0, 0]], 480, 360, 30).scale, 30);
 });

@@ -1034,7 +1034,7 @@ input[type='checkbox'] {
   margin: 0 0 19px;
   line-height: 1.7;
 }
-.library-table-wrap {
+.panel.library-table-wrap {
   overflow: auto;
   max-height: 510px;
 }
@@ -1097,6 +1097,23 @@ input[type='checkbox'] {
 .trajectory-panel svg {
   width: 100%;
   display: block;
+}
+.path-target circle {
+  fill: none;
+  stroke: var(--signal);
+  stroke-width: 1.4;
+}
+.path-target circle + circle {
+  fill: var(--signal);
+}
+/* A name keeps its own paper, so a path under it does not cross the letters. */
+.path-label {
+  paint-order: stroke;
+  stroke: var(--canvas);
+  stroke-width: 4px;
+}
+.path-key {
+  margin: 8px 0 0;
 }
 .trajectory-panel svg text {
   font:
@@ -1562,7 +1579,7 @@ fieldset.condition-list {
   margin: 0 0 8px;
 }
 /* Never drawn smaller than its own size, so its 11 px labels stay legible; it scrolls instead. */
-.summary-chart svg {
+.summary-chart > svg {
   display: block;
   width: 100%;
   min-width: 560px;
@@ -1589,6 +1606,14 @@ fieldset.condition-list {
   fill: var(--ink-heading);
   stroke: var(--paper);
   stroke-width: 2;
+}
+.summary-trial {
+  fill: var(--ink-soft);
+}
+.summary-join {
+  fill: none;
+  stroke: var(--ink-faint);
+  stroke-width: 1;
 }
 .summary-chart figcaption {
   margin-top: 4px;

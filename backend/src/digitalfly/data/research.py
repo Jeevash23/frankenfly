@@ -85,10 +85,16 @@ class MetricSummary(StrictModel):
     ci95: tuple[float, float] | None  # bootstrap for means, Wilson for reached; None below two trials (n = 0 for reached)
 
 
+class TrialValues(StrictModel):
+    seed: int | None
+    metrics: dict[str, float | None]  # reached is 1 or 0
+
+
 class ConditionSummary(StrictModel):
     condition: str
     n: int
     metrics: dict[str, MetricSummary]
+    trials: list[TrialValues]  # the values the statistics are computed from
 
 
 class PairedDifference(StrictModel):
@@ -333,7 +339,9 @@ def batch_summary(batch_id: str, root: Path | None = None) -> dict:
         if reached:
             summary["reached"] = {"mean": item["reached_fraction"], "sd": _sd([float(row["reached"]) for row in ok]),
                                   "ci95": item["reached_ci95"]}
-        conditions.append({"condition": item["condition"]["condition"], "n": len(ok), "metrics": summary})
+        values = [{"seed": row["seed"], "metrics": {name: None if row[name] is None else float(row[name]) for name in names}}
+                  for row in ok]
+        conditions.append({"condition": item["condition"]["condition"], "n": len(ok), "metrics": summary, "trials": values})
     paired = [{"condition": item["condition"]["condition"], "baseline": item["baseline"]["condition"], "metric": name,
                "mean_diff": item[name]["mean_difference"], "ci95": item[name]["ci95"], "n_pairs": item["pairs"]}
               for item in stats["paired_differences"] for name in names]

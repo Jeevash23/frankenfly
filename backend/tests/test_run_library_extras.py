@@ -193,6 +193,11 @@ def test_comparison_summary_statistics(client, tmp_path):
     distance = paired[("baseline", "target_distance_mm")]
     assert distance["mean_diff"] == pytest.approx(-1)
     assert paired[("left_sensor_off", "reached")]["mean_diff"] == pytest.approx(-2 / 3)
+    for condition in data["conditions"]:  # every trial, with its seed, gives the mean beside it
+        trials = condition["trials"]
+        assert len(trials) == condition["n"] and len({t["seed"] for t in trials}) == condition["n"]
+        for name, value in condition["metrics"].items():
+            assert sum(t["metrics"][name] for t in trials) / len(trials) == pytest.approx(value["mean"])
     assert "bootstrap" in data["methods"]["means"] and "seed" in data["methods"]["paired"]
 
     table = client.get("/api/batches/cmp/summary", params={"format": "csv"})

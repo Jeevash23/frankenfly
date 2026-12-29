@@ -271,10 +271,14 @@ function Estimate({
   );
 }
 
-const CHART = {width: 560, label: 172, right: 540, row: 30, top: 14, axis: 30};
+const CHART = {width: 560, label: 172, right: 540, row: 44, top: 14, axis: 30};
 
-// One metric's mean and 95% interval per condition on a shared axis that includes zero. The tables
-// above hold the same numbers; wide intervals are drawn dashed.
+// How far under a condition's middle its trials are drawn.
+const TRIALS_Y = 9;
+
+// One metric per condition on a shared axis that includes zero: the mean with its 95% interval, and
+// under it every trial, joined to the same seed's trial in the next condition. The tables above hold
+// the same statistics; wide intervals are drawn dashed.
 function SummaryChart({summary, metrics}: {summary: BatchSummary; metrics: string[]}) {
   const id = useId();
   const [chosen, setChosen] = useState(metrics[0]);
@@ -283,8 +287,29 @@ function SummaryChart({summary, metrics}: {summary: BatchSummary; metrics: strin
     name: conditionName(c.condition),
     estimate: c.metrics[metric]?.mean ?? null,
     ci: c.metrics[metric]?.ci95 ?? null,
+    trials: (c.trials ?? []).flatMap((t) => {
+      const value = t.metrics[metric];
+      return typeof value === 'number' ? [{seed: t.seed, value}] : [];
+    }),
   }));
-  const chart = intervalChart(rows, CHART.label + 12, CHART.right);
+  const chart = intervalChart(
+    rows,
+    CHART.label + 12,
+    CHART.right,
+    rows.map((r) => r.trials.map((t) => t.value)),
+  );
+  const middle = (i: number) => CHART.top + i * CHART.row + CHART.row / 2;
+  // A line from each trial to the next condition's trial of the same seed.
+  const joins = rows.slice(1).flatMap((row, i) =>
+    rows[i].trials.flatMap((t, k) => {
+      const next = row.trials.findIndex((n) => n.seed !== null && n.seed === t.seed);
+      return next < 0
+        ? []
+        : [
+            `M${chart.trials[i][k]} ${middle(i) + TRIALS_Y}L${chart.trials[i + 1][next]} ${middle(i + 1) + TRIALS_Y}`,
+          ];
+    }),
+  );
   const height = CHART.top + rows.length * CHART.row + CHART.axis;
   const axisY = CHART.top + rows.length * CHART.row;
   const describe = (row: (typeof rows)[number]) => {
@@ -328,15 +353,16 @@ function SummaryChart({summary, metrics}: {summary: BatchSummary; metrics: strin
           </g>
         ))}
         <path d={`M${chart.zero} ${CHART.top - 6}V${axisY}`} className="summary-zero" />
+        <path d={joins.join('')} className="summary-join" />
         {rows.map((row, i) => {
-          const y = CHART.top + i * CHART.row + CHART.row / 2;
+          const y = middle(i) - 7;
           const at = chart.rows[i];
           return (
             <g key={row.name}>
               <title>{describe(row)}</title>
               <rect
                 x="0"
-                y={y - CHART.row / 2}
+                y={CHART.top + i * CHART.row}
                 width={CHART.width}
                 height={CHART.row}
                 fill="transparent"
@@ -344,6 +370,19 @@ function SummaryChart({summary, metrics}: {summary: BatchSummary; metrics: strin
               <text x={CHART.label} y={y + 4} textAnchor="end">
                 {row.name}
               </text>
+              {row.trials.map((t, k) => (
+                <circle
+                  key={k}
+                  cx={chart.trials[i][k]}
+                  cy={middle(i) + TRIALS_Y}
+                  r="2.8"
+                  className="summary-trial"
+                >
+                  <title>
+                    {row.name}, seed {t.seed ?? 'not recorded'}: {formatValue(metric, t.value)}
+                  </title>
+                </circle>
+              ))}
               {at && (
                 <>
                   <path
@@ -359,7 +398,8 @@ function SummaryChart({summary, metrics}: {summary: BatchSummary; metrics: strin
         })}
       </svg>
       <figcaption className="microcopy">
-        Dots are means, lines their 95% intervals (dashed where wide); the axis includes zero.
+        Large dots are means with their 95% intervals, dashed where wide. Small dots are single
+        trials, joined where they share a seed.
       </figcaption>
     </figure>
   );

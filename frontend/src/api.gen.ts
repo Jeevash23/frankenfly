@@ -390,6 +390,7 @@ export interface ConditionSummary {
   condition: string;
   n: number;
   metrics: Record<string, MetricSummary>;
+  trials: TrialValues[];
 }
 
 export interface ConnectivityGraph {
@@ -1728,6 +1729,11 @@ export interface TrialRecord {
   neural_model?: 'engineered' | 'connectome';
   cell_type?: string | null;
   partial?: boolean;
+}
+
+export interface TrialValues {
+  seed: number | null;
+  metrics: Record<string, number | null>;
 }
 
 /** A single reproducible wiring assumption shared by both arms of the experiment. */

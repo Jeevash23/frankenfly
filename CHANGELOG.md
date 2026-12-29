@@ -18,6 +18,7 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 - The weekly check of the pinned downloads works again. It reads every download list and recording manifest, and fails only when a file is gone or its size changed. Outages are warnings. Run it with `python3 scripts/check_links.py`.
 - The browser tests run the app in a temporary copy and leave no notebooks, runs or reports in yours.
 - Equations and tags have their padding back, **Add to notebook** sits beside the downloads at its own width, and the axis numbers of the small target map can be read.
+- A run library of more than five runs scrolls in its own box again. It ran over the paths and outcomes below it.
 
 ### Changed
 
@@ -39,6 +40,7 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 - CI and `scripts/check.sh` look for unused imports and variables and undefined names in the Python code with ruff.
 - Every report says its result in one sentence with its numbers, such as "Silencing KC lowered MBON-e1 by 100%, from 0.0044 to 8.9e-12". Reports shows it in the list and at the top of the report, and `GET /api/reports` returns it as `result`. A search box looks in it. Kinds of report without a sentence show their file name.
 - An open-loop result has a button, **Test it against shuffled wiring**, that fills in the comparison with the same brain, drive, changes, timing and settings. A comparison of an experiment that changed something opens on the size of that change.
+- The paths of saved runs are drawn with the target at each of its places, a scale bar and a mark where each path ends, at one scale in both directions. The chart of a comparison shows every trial and joins the trials that share a seed. `GET /api/batches/{id}/summary` returns those trials.
 
 ## [0.12.0] - 2026-12-23
 
