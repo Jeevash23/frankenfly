@@ -713,6 +713,9 @@ def _live_words(message: str, used: int) -> tuple[str, int | None]:
     return text, index
 
 
+ITEMS = {"switches": "Switch", "drive": "Drive", "manipulations": "Change"}  # what a message calls a list's items
+
+
 def request_sentence(errors: list[dict]) -> str:
     """A live request the models refused, in sentences rather than field messages (main.py's handler for /api/live)."""
     out = []
@@ -720,7 +723,8 @@ def request_sentence(errors: list[dict]) -> str:
         loc = [x for x in e.get("loc", ()) if x != "body"]
         field = loc[-1] if loc else ""
         message = str(e.get("msg", "")).removeprefix("Value error, ")
-        where = f"Switch {loc[1] + 1}" if len(loc) >= 2 and loc[0] == "switches" and isinstance(loc[1], int) else ""
+        item = ITEMS.get(loc[0]) if len(loc) >= 2 and isinstance(loc[1], int) else None
+        where = f"{item} {loc[1] + 1}" if item else ""
         if field == "steps":
             said = f"Step 1 to {LIMITS['chunk_ms']:,} ms at a time, given as a whole number."
         elif field == "seq":
@@ -733,8 +737,8 @@ def request_sentence(errors: list[dict]) -> str:
         elif field == "side":
             said = f"{where} is for a side that does not exist. The side is both, left or right."
         elif field == "value":
-            said = f"{where} has a value that is not a number from 0 to 500."
-        elif field == "cell_type":
+            said = f"{where} has a value that is not a number from 0 to {1 if item == 'Drive' else 500}."
+        elif field in ("cell_type", "name"):
             said = f"{where} names no part."
         elif field in ("keep", "fitted"):
             said = f"{field.capitalize()} is true or false."

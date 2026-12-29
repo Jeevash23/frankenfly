@@ -665,6 +665,17 @@ def test_a_start_is_refused_in_a_sentence(client):
         response = client.post("/api/live", json=body)
         assert response.status_code == 422 and words in response.json()["detail"], response.text
     assert client.post("/api/live", json={"circuit": "mini-brain", "seed": -1}).status_code == 422
+    # A value the models refuse names its place in the request and its own range.
+    for body, words in (({"drive": [{"cell_type": "InterB", "value": .5}, {"cell_type": "InterB", "value": 5}]},
+                         "Drive 2 has a value that is not a number from 0 to 1."),
+                        ({"drive": [{"cell_type": "", "value": .5}]}, "Drive 1 names no part."),
+                        ({"drive": [{"cell_type": "InterB", "value": .5, "side": "up"}]},
+                         "Drive 1 is for a side that does not exist. The side is both, left or right."),
+                        ({"manipulations": [{"name": "", "mode": "silence"}]}, "Change 1 names no part."),
+                        ({"manipulations": [{"name": "InterB", "mode": "activate", "value": 501}]},
+                         "Change 1 has a value that is not a number from 0 to 500.")):
+        response = client.post("/api/live", json={"circuit": "mini-brain", **body})
+        assert response.status_code == 422 and response.json()["detail"] == words, response.text
 
 
 def test_an_edited_brain_in_a_live_run_cannot_be_deleted_until_the_run_ends(client):
