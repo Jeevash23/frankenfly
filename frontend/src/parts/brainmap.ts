@@ -233,15 +233,24 @@ export function hull(points: [number, number][]): [number, number][] {
 
 export const DRAWN = {gutter: 132, narrowGutter: 8, top: 40, bottom: 14, narrowWidth: 640};
 
-// The height of a drawing of the wiring at a width: as tall as its rows need for square places,
-// within reason, so that the drawing fills its frame instead of floating in it.
+// The least distance between the middles of two rows that leaves room for both their names.
+const ROW_PITCH = {wide: 11, narrow: 14};
+
+// The height of a drawing of the wiring at a width: as tall as its rows need for square places and
+// for a name each, within reason, so that the drawing fills its frame instead of floating in it.
 export function drawnHeight(map: Pick<PartsMap, 'drawing'>, width: number): number {
   const narrow = width < DRAWN.narrowWidth;
   const inner = width - (narrow ? DRAWN.narrowGutter : DRAWN.gutter) - 16;
   const d = map.drawing;
   if (!d) return 400;
   const slot = inner / Math.max(1, d.columns);
-  const want = slot * Math.max(1, d.lines) + DRAWN.top + DRAWN.bottom;
+  const middles = d.rows.map((r) => (r.y0 + r.y1) / 2);
+  const closest = Math.min(1, ...middles.slice(1).map((y, i) => y - middles[i]));
+  const pitch = narrow ? ROW_PITCH.narrow : ROW_PITCH.wide;
+  const want =
+    Math.max(slot * Math.max(1, d.lines), pitch / Math.max(0.01, closest)) +
+    DRAWN.top +
+    DRAWN.bottom;
   return Math.round(Math.min(760, Math.max(narrow ? 320 : 300, want)));
 }
 

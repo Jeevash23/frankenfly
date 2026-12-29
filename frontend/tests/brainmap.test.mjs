@@ -417,6 +417,27 @@ test('drawn places fill the frame, and the smallest node keeps a good part of th
   assert.equal(spots[1].x, drawnLayout(m, 1000, h).mid + 0.5 * drawnLayout(m, 1000, h).span);
 });
 
+test('a drawing is tall enough on a phone for a name in every row', () => {
+  // The rows of the DNa02 circuit, as fractions of the drawing's height.
+  const rows = [
+    [0, 0.176],
+    [0.189, 0.378],
+    [0.392, 0.446],
+    [0.459, 0.622],
+    [0.635, 0.662],
+    [0.676, 0.716],
+    [0.73, 0.757],
+    [0.77, 0.797],
+    [0.811, 1],
+  ].map(([y0, y1]) => ({label: 'x', y0, y1}));
+  const m = map({drawing: {...map().drawing, columns: 131, lines: 74, rows}});
+  const h = drawnHeight(m, 358);
+  const at = rows.map((r) => 40 + ((r.y0 + r.y1) / 2) * (h - 54));
+  // BrainMap leaves a name out when it is less than 13 px under the last one on a phone.
+  at.slice(1).forEach((y, i) => assert.ok(y - at[i] >= 13, `row ${i + 1}: ${y - at[i]}`));
+  assert.ok(h <= 760);
+});
+
 test('region abbreviations name the nodes when every region has its own', () => {
   const human = map({
     level: 'neuron',
