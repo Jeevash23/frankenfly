@@ -467,7 +467,7 @@
 }
 /* Overview, Agents and page headers in narrower page columns. */
 @container page (max-width: 1075px) {
-  /* One column, in reading order: the simulation and what to do next first. */
+  /* One column, in reading order: the results and the notebooks they answer first. */
   .overview-grid {
     display: flex;
     flex-direction: column;
@@ -476,10 +476,10 @@
   .overview-col {
     display: contents;
   }
-  .o-quick {
+  .o-reports {
     order: 1;
   }
-  .o-jobs {
+  .o-notebooks {
     order: 2;
   }
   .o-runs {
@@ -488,22 +488,20 @@
   .o-scores {
     order: 4;
   }
-  .o-plugins {
+  .o-jobs {
     order: 5;
+  }
+  .o-plugins {
+    order: 6;
   }
   .doc-page {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @container page (max-width: 600px) {
-  .stat-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .stat-grid > div:nth-child(3) {
-    border-left: 0;
-  }
-  .stat-grid > div:nth-child(n + 3) {
-    border-top: 1px solid var(--line-soft);
+  .sim-line p {
+    flex-basis: 100%;
+    order: 1;
   }
   .score-list li {
     flex-direction: column;

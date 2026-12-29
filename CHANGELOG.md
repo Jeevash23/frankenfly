@@ -28,6 +28,7 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 - **Shuffled wiring** says a result is near an edge of the draws only outside their 5th to 95th percentile. It used to say so for half of all results by chance. The axis of an activity no longer starts below zero.
 - The brain map names every row by its number, under one heading, "Mean connections from the input".
 - A notebook shows each attached report as its result in a sentence with its drawing, where it used to show a file name. The table that compares reports starts with their results, writes settings in words, and gives a shuffled-wiring comparison its brain, its drive and its percentiles.
+- The **Overview** lists the latest reports with their results and the latest notebooks. The simulation takes one line with its Run button, and the quick actions moved to the command palette, where they already were.
 
 ### Security
 

@@ -23,7 +23,7 @@ import {EditPage} from './edit/EditPage';
 import {useSets} from './parts/useHighlight';
 import {writeHighlight} from './parts/highlight';
 import {setParts} from './parts/parts';
-import {Overview, type QuickAction} from './overview/Overview';
+import {Overview} from './overview/Overview';
 import {ConnectomeCircuitView} from './connectome/CircuitView';
 import {BuildPanel} from './connectome/BuildPanel';
 import {ExplorePanel} from './connectome/ExplorePanel';
@@ -103,7 +103,7 @@ export default function App() {
     setRoute(parseHash(routeHash(next)));
   }, []);
 
-  // One-off requests from the Overview and the palette, cleared by the page that carries them out.
+  // One-off requests from the palette, cleared by the page that carries them out.
   const [intent, setIntent] = useState<'first-experiment' | 'score' | null>(null);
   const clearIntent = useCallback(() => setIntent(null), []);
   // The comparison whose trials the run library should list ("Show these trials in the library").
@@ -282,16 +282,6 @@ export default function App() {
     setQuitOpen(true);
   };
 
-  const quick = (action: QuickAction) => {
-    if (action === 'first-experiment') {
-      setIntent('first-experiment');
-      go('protocols');
-    } else if (action === 'score') {
-      setIntent('score');
-      go('scorecard');
-    } else if (action === 'explore-dna02') go('explorer', {type: 'DNa02'});
-    else go('build');
-  };
   const openCell = useCallback((cellType: string) => go('explorer', {type: cellType}), [go]);
   const commands = useMemo((): PaletteCommand[] => {
     const pages: PaletteCommand[] = ROUTES.map((r) => ({
@@ -336,7 +326,10 @@ export default function App() {
         label: 'Set up the first experiment',
         hint: 'Protocols & comparisons',
         keywords: 'tutorial start comparison',
-        run: () => quick('first-experiment'),
+        run: () => {
+          setIntent('first-experiment');
+          go('protocols');
+        },
       },
       {
         id: 'action:score',
@@ -344,7 +337,10 @@ export default function App() {
         label: 'Score the Workbench model',
         hint: 'Validation scorecard',
         keywords: 'run scorecard validate',
-        run: () => quick('score'),
+        run: () => {
+          setIntent('score');
+          go('scorecard');
+        },
       },
       {
         id: 'action:dna02',
@@ -352,7 +348,7 @@ export default function App() {
         label: 'Explore DNa02',
         hint: 'Connectivity explorer',
         keywords: 'partners steering descending',
-        run: () => quick('explore-dna02'),
+        run: () => openCell('DNa02'),
       },
       {
         id: 'action:theme',
@@ -506,7 +502,6 @@ export default function App() {
                   jobs={jobs}
                   jobsLoaded={jobsLoaded}
                   refreshJobs={refreshJobs}
-                  quick={quick}
                   toggleRun={toggleRun}
                   canToggleRun={canToggleRun}
                 />
@@ -594,7 +589,10 @@ export default function App() {
                   focusCircuit={route.params.get('circuit')}
                 />
               ) : page === 'notebook' ? (
-                <NotebookPage attach={route.params.get('attach')} />
+                <NotebookPage
+                  attach={route.params.get('attach')}
+                  focus={route.params.get('open')}
+                />
               ) : page === 'reports' ? (
                 <ReportsPage
                   jobs={jobs}

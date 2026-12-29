@@ -601,7 +601,14 @@ function Attachment({
   );
 }
 
-export function NotebookPage({attach}: {attach: string | null}) {
+export function NotebookPage({
+  attach,
+  focus = null,
+}: {
+  attach: string | null;
+  // A saved notebook to open, from a link.
+  focus?: string | null;
+}) {
   const [book, setBook] = useState<Notebook>(draft);
   const [runs, setRuns] = useState<RunPage['runs']>([]);
   const [items, setItems] = useState<ReportItem[]>([]);
@@ -714,6 +721,11 @@ export function NotebookPage({attach}: {attach: string | null}) {
     }
     setBusy(false);
   };
+  useEffect(() => {
+    if (!focus) return;
+    if (focus !== book.id) void open(focus);
+    history.replaceState(history.state, '', routeHash('notebook'));
+  }, [focus]);
   const submit = async (save: boolean, copy = false) => {
     setBusy(true);
     setError('');

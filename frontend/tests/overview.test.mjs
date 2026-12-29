@@ -23,7 +23,7 @@ test('running and waiting jobs come first, then the newest finished ones', () =>
 test('a saved run is named by its comparison condition, its tags, or as a Workbench run', () => {
   assert.equal(
     runTitle({condition: 'left_sensor_off', trial: {condition: 'x', seed: 43}, tags: []}),
-    'left_sensor_off · seed 43',
+    'Left sensor off · seed 43',
   );
   assert.equal(runTitle({condition: null, trial: null, tags: ['pilot', 'dark']}), 'pilot, dark');
   assert.equal(runTitle({condition: null, trial: null, tags: []}), 'Workbench run');

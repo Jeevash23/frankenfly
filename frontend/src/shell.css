@@ -663,12 +663,6 @@ select option {
 .overview-card-body {
   padding: 12px 16px 16px;
 }
-.sim-status {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
 .status-pill {
   display: inline-flex;
   align-items: center;
@@ -711,85 +705,11 @@ select option {
     box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent);
   }
 }
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 14px 0 12px;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-.stat-grid > div {
-  padding: 10px 13px;
-  min-width: 0;
-}
-.stat-grid > div + div {
-  border-left: 1px solid var(--line-soft);
-}
-.stat-grid dt {
-  font-size: var(--text-min);
-  color: var(--ink-muted);
-}
-.stat-grid dd {
-  margin: 5px 0 0;
-  font-size: 20px;
-  font-weight: 450;
-  letter-spacing: -0.3px;
-  color: var(--ink-strong);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.stat-grid dd small {
-  font-size: var(--text-min);
-  letter-spacing: 0;
-  color: var(--ink-muted);
-}
-.sim-config {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-}
-.action-list,
 .mini-list,
 .score-list {
   list-style: none;
   margin: 0;
   padding: 0;
-}
-.action-list {
-  display: grid;
-  gap: 7px;
-}
-.action-list button {
-  width: 100%;
-  display: flex;
-  align-items: flex-start;
-  gap: 11px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--field);
-  color: var(--ink-strong);
-  font-size: 13.5px;
-  font-weight: 500;
-  text-align: left;
-}
-.action-list button > svg {
-  margin-top: 1px;
-  color: var(--ink-green);
-}
-.action-list button small {
-  display: block;
-  margin-top: 2px;
-  font-size: var(--text-min);
-  font-weight: 400;
-  color: var(--ink-muted);
-}
-.action-list button:enabled:hover {
-  filter: none;
-  border-color: var(--accent-line);
-  background: var(--accent-wash);
 }
 .data-table {
   width: 100%;

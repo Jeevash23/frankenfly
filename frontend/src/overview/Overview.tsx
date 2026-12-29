@@ -1,19 +1,12 @@
 import {useEffect, useState, type ReactNode} from 'react';
-import {
-  ArrowRight,
-  ClipboardCheck,
-  FlaskConical,
-  Hammer,
-  Network,
-  Pause,
-  Play,
-  Puzzle,
-} from 'lucide-react';
+import {ArrowRight, Pause, Play, Puzzle} from 'lucide-react';
+import type {ReportPage} from '../api.gen';
 import type {Job, SavedRun, State} from '../types';
 import {request} from '../api';
 import {fmt} from '../format';
 import {jobActive, jobStatus} from '../jobs';
 import {modelPhrases} from '../models';
+import {commandTitle} from '../lab/lab';
 import {contributionSummary, type PluginListing} from '../plugins';
 import {routeHash, type RouteId} from '../route';
 import {cardLabel, STATUS_MARK, STATUS_TEXT, type ScorecardListing} from '../scorecard';
@@ -21,7 +14,8 @@ import {ROUTE_ICONS} from '../shell/icons';
 import {MODEL_CAVEAT, otherScores, recentJobs, runTitle, scoreChips, timeAgo} from './summary';
 import {Frontispiece} from './Frontispiece';
 
-export type QuickAction = 'first-experiment' | 'build' | 'explore-dna02' | 'score';
+// A saved notebook, as GET /api/notebooks lists it, the newest first.
+type Saved = {id: string; revision: number; question: string; saved: string};
 
 const SENSORS: Record<string, string> = {
   vision: 'compound-eye input',
@@ -79,15 +73,14 @@ function Card({
   );
 }
 
-// The landing page: the live simulation, recent runs, the latest scorecards, jobs, plugins and
-// shortcuts to the common first steps. It only reads; every change happens on the pages it links.
+// The landing page: the live simulation in a line, then the latest results, notebooks, runs,
+// scorecards, jobs and plugins. It only reads; every change happens on the pages it links.
 export function Overview({
   state,
   connected,
   jobs,
   jobsLoaded,
   refreshJobs,
-  quick,
   toggleRun,
   canToggleRun,
 }: {
@@ -96,13 +89,14 @@ export function Overview({
   jobs: Job[];
   jobsLoaded: boolean;
   refreshJobs: () => void;
-  quick: (action: QuickAction) => void;
   toggleRun: () => void;
   canToggleRun: boolean;
 }) {
   const runs = useListing<{runs: SavedRun[]}>('/api/runs?limit=6&include_empty=false');
   const scorecards = useListing<ScorecardListing>('/api/scorecards');
   const plugins = useListing<PluginListing>('/api/plugins');
+  const reports = useListing<ReportPage>('/api/reports?limit=5');
+  const notebooks = useListing<{notebooks: Saved[]}>('/api/notebooks');
   const config = state?.config;
   const status = !connected ? 'connecting' : (state?.status ?? 'initializing');
   const running = status === 'running';
@@ -121,62 +115,60 @@ export function Overview({
         </span>
         {MODEL_CAVEAT}
       </p>
+      <section className="sim-line" aria-labelledby="overview-workbench">
+        <h2 id="overview-workbench">Simulation</h2>
+        <span className={`status-pill ${status}`}>
+          <i aria-hidden />
+          {status.toUpperCase()}
+        </span>
+        <p>
+          {config?.engine === 'flygym' ? 'FlyGym body' : 'Toy body'},{' '}
+          {circuit ?? modelPhrases[config?.neural_model ?? 'engineered']},{' '}
+          {SENSORS[config?.sensor_model ?? 'geometric']}
+          {state?.sample?.t ? `, ${fmt(state.sample.t, 2)} s simulated` : ''}
+        </p>
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={!canToggleRun}
+          onClick={toggleRun}
+        >
+          {running ? <Pause size={13} /> : <Play size={13} />}
+          {running ? 'Pause' : 'Run'}
+        </button>
+        <a href={routeHash('workbench')} className="card-link">
+          Open the Workbench
+          <ArrowRight size={13} aria-hidden />
+        </a>
+      </section>
       <div className="overview-grid">
         <div className="overview-col">
-          <Card title="Simulation" route="workbench" link="Open the Workbench" className="o-sim">
-            <div className="sim-status">
-              <span className={`status-pill ${status}`}>
-                <i aria-hidden />
-                {status.toUpperCase()}
-              </span>
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={!canToggleRun}
-                onClick={toggleRun}
-              >
-                {running ? <Pause size={13} /> : <Play size={13} />}
-                {running ? 'Pause' : 'Run'}
-              </button>
-            </div>
-            <dl className="stat-grid">
-              <div>
-                <dt>Simulated time</dt>
-                <dd>
-                  {fmt(state?.sample?.t, 2)}
-                  <small> s</small>
-                </dd>
-              </div>
-              <div>
-                <dt>Step</dt>
-                <dd>{state?.sample?.step ?? '—'}</dd>
-              </div>
-              <div>
-                <dt>Speed</dt>
-                <dd>
-                  {fmt(state?.real_time_factor, 2)}
-                  <small>× real time</small>
-                </dd>
-              </div>
-              <div>
-                <dt>Target distance</dt>
-                <dd>
-                  {fmt(state?.sample?.sensors.distance_mm, 1)}
-                  <small> mm</small>
-                </dd>
-              </div>
-            </dl>
-            <p className="sim-config">
-              <span className="chip">
-                {config?.engine === 'flygym' ? 'FlyGym body' : 'Toy body'}
-              </span>
-              <span className="chip">{modelPhrases[config?.neural_model ?? 'engineered']}</span>
-              {circuit && <span className="chip">{circuit}</span>}
-              <span className="chip">{SENSORS[config?.sensor_model ?? 'geometric']}</span>
-              {state?.run_id && state.run_id !== 'initializing' && (
-                <span className="chip mono">run {state.run_id.slice(-8)}</span>
-              )}
-            </p>
+          <Card title="Reports" route="reports" link="All reports" className="o-reports">
+            {reports.data ? (
+              reports.data.reports.length ? (
+                <ul className="result-list">
+                  {reports.data.reports.map((r) => (
+                    <li key={r.id}>
+                      <a href={routeHash('reports', {id: r.id})}>
+                        <span className="result-line">{r.result ?? r.id}</span>
+                        <small>
+                          {commandTitle(r.command)}
+                          {(r.circuit ?? r.model) && ` · ${r.circuit ?? r.model}`} ·{' '}
+                          {timeAgo(r.created)}
+                        </small>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="empty-line">
+                  No reports yet. Silence a cell type in{' '}
+                  <a href={routeHash('openloop')}>Open loop</a>, and its result is kept here.
+                </p>
+              )
+            ) : (
+              <p className="empty-line">{reports.error || 'Loading…'}</p>
+            )}
           </Card>
           <Card title="Recent runs" route="library" link="Run library" className="o-runs">
             {runs.data ? (
@@ -253,54 +245,30 @@ export function Overview({
           </Card>
         </div>
         <div className="overview-col">
-          <section
-            className="panel overview-card quick-actions o-quick"
-            aria-labelledby="overview-quick"
-          >
-            <div className="overview-card-head">
-              <h2 id="overview-quick">Quick actions</h2>
-            </div>
-            <div className="overview-card-body">
-              <ul className="action-list">
-                <li>
-                  <button type="button" onClick={() => quick('first-experiment')}>
-                    <FlaskConical size={15} aria-hidden />
-                    <span>
-                      Set up the first experiment
-                      <small>A target-reversal comparison, ready to run</small>
-                    </span>
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={() => quick('build')}>
-                    <Hammer size={15} aria-hidden />
-                    <span>
-                      Build a circuit
-                      <small>Cut one out of FlyWire around seed types</small>
-                    </span>
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={() => quick('explore-dna02')}>
-                    <Network size={15} aria-hidden />
-                    <span>
-                      Explore DNa02
-                      <small>Its strongest inputs in the connectivity explorer</small>
-                    </span>
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={() => quick('score')}>
-                    <ClipboardCheck size={15} aria-hidden />
-                    <span>
-                      Run the scorecard
-                      <small>Score the Workbench model on the toy body</small>
-                    </span>
-                  </button>
-                </li>
-              </ul>
-            </div>
-          </section>
+          <Card title="Notebooks" route="notebook" link="Open the notebook" className="o-notebooks">
+            {notebooks.data ? (
+              notebooks.data.notebooks.length ? (
+                <ul className="mini-list">
+                  {notebooks.data.notebooks.slice(0, 4).map((n) => (
+                    <li key={n.id}>
+                      <a className="mini-label" href={routeHash('notebook', {open: n.id})}>
+                        {n.question}
+                        <small>
+                          Revision {n.revision} · {timeAgo(n.saved)}
+                        </small>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="empty-line">
+                  No notebooks yet. A notebook keeps a question with the reports that answer it.
+                </p>
+              )
+            ) : (
+              <p className="empty-line">{notebooks.error || 'Loading…'}</p>
+            )}
+          </Card>
           <Card title="Jobs" route="jobs" link="All jobs" className="o-jobs">
             {shownJobs.length ? (
               <ul className="mini-list">

@@ -244,8 +244,7 @@
 
 /* ---- Numbers in a row: ruled, with the values in the serif, as a book's table of figures ------ */
 .telemetry-strip,
-.metric-row,
-.stat-grid {
+.metric-row {
   padding: 14px 0;
   border: 0;
   border-top: 1px solid var(--line);
@@ -254,24 +253,20 @@
   background: transparent;
 }
 .telemetry-strip > div,
-.metric-row > div,
-.stat-grid > div {
+.metric-row > div {
   padding: 0 16px;
   border-right: 0;
 }
 .telemetry-strip > div:first-child,
-.metric-row > div:first-child,
-.stat-grid > div:first-child {
+.metric-row > div:first-child {
   padding-left: 0;
 }
 .telemetry-strip > div + div,
-.metric-row > div + div,
-.stat-grid > div + div {
+.metric-row > div + div {
   border-left: 1px solid var(--line-soft);
 }
 .telemetry-strip span,
-.metric-row span,
-.stat-grid dt {
+.metric-row span {
   font-family: var(--mono);
   font-size: var(--text-min);
   letter-spacing: 0.05em;
@@ -279,8 +274,7 @@
   color: var(--ink-label);
 }
 .telemetry-strip strong,
-.metric-row strong,
-.stat-grid dd {
+.metric-row strong {
   font-family: var(--serif);
   font-size: 27px;
   font-weight: 400;
@@ -289,8 +283,7 @@
   color: var(--ink-strong);
 }
 .telemetry-strip small,
-.metric-row small,
-.stat-grid dd small {
+.metric-row small {
   font-family: 'Instrument Sans', system-ui, sans-serif;
 }
 
@@ -314,7 +307,65 @@
   font-weight: 500;
 }
 
-/* ---- The lower part of the Overview: sections on rules, actions as ruled rows ---------------- */
+/* ---- The lower part of the Overview: the simulation in a line, then sections on rules --------- */
+.sim-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin: 0 0 36px;
+  padding: 12px 0;
+  border-top: 1px solid var(--ink-strong);
+  border-bottom: 1px solid var(--line);
+}
+.sim-line h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 22px;
+  color: var(--ink-strong);
+}
+.sim-line p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.result-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.result-list a {
+  display: block;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink-strong);
+  text-decoration: none;
+}
+.result-line {
+  display: block;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.result-list small {
+  display: block;
+  margin-top: 3px;
+  font-size: var(--text-min);
+  color: var(--ink-muted);
+}
+.result-list a:hover .result-line,
+.mini-list a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+}
+.mini-list a {
+  color: var(--ink-strong);
+  text-decoration: none;
+}
 .overview-grid {
   gap: 36px;
 }
@@ -361,28 +412,6 @@
   background: var(--signal);
 }
 .status-pill.error {
-  background: transparent;
-}
-.action-list {
-  gap: 0;
-  border-top: 1px solid var(--line);
-}
-.action-list button {
-  align-items: center;
-  padding: 11px 0;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  background: transparent;
-  font-size: 14px;
-  transition: padding 0.25s var(--ease);
-}
-.action-list button > svg {
-  color: var(--ink-label);
-}
-.action-list button:enabled:hover {
-  padding-left: 4px;
-  border-color: var(--line);
   background: transparent;
 }
 .status-dot.active {

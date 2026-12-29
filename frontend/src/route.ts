@@ -50,7 +50,7 @@ export const ROUTES: readonly RouteInfo[] = [
     group: 'Overview',
     label: 'Overview',
     title: 'Overview',
-    description: 'The live simulation, recent runs, scorecards and jobs at a glance.',
+    description: 'The latest results, notebooks, runs, scorecards and jobs.',
     keywords: 'home dashboard start',
   },
   {

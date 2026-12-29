@@ -1,4 +1,5 @@
 import type {Job, SavedRun} from '../types.ts';
+import {conditionName} from '../models.ts';
 import type {Scorecard, ScorecardStatus} from '../scorecard.ts';
 
 // What the Overview shows, as plain functions.
@@ -15,7 +16,8 @@ export function recentJobs(jobs: Job[], limit: number): Job[] {
 
 // "Left sensor off · seed 43" for a comparison trial, else the run's tags or "Workbench run".
 export function runTitle(run: Pick<SavedRun, 'condition' | 'trial' | 'tags'>): string {
-  if (run.trial) return `${run.condition ?? run.trial.condition} · seed ${run.trial.seed}`;
+  if (run.trial)
+    return `${conditionName(run.condition ?? run.trial.condition)} · seed ${run.trial.seed}`;
   if (run.tags.length) return run.tags.join(', ');
   return 'Workbench run';
 }

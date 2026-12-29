@@ -36,7 +36,8 @@ test('the Overview summarises the lab and links to every section', async ({page}
   ).toBeVisible();
   for (const name of [
     'Simulation',
-    'Quick actions',
+    'Reports',
+    'Notebooks',
     'Recent runs',
     'Jobs',
     'Scorecards',
@@ -44,12 +45,46 @@ test('the Overview summarises the lab and links to every section', async ({page}
   ])
     await expect(page.getByRole('heading', {level: 2, name, exact: true})).toBeVisible();
   await expect(page.getByText('PAUSED', {exact: true})).toBeVisible();
-  await page.getByRole('button', {name: /Explore DNa02/}).click();
+  // The quick actions are in the palette.
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox').fill('Explore DNa02');
+  await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/connectome\/explorer$/);
   await expect(page.getByRole('heading', {level: 1, name: 'Connectivity explorer'})).toBeVisible();
   await expect(page.getByLabel('Cell types or neurons', {exact: false}).first()).toHaveValue(
     /DNa02/,
   );
+});
+
+test('the Overview opens on the latest results and notebooks', async ({page, request}) => {
+  const job = await request.post('/api/experiments/open-loop', {
+    data: {circuit: 'fafb783-dna02', drive: [{cell_type: 'LC10a'}], measure: ['DNa02'], ms: 40},
+  });
+  // Averaging over more than the run is refused, and a refused run leaves nothing to list.
+  expect(job.status()).toBe(422);
+  const ran = await request.post('/api/experiments/open-loop', {
+    data: {
+      circuit: 'fafb783-dna02',
+      drive: [{cell_type: 'LC10a', value: 0.5}],
+      measure: ['DNa02'],
+      ms: 40,
+      average_ms: 10,
+    },
+  });
+  const {report} = await ran.json();
+  await expect
+    .poll(async () => (await request.get(`/api/reports/${encodeURIComponent(report)}`)).status(), {
+      timeout: 45_000,
+    })
+    .toBe(200);
+  const question = 'What does the Overview show?';
+  await request.post('/api/notebooks', {data: {question, reports: [report]}});
+  await openApp(page, '#/overview');
+  const reports = page.getByRole('region', {name: 'Reports'});
+  await expect(reports.getByText(/^DNa02 averaged .*, with LC10a driven at 0\.5\.$/)).toBeVisible();
+  await page.getByRole('region', {name: 'Notebooks'}).getByRole('link', {name: question}).click();
+  await expect(page.getByLabel('Research question')).toHaveValue(question);
+  await expect(page.locator('.attachment-result')).toContainText('DNa02 averaged');
 });
 
 test('the theme toggle switches to dark, is remembered, and can follow the system again', async ({
