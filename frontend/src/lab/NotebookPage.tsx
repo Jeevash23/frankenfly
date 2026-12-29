@@ -11,7 +11,19 @@ import type {
 } from '../api.gen';
 import {routeHash} from '../route';
 import {isTrace, traceProblem, type TraceResult} from './trace';
-import {num, signed, when, commandTitle} from './lab';
+import {
+  commandTitle,
+  familyName,
+  isNulls,
+  isOpenLoop,
+  manipulationWords,
+  num,
+  signed,
+  when,
+  type ScanResult,
+} from './lab';
+import {NullsFigure, OpenLoopFigure, ScanFigure, driveLine} from './figures';
+import {useDrawCsv} from './ReportView';
 import './notebook.css';
 
 type Entry = {id: string; question: string; revision: number};
@@ -307,10 +319,48 @@ function ObservationFields({
 type Evidence = {
   ids: string[];
   kinds: string[];
+  results: (string | null)[];
   changed: Record<string, unknown[]>;
   outcomes: Record<string, unknown[]>;
   note: string;
 };
+// What the reports call their settings, as a reader would.
+const SETTING_WORDS: Record<string, string> = {
+  average_ms: 'Averaged over the last, ms',
+  circuit: 'Brain',
+  drive: 'Driven',
+  events: 'Switches',
+  families: 'Kinds of shuffle',
+  initial_config: 'Starting configuration',
+  interventions: 'Changed',
+  modes: 'Scoring',
+  ms: 'Run, ms',
+};
+const settingName = (key: string) => {
+  const words = SETTING_WORDS[key] ?? key.replaceAll('_', ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+// A setting's or an outcome's value in words where it is one the app has words for.
+function EvidenceValue({name, value}: {name: string; value: unknown}) {
+  if (value === null || value === undefined) return '—';
+  if (typeof value === 'number') return num(value);
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) {
+    if (!value.length) return 'None';
+    if (name === 'drive') return driveLine(value);
+    if (name === 'interventions')
+      return value.map((m) => `${m.cell_type} ${manipulationWords(m)}`).join(', ');
+    if (name === 'events') return value.map((e) => `${e.text} at ${e.at_ms} ms`).join(', ');
+    if (value.every((v) => typeof v === 'string'))
+      return value.map((v) => (name === 'families' ? familyName(v) : v)).join(', ');
+  }
+  return (
+    <details>
+      <summary>Details</summary>
+      {JSON.stringify(value)}
+    </details>
+  );
+}
 function EvidenceTable({ids}: {ids: string[]}) {
   const [view, setView] = useState<Evidence | null>(null);
   const [error, setError] = useState('');
@@ -351,29 +401,27 @@ function EvidenceTable({ids}: {ids: string[]}) {
                   <th>Setting or outcome</th>
                   {view.ids.map((id, i) => (
                     <th key={id}>
-                      {view.kinds[i]} · {id}
+                      {id.startsWith('run:') ? 'Walking run' : commandTitle(view.kinds[i])}
+                      <small>{id}</small>
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
+                {view.results.some(Boolean) && (
+                  <tr className="evidence-result">
+                    <th scope="row">Result</th>
+                    {view.results.map((line, i) => (
+                      <td key={i}>{line ?? '—'}</td>
+                    ))}
+                  </tr>
+                )}
                 {Object.entries({...view.changed, ...view.outcomes}).map(([k, v]) => (
                   <tr key={k}>
-                    <th scope="row">{k.replaceAll('_', ' ')}</th>
+                    <th scope="row">{settingName(k)}</th>
                     {v.map((x, i) => (
                       <td key={i}>
-                        {x == null ? (
-                          '—'
-                        ) : typeof x === 'number' ? (
-                          num(x)
-                        ) : typeof x === 'string' ? (
-                          x
-                        ) : (
-                          <details>
-                            <summary>Details</summary>
-                            {JSON.stringify(x)}
-                          </details>
-                        )}
+                        <EvidenceValue name={k} value={x} />
                       </td>
                     ))}
                   </tr>
@@ -407,6 +455,18 @@ function RunAttachment({id, remove}: {id: string; remove: () => void}) {
       </a>
     </section>
   );
+}
+
+// The report's own drawing, without the words the notebook already gives. A run over time is drawn
+// once it is measured, and other kinds open in Reports.
+function AttachmentFigure({report}: {report: ReportDetail}) {
+  const s = report.summary as unknown;
+  const csv = useDrawCsv(report);
+  if (isOpenLoop(s)) return <OpenLoopFigure result={s} brief />;
+  if (isNulls(s)) return <NullsFigure result={s} csv={csv} circuit={report.circuit} brief />;
+  if (report.command === 'open-loop-scan' && Array.isArray(report.summary?.rows))
+    return <ScanFigure result={s as ScanResult} brief />;
+  return null;
 }
 
 function Attachment({
@@ -443,19 +503,27 @@ function Attachment({
     : [];
   return (
     <section className="attachment">
-      <div className="book-line">
-        <a href={routeHash('reports', {id})}>{id}</a>
+      <div className="attachment-head">
+        <p className="lab-kicker">
+          {report ? (
+            <>
+              {commandTitle(report.command)} · {report.circuit ?? report.model}
+            </>
+          ) : (
+            'Report'
+          )}
+        </p>
         <button className="secondary-button" onClick={remove}>
           Detach
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
-      {report && (
-        <p className="lab-hint">
-          {report.circuit ?? report.model} · {commandTitle(report.command)} · {report.source} ·{' '}
-          {when(report.created)}
-        </p>
-      )}
+      {report?.result && <p className="attachment-result">{report.result}</p>}
+      {report && <AttachmentFigure report={report} />}
+      <p className="attachment-source">
+        {report && <span>{when(report.created)}</span>}
+        <a href={routeHash('reports', {id})}>{id}</a>
+      </p>
       {isTrace(s) && !t && <p className="lab-note">{traceProblem(s)}</p>}
       {t && (
         <>
@@ -765,7 +833,7 @@ export function NotebookPage({attach}: {attach: string | null}) {
           />
         </label>
         <div className="book-grid">
-          <div>
+          <div className="book-notes">
             {notes('hypothesis', 'Hypothesis')}
             {notes('prediction', 'Predicted response')}
             {notes('controls', 'Controls and assumptions')}

@@ -28,7 +28,7 @@ import './trace.css';
 // The per-draw scores of a shuffled-wiring report, read from its CSV when it is small enough to
 // read in the page; larger ones show the spread from the statistics instead.
 const CSV_LIMIT = 6 << 20;
-function useDrawCsv(detail: ReportDetail): Record<string, string>[] | null {
+export function useDrawCsv(detail: ReportDetail): Record<string, string>[] | null {
   const [rows, setRows] = useState<Record<string, string>[] | null>(null);
   const url =
     detail.command === 'nulls' && detail.files.includes('csv') ? detail.downloads.csv : null;

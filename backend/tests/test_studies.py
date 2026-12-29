@@ -204,6 +204,30 @@ def test_runs_and_reports_share_a_descriptive_evidence_table(tmp_path):
         s.read_report(tmp_path,"run:../example")
 
 
+def test_an_experiment_and_its_shuffled_wiring_share_their_settings_in_the_evidence_table(tmp_path):
+    folder = tmp_path / "runs/toolkit"
+    folder.mkdir(parents=True)
+    drive = [{"cell_type": "Odor", "side": "both", "value": .5}]
+    row = dict(cell_type="MBON", baseline=.2, manipulated=.1, change=-.1, driven=False, manipulated_type=False)
+    silenced = dict(cell_type="KC", side="both", mode="silence", value=None, neurons=3, effect="no output")
+    (folder / "one.json").write_text(json.dumps(dict(command="open-loop", circuit="c", dynamics="rate", drive=drive, ms=500,
+                                                     average_ms=100, interventions=[silenced], rows=[row])))
+    score = "open_loop.activity.MBON"
+    stats = dict(real=.1, n=20, min=.2, max=.3, percentile=0, p_two_sided=.095)
+    spec = dict(drive=drive, manipulations=[dict(name="KC", mode="silence", value=0.)], measure=["MBON"], ms=500,
+                average_ms=100)
+    (folder / "two.json").write_text(json.dumps(dict(
+        command="nulls", parameters=dict(circuit="c", dynamics="rate"), families=["degree"], modes=["fixed"],
+        scores=[dict(open_loop=spec)], comparison=dict(
+            real=dict(scores={score: .1}), families=[dict(family="degree", mode="fixed", scores={score: stats})]))))
+    table = s.evidence(tmp_path, s.Evidence(reports=["one", "two"]))
+    # What the two share is not listed as a difference.
+    assert not {"circuit", "dynamics", "drive", "interventions", "ms", "average_ms"} & set(table["changed"])
+    assert table["outcomes"]["activity of MBON, percentile among degree shuffles"] == [None, 0]
+    assert table["results"][0].startswith("Silencing KC lowered MBON by 50%")
+    assert table["results"][1] == "The activity of MBON with KC silenced, 0.100, is below all 20 degree shuffles (p 0.095)."
+
+
 def test_a_damaged_notebook_database_is_reported_not_a_crash(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
     from digitalfly import main

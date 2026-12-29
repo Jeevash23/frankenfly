@@ -10,6 +10,7 @@ import {
   familyName,
   familyRows,
   filterReports,
+  firstBars,
   isNulls,
   keptWords,
   labelParts,
@@ -167,6 +168,11 @@ test('the open-loop drawing marks the largest change of a type that was neither 
   assert.equal(marked, 'DNa02');
   assert.equal(bars[0].with, 0);
   assert.ok(Math.abs(bars[2].without - 0.178 / 0.9) < 1e-12);
+  // A short drawing keeps the marked row.
+  const names = (list) => list.map((b) => b.cell_type);
+  assert.deepEqual(names(firstBars(bars, marked, 2)), ['AOTU025', 'DNa02']);
+  assert.deepEqual(names(firstBars(bars, marked, 3)), ['AOTU025', 'LC10a', 'DNa02']);
+  assert.deepEqual(names(firstBars(bars, null, 1)), ['AOTU025']);
   // Nothing changed: nothing is marked.
   assert.equal(openLoopBars([row('A', 0.1, 0.1)]).marked, null);
 });

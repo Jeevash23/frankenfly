@@ -197,26 +197,32 @@ def _scan(report: dict) -> str | None:
     return f"{tried}, {top['cell_type']} {effect}, {_drive(report)}."
 
 
-def _score_subject(name: str) -> str:
+def score_subject(name: str) -> str:
     for start, words in (("open_loop.activity.", "activity of "), ("open_loop.change.", "change in ")):
         if name.startswith(start):
             return words + name[len(start):]
     return SCORES.get(name, name.replace("_", " "))
 
 
-def _nulls(report: dict) -> str | None:
-    """Where the first score sits among the shuffles of each family, in the first mode, as the drawing opens."""
+def placings(report: dict) -> tuple[str, list[tuple[str, dict]]]:
+    """A shuffled-wiring report's first score and, for each kind of shuffle, its name and that score's statistics in
+    the first mode: what the report's drawing opens on."""
     real = report["comparison"]["real"]["scores"]
-    names = sorted(real, key=lambda n: not n.startswith("open_loop."))
-    if not names or real[names[0]] is None:
-        return None
-    clauses = []
+    name = min(real, key=lambda n: not n.startswith("open_loop."))
+    found = []
     for f in report["comparison"]["families"]:
-        s = f["scores"].get(names[0]) if f["mode"] == report["modes"][0] else None
-        if not s or not s["n"]:
-            continue
-        base = f["family"].removesuffix("-sign")
-        family = FAMILIES.get(base, base.replace("-", " ")) + (" by-sign" if base != f["family"] else "")
+        s = f["scores"].get(name) if f["mode"] == report["modes"][0] else None
+        if s and s["n"]:
+            base = f["family"].removesuffix("-sign")
+            found.append((FAMILIES.get(base, base.replace("-", " ")) + (" by-sign" if base != f["family"] else ""), s))
+    return name, found
+
+
+def _nulls(report: dict) -> str | None:
+    """Where the first score sits among the shuffles of each kind."""
+    name, found = placings(report)
+    clauses = []
+    for family, s in found:
         p, value = s["p_two_sided"], s["real"]
         where = "above all" if value > s["max"] else "below all" if value < s["min"] else "among the"
         clauses.append(f"{where} {s['n']:,} {family} shuffles "
@@ -226,11 +232,11 @@ def _nulls(report: dict) -> str | None:
     more = f", with {len(clauses) - 3} more kinds in the report" if len(clauses) > 3 else ""
     clauses = clauses[:3]
     placed = clauses[0] if len(clauses) == 1 else f"{', '.join(clauses[:-1])} and {clauses[-1]}"
-    changes = [m for spec in report["scores"] if isinstance(spec, dict) and names[0].startswith("open_loop.")
+    changes = [m for spec in report["scores"] if isinstance(spec, dict) and name.startswith("open_loop.")
                for m in spec["open_loop"]["manipulations"]]
     held = f" with {_named([(m['name'], m.get('side', 'both')) for m in changes])} " + (
         "silenced" if all(m["mode"] == "silence" for m in changes) else "changed") if changes else ""
-    return f"The {_score_subject(names[0])}{held}, {number(real[names[0]])}, is {placed}{more}."
+    return f"The {score_subject(name)}{held}, {number(found[0][1]['real'])}, is {placed}{more}."
 
 
 def _fit(report: dict) -> str:

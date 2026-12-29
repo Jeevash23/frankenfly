@@ -100,7 +100,13 @@ test('compare a seeded weight draw with a directed cut, with explicit mapping ac
   await expect(page.locator('.book-figures figure')).toHaveCount(2);
   await expect(page.getByText(/What changed ·/)).toContainText('circuit');
   await page.getByRole('button', {name: 'Compare report settings and outcomes'}).click();
-  await expect(page.getByRole('region', {name: 'Evidence table'})).toBeVisible();
+  const table = page.getByRole('region', {name: 'Evidence table'});
+  await expect(table).toBeVisible();
+  // The results come first, in words, and settings read as words too.
+  await expect(table.getByRole('row').nth(1)).toContainText(
+    /^ResultCutting the connections from LC10a to AOTU025 lowered DNa02 by up to \d+%/,
+  );
+  await expect(table.getByRole('row', {name: /^Changed/})).toContainText('AOTU025 silenced');
 });
 
 test('a report from another tab says where it went and can move to the last used notebook', async ({
@@ -154,6 +160,12 @@ test('a report from another tab says where it went and can move to the last used
   await there.getByRole('button', {name: `Add it to “${name}” instead`}).click();
   await expect(there).toContainText(`The report was added to “${name}”.`);
   await expect(second.getByRole('link', {name: reports[0], exact: true})).toBeVisible();
+  // Each piece of evidence is its result in a sentence, with its own drawing under it.
+  const evidence = second.locator('.attachment').first();
+  await expect(evidence.locator('.attachment-result')).toHaveText(
+    /^DNa02 averaged 0\.\d+, with LC10a driven at 0\.4\.$/,
+  );
+  await expect(evidence.locator('.open-rows li')).toHaveCount(1);
   await expect(second.getByRole('link', {name: reports[1], exact: true})).toBeVisible();
   expect(asked, 'nothing else was unsaved').toEqual([]);
 

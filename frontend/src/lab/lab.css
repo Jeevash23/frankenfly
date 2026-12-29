@@ -418,6 +418,10 @@
 .lab-sentence .lab-kicker {
   display: inline;
 }
+/* In a notebook a drawing leaves out the words the notebook already gives. */
+.lab-figure [hidden] {
+  display: none;
+}
 .lab-arrow {
   color: var(--ink-faint);
   margin: 0 4px;

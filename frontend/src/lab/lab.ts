@@ -256,6 +256,17 @@ export function openLoopBars(rows: OpenLoopRow[]): {
   };
 }
 
+// The first `limit` rows, with the marked one in the last place when it comes later.
+export function firstBars<T extends {cell_type: string}>(
+  bars: T[],
+  marked: string | null,
+  limit: number,
+): T[] {
+  const first = bars.slice(0, limit);
+  const mark = bars.find((b) => b.cell_type === marked);
+  return mark && !first.includes(mark) ? [...first.slice(0, -1), mark] : first;
+}
+
 // "silenced", "scaled ×0.5", "activated at 0.8": what a manipulation did, in a word or two.
 export function manipulationWords(m: {mode: string; value: number | null; side?: string}): string {
   const side = m.side && m.side !== 'both' ? ` (${m.side})` : '';

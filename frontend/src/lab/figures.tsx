@@ -5,6 +5,7 @@ import {
   drawValues,
   familyName,
   familyRows,
+  firstBars,
   keptWords,
   manipulationWords,
   num,
@@ -32,7 +33,7 @@ import {MarkedName, PickButton} from '../parts/Mark';
 // to their value and marks arrive once; reduced motion shows them in place.
 
 // "LC10a, LC10b and 4 more at 0.5": the drive in a line.
-function driveLine(drive: {cell_type: string; side: string; value: number}[]): string {
+export function driveLine(drive: {cell_type: string; side: string; value: number}[]): string {
   if (!drive.length) return 'nothing driven';
   const named = drive.map((d) => `${d.cell_type}${d.side !== 'both' ? ` (${d.side})` : ''}`);
   const values = [...new Set(drive.map((d) => d.value))];
@@ -45,13 +46,18 @@ function driveLine(drive: {cell_type: string; side: string; value: number}[]): s
 
 // ---- Open loop ----------------------------------------------------------------------------------
 
-export function OpenLoopFigure({result}: {result: OpenLoopResult}) {
-  const {bars, marked} = useMemo(() => openLoopBars(result.rows), [result.rows]);
+// `brief` is the drawing alone, for a page that already says the result in words (the notebook):
+// the first rows, the marked one always among them.
+const BRIEF = 6;
+export function OpenLoopFigure({result, brief = false}: {result: OpenLoopResult; brief?: boolean}) {
+  const drawn = useMemo(() => openLoopBars(result.rows), [result.rows]);
+  const {marked} = drawn;
+  const bars = brief ? firstBars(drawn.bars, marked, BRIEF) : drawn.bars;
   const manipulated = result.interventions.map((m) => `${m.cell_type} ${manipulationWords(m)}`);
   const hasChange = result.interventions.length > 0;
   return (
-    <figure className="lab-figure open-figure">
-      <p className="lab-sentence">
+    <figure className={`lab-figure open-figure${brief ? ' brief' : ''}`}>
+      <p className="lab-sentence" hidden={brief}>
         <span className="lab-kicker">Drive</span> {driveLine(result.drive)}
         <span className="lab-arrow" aria-hidden>
           →
@@ -119,13 +125,16 @@ export function OpenLoopFigure({result}: {result: OpenLoopResult}) {
       </ol>
       <figcaption>
         Mean activity over the last {result.average_ms} ms of {result.ms} ms, {result.units}.{' '}
-        {hasChange && marked
-          ? `The red segment is the largest change among the types that were not driven or changed by hand.`
-          : hasChange
-            ? 'No measured type changed.'
-            : 'Nothing was changed, so the rows give activity alone.'}
+        {brief
+          ? bars.length < result.rows.length &&
+            `${bars.length} of ${result.rows.length} types drawn.`
+          : hasChange && marked
+            ? `The red segment is the largest change among the types that were not driven or changed by hand.`
+            : hasChange
+              ? 'No measured type changed.'
+              : 'Nothing was changed, so the rows give activity alone.'}
       </figcaption>
-      <details className="lab-numbers">
+      <details className="lab-numbers" hidden={brief}>
         <summary>The numbers</summary>
         <div className="lab-table-wrap" tabIndex={0} role="region" aria-label="The numbers">
           <table className="lab-table">
@@ -203,10 +212,10 @@ function ScanBarRow({
   );
 }
 
-export function ScanFigure({result}: {result: ScanResult}) {
+export function ScanFigure({result, brief = false}: {result: ScanResult; brief?: boolean}) {
   const {bars, driven, failed} = useMemo(
-    () => scanBars(result.rows, result.baseline_target_activity, 24),
-    [result.rows, result.baseline_target_activity],
+    () => scanBars(result.rows, result.baseline_target_activity, brief ? BRIEF : 24),
+    [result.rows, result.baseline_target_activity, brief],
   );
   const verb =
     result.mode === 'silence'
@@ -215,8 +224,8 @@ export function ScanFigure({result}: {result: ScanResult}) {
         ? `scaled ×${result.value}`
         : `activated at ${result.value}`;
   return (
-    <figure className="lab-figure scan-figure">
-      <p className="lab-sentence">
+    <figure className={`lab-figure scan-figure${brief ? ' brief' : ''}`}>
+      <p className="lab-sentence" hidden={brief}>
         <span className="lab-kicker">Drive</span> {driveLine(result.drive)}
         <span className="lab-arrow" aria-hidden>
           →
@@ -244,7 +253,7 @@ export function ScanFigure({result}: {result: ScanResult}) {
           />
         ))}
       </ol>
-      {driven.length > 0 && (
+      {driven.length > 0 && !brief && (
         <>
           <p className="lab-kicker scan-apart">Driven, so not ranked</p>
           <ol className="scan-rows">
@@ -257,7 +266,7 @@ export function ScanFigure({result}: {result: ScanResult}) {
       <figcaption>
         The {bars.length} largest effects among {count(result.types_scanned)} cell types scanned, by
         the change in the targets’ pooled mean activity. The largest is marked in red.
-        {driven.length
+        {driven.length && !brief
           ? ` Changing a driven type also takes away its input, so its effect is partly set by the drive.`
           : ''}
         {failed
@@ -404,9 +413,12 @@ export function NullsFigure({
   result,
   csv,
   circuit = null,
+  brief = false,
 }: {
   result: NullsResult;
   csv: Record<string, string>[] | null;
+  // The strips of the first score alone, as in OpenLoopFigure.
+  brief?: boolean;
   // The brain it was run on, so a scored cell type can be highlighted.
   circuit?: string | null;
 }) {
@@ -435,8 +447,8 @@ export function NullsFigure({
   if (!names.length)
     return <p className="lab-empty-line">This comparison has no scores to draw.</p>;
   return (
-    <figure className="lab-figure nulls-figure">
-      <div className="nulls-controls">
+    <figure className={`lab-figure nulls-figure${brief ? ' brief' : ''}`}>
+      <div className="nulls-controls" hidden={brief}>
         <label className="lab-field">
           <span className="lab-field-label">Score</span>
           <select value={score} onChange={(e) => setScore(e.target.value)}>
@@ -479,7 +491,7 @@ export function NullsFigure({
       <div className="nulls-groups">
         {groups.map((g) => (
           <section key={g.effect} className="nulls-group" aria-label={EFFECT_WORDS[g.effect].title}>
-            <header>
+            <header hidden={brief}>
               <h4>{EFFECT_WORDS[g.effect].title}</h4>
               <p>{EFFECT_WORDS[g.effect].text}</p>
             </header>
@@ -491,8 +503,13 @@ export function NullsFigure({
                 <div className="nulls-row" key={`${r.family}-${r.mode}`}>
                   <div className="nulls-name">
                     <strong>{familyName(r.family)}</strong>
-                    <small>{kept.length ? `Keeps ${kept.join(', ')}` : r.description}</small>
-                    <small className={r.draws_with_violations ? 'broke' : undefined}>
+                    <small hidden={brief}>
+                      {kept.length ? `Keeps ${kept.join(', ')}` : r.description}
+                    </small>
+                    <small
+                      className={r.draws_with_violations ? 'broke' : undefined}
+                      hidden={brief && !r.draws_with_violations}
+                    >
                       {r.draws_with_violations
                         ? `${r.draws_with_violations} of ${r.draws} draws broke a claim`
                         : `Every draw kept its claims`}
@@ -548,7 +565,7 @@ export function NullsFigure({
           <span>{num(domain[1])}</span>
         </span>
       </div>
-      <figcaption>
+      <figcaption hidden={brief}>
         Each family shuffles {ours.the} {result.draws} times and keeps some of it. The effect is{' '}
         {ours.value} minus the mean of the draws, in standard deviations of the draws. The wiring
         and weight-placement effects are shown apart and never added. p is two-sided, with the +1
@@ -558,7 +575,7 @@ export function NullsFigure({
           ? ''
           : ' The per-draw values were not read, so each family shows its middle half as a box.'}
       </figcaption>
-      <details className="lab-numbers">
+      <details className="lab-numbers" hidden={brief}>
         <summary>The numbers</summary>
         <div className="lab-table-wrap" tabIndex={0} role="region" aria-label="The numbers">
           <table className="lab-table">

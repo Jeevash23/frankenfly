@@ -70,6 +70,60 @@
   border-top: 1px solid var(--line-strong);
   padding: 14px 0;
 }
+.attachment-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.attachment-head .lab-kicker {
+  margin: 0;
+  min-width: 0;
+}
+.attachment-result {
+  margin: 8px 0 14px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink-strong);
+}
+.attachment-source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 10px 0 0;
+  font-size: var(--text-min);
+  color: var(--ink-muted);
+}
+.attachment-source a {
+  font-family: var(--mono);
+  color: var(--ink-muted);
+}
+/* A report's own drawing, narrower here than on its page. */
+.study-page .attachment .lab-figure {
+  --lab-name: minmax(0, 150px);
+  --lab-numbers: 170px;
+  margin: 0;
+}
+.study-page .attachment .nulls-figure {
+  --lab-name: minmax(0, 96px);
+  --lab-numbers: 192px;
+}
+.attachment :is(.null-axis-scale span, .nulls-numbers dt) {
+  white-space: nowrap;
+}
+.attachment .null-axis-scale span:nth-child(2) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The hypothesis stays in view beside a long column of evidence. */
+@media (min-width: 1100px) {
+  .book-notes {
+    position: sticky;
+    top: 76px;
+    align-self: start;
+  }
+}
 .study-page summary {
   cursor: pointer;
   font-weight: 500;
@@ -77,21 +131,21 @@
 .study-page .check-row {
   margin: 10px 0;
 }
-.study-page figure {
+.findings figure {
   min-width: 0;
   margin: 0;
 }
-.study-page figure a,
-.study-page figure p,
-.study-page figure .book-line {
+.findings figure a,
+.findings figure p,
+.findings figure .book-line {
   font: var(--text-min)/1.6 var(--mono);
   color: var(--ink-label);
 }
-.study-page figure svg {
+.findings figure svg {
   width: 100%;
   display: block;
 }
-.study-page figure dl > div {
+.findings figure dl > div {
   display: flex;
   justify-content: space-between;
   gap: 8px;
@@ -99,7 +153,7 @@
   border-bottom: 1px solid var(--line-strong);
   font-size: 13px;
 }
-.study-page figure dd {
+.findings figure dd {
   margin: 0;
   text-align: right;
   font-family: var(--mono);
@@ -130,4 +184,20 @@
 }
 .evidence-table td {
   font-family: var(--mono);
+}
+.evidence-table thead small {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  color: var(--ink-muted);
+}
+.evidence-table .evidence-result td {
+  font-family: inherit;
+  line-height: 1.5;
+  color: var(--ink-strong);
+}
+.evidence-table details {
+  padding: 0;
+  border: 0;
 }

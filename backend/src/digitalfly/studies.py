@@ -17,7 +17,7 @@ import numpy as np
 from pydantic import Field, model_validator
 
 from digitalfly.api.models import StrictModel
-from digitalfly.data import reports
+from digitalfly.data import headline, reports
 
 Name = Annotated[str, Field(min_length=1, max_length=210)]
 Note = Annotated[str, Field(max_length=5000)]
@@ -500,6 +500,20 @@ def evidence(root, selected):
                   "seed", "ms", "average_ms", "initial_config", "probe", "uncertainty", "families", "modes")
         settings = {k: report[k] for k in fields if k in report}
         outcomes = {}
+        if report.get("command") == "nulls":  # its brain and its open-loop score, under the names other reports use
+            settings.update({k: report["parameters"][k] for k in ("circuit", "dynamics") if k in report["parameters"]})
+            for spec in report.get("scores", []):
+                if isinstance(spec, dict) and (score := spec.get("open_loop")):
+                    settings.update({k: score[k] for k in ("drive", "ms", "average_ms") if k in score})
+                    settings["interventions"] = [{**m, "cell_type": m["name"]} for m in score.get("manipulations", [])]
+            name, found = headline.placings(report)
+            for family, s in found:
+                outcomes[f"{headline.score_subject(name)}, percentile among {family} shuffles"] = s["percentile"]
+                outcomes[f"{headline.score_subject(name)}, p against {family} shuffles"] = s["p_two_sided"]
+        if isinstance(settings.get("interventions"), list):
+            settings["interventions"] = [{"cell_type": m["cell_type"], "side": m.get("side", "both"), "mode": m["mode"],
+                                          "value": None if m["mode"] == "silence" else m.get("value")}
+                                         for m in settings["interventions"]]
         if (wiring := report.get("wiring")) and report.get("command") in ("motor-study", "cord-transfer", "single-transfer"):
             settings["wiring"] = {k: wiring[k] for k in ("draws_per_family", "seed", "families", "own",
                                                          "targets", "excluded", "graph_sha256", "exploratory")}
@@ -573,7 +587,7 @@ def evidence(root, selected):
             for row in report.get("rows", [])[:50]:
                 outcomes[f"{row['cell_type']} final mean change ({report.get('units', 'model units')})"] = row["change"]
         return dict(id=key, kind=report.get("command","run"), settings=settings, outcomes=outcomes,
-                    labels=report.get("labels"), sha256=hashes[key])
+                    labels=report.get("labels"), sha256=hashes[key], result=headline.result_line(report))
     try:
         items = [describe(k, v) for k,v in data.items()]
         def aligned(group):
@@ -582,9 +596,10 @@ def evidence(root, selected):
             return {k: [c.get(k) for c in columns] for k in keys}
         fields = aligned("settings")
         changed = {k:v for k,v in fields.items() if any(x != v[0] for x in v[1:])}
-        return {"ids": list(data), "kinds": [i["kind"] for i in items], "changed": changed,
+        return {"ids": list(data), "kinds": [i["kind"] for i in items],
+                "results": [i["result"] for i in items], "changed": changed,
                 "outcomes": aligned("outcomes"), "labels": [i["labels"] for i in items], "sha256": hashes,
                 "note": "Descriptive only. Check units, model, window and protocol. Open-loop reports show "
                         "up to 50 final-window changes each. Missing entries are not zeros."}
-    except (KeyError, TypeError, AttributeError):
+    except (KeyError, TypeError, AttributeError, ValueError):
         raise ValueError("One of the reports has incomplete settings or results.") from None
