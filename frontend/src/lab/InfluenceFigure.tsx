@@ -7,17 +7,18 @@ import {axis, expected, nearest, outliers, placeNames, tally, tickText, walk} fr
 import {useWidth} from './parts';
 import './influence.css';
 
-const LEFT = 58;
-const BOTTOM = 44;
-const TOP = 26;
+const BOTTOM = 24;
+const TOP = 6;
 const R = 2.6;
+// The width of a character of the axis numbers, with the room between them and the plot.
+const TICK = {advance: 7.3, gap: 8};
 
 const verb = (scan: ScanResult) =>
-  scan.mode === 'silence'
+  (scan.mode === 'silence'
     ? 'silenced'
     : scan.mode === 'scale'
       ? `scaled ×${scan.value}`
-      : `activated at ${scan.value}`;
+      : `activated at ${scan.value}`) + (scan.side === 'both' ? '' : ` on the ${scan.side}`);
 
 // Does the wiring alone predict the effect? One dot for each cell type of a scan: its influence on
 // the target across, its simulated effect up. Click a dot, or walk them with the arrow keys, to read
@@ -58,17 +59,7 @@ function Scatter({report, scan, data}: {report: string; scan: ScanResult; data: 
   const [chosen, setChosen] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
   const target = data.target.length === 1 ? data.target[0] : `the ${data.target.length} targets`;
-  const wide = width - LEFT - 12;
   const tall = height - TOP - BOTTOM;
-  const x = useMemo(
-    () =>
-      axis(
-        points.map((p) => p.influence),
-        log,
-        width < 480 ? 4 : 6,
-      ),
-    [points, log, width],
-  );
   const y = useMemo(
     () =>
       axis(
@@ -78,6 +69,21 @@ function Scatter({report, scan, data}: {report: string; scan: ScanResult; data: 
       ),
     [points, log],
   );
+  // Room for the longest number, so that none loses its sign or a digit at the edge.
+  const LEFT = Math.max(
+    44,
+    Math.ceil(Math.max(...y.ticks.map((t) => tickText(t).length)) * TICK.advance) + TICK.gap,
+  );
+  const wide = width - LEFT - 12;
+  const x = useMemo(
+    () =>
+      axis(
+        points.map((p) => p.influence),
+        log,
+        width < 480 ? 4 : 6,
+      ),
+    [points, log, width],
+  );
   const dots = useMemo(
     () =>
       points.map((p) => ({
@@ -85,7 +91,7 @@ function Scatter({report, scan, data}: {report: string; scan: ScanResult; data: 
         x: LEFT + x.at(p.influence) * wide,
         y: TOP + (1 - y.at(p.change)) * tall,
       })),
-    [points, x, y, wide, tall],
+    [points, x, y, LEFT, wide, tall],
   );
   const names = useMemo(() => {
     const index = new Map(points.map((p, i) => [p.cell_type, i]));
@@ -98,7 +104,7 @@ function Scatter({report, scan, data}: {report: string; scan: ScanResult; data: 
       wide + 12,
       tall,
     );
-  }, [points, dots, marked, width, wide, tall]);
+  }, [points, dots, marked, width, LEFT, wide, tall]);
   // Every quiet dot in one path, so that a brain of thousands of types stays quick.
   const circles = (driven: boolean) =>
     points
@@ -112,6 +118,10 @@ function Scatter({report, scan, data}: {report: string; scan: ScanResult; data: 
   const driven = useMemo(() => circles(true), [dots, marked]);
   const shown = over ?? chosen ?? (marked >= 0 ? marked : 0);
   const p = points[shown];
+  // The neurons the scan changed, which on one side are not all of the type's.
+  const row = scan.rows.find((r) => r.cell_type === p.cell_type);
+  const changed =
+    (scan.side === 'left' || scan.side === 'right' ? row?.[scan.side] : null) ?? p.neurons;
   const place = (e: PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     return nearest(dots, e.clientX - r.left, e.clientY - r.top);
@@ -145,7 +155,7 @@ function Scatter({report, scan, data}: {report: string; scan: ScanResult; data: 
         {sum && (
           <p>
             {sum.moved
-              ? `Of the ${count(sum.moved)} types that move ${target} by 1% or more, ${count(sum.agree)} move it the way their influence says.`
+              ? `Of the ${count(sum.moved)} types that move ${target} by 1% or more, ${count(sum.agree)} move ${data.target.length === 1 ? 'it' : 'them'} the way their influence says.`
               : `No type moves ${target} by 1% or more.`}
           </p>
         )}
@@ -159,9 +169,12 @@ function Scatter({report, scan, data}: {report: string; scan: ScanResult; data: 
         className="influence-plot"
         tabIndex={0}
         role="group"
-        aria-label={`${count(points.length)} cell types by their influence on ${target} and their effect on it when ${verb(scan)}. The arrow keys walk them from the largest effect to the smallest, and Enter opens one as an experiment.`}
+        aria-label={`${count(points.length)} cell types by their influence on ${target} and their effect on it when each is ${verb(scan)}. The arrow keys walk them from the largest effect to the smallest, and Enter opens one as an experiment.`}
         onKeyDown={onKey}
       >
+        <p className="influence-axis" aria-hidden>
+          Change in {target} when each type is {verb(scan)}
+        </p>
         <svg
           width={width}
           height={height}
@@ -173,9 +186,6 @@ function Scatter({report, scan, data}: {report: string; scan: ScanResult; data: 
             if (at !== null) setChosen(at);
           }}
         >
-          <text className="influence-axis" x={0} y={12}>
-            Change in {target} when {verb(scan)}
-          </text>
           {y.ticks.map((t) => {
             const at = TOP + (1 - y.at(t)) * tall;
             return (
@@ -187,7 +197,7 @@ function Scatter({report, scan, data}: {report: string; scan: ScanResult; data: 
                   y1={at}
                   y2={at}
                 />
-                <text className="influence-tick" x={LEFT - 8} y={at + 4} textAnchor="end">
+                <text className="influence-tick" x={LEFT - TICK.gap} y={at + 4} textAnchor="end">
                   {tickText(t)}
                 </text>
               </g>
@@ -210,9 +220,6 @@ function Scatter({report, scan, data}: {report: string; scan: ScanResult; data: 
               </g>
             );
           })}
-          <text className="influence-axis" x={width - 12} y={height - 6} textAnchor="end">
-            Influence on {target}, estimated from the wiring
-          </text>
           <path className="influence-dots" d={plain} />
           <path className="influence-driven" d={driven} />
           {marked >= 0 && (
@@ -236,25 +243,32 @@ function Scatter({report, scan, data}: {report: string; scan: ScanResult; data: 
           ))}
           <circle className="influence-chosen" cx={dots[shown].x} cy={dots[shown].y} r={7} />
         </svg>
+        <p className="influence-axis across" aria-hidden>
+          Influence on {target}, estimated from the wiring
+        </p>
       </div>
       <p className="influence-read">
         <span role="status">
           <strong>{p.cell_type}</strong>
-          {p.driven && ' (driven)'} {count(p.neurons)} {p.neurons === 1 ? 'neuron' : 'neurons'},
-          influence {signed(p.influence)}, change {signed(p.change)} (
-          {percent(relative(data.baseline_target_activity, p.target_activity))})
+          {p.driven && ' (driven)'} {count(changed)} {changed === 1 ? 'neuron' : 'neurons'}
+          {scan.side !== 'both' && ` on the ${scan.side}`}, influence {signed(p.influence)}, change{' '}
+          {signed(p.change)} ({percent(relative(data.baseline_target_activity, p.target_activity))})
         </span>
         <a href={openHash(p.cell_type)}>Open this experiment</a>
       </p>
       <figcaption>
         One dot for each of {count(points.length)} cell types. Influence is a linear estimate from
-        the wiring, summed over the type’s neurons. It has no unit, and it knows neither the drive
-        nor the dynamics. A type the wiring says matters can have no effect because it is silent
-        here.{' '}
-        {way < 0
-          ? 'Where the two agree, a dot lies at the lower right or the upper left.'
-          : 'Where the two agree, a dot lies at the upper right or the lower left.'}
-        {driven && ' Hollow dots are driven types, which the count leaves out.'}
+        the wiring, summed over the type’s neurons{scan.side !== 'both' && ` on the ${scan.side}`}.
+        It has no unit, and it knows neither the drive nor the dynamics. A type the wiring says
+        matters can have no effect because it is silent here.{' '}
+        {way === null
+          ? `Activating a type at ${scan.value} lowers one that was already more active, so its effect can go either way.`
+          : way < 0
+            ? 'Where the two agree, a dot lies at the lower right or the upper left.'
+            : 'Where the two agree, a dot lies at the upper right or the lower left.'}
+        {scan.dynamics === 'spiking' &&
+          ' Spiking runs have chance in them and each type ran once, so a small change may be chance.'}
+        {driven && ` Hollow dots are driven types${sum ? ', which the count leaves out' : ''}.`}
         {data.failed > 0 && ` ${count(data.failed)} runs failed and have no dot.`}
         {data.fitted && ' The fitted output multipliers of this brain are not in the influence.'}
         {!data.checked &&

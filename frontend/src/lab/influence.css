@@ -33,9 +33,15 @@
   cursor: pointer;
 }
 .influence-axis {
+  margin: 0 0 4px;
   font-size: var(--text-min);
   font-weight: 500;
-  fill: var(--ink-strong);
+  line-height: 1.4;
+  color: var(--ink-strong);
+}
+.influence-axis.across {
+  margin: 2px 12px 0 0;
+  text-align: right;
 }
 .influence-tick {
   font-family: var(--mono);

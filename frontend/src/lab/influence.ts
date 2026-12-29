@@ -51,24 +51,32 @@ export function axis(values: number[], log: boolean, wanted = 5): Axis {
 
 // ---- What the two say together ------------------------------------------------------------------
 
+type Change = {mode: string; value: number | null; dynamics?: string};
+
 // Which way an excitatory influence should move the targets under this change: −1 when it takes a
-// type's output away, +1 when it adds to it.
-export const expected = (scan: {mode: string; value: number | null}): 1 | -1 =>
-  scan.mode === 'silence' || (scan.mode === 'scale' && (scan.value ?? 1) < 1) ? -1 : 1;
+// type's output away, +1 when it adds to it. Null when that differs from type to type: a clamp below
+// the highest rate lowers a type that was already more active than the clamp.
+export const expected = (scan: Change): 1 | -1 | null => {
+  if (scan.mode === 'silence') return -1;
+  if (scan.mode === 'scale') return (scan.value ?? 1) < 1 ? -1 : 1;
+  return scan.dynamics !== 'spiking' && (scan.value ?? 0) >= 1 ? 1 : null;
+};
 
 // A change this large, as a share of the targets' activity, counts as an effect in the tally.
 export const EFFECT_SHARE = 0.01;
 
 // Of the types with an effect, how many moved the targets the way their influence says. Driven types
-// are left out, since changing one takes its input away too. Null when the targets were silent.
+// are left out, since changing one takes its input away too. Null where a count would mislead: the
+// targets were silent, the expected way is not known, or the runs are spiking, whose chance
+// differences from run to run are larger than an effect counted here.
 export function tally(
   data: Pick<ScanInfluence, 'points' | 'baseline_target_activity'>,
-  scan: {mode: string; value: number | null},
+  scan: Change,
 ): {moved: number; agree: number} | null {
   const least = Math.abs(data.baseline_target_activity) * EFFECT_SHARE;
-  if (!least) return null;
-  const moved = data.points.filter((p) => !p.driven && Math.abs(p.change) >= least);
   const way = expected(scan);
+  if (!least || way === null || scan.dynamics === 'spiking') return null;
+  const moved = data.points.filter((p) => !p.driven && Math.abs(p.change) >= least);
   return {moved: moved.length, agree: moved.filter((p) => p.influence * p.change * way > 0).length};
 }
 

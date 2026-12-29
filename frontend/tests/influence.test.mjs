@@ -54,6 +54,12 @@ test('the count asks whether types moved the target the way their influence says
   const silence = {mode: 'silence', value: null};
   assert.deepEqual(tally(data, silence), {moved: 4, agree: 2});
   assert.deepEqual(tally(data, {mode: 'activate', value: 1}), {moved: 4, agree: 1});
+  // A clamp of 0.05 lowers a type that ran at 0.8, so which way it should move the target is not known.
+  assert.equal(expected({mode: 'activate', value: 0.05}), null);
+  assert.equal(tally(data, {mode: 'activate', value: 0.05}), null);
+  // One spiking run of each type: 1% of the activity is within chance, so nothing is counted.
+  assert.equal(tally(data, {...silence, dynamics: 'spiking'}), null);
+  assert.equal(expected({mode: 'activate', value: 100, dynamics: 'spiking'}), null);
   assert.deepEqual(tally({points: [], baseline_target_activity: 1}, silence), {moved: 0, agree: 0});
   assert.equal(tally({points, baseline_target_activity: 0}, silence), null);
   assert.equal(expected({mode: 'scale', value: 0.5}), -1);
