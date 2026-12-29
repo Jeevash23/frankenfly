@@ -122,7 +122,7 @@ export function BrainNotes({
       <div>
         <dt>Body</dt>
         <dd>
-          {circuit.body === 'none' ? 'None. The run is open loop, with no behaviour.' : bodyNote}
+          {circuit.body === 'none' ? 'None. The run is open loop, with no behavior.' : bodyNote}
         </dd>
       </div>
       <div>

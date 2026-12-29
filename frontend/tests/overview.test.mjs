@@ -48,6 +48,7 @@ test('times read as how long ago they were', () => {
   assert.equal(timeAgo('2026-11-13T09:00:00Z', now), '3 h ago');
   assert.equal(timeAgo('2026-11-12T09:00:00Z', now), '1 day ago');
   assert.equal(timeAgo('2026-11-08T12:00:00Z', now), '5 days ago');
+  assert.equal(timeAgo('2026-10-01T12:00:00Z', now), '1 Oct 2026');
   assert.equal(timeAgo('not a date', now), '—');
 });
 

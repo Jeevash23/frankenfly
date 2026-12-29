@@ -1,4 +1,5 @@
 import type {Job, SavedRun} from '../types.ts';
+import {day} from '../format.ts';
 import {conditionName} from '../models.ts';
 import type {Scorecard, ScorecardStatus} from '../scorecard.ts';
 
@@ -50,5 +51,5 @@ export function timeAgo(iso: string, now = Date.now()): string {
     const days = Math.floor(s / 86400);
     return `${days} day${days === 1 ? '' : 's'} ago`;
   }
-  return new Date(then).toLocaleDateString();
+  return day(iso);
 }

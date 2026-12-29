@@ -65,7 +65,7 @@ test('verified badges: match, mismatch with its error, software differences', ()
   };
   const ok = verificationBadge(verdict);
   assert.deepEqual([ok.ok, ok.text, ok.note], [true, '✓ verified', null]);
-  assert.match(ok.title, /^Replayed 31 samples\. Checked /);
+  assert.match(ok.title, /^Replayed 31 samples\. Checked \d+ \w+ 2026, \d\d:\d\d\.$/);
   const bad = verificationBadge({
     ...verdict,
     ok: false,

@@ -995,7 +995,7 @@ export function NotebookPage({
         <p className="lab-hint">
           Saved revisions stay on this computer. Exports include the linked JSON reports and run
           metadata, with local paths shortened. Download telemetry separately. Review notes and data
-          licences before sharing.
+          licenses before sharing.
         </p>
       </fieldset>
     </div>

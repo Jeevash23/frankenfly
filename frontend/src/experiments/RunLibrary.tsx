@@ -2,7 +2,8 @@ import {PageActions} from '../shell/PageHeader';
 import {useEffect, useRef, useState} from 'react';
 import {ArrowDownToLine, BarChart3, RotateCcw, Square, Trash2} from 'lucide-react';
 import type {Command, Job, RunAnnotations, SavedRun, State} from '../types';
-import {fmt} from '../format';
+import {fmt, when} from '../format';
+import {routeHash} from '../route';
 import {request} from '../api';
 import {describeError} from '../errors';
 import {
@@ -296,9 +297,11 @@ export function RunLibrary({
       ) : !shownRuns.length ? (
         <section className="panel empty-research">
           <ArrowDownToLine size={26} />
-          <h3>Your first record starts here.</h3>
+          <h3>No saved runs yet.</h3>
           <p>
-            Export a workbench run or complete a comparison. Everything is saved on this computer.
+            Export a run on the <a href={routeHash('workbench')}>Workbench</a>, or run a{' '}
+            <a href={routeHash('protocols')}>comparison</a>. Each trial is saved here, on this
+            computer.
           </p>
         </section>
       ) : (
@@ -447,7 +450,7 @@ function RunRow({
             {run.trial?.partial && <span className="run-tag">partial</span>}
           </strong>
           <small>
-            {new Date(run.created_utc).toLocaleString()} · {run.samples} samples
+            {when(run.created_utc)} · {run.samples} samples
             {run.error ? ' · interrupted' : ''}
           </small>
           {run.batch_id && (

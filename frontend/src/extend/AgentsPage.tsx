@@ -98,7 +98,7 @@ export function AgentsPage() {
         <p>
           The hosted Virtual Fly Brain MCP server answers anatomy, cell-type, expression and
           literature questions. With both added, an agent can look a neuron up in VFB, then silence
-          or activate it here and measure the behaviour; both use FlyWire names such as DNa02.
+          or activate it here and measure the behavior. Both use FlyWire names such as DNa02.
         </p>
         <CodeBlock label="Virtual Fly Brain command" code={VFB} />
       </section>

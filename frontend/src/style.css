@@ -1284,13 +1284,6 @@ footer button {
   margin-left: 10px;
   white-space: nowrap;
 }
-footer > span {
-  font-size: var(--text-min);
-}
-.footer-dot {
-  margin: 0 9px;
-  color: var(--ink-faint);
-}
 .alert {
   display: flex;
   align-items: center;

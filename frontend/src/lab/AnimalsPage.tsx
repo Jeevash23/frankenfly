@@ -221,7 +221,7 @@ function RecipePlate({
             </div>
           )}
           <div>
-            <dt>Licence</dt>
+            <dt>License</dt>
             <dd>
               {recipe.license ?? 'Not stated'}
               {recipe.attribution ? `. Credit ${recipe.attribution}.` : ''}
@@ -357,7 +357,7 @@ export function AnimalsPage({
         <p>
           A recipe names a published wiring table, where to download it and how to read it.
           Importing builds a circuit with no body that runs in open-loop experiments,
-          shuffled-wiring comparisons and the explorer. Data keeps its own licence.
+          shuffled-wiring comparisons and the explorer. Data keeps its own license.
         </p>
       </SectionHead>
       {error && <p className="lab-note error">{error}</p>}

@@ -125,7 +125,7 @@ export function ComparisonBuilder({
         <div className="custom-block">
           <h3>Custom conditions</h3>
           <p className="microcopy">
-            Your own labelled conditions: interventions held for the whole trial
+            Your own labeled conditions: interventions held for the whole trial
             {model === 'connectome' ? ' and, optionally, other values of a few parameters' : ''}.
           </p>
           <CustomConditions

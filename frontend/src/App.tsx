@@ -2,7 +2,6 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {MoveUpRight} from 'lucide-react';
 import type {Config, Intervention, InterventionChange, Stimulus, StimulusChange} from './types';
 import {useServerVersion, useSimulation} from './useSimulation';
-import {fmt} from './format';
 import {AnatomyPanel, ConnectivityPanel} from './Atlas';
 import {CircuitPanel} from './ResearchPanels';
 import Experiments from './experiments/Experiments';
@@ -703,20 +702,17 @@ export default function App() {
         <footer>
           <div>
             <FlyMark small />
-            <span>
-              {state?.config.neural_model === 'connectome'
-                ? `Walking controller: FlyWire circuit ${state.config.connectome_parameters.circuit} · data-derived wiring, assumed signs, ${state.config.connectome_parameters.dynamics === 'spiking' ? 'spiking neurons after Shiu et al. 2024' : 'engineered rate dynamics'}`
-                : 'No biological connectome loaded into the walking controller'}
-            </span>
+            {(page === 'workbench' || page === 'circuit') && (
+              <span>
+                {state?.config.neural_model === 'connectome'
+                  ? `Walking controller: FlyWire circuit ${state.config.connectome_parameters.circuit} · data-derived wiring, assumed signs, ${state.config.connectome_parameters.dynamics === 'spiking' ? 'spiking neurons after Shiu et al. 2024' : 'engineered rate dynamics'}`
+                  : 'No biological connectome loaded into the walking controller'}
+              </span>
+            )}
             <button onClick={() => setModelNotes(true)}>
               Model & sources <MoveUpRight size={12} />
             </button>
           </div>
-          <span>
-            Local by design<span className="footer-dot">·</span>
-            {fmt(state?.memory_mb, 0)} MB<span className="footer-dot">·</span>All calculations in
-            Python
-          </span>
         </footer>
       </main>
       {paletteOpen && (

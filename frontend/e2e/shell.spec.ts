@@ -56,6 +56,16 @@ test('the Overview summarises the lab and links to every section', async ({page}
   );
 });
 
+test('the footer names the walking controller only where the fly walks', async ({page}) => {
+  await openApp(page, '#/workbench');
+  const footer = page.getByRole('contentinfo');
+  await expect(footer.getByText(/walking controller/i)).toBeVisible();
+  await page.goto('/#/connectome/animals');
+  await expect(page.getByRole('heading', {level: 1, name: 'Other animals'})).toBeVisible();
+  await expect(footer.getByRole('button', {name: 'Model & sources'})).toBeVisible();
+  await expect(footer.getByText(/walking controller/i)).toHaveCount(0);
+});
+
 test('the Overview opens on the latest results and notebooks', async ({page, request}) => {
   const job = await request.post('/api/experiments/open-loop', {
     data: {circuit: 'fafb783-dna02', drive: [{cell_type: 'LC10a'}], measure: ['DNa02'], ms: 40},

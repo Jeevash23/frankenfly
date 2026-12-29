@@ -2,7 +2,7 @@
 
 ## First investigation
 
-In **Experiments → Open loop**, select the DNa02 fly circuit, enable **Watch it as it runs**, and choose **Switch AOTU025 off part-way, then let go**. Run the experiment, then select **Add to notebook**. The notebook keeps a draft in this tab. To keep a revision across sessions or make it visible to agents, enter the question and choose **Save notebook**.
+In **Experiments → Open loop**, select the DNa02 fly circuit, enable **Watch it as it runs**, and choose **Switch AOTU025 off part-way, then let go**. Run the experiment, then select **Add to notebook**. The notebook shows the report as its result in one sentence, with its drawing where it has one, and keeps a draft in this tab. To keep a revision across sessions or make it visible to agents, enter the question and choose **Save notebook**.
 
 1. Predict what will happen before looking at the numbers. Save that revision.
 2. Select **Measure this trace**, select DNa02 and choose the silencing window. Select **Measure window**. Compare this with the final 100 ms. A brief response followed by recovery can be large in one window and small in the other.

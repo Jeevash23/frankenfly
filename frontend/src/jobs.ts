@@ -1,3 +1,4 @@
+import {when} from './format.ts';
 import type {Job, Verification} from './types.ts';
 
 // Background jobs (circuit builds, replay checks) and replay verdicts, for display.
@@ -43,8 +44,8 @@ export function verificationBadge(verified: Verification | null | undefined): {
 } | null {
   if (!verified) return null;
   const note = verified.same_software ? null : 'software differs';
-  const when = new Date(verified.checked);
-  const checked = Number.isNaN(when.getTime()) ? '' : ` Checked ${when.toLocaleString()}.`;
+  const time = when(verified.checked);
+  const checked = time === '—' ? '' : ` Checked ${time}.`;
   return verified.ok
     ? {ok: true, text: '✓ verified', note, title: `${verified.message}${checked}`}
     : {

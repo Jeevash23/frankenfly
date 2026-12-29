@@ -23,7 +23,7 @@ export const OP_HINTS: Record<OpKind, string> = {
   scale: 'Multiply those connections. Synapse counts round to whole numbers and keep at least one.',
   remove: 'Remove the neurons of a part, or of one side of it, with all their connections.',
   sign: 'Make a part excitatory or inhibitory, or give it no sign.',
-  add: 'Invent connections where the data has none. The least defensible edit, and labelled so.',
+  add: 'Invent connections where the data has none. The least defensible edit, and labeled so.',
 };
 
 export const PAIR_WORDS: Record<Pairs, string> = {

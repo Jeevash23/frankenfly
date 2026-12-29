@@ -2,6 +2,7 @@ import {Pause, Play, Square} from 'lucide-react';
 import type {Command, State} from '../types';
 import {fmt} from '../format';
 import {conditionName} from '../models';
+import {routeHash} from '../route';
 
 // The running or last comparison: progress, pause/resume/cancel and, once it ended, what was saved
 // and whether the Workbench configuration from before it was restored.
@@ -40,9 +41,13 @@ export function BatchProgress({
         <progress max={batch.total} value={batch.results.length} />
         <small>
           {batch.error ??
-            (active
-              ? `${fmt(state.sample?.t)} / ${fmt((state.config.protocol?.duration_steps ?? 0) / 100)} simulated seconds in this trial`
-              : 'All completed trials are in the local library below.')}
+            (active ? (
+              `${fmt(state.sample?.t)} / ${fmt((state.config.protocol?.duration_steps ?? 0) / 100)} simulated seconds in this trial`
+            ) : (
+              <>
+                Every completed trial is in the <a href={routeHash('library')}>run library</a>.
+              </>
+            ))}
         </small>
         {!active && (
           <ul className="batch-notes" role="status">

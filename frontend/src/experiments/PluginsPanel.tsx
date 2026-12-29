@@ -12,26 +12,26 @@ export function PluginsPanel() {
     let cancelled = false;
     void request<PluginListing>('GET', '/api/plugins').then((r) => {
       if (cancelled) return;
-      if (!r.ok) return setError(r.status === 404 ? '' : `Plugins: ${r.error}`);
+      if (!r.ok) return setError(r.status === 404 ? 'This server has no plugins.' : r.error);
       setListing(r.data);
     });
     return () => {
       cancelled = true;
     };
   }, []);
-  if (!listing) return error ? <p className="microcopy">{error}</p> : null;
+  if (!listing) return <p className="microcopy">{error || 'Reading the plugins…'}</p>;
   return (
     <section className="panel plugins-panel" aria-labelledby="plugins-heading">
       <div className="panel-heading">
         <div>
-          <h2 id="plugins-heading">Plugins</h2>
+          <h2 id="plugins-heading">Installed</h2>
         </div>
         <span className="subtle-label">Plugin API {listing.api_version}</span>
       </div>
       {listing.plugins.length === 0 ? (
         <p className="microcopy plugins-empty">
           {listing.enabled
-            ? 'No plugins installed. Plugins add sensors, stimulus programs, scorecard tests, metrics and toolkit commands; see docs/PLUGINS.md.'
+            ? 'No plugins installed. Plugins add sensors, stimulus programs, scorecard tests, metrics and toolkit commands. See docs/PLUGINS.md.'
             : 'Plugins are turned off (DIGITALFLY_PLUGINS=0).'}
         </p>
       ) : (
@@ -61,8 +61,8 @@ export function PluginsPanel() {
         </ul>
       )}
       <p className="microcopy plugins-note">
-        Plugin code runs only when a run, scorecard or command names it; runs record the plugins
-        they used in their provenance manifest.
+        Plugin code runs only when a run, scorecard or command names it. Each run records the
+        plugins it used in its provenance manifest.
       </p>
     </section>
   );

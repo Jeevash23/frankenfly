@@ -703,16 +703,15 @@ export function ConnectivityPanel({command, disabled}: {command: Command; disabl
       {!data ? (
         <section className="panel empty-research">
           <Layers3 size={30} />
-          <h3>A place for real wiring.</h3>
+          <h3>No wiring imported yet.</h3>
           <p>
-            Import up to 300 neurons and 3,000 directed connections from a documented dataset.
-            Include specimen sex, release, license, and the subset's coverage.
+            Import a JSON file of up to 300 neurons and 3,000 directed connections. It names its
+            dataset, release, license, the sex of the specimen and what the subset covers.
           </p>
           <p>
-            Synapse counts stay structural measurements. Imported graphs are explored here; the
-            walking circuit stays independently defined.
+            An imported graph is drawn and measured here. It does not change the circuit that walks
+            the fly.
           </p>
-          <span className="mini-badge">No biological wiring imported</span>
         </section>
       ) : (
         <>

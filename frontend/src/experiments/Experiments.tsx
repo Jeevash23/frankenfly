@@ -1,5 +1,4 @@
 import {useEffect, useRef, useState} from 'react';
-import {Sparkles} from 'lucide-react';
 import type {
   BatchRequest,
   Command,
@@ -154,7 +153,7 @@ export default function Experiments({
       `First experiment ready: ${first.protocol.name.toLowerCase()} over ${first.protocol.duration_steps / 100} simulated seconds, seeds ${first.seeds}, comparing “${conditionNames[first.conditions[0]]}” with “${conditionNames[first.conditions[1]]}”. Press Run comparison to start. The research guide's walkthrough also switches to compound-eye input on the Workbench.`,
     );
   };
-  // The Overview's quick action, once the first snapshot says which model is loaded.
+  // The palette's action, once the first snapshot says which model is loaded.
   useEffect(() => {
     if (!setupFirst || !state) return;
     setupDone();
@@ -169,7 +168,6 @@ export default function Experiments({
           disabled={disabled || active}
           onClick={loadFirstExperiment}
         >
-          <Sparkles size={14} />
           Set up the first experiment
         </button>
       </PageActions>

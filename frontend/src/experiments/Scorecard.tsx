@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {ClipboardCheck} from 'lucide-react';
 import type {Job, State} from '../types';
+import {when} from '../format';
 import {request} from '../api';
 import {
   cardLabel,
@@ -78,7 +79,7 @@ export function ScorecardPanel({
     );
     if (!disabled && !busy) void score();
   }, [autoScore, !!listing, !!state]);
-  if (!listing) return error ? <p className="microcopy">{error}</p> : null;
+  if (!listing) return <p className="microcopy">{error || 'Reading the scorecards…'}</p>;
   const card = pickCard(listing.scorecards, chosen ?? keyFor(current));
   const running = jobs.some(
     (j) =>
@@ -149,8 +150,7 @@ export function ScorecardPanel({
             <p className="scorecard-summary">
               <strong>{cardLabel(card)}:</strong> {card.summary.text}.{' '}
               <span className="microcopy">
-                {card.seeds.length} seeds, {card.duration_s} s trials, scored{' '}
-                {new Date(card.created).toLocaleString()}
+                {card.seeds.length} seeds, {card.duration_s} s trials, scored {when(card.created)}
                 {card.version !== listing.version ? ' with an older version of the tests' : ''}.
               </span>
             </p>

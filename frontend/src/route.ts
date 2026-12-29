@@ -146,8 +146,7 @@ export const ROUTES: readonly RouteInfo[] = [
     group: 'Validate',
     label: 'Scorecard',
     title: 'Validation scorecard',
-    description:
-      'Published perturbation → behaviour results, scored for each model by fixed rules.',
+    description: 'Published perturbation → behavior results, scored for each model by fixed rules.',
     keywords: 'validation tests pass fail published',
   },
   {

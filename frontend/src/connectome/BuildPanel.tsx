@@ -147,7 +147,7 @@ export function BuildPanel({
         <div className="panel-heading">
           <div>
             <Hammer size={16} />
-            <h2>Build a circuit</h2>
+            <h2>Seeds and size</h2>
           </div>
           <span className="mini-badge">FLYWIRE V783 · LOCAL</span>
         </div>
@@ -407,7 +407,7 @@ export function BuildPanel({
         <p className="panel-copy">
           Circuits built here are FlyWire FAFB v783 data under CC BY-NC 4.0: non-commercial use
           only, credit the FlyWire Consortium. Imported circuits of other animals keep their own
-          licence and are listed with their animal. Local circuits live in data/circuits/local/ and
+          license and are listed with their animal. Local circuits live in data/circuits/local/ and
           are not committed. Using a circuit starts a fresh run.
         </p>
       </section>
