@@ -16,6 +16,7 @@ export function nwbUrl(downloadUrl: string): string {
 
 export function Alerts({
   state,
+  body,
   connected,
   serverClosed,
   error,
@@ -24,6 +25,8 @@ export function Alerts({
   dismissExport,
 }: {
   state: State | null;
+  // Whether the page shows or starts the simulated body. The notes about it stay off the others.
+  body: boolean;
   connected: boolean;
   serverClosed: boolean;
   error: string | null;
@@ -64,13 +67,13 @@ export function Alerts({
           )}
         </div>
       )}
-      {state?.config.engine === 'toy' && (
+      {body && state?.config.engine === 'toy' && (
         <div className="alert toy-alert">
           <FlaskConical size={17} />
           <strong>Toy demo: a kinematic body, not FlyGym physics</strong>
         </div>
       )}
-      {state?.config.controller === 'baseline' && (
+      {body && state?.config.controller === 'baseline' && (
         <div className="alert toy-alert">
           <Layers3 size={17} />
           <span>

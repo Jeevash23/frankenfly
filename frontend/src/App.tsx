@@ -482,6 +482,7 @@ export default function App() {
           </div>
           <Alerts
             state={state}
+            body={['overview', 'workbench', 'circuit', 'protocols'].includes(page)}
             connected={connected}
             serverClosed={serverClosed}
             error={error}

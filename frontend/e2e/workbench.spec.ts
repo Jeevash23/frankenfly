@@ -23,7 +23,17 @@ test('the app loads without console errors and shows its version', async ({
   const {version} = await (await request.get('/api/health')).json();
   await expect(page.getByRole('banner').getByText(`v${version}`, {exact: true})).toBeVisible();
   await expect(page.getByText('PAUSED', {exact: true})).toBeVisible();
-  await expect(page.getByText('Toy demo: a kinematic body, not FlyGym physics')).toBeVisible();
+  // The note about the body stands where a body runs, and nowhere else.
+  const toy = page.getByText('Toy demo: a kinematic body, not FlyGym physics');
+  await expect(toy).toBeVisible();
+  for (const [hash, shown] of [
+    ['#/connectome/explorer', false],
+    ['#/experiments/notebook', false],
+    ['#/connectome/circuit', true],
+  ] as const) {
+    await openApp(page, hash);
+    await expect(toy).toHaveCount(shown ? 1 : 0);
+  }
   expect(consoleErrors).toEqual([]);
 });
 
