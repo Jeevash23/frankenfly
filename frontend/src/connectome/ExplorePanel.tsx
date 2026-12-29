@@ -776,9 +776,9 @@ export function ExplorePanel({
         )}
         {!result && !error && (
           <p className="panel-copy">
-            Pick a graph and a query. The whole brain loads once (a few seconds); later queries take
-            under two seconds. Choose a cell or a path in the results to silence it, run it or build
-            a circuit around it.
+            Pick a graph and a query. The whole brain loads once, in a few seconds. Later queries
+            take under two seconds. Choose a cell or a path in the results to silence it, run it or
+            build a circuit around it.
           </p>
         )}
         {result && result.kind !== 'paths' && (

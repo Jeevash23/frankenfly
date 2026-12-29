@@ -766,6 +766,10 @@
   }
 }
 @container page (max-width: 640px) {
+  /* The map of paths is drawn smaller here, so its words are larger in its own units. */
+  .trajectory-panel svg text {
+    font-size: 15px;
+  }
   .explore-chosen {
     grid-template-columns: minmax(0, 1fr);
   }

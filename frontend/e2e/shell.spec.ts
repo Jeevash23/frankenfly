@@ -58,7 +58,7 @@ test('the Overview summarises the lab and links to every section', async ({page}
 
 test('the footer names the walking controller only where the fly walks', async ({page}) => {
   await openApp(page, '#/workbench');
-  const footer = page.getByRole('contentinfo');
+  const footer = page.locator('footer');
   await expect(footer.getByText(/walking controller/i)).toBeVisible();
   await page.goto('/#/connectome/animals');
   await expect(page.getByRole('heading', {level: 1, name: 'Other animals'})).toBeVisible();

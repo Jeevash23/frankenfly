@@ -235,8 +235,8 @@ export function Overview({
                 </ul>
               ) : (
                 <p className="empty-line">
-                  No model has been scored yet. {scorecards.data.tests.length} published tests are
-                  ready; use Run the scorecard.
+                  No model has been scored yet. The scorecard holds {scorecards.data.tests.length}{' '}
+                  published tests.
                 </p>
               )
             ) : (
