@@ -13,6 +13,8 @@ import {
   type ScanResult,
 } from './lab';
 import {NullsFigure, OpenLoopFigure, ScanFigure} from './figures';
+import {GainsFigure} from './GainsFigure';
+import {isGains} from './gains';
 import {InfluenceFigure} from './InfluenceFigure';
 import {Labels, MarkdownView, ReportActions} from './parts';
 import {FitDrawing} from './FitFigures';
@@ -98,6 +100,7 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
       {summary && kind === 'open-loop' && Array.isArray(summary.rows) && (
         <OpenLoopFigure result={summary as unknown as OpenLoopResult} />
       )}
+      {isGains(summary) && <GainsFigure result={summary} />}
       {summary && kind === 'open-loop-scan' && Array.isArray(summary.rows) && (
         <>
           <ScanFigure result={summary as unknown as ScanResult} />

@@ -1,0 +1,87 @@
+/* One experiment at other gains: small drawings side by side, the experiment's own gain in red. */
+.other-gains {
+  margin: 34px 0 0;
+  border-top: 1px solid var(--ink-strong);
+  padding-top: 12px;
+}
+.other-gains h4 {
+  margin: 0 0 10px;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 22px;
+  color: var(--ink-strong);
+}
+.other-gains .lab-hint {
+  margin: 0 0 12px;
+}
+.gains-result {
+  max-width: 68ch;
+  margin: 0 0 14px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink-strong);
+}
+.gains-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 18px 26px;
+  margin: 12px 0 0;
+}
+.gains-panel {
+  min-width: 0;
+}
+.gains-panel > p {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: var(--ink-strong);
+}
+.gains-panel strong {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.gains-panel small {
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  color: var(--ink-label);
+}
+.gains-panel svg {
+  display: block;
+}
+.gains-panel text {
+  font-family: var(--mono);
+  font-size: var(--text-min);
+  fill: var(--ink-label);
+}
+.gains-panel text.own {
+  fill: var(--ink-strong);
+}
+.gains-rule {
+  stroke: var(--line);
+}
+.gains-own {
+  stroke: var(--signal);
+  stroke-width: 1.5;
+}
+.gains-without path,
+.gains-with path {
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.gains-without path {
+  stroke: var(--ink-soft);
+  stroke-opacity: 0.6;
+}
+.gains-without circle {
+  fill: var(--ink-soft);
+}
+.gains-with path {
+  stroke: var(--ink-strong);
+}
+.gains-with circle {
+  fill: var(--ink-strong);
+}

@@ -164,7 +164,7 @@ def test_agents_reach_open_loop_and_nulls_but_never_a_score_file_or_another_fold
     score file is code, so it is refused, as is --save; abbreviated options are refused like their full names."""
     seen = []
     monkeypatch.setattr(toolbox, "_run_process", lambda line, timeout, stem: seen.append((line, stem)) or {})
-    for command in ("open-loop", "open-loop-scan", "nulls"):
+    for command in ("open-loop", "open-loop-gains", "open-loop-scan", "nulls"):
         toolbox.call("run_toolkit", {"command": command, "arguments": ["--set", "circuit=fafb783-dna02"]})
         line, stem = seen[-1]
         assert line[2] == command and line[-2] == "--out" and stem.parent.name == "mcp"
@@ -174,7 +174,7 @@ def test_agents_reach_open_loop_and_nulls_but_never_a_score_file_or_another_fold
                                (["--res"], "--resume is chosen by the server"), (["--work", "16"], "1 to 4 workers")):
         with pytest.raises(server.ToolFailure, match=message):
             toolbox.call("run_toolkit", {"command": "nulls", "arguments": arguments})
-    assert len(seen) == 3  # none of the refused calls ran
+    assert len(seen) == 4  # none of the refused calls ran
     toolbox.call("run_toolkit", {"command": "open-loop", "arguments": ["--seed", "3", "--set", "circuit=fafb783-dna02"]})
     assert "--seed" in seen[-1][0]  # --seed and --set are not abbreviations of a refused option
 

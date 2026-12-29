@@ -9,6 +9,7 @@ import math
 MINUS = "−"
 MODES = {"silence": "Silencing", "scale": "Scaling", "activate": "Activating"}
 DONE = {"silence": "silenced", "scale": "scaled", "activate": "activated"}
+SMALL = .01  # a change under this share of the activity is said as such and has no direction
 PROBES = {"cut": "Cutting the connections from {source} to {target}",
           "patch": "Giving {target} the activity it has when only {source} is driven",
           "gap": "Adding an electrical link between {source} and {target}"}
@@ -124,6 +125,33 @@ def _open_loop(report: dict) -> str | None:
         return f"{_changing(changes)} changed {_none(rows)}, {_drive(report)}."
     effect = _moved(top["baseline"], top["manipulated"], top["cell_type"], len(rows) > 1)
     return f"{_changing(changes)} {effect}, {_drive(report)}."
+
+
+def _gains(report: dict) -> str | None:
+    """Whether the effect of an experiment keeps its direction at every gain, for the type it moved most at its own."""
+    changes, rows, gains = report["interventions"], _plain(report["rows"]), report["gains"]
+    if not rows:
+        return None
+    own, over = gains.index(report["gain"]), f"from {number(gains[0])} to {number(gains[-1])}"
+    if not changes:
+        top = max(rows, key=lambda r: abs(r["baseline"][own]))
+        return (f"{top['cell_type']} averaged {number(min(top['baseline']))} to {number(max(top['baseline']))} over "
+                f"{len(gains)} gains {over}, {_drive(report)}.")
+    top = max(rows, key=lambda r: abs(r["manipulated"][own] - r["baseline"][own]))
+    pairs = list(zip(top["baseline"], top["manipulated"], strict=True))
+    if len(pairs) != len(gains):
+        raise ValueError("a gain without a value")
+    down, up = (sum(s * (m - b) > max(SMALL * abs(b), 1e-12) for b, m in pairs) for s in (-1, 1))
+    name, still = top["cell_type"], len(gains) - down - up
+    if not down and not up:
+        return f"{_changing(changes)} moved {name} by less than 1% at all {len(gains)} gains {over}, {_drive(report)}."
+    parts = [f"{verb} {name} at {n if n < len(gains) else f'all {n}'}" if i == 0 else f"{verb} it at {n if n > 1 else 'one'}"
+             for i, (n, verb) in enumerate(sorted(((n, v) for n, v in ((down, "lowered"), (up, "raised")) if n),
+                                                  reverse=True))]
+    said = parts[0] + (f" of {len(gains)}" if down + up < len(gains) or len(parts) > 1 else "") + f" gains {over}"
+    said += f" and {parts[1]}" if len(parts) > 1 else ""
+    said += f", and moved it by less than 1% at {f'the other {still}' if still > 1 else 'the other'}" if still else ""
+    return f"{_changing(changes)} {said}, {_drive(report)}."
 
 
 def _none(rows: list[dict]) -> str:
@@ -276,5 +304,5 @@ def _scorecard(report: dict) -> str:
             + (f" {left} could not be scored." if left else ""))
 
 
-LINES = {"open-loop": _open_loop, "open-loop-trace": _trace, "open-loop-scan": _scan, "nulls": _nulls, "fit": _fit,
+LINES = {"open-loop": _open_loop, "open-loop-gains": _gains, "open-loop-trace": _trace, "open-loop-scan": _scan, "nulls": _nulls, "fit": _fit,
          "ablation": _ablation, "trials": _trials}

@@ -43,7 +43,8 @@ BODY_LIMITS = {"/api/notebooks": 600000, "/api/studies/compare": 600000, "/api/s
                "/api/connectivity/import": 2_000_000, "/api/explore/neuroglancer": 1_000_000, "/api/reset": CONFIG_SIZE_LIMIT,
                "/api/batch/start": CONFIG_SIZE_LIMIT, "/api/configs": CONFIG_SIZE_LIMIT,
                # Experiments name up to 64 cell types of up to 120 characters each; a scan up to 2,000.
-               "/api/experiments/open-loop": 65536, "/api/experiments/nulls": 65536,
+               "/api/experiments/open-loop": 65536, "/api/experiments/open-loop-gains": 65536,
+               "/api/experiments/nulls": 65536,
                "/api/experiments/open-loop-scan": 400_000,
                # A trace adds up to 64 switches, each naming one cell type.
                "/api/experiments/open-loop-trace": 131072,
@@ -869,6 +870,12 @@ def create_app(config: RunConfig | None = None, render: bool = True):
     def experiment_open_loop(body: experiments.OpenLoopRequest):
         """Run an open-loop experiment in a background job (kind "open-loop"); its report id is `report`."""
         return experiment(experiments.submit_open_loop, body)
+
+    @app.post("/api/experiments/open-loop-gains", status_code=202, responses={202: {"model": experiments.JobAccepted}})
+    def experiment_open_loop_gains(body: experiments.OpenLoopGainsRequest):
+        """Run the same open-loop experiment at other global gains in a background job (kind "open-loop-gains"). Its
+        report id is `report`."""
+        return experiment(experiments.submit_open_loop_gains, body)
 
     @app.post("/api/experiments/open-loop-trace", status_code=202, responses={202: {"model": experiments.JobAccepted}})
     def experiment_open_loop_trace(body: experiments.OpenLoopTraceRequest):

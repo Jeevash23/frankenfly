@@ -23,6 +23,8 @@ import {
   type ScanResult,
 } from './lab';
 import {NullsFigure, OpenLoopFigure, ScanFigure, driveLine} from './figures';
+import {GainsFigure} from './GainsFigure';
+import {isGains} from './gains';
 import {useDrawCsv} from './ReportView';
 import './notebook.css';
 
@@ -472,6 +474,7 @@ function AttachmentFigure({report}: {report: ReportDetail}) {
   const s = report.summary as unknown;
   const csv = useDrawCsv(report);
   if (isOpenLoop(s)) return <OpenLoopFigure result={s} brief />;
+  if (isGains(s)) return <GainsFigure result={s} brief />;
   if (isNulls(s)) return <NullsFigure result={s} csv={csv} circuit={report.circuit} brief />;
   if (report.command === 'open-loop-scan' && Array.isArray(report.summary?.rows))
     return <ScanFigure result={s as ScanResult} brief />;

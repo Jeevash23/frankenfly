@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sys
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 import uuid
 from pydantic import Field, ValidationError, create_model, model_validator
 from pydantic.fields import FieldInfo
@@ -95,6 +95,14 @@ class OpenLoopRequest(CircuitChoice, OpenLoopTiming):
                                         description="Cell types to report; empty for every type")
     fitted: bool = Field(default=False, description="Run a fitted brain as fitted: its fitted gains (then `parameters`) "
                                                     "and its output multipliers in every run (digitalfly.fit)")
+
+
+class OpenLoopGainsRequest(OpenLoopRequest):
+    """POST /api/experiments/open-loop-gains: the same open-loop experiment at other global gains, everything else held,
+    to see whether what it found depends on that engineered setting. Rate dynamics only, and not a brain run as fitted."""
+    gains: list[Annotated[float, Field(gt=0, le=1)]] | None = Field(default=None, min_length=1, max_length=24,
+                                                                    description="Global gains to run besides the "
+        "experiment's own. None for nine, from a quarter of its own to four times it")
 
 
 class TraceEvent(StrictModel):
@@ -200,7 +208,7 @@ class JobInfo(StrictModel):
     """A background job, as GET /api/jobs lists it."""
     id: str
     kind: Literal["build", "replay", "scorecard", "open-loop", "open-loop-scan", "nulls", "import", "fit",
-                  "open-loop-trace"]
+                  "open-loop-trace", "open-loop-gains"]
     status: Literal["queued", "running", "done", "failed", "cancelled"]
     label: str
     target: str | None
@@ -411,7 +419,7 @@ def report_finish(stem: Path, report_id: str):
 
 def _in_use(jobs: background.JobManager, circuit: str) -> bool:
     return any(getattr(job, "circuit", None) == circuit
-               for kind in ("open-loop", "open-loop-scan", "open-loop-trace", "nulls", "fit")
+               for kind in ("open-loop", "open-loop-gains", "open-loop-scan", "open-loop-trace", "nulls", "fit")
                for job in jobs.active(kind))
 
 
@@ -434,7 +442,7 @@ def _submit(jobs, root: Path, kind: str, label: str, arguments: list[str], circu
 
 # ----------------------------------------------------------------------------------------------------- submitting
 
-def submit_open_loop(jobs, root: Path, request: OpenLoopRequest):
+def _open_loop_arguments(jobs, request: OpenLoopRequest) -> tuple[ConnectomeParameters, list[str]]:
     p, data, chosen = resolve_parameters(request)
     _check_drive(data, request.drive)
     _check_manipulations(p, data, request.manipulations)
@@ -444,7 +452,27 @@ def submit_open_loop(jobs, root: Path, request: OpenLoopRequest):
     arguments = _parameter_arguments(request, chosen) + _drive_arguments(request.drive) \
         + _manipulation_arguments(request.manipulations) + [f"--measure={m}" for m in request.measure] \
         + _timing(request) + ["--top=40"]
+    return p, arguments
+
+
+def submit_open_loop(jobs, root: Path, request: OpenLoopRequest):
+    _, arguments = _open_loop_arguments(jobs, request)
     return _submit(jobs, root, "open-loop", f"Open loop: {request.circuit}", arguments, request.circuit)
+
+
+def submit_open_loop_gains(jobs, root: Path, request: OpenLoopGainsRequest):
+    from digitalfly import toolkit
+    if request.fitted:
+        raise Refused("A fitted brain's gain was chosen by its fit, so other gains are not that brain. Turn fitted off "
+                      "to try them with its fitted signs only.")
+    p, arguments = _open_loop_arguments(jobs, request)
+    try:
+        values = toolkit.gain_values(p, request.gains)
+    except ValueError as exc:
+        raise Refused(str(exc)) from exc
+    arguments += [f"--gains={','.join(_number(g) for g in values)}", "--progress"]
+    return _submit(jobs, root, "open-loop-gains", f"Open loop at {len(values)} gains: {request.circuit}", arguments,
+                   request.circuit)
 
 
 def _event_argument(e: TraceEvent) -> str:
@@ -698,6 +726,6 @@ def _verify(path: str, mtime_ns: int, size: int, expected_bytes, sha256) -> list
     return _verify_cache[key]
 
 
-__all__ = ["OpenLoopRequest", "OpenLoopTraceRequest", "OpenLoopScanRequest", "NullsRequest", "ImportRequest",
+__all__ = ["OpenLoopRequest", "OpenLoopGainsRequest", "submit_open_loop_gains", "OpenLoopTraceRequest", "OpenLoopScanRequest", "NullsRequest", "ImportRequest",
            "submit_open_loop", "submit_open_loop_trace", "submit_open_loop_scan", "submit_nulls", "submit_fit", "submit_import", "source_status", "Refused",
            "Conflict"]

@@ -1548,6 +1548,40 @@ def open_loop(args):
     save(stem, result["rows"], {"command": "open-loop", "parameters": p.model_dump(), **result}, [p.circuit])
 
 
+def open_loop_gains(args):
+    p = open_parameters(args)
+    drive = [_valued(t, "--drive") for t in args.drive]
+    try:
+        gains = [float(g) for g in args.gains.split(",")] if args.gains else None
+    except ValueError:
+        sys.exit("--gains takes numbers separated by commas, such as 0.0005,0.001,0.002.")
+    def progress(done, total):
+        if args.progress:
+            print(f"@progress {done / total:.3f}", flush=True)
+    result = toolkit.open_loop_gains(p, open_manipulations(args), drive, args.measure or None, gains, args.ms,
+                                     args.average_ms, args.seed, on_progress=progress)
+    done = "; ".join(f"{i['cell_type']}{_side_text(i)} {i['effect']}" for i in result["interventions"]) or "none"
+    driven = ", ".join(f"{n}{_side_text({'side': s})} at {v:g}" for n, s, v in drive) or "none"
+    lines = [f"Circuit {result['circuit']} ({result['species']}), open loop at {len(result['gains'])} global gains, "
+             f"{result['ms']} ms, mean of the last {result['average_ms']} ms. Drive: {driven}. Manipulations: {done}. "
+             f"The experiment's own gain is {result['gain']:g}.\n"]
+    table = [{"cell_type": r["cell_type"], "driven": r["driven"], "manipulated_type": r["manipulated_type"], "gain": g,
+              "baseline": b, "manipulated": m, "change": m - b}
+             for r in result["rows"] for g, b, m in zip(result["gains"], r["baseline"], r["manipulated"])]
+    for r in result["rows"][:args.top]:
+        flag = " (driven)" if r["driven"] else " (manipulated)" if r["manipulated_type"] else ""
+        lines += [f"**{r['cell_type']}**{flag}\n", "| Gain | Without | With | Change |", "| --- | --- | --- | --- |",
+                  *(f"| {g:.4g}{' (own)' if g == result['gain'] else ''} | {b:.4f} | {m:.4f} | {m - b:+.4f} |"
+                    for g, b, m in zip(result["gains"], r["baseline"], r["manipulated"])), ""]
+    if len(result["rows"]) > args.top:
+        lines.append(f"The first {args.top} of {len(result['rows'])} types. All are in the JSON and CSV.")
+    lines.append(f"Units are {result['units']}. Signs are {result['labels']['signs']}. {result['note']}")
+    print("\n".join(lines))
+    stem = output_stem("open-loop-gains", args.out)
+    write_text(toolkit.with_ending(stem, ".md"), "\n".join(lines) + "\n")
+    save(stem, table, {"command": "open-loop-gains", "parameters": p.model_dump(), **result}, [p.circuit])
+
+
 def open_loop_scan(args):
     p = open_parameters(args)
     if (args.value is None) != (args.mode == "silence"):
@@ -1710,6 +1744,16 @@ def add_open_loop_commands(commands):
     o.add_argument("--scale", action="append", default=[], help="TYPE=VALUE: output × VALUE (0-2)")
     o.add_argument("--measure", action="append", default=[], help="Cell type to report (repeatable; default every type)")
     o.set_defaults(handler=open_loop)
+    g = commands.add_parser("open-loop-gains", help="The same open-loop experiment at other global gains, to see "
+                                                    "whether what it found depends on that engineered setting")
+    g.add_argument("--silence", action="append", default=[], help="TYPE or TYPE@left|right to silence (repeatable)")
+    g.add_argument("--activate", action="append", default=[], help="TYPE=VALUE: clamped rate 0-1")
+    g.add_argument("--scale", action="append", default=[], help="TYPE=VALUE: output × VALUE (0-2)")
+    g.add_argument("--measure", action="append", default=[], help="Cell type to report (repeatable; default every type)")
+    g.add_argument("--gains", help="Gains separated by commas (default nine, from a quarter of the experiment's own to "
+                                   "four times it). The experiment's own is always among them")
+    g.add_argument("--progress", action="store_true", help="Print @progress lines as gains finish (for the app)")
+    g.set_defaults(handler=open_loop_gains)
     s = commands.add_parser("open-loop-scan", help="Manipulate each cell type in turn with no body and rank the change "
                                                    "in the target types' mean activity")
     s.add_argument("--target", action="append", required=True, help="Cell type to measure (repeatable)")
@@ -1742,12 +1786,13 @@ def add_open_loop_commands(commands):
     t.add_argument("--csv", choices=["long", "wide"], default="long",
                    help="CSV form: long, one row per time, part and side (default), or wide, one row per time")
     t.set_defaults(handler=open_loop_trace)
-    for sub in (o, s, t):
+    for sub in (o, g, s, t):
         sub.add_argument("--set", action="append", default=[], help="KEY=VALUE ConnectomeParameters setting (repeatable)")
         sub.add_argument("--suggested", action="store_true",
                          help="Start from the circuit's suggested parameters (engineered starting values, if it has any)")
-        sub.add_argument("--fitted", action="store_true",
-                         help="Run a fitted brain as fitted: its fitted gains and output multipliers (digitalfly.fit)")
+        if sub is not g:  # a fitted brain's gain was chosen by its fit
+            sub.add_argument("--fitted", action="store_true",
+                             help="Run a fitted brain as fitted: its fitted gains and output multipliers (digitalfly.fit)")
         sub.add_argument("--drive", action="append", default=[],
                          help="TYPE=VALUE or TYPE@left=VALUE: sensor-style input 0-1 to a cell type (repeatable)")
         sub.add_argument("--ms", type=int, default=500, help="Milliseconds of the run (default 500)")

@@ -24,7 +24,8 @@ import uuid
 import psutil
 
 ROOT = Path(__file__).resolve().parents[4]
-KINDS = ("build", "replay", "scorecard", "open-loop", "open-loop-scan", "nulls", "import", "fit", "open-loop-trace")
+KINDS = ("build", "replay", "scorecard", "open-loop", "open-loop-scan", "nulls", "import", "fit", "open-loop-trace",
+         "open-loop-gains")
 KEEP = 50  # jobs listed, newest first; waiting and running ones are never dropped
 LOG_LINES = 200
 QUEUE_LIMIT = 20  # waiting jobs per kind

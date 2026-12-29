@@ -51,7 +51,7 @@ MAX_OUTPUT_CHARS = 20000
 # write; these options would let a caller write elsewhere, so they are refused.
 TOOLKIT_COMMANDS = {"trials", "bias", "ablation", "paths", "robustness", "readouts", "scorecard", "compare", "metrics",
                     "partners", "route", "influence", "neuroglancer", "circuits", "plugins",
-                    "open-loop", "open-loop-scan", "open-loop-trace", "nulls",
+                    "open-loop", "open-loop-gains", "open-loop-scan", "open-loop-trace", "nulls",
                     "paired-steering", "calibrate-steering", "spike-audit", "spike-latency", "pfl3-steering", "relay-map",
                     "imaging-clock",
                     "vnc-paths", "joint-calibration", "validate-steering", "cord-transfer", "single-transfer", "motor-study",
@@ -907,7 +907,7 @@ class Toolbox:
     @tool("Research toolkit command")
     def run_toolkit(self, command: Annotated[str, Field(description=(
             "trials, bias, ablation, paths, robustness, readouts, scorecard, compare, metrics, partners, route, "
-            "influence, neuroglancer, circuits, plugins, open-loop, open-loop-scan, open-loop-trace, nulls, "
+            "influence, neuroglancer, circuits, plugins, open-loop, open-loop-gains, open-loop-scan, open-loop-trace, nulls, "
             "paired-steering, calibrate-steering, spike-audit, spike-latency, pfl3-steering, relay-map, imaging-clock, "
             "vnc-paths, joint-calibration, validate-steering, cord-transfer, single-transfer, motor-study, "
             "maze-study, leg-response, leg-voltage, leg-vibration, odor-rank, or a "
@@ -920,7 +920,7 @@ class Toolbox:
         """Run one research-toolkit command (scripts/toolkit.py) in a separate process, without the app: sweeps, bias
         curves, ablation scans, assumption robustness, scorecards (not published to the app), fits to recordings,
         plugin metrics or plugin commands; open-loop experiments on any circuit, with or without a body (open-loop,
-        open-loop-scan, and open-loop-trace for activity over time with switches at chosen times, --at "200:silence
+        open-loop-gains for the same experiment at other global gains, open-loop-scan, and open-loop-trace for activity over time with switches at chosen times, --at "200:silence
         TYPE" and --at "350:release TYPE"); and shuffled-wiring comparisons (nulls, with the built-in scores and the open-loop score of
         --open-measure, --open-drive and --open-silence, --open-scale or --open-activate, which needs no code and works
         without a body). Returns its printed report and, when it saves one, the JSON results. Large motor-study

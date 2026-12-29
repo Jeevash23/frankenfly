@@ -233,6 +233,45 @@ test('a scan is set against the wiring, and one of its dots runs as an experimen
   expect(again.summary.rows[0].change).toBe(largest.change);
 });
 
+test('an open-loop result runs again at other gains, with its own gain among them', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  await openApp(page, '#/experiments/open-loop?circuit=fafb783-dna02');
+  const form = page.getByRole('form', {name: 'Open-loop experiment'});
+  await form.getByText('Timing and model').click();
+  await form.getByLabel('Run, ms').fill('120');
+  await form.getByLabel('Average last, ms').fill('20');
+  await form.getByLabel('Global gain').fill('0.0012');
+  await form.getByRole('button', {name: 'Run the experiment'}).click();
+  const section = page.getByRole('region', {name: 'Does it hold at other gains?'});
+  await section.getByRole('button', {name: 'Try other gains'}).click({timeout: 60_000});
+  await expect(section.locator('.gains-panel')).toHaveCount(3, {timeout: 60_000});
+  await expect(section.locator('.gains-result')).toHaveText(
+    /^Silencing AOTU025 lowered DNa02 at (all 9|\d of 9) gains from 0\.00030 to 0\.0048/,
+  );
+  const read = async (command: string) => {
+    const list = await (await request.get(`/api/reports?command=${command}&limit=1`)).json();
+    const id = encodeURIComponent(list.reports[0].id);
+    return (await (await request.get(`/api/reports/${id}`)).json()).summary;
+  };
+  const [one, many] = [await read('open-loop'), await read('open-loop-gains')];
+  // At the gain of the result the numbers are the result's own, to the last digit.
+  const own = many.gains.indexOf(0.0012);
+  expect(own).toBe(4);
+  for (const row of one.rows) {
+    const same = many.rows.find((r: {cell_type: string}) => r.cell_type === row.cell_type);
+    expect([same.baseline[own], same.manipulated[own]]).toEqual([row.baseline, row.manipulated]);
+  }
+  // A reload keeps the answer, and Reports draws the same report.
+  await page.reload();
+  await expect(section.locator('.gains-panel')).toHaveCount(3, {timeout: 20_000});
+  await section.getByRole('link', {name: 'Open it in Reports'}).click();
+  await expect(page.locator('.report-view h3')).toContainText('Open loop at other gains');
+  await expect(page.locator('.report-view .gains-panel')).toHaveCount(3);
+});
+
 test('the front page pokes the real fly model and says what changed, with its assumptions', async ({
   page,
 }) => {

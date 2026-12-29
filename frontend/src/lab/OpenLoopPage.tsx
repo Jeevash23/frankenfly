@@ -23,6 +23,7 @@ import {
   type Side,
 } from './openloop';
 import {OpenLoopFigure, ScanFigure} from './figures';
+import {OtherGains} from './GainsFigure';
 import {InfluenceFigure} from './InfluenceFigure';
 import {
   CellTypeField,
@@ -1144,6 +1145,17 @@ export function OpenLoopPage({
                   Open it in Reports <ArrowRight size={13} aria-hidden />
                 </a>
               </p>
+              {form.kind === 'one' && isOpenLoop(summary) && (
+                <OtherGains
+                  key={run.detail.id}
+                  report={run.detail.id}
+                  result={summary}
+                  jobs={jobs}
+                  jobsLoaded={jobsLoaded}
+                  refreshJobs={refreshJobs}
+                  cancelJob={cancelJob}
+                />
+              )}
             </>
           ) : (
             !run.job && (

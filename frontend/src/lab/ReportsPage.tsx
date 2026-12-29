@@ -24,7 +24,14 @@ const PAGE = 40;
 const SOURCE_ICON = {app: MousePointerClick, agent: Bot, 'command line': Terminal};
 
 // The jobs that write reports; when one of them finishes, the list is read again.
-const REPORTING = new Set(['open-loop', 'open-loop-scan', 'open-loop-trace', 'nulls', 'scorecard']);
+const REPORTING = new Set([
+  'open-loop',
+  'open-loop-gains',
+  'open-loop-scan',
+  'open-loop-trace',
+  'nulls',
+  'scorecard',
+]);
 
 // Every saved toolkit report, newest first, filtered by who made it, the command and the brain.
 // One opens beside the list (below it on a phone) with its drawing, labels and downloads. This is

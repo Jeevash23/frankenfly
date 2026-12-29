@@ -1420,6 +1420,53 @@ def check_open_interventions(parameters: ConnectomeParameters, interventions: In
     return check_interventions(interventions, data)
 
 
+# How the default gains sit around the one an experiment ran with: a quarter of it to four times it, in steps of √2.
+GAIN_FACTORS = tuple(2 ** (k / 2) for k in range(-4, 5))
+GAINS_MAX = 25
+GAIN_LIMIT = 1.  # ConnectomeParameters.global_gain's own
+
+
+def gain_values(parameters: ConnectomeParameters, gains=None) -> list[float]:
+    """The gains to run, rising, always with the parameters' own among them, exactly. The default nine stop at the
+    largest gain the model takes."""
+    own = parameters.global_gain
+    if parameters.dynamics != "rate":
+        raise ValueError("Spiking dynamics have no global gain (their synapse weight is the published one). Use rate "
+                         "dynamics to try other gains.")
+    if not own > 0:
+        raise ValueError("Trying other gains starts from the global gain, so it needs a global gain above 0.")
+    asked = [own * f for f in GAIN_FACTORS if own * f <= GAIN_LIMIT] if gains is None else [float(g) for g in gains]
+    if any(not 0 < g <= GAIN_LIMIT for g in asked):
+        raise ValueError(f"A global gain is a number above 0 and at most {GAIN_LIMIT:g}.")
+    values = sorted({own, *asked})
+    if not 2 <= len(values) <= GAINS_MAX:
+        raise ValueError(f"Choose from 1 to {GAINS_MAX - 1} gains other than the experiment's own.")
+    return values
+
+
+def open_loop_gains(parameters: ConnectomeParameters, manipulations=None, drive=None, measure: list[str] | None = None,
+                    gains=None, ms: int = 500, average_ms: int = 100, seed: int = 0, on_progress=None) -> dict:
+    """open_loop's experiment again at other global gains, with everything else held: does what it found depend on a
+    gain nobody has measured? Each row holds one type's mean activity without and with the manipulations at each gain,
+    number for number what open_loop gives there. Rows come in open_loop's order at the experiment's own gain.
+    `on_progress(done, total)` is called as gains finish."""
+    values, own, runs = gain_values(parameters, gains), parameters.global_gain, []
+    for gain in values:
+        runs.append(open_loop(parameters.model_copy(update={"global_gain": gain}), manipulations, drive, measure, ms,
+                              average_ms, seed))
+        if on_progress is not None:
+            on_progress(len(runs), len(values))
+    here = runs[values.index(own)]
+    by_type = [{r["cell_type"]: r for r in run["rows"]} for run in runs]
+    rows = [{**{k: r[k] for k in ("cell_type", "neurons", "left", "right", "driven", "manipulated_type")},
+             **{k: [rows[r["cell_type"]][k] for rows in by_type] for k in ("baseline", "manipulated")}}
+            for r in here["rows"]]
+    return {**{k: v for k, v in here.items() if k not in ("rows", "note")}, "gain": own, "gains": values, "rows": rows,
+            "note": "The same experiment at each global gain, an engineered setting that no measurement fixes. Drive, "
+                    "manipulations, seed and every other setting are held. Results describe this simulation, not the "
+                    "animal."}
+
+
 def _scan_one(task):
     """(cell type, mean target activity per target, error) with one type manipulated, or none for the baseline."""
     parameters, path, name, targets, items, ms, average_ms, seed, mode, side, value, *rest = task

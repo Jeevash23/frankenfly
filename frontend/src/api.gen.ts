@@ -801,7 +801,8 @@ export interface JobInfo {
     | 'nulls'
     | 'import'
     | 'fit'
-    | 'open-loop-trace';
+    | 'open-loop-trace'
+    | 'open-loop-gains';
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
   label: string;
   target: string | null;
@@ -1197,6 +1198,24 @@ export interface Observation {
   values: number[];
   series?: 'baseline' | 'manipulated' | 'change';
   held_out?: boolean;
+}
+
+/**
+ * POST /api/experiments/open-loop-gains: the same open-loop experiment at other global gains, everything else held,
+ * to see whether what it found depends on that engineered setting. Rate dynamics only, and not a brain run as fitted.
+ */
+export interface OpenLoopGainsRequest {
+  ms?: number;
+  average_ms?: number;
+  seed?: number;
+  circuit: string;
+  suggested?: boolean;
+  parameters?: ConnectomeSettings | null;
+  drive?: DriveItem[];
+  manipulations?: CellTypeInterventionInput[];
+  measure?: string[];
+  fitted?: boolean;
+  gains?: number[] | null;
 }
 
 /**
@@ -1650,6 +1669,31 @@ export interface Scale {
 }
 
 /**
+ * GET /api/reports/{report_id}/influence: every cell type of an open-loop scan, with what the wiring alone
+ * predicts beside what the simulation did.
+ */
+export interface ScanInfluence {
+  circuit: string;
+  target: string[];
+  baseline_target_activity: number;
+  points: ScanPoint[];
+  failed: number;
+  threshold: number;
+  checked: boolean;
+  fitted: boolean;
+  rule: string;
+}
+
+export interface ScanPoint {
+  cell_type: string;
+  neurons: number;
+  influence: number;
+  change: number;
+  target_activity: number;
+  driven: boolean;
+}
+
+/**
  * POST /api/scorecards/run: score one model in a background job (default circuit for the connectome model).
  */
 export interface ScorecardRequest {
@@ -1681,31 +1725,6 @@ export interface SourceFile {
 
 export interface Speed {
   speed: number;
-}
-
-/**
- * GET /api/reports/{report_id}/influence: every cell type of an open-loop scan, with what the wiring alone
- * predicts beside what the simulation did.
- */
-export interface ScanInfluence {
-  circuit: string;
-  target: string[];
-  baseline_target_activity: number;
-  points: ScanPoint[];
-  failed: number;
-  threshold: number;
-  checked: boolean;
-  fitted: boolean;
-  rule: string;
-}
-
-export interface ScanPoint {
-  cell_type: string;
-  neurons: number;
-  influence: number;
-  change: number;
-  target_activity: number;
-  driven: boolean;
 }
 
 /**
@@ -1816,6 +1835,7 @@ export interface RequestBodies {
   'POST /api/experiments/fit': FitRequest;
   'POST /api/experiments/nulls': NullsRequest;
   'POST /api/experiments/open-loop': OpenLoopRequest;
+  'POST /api/experiments/open-loop-gains': OpenLoopGainsRequest;
   'POST /api/experiments/open-loop-scan': OpenLoopScanRequest;
   'POST /api/experiments/open-loop-trace': OpenLoopTraceRequest;
   'POST /api/explore/neuroglancer': NeuroglancerRequest;

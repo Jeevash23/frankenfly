@@ -68,6 +68,7 @@ const COMMANDS: Record<string, string> = {
   'relay-map': 'Leg nerve relay patterns',
   'odor-rank': 'Repeat odor responses',
   'open-loop': 'Open loop',
+  'open-loop-gains': 'Open loop at other gains',
   'open-loop-scan': 'Open-loop scan',
   'open-loop-trace': 'Open loop over time',
   nulls: 'Shuffled wiring',
@@ -91,9 +92,11 @@ export function commandTitle(command: string | null | undefined): string {
 }
 
 // The kinds of report the page can draw; the rest show their Markdown and downloads.
-export type DrawnKind = 'open-loop' | 'open-loop-scan' | 'open-loop-trace' | 'nulls' | 'fit';
+export type DrawnKind =
+  'open-loop-gains' | 'open-loop' | 'open-loop-scan' | 'open-loop-trace' | 'nulls' | 'fit';
 export const drawnKind = (command: string | null | undefined): DrawnKind | null =>
   command === 'open-loop' ||
+  command === 'open-loop-gains' ||
   command === 'open-loop-scan' ||
   command === 'open-loop-trace' ||
   command === 'nulls' ||

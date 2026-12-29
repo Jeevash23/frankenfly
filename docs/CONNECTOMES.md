@@ -159,6 +159,20 @@ Reports are saved as JSON and CSV under `runs/toolkit/` with their provenance, a
 
 To ask whether a result depends on the wiring, score the circuit against shuffled versions of it ([docs/NULLS.md](NULLS.md#circuits-without-a-body)). The [open-loop score](NULLS.md#the-open-loop-score) of `nulls` (`--open-measure` with `--open-drive`) needs no code and runs on every circuit, with or without a body.
 
+### Other gains
+
+`open-loop-gains` runs one open-loop experiment again at other global gains with everything else held, to see whether what it found depends on that engineered setting.
+
+```sh
+backend/.venv/bin/python scripts/toolkit.py open-loop-gains --set circuit=fafb783-dna02 \
+  --drive LC10a=0.5 --silence AOTU025 --measure DNa02
+```
+
+- Without `--gains` it runs nine, from a quarter of the experiment's own gain to four times it in steps of √2. `--gains 0.0005,0.002` names others. The experiment's own gain is always among them, and none goes above 1.
+- At each gain the numbers are those of `open-loop` at that gain, to the last digit. The JSON has one row per type with a list of values in the order of `gains`, and the CSV has one line per type and gain.
+- At high gains rates reach their ceiling of 1 and a change can disappear for that reason alone.
+- Spiking dynamics have no global gain, and the gain of a brain run as fitted was chosen by its fit. Both are refused.
+
 ## Open loop over time
 
 `open-loop-trace` is the same experiment watched as it runs. It records every measured part's mean activity through the run, with its left and right means where it has both sides, and takes a timetable of switches. A switch at a time in milliseconds can silence, scale or activate a part (on one side or both), release a part (end its manipulation), drive a part at a value or stop driving it.

@@ -249,6 +249,11 @@ class Client:
         seed, suggested, parameters. Follow it with wait_for_job(), then read report(result["report"])."""
         return self._post("/api/experiments/open-loop", {"circuit": circuit, **request})
 
+    def open_loop_gains(self, circuit: str, **request) -> dict:
+        """Start the same open-loop experiment at other global gains in a background job: {"job", "report"}. Fields as
+        open_loop, plus gains (none for nine around the experiment's own)."""
+        return self._post("/api/experiments/open-loop-gains", {"circuit": circuit, **request})
+
     def open_loop_trace(self, circuit: str, **request) -> dict:
         """Start an open-loop experiment over time in a background job: {"job", "report"}. Fields as open_loop, plus
         events [{at_ms, action, cell_type, side, value}] (silence, scale, activate, release, drive or stop-drive) and

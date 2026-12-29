@@ -125,6 +125,7 @@ export type Job = {
     | 'replay'
     | 'scorecard'
     | 'open-loop'
+    | 'open-loop-gains'
     | 'open-loop-scan'
     | 'open-loop-trace'
     | 'nulls'

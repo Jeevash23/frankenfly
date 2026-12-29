@@ -365,6 +365,54 @@ def test_a_scan_job_ranks_types_and_scan_requests_are_checked(client):
     assert detail["summary"]["target"] == ["OutD"] and "| InhC |" in detail["markdown"]
 
 
+def test_other_gains_give_the_open_loop_numbers_at_each_gain(folders):
+    p, silence = mini(), [{"name": "InhC", "mode": "silence"}]
+    drive, measure = [("SensA", "both", .5)], ["OutD", "InterB"]
+    found = toolkit.open_loop_gains(p, silence, drive, measure, ms=200)
+    assert found["gain"] == .05 and found["gains"][4] == .05 and len(found["gains"]) == 9
+    assert found["gains"][0] == pytest.approx(.0125) and found["gains"][-1] == pytest.approx(.2)
+    for k, gain in enumerate(found["gains"]):
+        alone = {r["cell_type"]: r for r in toolkit.open_loop(mini(global_gain=gain), silence, drive, measure, ms=200)["rows"]}
+        for row in found["rows"]:
+            assert (row["baseline"][k], row["manipulated"][k]) == \
+                (alone[row["cell_type"]]["baseline"], alone[row["cell_type"]]["manipulated"]), (gain, row["cell_type"])
+    here = toolkit.open_loop(p, silence, drive, measure, ms=200)["rows"]
+    assert [r["cell_type"] for r in found["rows"]] == [r["cell_type"] for r in here]
+    # The model takes a gain up to 1, so the nine stop there. Gains asked for keep the experiment's own among them.
+    assert toolkit.gain_values(mini(global_gain=.6))[-1] <= 1 and len(toolkit.gain_values(mini(global_gain=.6))) == 6
+    assert toolkit.gain_values(p, [.1, .01, .1]) == [.01, .05, .1]
+    for bad, message in ((dict(gains=[.05]), "other than the experiment's own"), (dict(gains=[2]), "at most 1"),
+                         (dict(gains=[0]), "above 0")):
+        with pytest.raises(ValueError, match=message):
+            toolkit.gain_values(p, **bad)
+    with pytest.raises(ValueError, match="no global gain"):
+        toolkit.gain_values(mini(dynamics="spiking"))
+    with pytest.raises(ValueError, match="gain above 0"):
+        toolkit.gain_values(mini(global_gain=0))
+
+
+def test_a_gains_job_saves_one_report_and_refuses_what_has_no_gain_to_change(client):
+    path = "/api/experiments/open-loop-gains"
+    good = {"circuit": "mini-brain", "suggested": True, "drive": [{"cell_type": "SensA", "value": .5}],
+            "manipulations": [{"name": "InhC", "mode": "silence"}], "measure": ["OutD"], "ms": 200}
+    for change, message in (({"fitted": True}, "chosen by its fit"), ({"measure": ["Nope"]}, "(measure): Nope"),
+                            ({"parameters": {"dynamics": "spiking"}}, "no global gain"),
+                            ({"gains": [0]}, "greater than 0"), ({"gains": []}, "at least 1 item"),
+                            ({"gains": [.05]}, "other than the experiment's own")):
+        assert message in refused(client, path, {**good, **change}), change
+    accepted = start(client, path, good)
+    assert accepted["job"]["kind"] == "open-loop-gains" and accepted["job"]["label"] == "Open loop at 9 gains: mini-brain"
+    job = follow(client, accepted["job"])
+    assert job["status"] == "done" and job["progress"] == 1, job
+    detail = client.get(f"/api/reports/{accepted['report']}").json()
+    direct = toolkit.open_loop_gains(mini(), good["manipulations"], [("SensA", "both", .5)], ["OutD"], ms=200)
+    assert detail["summary"]["gains"] == direct["gains"] and detail["summary"]["rows"] == json.loads(json.dumps(direct["rows"]))
+    assert detail["result"].startswith("Silencing InhC raised OutD at all 9 gains from 0.013 to 0.200")
+    csv = client.get(detail["downloads"]["csv"]).text.splitlines()
+    assert csv[0].startswith("cell_type,driven,manipulated_type,gain,baseline") and len(csv) == 10
+    assert "0.05 (own)" in detail["markdown"]
+
+
 def test_a_nulls_job_with_the_open_loop_score_and_its_report(client):
     path = "/api/experiments/nulls"
     score = {"drive": [{"cell_type": "SensA", "value": .5}], "measure": ["OutD"]}

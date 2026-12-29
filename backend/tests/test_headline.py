@@ -63,6 +63,27 @@ def test_a_trace_says_its_largest_difference_and_when_the_switches_were():
     assert headline.result_line({**report, "events": []}) == "DNa02 peaked at 0.100 at 10 ms, with Odor driven at 0.5."
 
 
+def test_other_gains_say_whether_the_direction_holds():
+    def gains(before, after, changes=(silence("KC"),), driven=False):
+        rows = [{"cell_type": "KC", "driven": False, "manipulated_type": True, "baseline": [9, 9, 9], "manipulated": [0, 0, 0]},
+                {"cell_type": "MBON", "driven": driven, "manipulated_type": False, "baseline": before, "manipulated": after}]
+        return headline.result_line({"command": "open-loop-gains", "drive": DRIVE, "interventions": list(changes),
+                                     "gain": .001, "gains": [.0005, .001, .002], "rows": rows})
+    end = ", with Odor driven at 0.5."
+    assert gains([.1, .2, .3], [0, .1, .2]) == "Silencing KC lowered MBON at all 3 gains from 0.00050 to 0.0020" + end
+    assert gains([.1, .2, .3], [0, .1, .4]) == \
+        "Silencing KC lowered MBON at 2 of 3 gains from 0.00050 to 0.0020 and raised it at one" + end
+    assert gains([0, .2, .3], [0, .1, .2]) == \
+        "Silencing KC lowered MBON at 2 of 3 gains from 0.00050 to 0.0020, and moved it by less than 1% at the other" + end
+    assert gains([.5, .2, .3], [.499, .1, .2]) == gains([0, .2, .3], [0, .1, .2])  # under 1% has no direction
+    assert gains([.1] * 3, [.1] * 3) == \
+        "Silencing KC moved MBON by less than 1% at all 3 gains from 0.00050 to 0.0020" + end
+    # Without a change the line gives the range of the most active type that is not set by hand.
+    assert gains([.1, .2, .3], [.1, .2, .3], changes=()) == \
+        "MBON averaged 0.100 to 0.300 over 3 gains from 0.00050 to 0.0020" + end
+    assert gains([.1, .2], [.1, .2]) is None and gains([.1] * 3, [0] * 3, driven=True) is None
+
+
 def test_a_scan_leaves_driven_types_out_and_a_comparison_places_the_wiring():
     rows = [{"cell_type": "Odor", "target_activity": 0, "change": -.2, "error": None, "driven": True},
             {"cell_type": "KC", "target_activity": .05, "change": -.15, "error": None, "driven": False},
