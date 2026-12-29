@@ -20,6 +20,7 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 ### Changed
 
 - The study results that opened STATUS and the research guide have a page of their own, [study results](docs/STUDY-RESULTS.md), with their wording unchanged.
+- The nine toolkit commands that check finished studies say so in `--help`. Where their saved files are missing they stop with one plain message that names the page of the study.
 
 ### Security
 

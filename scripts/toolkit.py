@@ -2162,10 +2162,35 @@ def measure_study(args):
          {"command": "study", "comparison": request.model_dump(), **result})
 
 
+# Checks of finished studies and the page that describes each. They read saved results or recordings that are not in the
+# repository, so elsewhere they stop with the message below.
+STUDY_CHECKS = {
+    "maze-study": "docs/MAZE-RESULTS.md", "leg-response": "docs/LEG-RESULTS.md", "leg-voltage": "docs/PASSIVE-RESULTS.md",
+    "leg-vibration": "docs/VIBRATION-RESULTS.md", "spike-latency": "docs/PFL3-SPIKES.md",
+    "pfl3-steering": "docs/PFL3-RESULTS.md", "imaging-clock": "docs/PLUME-PILOT.md", "relay-map": "docs/RELAY-RESULTS.md",
+    "odor-rank": "docs/ODOR-RESULTS.md"}
+
+
+def from_saved_files(args, work):
+    """work(), with one plain message when a file the study check reads is not here or is not the recorded one."""
+    try:
+        return work()
+    except (ValueError, FileNotFoundError) as exc:
+        absent = isinstance(exc, FileNotFoundError) and exc.filename
+        if not absent and not str(exc).startswith("Missing"):
+            raise
+        # Two of the messages already say part of what follows.
+        what = f"Missing {shown(Path(exc.filename))}." if absent else re.sub(
+            r" (Saved results are not in the repository|See docs/\S+)\.$", "", str(exc))
+        page = "docs/ODOR-TRANSFER-RESULTS.md" if getattr(args, "cross_study", False) else STUDY_CHECKS[args.command]
+        sys.exit(f"{args.command} checks a finished study and cannot run here. {what} It needs saved results or "
+                 f"recordings that are not in the repository. {page} describes the study.")
+
+
 def imaging_timing(args):
     """Audit exposure times in a fixed development recording."""
     from digitalfly import plume_clock
-    result = plume_clock.report(ROOT, horizon_ms=args.horizon_ms, guard_ms=args.guard_ms)
+    result = from_saved_files(args, lambda: plume_clock.report(ROOT, horizon_ms=args.horizon_ms, guard_ms=args.guard_ms))
     text = plume_clock.markdown(result)
     stem = output_stem("imaging-clock", args.out)
     print(text)
@@ -2208,7 +2233,7 @@ def recorded_summary(args):
         from digitalfly import leg_receipt as report
         source = report
         prefix = "legs"
-    result = source.development(ROOT) if args.development else report.saved(ROOT)
+    result = from_saved_files(args, lambda: source.development(ROOT) if args.development else report.saved(ROOT))
     text = report.markdown(result)
     stem = output_stem(prefix + "-" + result["phase"], args.out)
     print(text)
@@ -2360,40 +2385,45 @@ def main():
     add_open_loop_commands(commands)
     add_edit_command(commands)
     add_fit_command(commands)
-    maze = commands.add_parser("maze-study", help="Verify a saved Y-maze result or repeat the development screen")
+
+    def study_check(name, help):
+        return commands.add_parser(name, help=f"Finished study: {help}", description=f"{help}. This checks a finished "
+                                   "study. It reads saved results or recordings that are not in the repository. "
+                                   f"{STUDY_CHECKS[name]} describes the study.")
+    maze = study_check("maze-study", help="Verify a saved Y-maze result or repeat the development screen")
     maze.add_argument("--development", action="store_true", help="Run seven folds on short Canton-S records only")
     maze.add_argument("--out", help="Output file stem (.md, .json and .csv are written)")
     maze.set_defaults(handler=recorded_summary)
-    legs = commands.add_parser("leg-response", help="Verify the five-line response or repeat the four-fly pilot")
+    legs = study_check("leg-response", help="Verify the five-line response or repeat the four-fly pilot")
     legs.add_argument("--development", action="store_true", help="Use only the four development flies")
     legs.add_argument("--out", help="Output file stem (.md, .json and .csv for nonempty tables)")
     legs.set_defaults(handler=recorded_summary)
-    voltage = commands.add_parser("leg-voltage", help="Verify repeated passive leg responses or rerun early IDs")
+    voltage = study_check("leg-voltage", help="Verify repeated passive leg responses or rerun early IDs")
     voltage.add_argument("--development", action="store_true", help="Use only the seven development recordings")
     voltage.add_argument("--out", help="Output file stem (.md, .json and .csv for nonempty tables)")
     voltage.set_defaults(handler=recorded_summary)
-    vibration = commands.add_parser("leg-vibration", help="Verify 10Bα harmonic measurements or use five early recordings")
+    vibration = study_check("leg-vibration", help="Verify 10Bα harmonic measurements or use five early recordings")
     vibration.add_argument("--development", action="store_true", help="Use only the five development recordings")
     vibration.add_argument("--out", help="Output file stem (.md, .json and .csv)")
     vibration.set_defaults(handler=recorded_summary)
-    latency = commands.add_parser("spike-latency", help="Check the timing of PFL3 spike calls against two July traces")
+    latency = study_check("spike-latency", help="Check the timing of PFL3 spike calls against two July traces")
     latency.add_argument("--development", action="store_true", help="Recompute from raw development data at 10 kHz")
     latency.add_argument("--out", help="Output file stem (.md, .json and .csv)")
     latency.set_defaults(handler=recorded_summary)
-    pfl3 = commands.add_parser("pfl3-steering", help="Check the bilateral 150 ms forecast or replay July 1")
+    pfl3 = study_check("pfl3-steering", help="Check the bilateral 150 ms forecast or replay July 1")
     pfl3.add_argument("--development", action="store_true", help="Use only July 1 folds with whole animals held out")
     pfl3.add_argument("--out", help="Output file stem (.md, .json and .csv for complete results)")
     pfl3.set_defaults(handler=recorded_summary)
-    clock = commands.add_parser("imaging-clock", help="Check when the first plume fly's images become available")
+    clock = study_check("imaging-clock", help="Check when the first plume fly's images become available")
     clock.add_argument("--horizon-ms", type=int, default=150, help="Target time in milliseconds (1 to 5000)")
     clock.add_argument("--guard-ms", type=int, default=75, help="Buffer after the last slice (0 to 1000 ms)")
     clock.add_argument("--out", help="Output file stem (.md, .json and horizon .csv)")
     clock.set_defaults(handler=imaging_timing)
-    relay = commands.add_parser("relay-map", help="Verify six leg-nerve patterns in two anatomical reconstructions")
+    relay = study_check("relay-map", help="Verify six leg-nerve patterns in two anatomical reconstructions")
     relay.add_argument("--development", action="store_true", help="Compare the two sides of BANC only")
     relay.add_argument("--out", help="Output file stem (.md, .json and per-leg .csv)")
     relay.set_defaults(handler=recorded_summary)
-    odor = commands.add_parser("odor-rank", help="Verify response ranks or rerun earlier recording dates")
+    odor = study_check("odor-rank", help="Verify response ranks or rerun earlier recording dates")
     odor.add_argument("--cross-study", action="store_true", help="Check the separate Chan to Campbell transfer")
     odor.add_argument("--development", action="store_true", help="Use only the 11 earlier flies")
     odor.add_argument("--out", help="Output file stem (.md, .json and .csv for nonempty tables)")

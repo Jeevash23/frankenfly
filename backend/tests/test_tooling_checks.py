@@ -103,3 +103,26 @@ esac
     usage = subprocess.run([*setup, "--help"], check=True, capture_output=True, text=True, timeout=60).stdout
     promised = int(re.search(r"^ +recording .*\((\d+) MB\)$", usage, re.M).group(1))
     assert round(sum(sizes[name] for name in names) / 1e6) == promised, f"{len(names)} files"
+
+
+def test_checks_of_finished_studies_say_what_is_missing(tmp_path):
+    """In a checkout without the local results, each of the nine gives the same plain message and names its page."""
+    (tmp_path / "backend").mkdir()
+    for name in ("backend/src", "data", "docs"):
+        (tmp_path / name).symlink_to(ROOT / name)
+    shutil.copytree(ROOT / "scripts", tmp_path / "scripts")
+    # Each module resolves its own files below the root the script passes on.
+    toolkit = [sys.executable, str(tmp_path / "scripts/toolkit.py")]
+    usage = subprocess.run([*toolkit, "--help"], capture_output=True, text=True, timeout=120).stdout
+    names = ["maze-study", "leg-response", "leg-voltage", "leg-vibration", "spike-latency", "pfl3-steering",
+             "imaging-clock", "relay-map", "odor-rank"]
+    running = [subprocess.Popen([*toolkit, name], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+               for name in names]
+    for name, process in zip(names, running):
+        out, err = process.communicate(timeout=120)
+        assert process.returncode == 1 and not out, err
+        assert err.startswith(f"{name} checks a finished study and cannot run here. Missing "), err
+        assert err.count("not in the repository") == 1 and err.count("docs/") == 1 and "Error" not in err, err
+        page = re.search(r"(docs/[A-Z0-9-]+\.md) describes the study\.$", err.strip())
+        assert page and (ROOT / page.group(1)).is_file(), err
+        assert re.search(rf"^ +{name}\s+Finished study: ", usage, re.M), name
