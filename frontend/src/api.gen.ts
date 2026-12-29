@@ -1684,6 +1684,31 @@ export interface Speed {
 }
 
 /**
+ * GET /api/reports/{report_id}/influence: every cell type of an open-loop scan, with what the wiring alone
+ * predicts beside what the simulation did.
+ */
+export interface ScanInfluence {
+  circuit: string;
+  target: string[];
+  baseline_target_activity: number;
+  points: ScanPoint[];
+  failed: number;
+  threshold: number;
+  checked: boolean;
+  fitted: boolean;
+  rule: string;
+}
+
+export interface ScanPoint {
+  cell_type: string;
+  neurons: number;
+  influence: number;
+  change: number;
+  target_activity: number;
+  driven: boolean;
+}
+
+/**
  * Shiu et al. 2024's one free parameter plus the closed-loop input and readout. Neuron constants are fixed.
  */
 export interface SpikingParametersInput {
@@ -1845,6 +1870,7 @@ export interface Responses {
   'GET /api/parts/types': PartTypePage;
   'GET /api/reports': ReportPage;
   'GET /api/reports/{report_id}': ReportDetail;
+  'GET /api/reports/{report_id}/influence': ScanInfluence;
   'GET /api/runs': RunPage;
   'PATCH /api/runs/{key}': RunItem;
   'GET /api/runs/{key}/methods': MethodsText;

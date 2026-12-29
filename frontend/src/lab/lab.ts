@@ -288,6 +288,9 @@ export type ScanResult = {
   value: number | null;
   ms: number;
   average_ms: number;
+  seed?: number;
+  parameters?: Record<string, unknown>;
+  standing?: unknown[];
   types_scanned: number;
   errors: number;
   rows: ScanRow[];
@@ -299,6 +302,12 @@ export type ScanResult = {
 // The strongest effects of a scan, largest change first, each as a share of the largest one (for
 // a diverging bar). Driven types come apart from the ranking: changing one also takes its input
 // away, so its effect is partly set by the drive. Failed rows are left out and counted.
+export const isScan = (s: unknown): s is ScanResult =>
+  !!s &&
+  typeof s === 'object' &&
+  Array.isArray((s as ScanResult).rows) &&
+  (s as {command?: string}).command === 'open-loop-scan';
+
 export type ScanBar = ScanRow & {extent: number; share: number | null};
 export function scanBars(
   rows: ScanRow[],

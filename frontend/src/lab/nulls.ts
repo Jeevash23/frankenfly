@@ -2,7 +2,7 @@
 // request holds and what stops it. The server checks everything again (docs/NULLS.md).
 import type {ConnectomeSettings, NullsRequest} from '../api.gen.ts';
 import {driveProblems, openLoopBars, settingsProblem, type OpenLoopResult} from './lab.ts';
-import type {DriveRow, Mode, Side} from './openloop.ts';
+import {splitSettings, type DriveRow, type Mode, type Side} from './openloop.ts';
 
 export const BASE_FAMILIES = [
   'weights',
@@ -171,17 +171,8 @@ const CARRIED_TYPES = 8;
 // timing and settings, scored by the types it measured. Null for a result shuffled wiring cannot
 // repeat (a brain run with fitted output multipliers).
 export function nullsFromResult(result: OpenLoopResult, report: string): Partial<NullsForm> | null {
-  const p = (result.parameters ?? {}) as ConnectomeSettings & {circuit?: string};
   if (result.standing?.length || !result.rows.length) return null;
-  const {
-    circuit: _circuit,
-    backend: _backend,
-    synapse_threshold: threshold,
-    global_gain: gain,
-    other_transmitters: others,
-    dynamics,
-    ...parameters
-  } = p;
+  const {fields, rest: parameters} = splitSettings(result.parameters);
   const plain = result.rows.filter((r) => !r.driven && !r.manipulated_type);
   const {marked} = openLoopBars(result.rows);
   const measured = plain.length ? plain : result.rows;
@@ -203,10 +194,7 @@ export function nullsFromResult(result: OpenLoopResult, report: string): Partial
       measured.length <= CARRIED_TYPES
         ? measured.map((r) => r.cell_type)
         : [marked ?? measured[0].cell_type],
-    threshold: threshold ? String(threshold) : '',
-    gain: gain ? String(gain) : '',
-    others: others ?? '',
-    dynamics: dynamics ?? '',
+    ...fields,
     retuned: false,
     carried: {
       report,

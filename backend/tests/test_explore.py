@@ -9,8 +9,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
-from digitalfly import explore
-from digitalfly.api.models import RunConfig
+from digitalfly import explore, toolkit
+from digitalfly.api.models import ConnectomeParameters, RunConfig
 from digitalfly.main import create_app
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -122,13 +122,13 @@ def ring(weights, transmitters):
                          ["left"] * 4, ["x"] * 4, transmitters, [0, 1, 2, 0], [1, 2, 0, 3], weights, {})
 
 
-def dense_influence(graph, signed=True):
+def dense_influence(graph, signed=True, lam=None):
     n = len(graph.ids)
     w = np.zeros((n, n))
     signs = graph.signs() if signed else np.ones(n)
     for a, b, s in zip(graph.pre, graph.post, graph.synapses):
         w[b, a] += signs[a] * s
-    lam = np.linalg.eigvals(w).real.max()
+    lam = lam or np.linalg.eigvals(w).real.max()
     return np.linalg.inv(np.eye(n) - .99 * w / lam), lam
 
 
@@ -317,3 +317,66 @@ def test_toolkit_explorer_commands(tmp_path):
     bad = subprocess.run([sys.executable, str(ROOT / "scripts/toolkit.py"), "route", "--graph", "fafb783-dna02",
                           "--source", "Nope", "--target", "DNa02"], capture_output=True, text=True, timeout=120)
     assert bad.returncode != 0 and "No cell type is named 'Nope'" in bad.stderr
+
+
+# ------------------------------------------------------------------------------ a scan against the wiring
+
+def scan_of(circuit, target, side="both", **parameters):
+    p = ConnectomeParameters(circuit=circuit, synapse_threshold=1, **parameters)
+    scan = toolkit.open_loop_scan(p, target, drive=[("LCa", "both", .5)], side=side, ms=60, average_ms=20)
+    return {"command": "open-loop-scan", "parameters": p.model_dump(), **scan,
+            "provenance": toolkit.provenance([circuit], [])}
+
+
+def test_a_scan_is_set_against_the_influence_of_the_wiring_it_ran_on(toy):
+    scan = scan_of("toy-brain", ["DNx"])
+    found = explore.scan_influence(scan)
+    # The toy brain has no positive eigenvalue, so its scale is the fallback's, checked above.
+    inverse, _ = dense_influence(toy, lam=explore.influence(toy, "DNx", threshold=1)["model"]["lambda"])
+    onto = inverse[[toy.type_index == toy.type_lookup["DNx"]][0]].sum(axis=0)  # one neuron's effect on both DNx
+    members = {name: toy.type_index == t for name, t in toy.type_lookup.items()}
+    points = {p["cell_type"]: p for p in found["points"]}
+    assert set(points) == set(members) - {"DNx"} and found["checked"] and found["failed"] == 0
+    for name, point in points.items():
+        assert point["influence"] == pytest.approx(onto[members[name]].sum(), abs=1e-9), name
+        row = next(r for r in scan["rows"] if r["cell_type"] == name)
+        assert (point["change"], point["target_activity"]) == (row["change"], row["target_activity"])
+    assert points["LCa"]["driven"] and points["LCa"]["influence"] > 0 > points["LCa"]["change"]
+    assert points["Inh"]["influence"] < 0
+    # A scan of one side is set against that side's neurons.
+    left = {p["cell_type"]: p["influence"] for p in explore.scan_influence(scan_of("toy-brain", ["DNx"], "left"))["points"]}
+    assert left["Inh"] == pytest.approx(onto[members["Inh"] & (toy.side == "left")].sum())
+    assert left["Inh"] != pytest.approx(points["Inh"]["influence"])
+
+
+def test_a_scan_is_not_set_against_wiring_that_changed_since(toy):
+    scan = scan_of("toy-brain", ["DNx"])
+    old = {**scan, "provenance": {"circuits": [{"name": "toy-brain", "sha256": "0" * 64}]}}
+    with pytest.raises(explore.ExploreError, match="has changed since this scan"):
+        explore.scan_influence(old)
+    assert explore.scan_influence({**scan, "provenance": None})["checked"] is False  # an old report names no file
+    failed = {**scan, "rows": [{**scan["rows"][0], "error": "no", "change": None}, *scan["rows"][1:]]}
+    assert explore.scan_influence(failed)["failed"] == 1
+    for key in ("parameters", "target", "rows"):
+        with pytest.raises(explore.ExploreError, match="damaged"):
+            explore.scan_influence({k: v for k, v in scan.items() if k != key})
+
+
+def test_the_app_serves_a_scan_against_the_wiring(toy, tmp_path, monkeypatch):
+    for module in ("digitalfly.simulation.experiment", "digitalfly.main", "digitalfly.data.research"):
+        monkeypatch.setattr(f"{module}.ROOT", tmp_path)
+    folder = tmp_path / "runs/toolkit"
+    folder.mkdir(parents=True)
+    scan = scan_of("toy-brain", ["DNx"])
+    (folder / "scan.json").write_text(json.dumps(scan))
+    (folder / "other.json").write_text(json.dumps({"command": "open-loop", "circuit": "toy-brain"}))
+    (folder / "gone.json").write_text(json.dumps({**scan, "circuit": "not-here"}))
+    app = create_app(RunConfig(engine="toy"), render=False)
+    with TestClient(app, base_url="http://127.0.0.1:8000") as client:
+        ids = {r["id"].split(":")[-1]: r["id"] for r in client.get("/api/reports").json()["reports"]}
+        good = client.get(f"/api/reports/{ids['scan']}/influence")
+        assert good.status_code == 200 and good.json() == json.loads(json.dumps(explore.scan_influence(scan)))
+        assert client.get(f"/api/reports/{ids['other']}/influence").status_code == 422
+        gone = client.get(f"/api/reports/{ids['gone']}/influence")
+        assert gone.status_code == 404 and "no longer on this computer" in gone.json()["detail"]
+        assert client.get("/api/reports/nothing/influence").status_code == 404

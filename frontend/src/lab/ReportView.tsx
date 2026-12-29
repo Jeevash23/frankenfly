@@ -13,6 +13,7 @@ import {
   type ScanResult,
 } from './lab';
 import {NullsFigure, OpenLoopFigure, ScanFigure} from './figures';
+import {InfluenceFigure} from './InfluenceFigure';
 import {Labels, MarkdownView, ReportActions} from './parts';
 import {FitDrawing} from './FitFigures';
 import {isFit} from './fit';
@@ -98,7 +99,14 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
         <OpenLoopFigure result={summary as unknown as OpenLoopResult} />
       )}
       {summary && kind === 'open-loop-scan' && Array.isArray(summary.rows) && (
-        <ScanFigure result={summary as unknown as ScanResult} />
+        <>
+          <ScanFigure result={summary as unknown as ScanResult} />
+          <InfluenceFigure
+            key={detail.id}
+            report={detail.id}
+            scan={summary as unknown as ScanResult}
+          />
+        </>
       )}
       {summary && kind === 'open-loop-trace' && isTrace(summary) && (
         <ErrorBoundary name="trace drawing">

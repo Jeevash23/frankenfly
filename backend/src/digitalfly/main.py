@@ -1046,6 +1046,24 @@ def create_app(config: RunConfig | None = None, render: bool = True):
         except (KeyError, OSError) as exc:
             raise HTTPException(404, "Report not found.") from exc
 
+    @app.get("/api/reports/{report_id}/influence", responses={200: {"model": explore.ScanInfluence}})
+    def report_influence(report_id: str):
+        """An open-loop scan against the wiring: each cell type's influence on the targets, a linear estimate computed
+        now, beside its simulated effect. Refused for another kind of report and for a brain that has changed since."""
+        try:
+            scan = json.loads(reports.report_file(ROOT, report_id).read_bytes())
+        except (KeyError, OSError, ValueError) as exc:
+            raise HTTPException(404, "There is no readable report of that id.") from exc
+        if not isinstance(scan, dict) or scan.get("command") != "open-loop-scan":
+            raise HTTPException(422, "Only an open-loop scan can be set against the wiring.")
+        try:
+            return explore.scan_influence(scan)
+        except explore.Unavailable as exc:
+            raise HTTPException(404, f"The {scan.get('circuit')} brain is no longer on this computer, so its wiring "
+                                     "cannot be read.") from exc
+        except (ValueError, OSError) as exc:
+            raise HTTPException(422, str(exc)) from exc
+
     @app.get("/api/reports/{report_id}/files/{kind}",
              responses={200: {"content": {"application/json": {}, "text/csv": {}, "text/markdown": {}}}})
     def report_download(report_id: str, kind: Literal["json", "csv", "md", "statistics", "jsonl"]):

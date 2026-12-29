@@ -684,6 +684,58 @@ def influence(graph: Graph, query: str, direction: str = "from", group: str = "c
     }
 
 
+class ScanPoint(StrictModel):
+    cell_type: str
+    neurons: int
+    influence: float = Field(description="Its signed influence on the targets, on the side the scan changed")
+    change: float = Field(description="The change in the targets' pooled mean activity when the scan changed it")
+    target_activity: float
+    driven: bool
+
+
+class ScanInfluence(StrictModel):
+    """GET /api/reports/{report_id}/influence: every cell type of an open-loop scan, with what the wiring alone
+    predicts beside what the simulation did."""
+    circuit: str
+    target: list[str]
+    baseline_target_activity: float
+    points: list[ScanPoint]
+    failed: int = Field(description="Cell types whose run failed, which have no point")
+    threshold: int
+    checked: bool = Field(description="The circuit file is the one the scan ran on, by its SHA-256. False when the "
+                                      "report does not say which it ran on")
+    fitted: bool = Field(description="The scan ran with fitted output multipliers, which influence leaves out")
+    rule: str
+
+
+def scan_influence(scan: dict) -> dict:
+    """The influence of each scanned cell type on a scan's targets, beside its simulated effect on them. Influence is
+    computed now, from the same circuit file, synapse threshold and signs the scan ran with, on the side it changed.
+    It is a linear estimate from the wiring and knows neither the drive nor the dynamics."""
+    try:
+        parameters, targets, side = scan["parameters"], scan["target"], scan["side"]
+        threshold, others = int(parameters["synapse_threshold"]), parameters["other_transmitters"]
+        rows = [r for r in scan["rows"] if r["error"] is None]
+        ran = next((c["sha256"] for c in (scan.get("provenance") or {}).get("circuits", [])
+                    if c.get("name") == scan["circuit"]), None)
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        raise ExploreError("This scan's report is damaged, so it cannot be set against the wiring.") from exc
+    graph = load_graph(scan["circuit"])
+    if ran and ran != graph.provenance.get("sha256"):
+        raise ExploreError(f"The {scan['circuit']} brain has changed since this scan, so its wiring cannot be set "
+                           "against these results. Run the scan again.")
+    found = influence(graph, ",".join(targets), "onto", threshold=threshold, limit=len(graph.type_names),
+                      other_transmitters=others)
+    column = "influence" if side == "both" else side
+    onto = {r["cell_type"]: r[column] for r in found["rows"]}
+    return {"circuit": scan["circuit"], "target": targets, "baseline_target_activity": scan["baseline_target_activity"],
+            "points": [{"cell_type": r["cell_type"], "neurons": r["neurons"], "influence": onto.get(r["cell_type"], 0.),
+                        "change": r["change"], "target_activity": r["target_activity"], "driven": r["driven"]}
+                       for r in rows],
+            "failed": len(scan["rows"]) - len(rows), "threshold": threshold, "checked": ran is not None,
+            "fitted": bool(scan.get("standing")), "rule": found["rule"]}
+
+
 # -------------------------------------------------------------------------------------------------- neuroglancer
 
 def neuroglancer(graph: Graph | None, groups: list[dict], title: str = "Connectarium selection",

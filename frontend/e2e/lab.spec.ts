@@ -169,6 +169,70 @@ test('an open-loop result leads to the shuffled-wiring test of the same experime
   expect(real.scores['open_loop.change.DNa02']).toBeCloseTo(change, 12);
 });
 
+test('a scan is set against the wiring, and one of its dots runs as an experiment', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  page.setDefaultTimeout(20_000);
+  const job = await request.post('/api/experiments/open-loop-scan', {
+    data: {
+      circuit: 'fafb783-dna02',
+      drive: [{cell_type: 'LC10a', side: 'left', value: 0.4}],
+      target: ['DNa02'],
+      types: ['AOTU025', 'AOTU019', 'PFL3', 'LC10a'],
+      parameters: {global_gain: 0.0012, input_gain: 1.5},
+      ms: 100,
+      average_ms: 20,
+    },
+  });
+  expect(job.ok(), await job.text()).toBe(true);
+  const {report} = await job.json();
+  const address = `/api/reports/${encodeURIComponent(report)}`;
+  await expect.poll(async () => (await request.get(address)).status(), {timeout: 60_000}).toBe(200);
+  const rows = (await (await request.get(address)).json()).summary.rows;
+  const wiring = await (await request.get(`${address}/influence`)).json();
+  expect(wiring.points).toHaveLength(4);
+  await openApp(page, `#/experiments/reports?id=${encodeURIComponent(report)}`);
+  const figure = page.getByRole('region', {name: 'Does the wiring alone predict it?'});
+  const read = figure.locator('.influence-read');
+  // The largest effect that was not driven is read first. The arrow keys walk the rest in order.
+  const largest = rows.find((r: {driven: boolean}) => !r.driven);
+  await expect(read).toContainText(largest.cell_type);
+  await expect(figure.getByText(/^One dot for each of 4 cell types/)).toBeVisible();
+  const plot = figure.getByRole('group');
+  await plot.focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+  await expect(read).toContainText('PFL3');
+  await page.keyboard.press('Home');
+  await expect(read).toContainText(rows[0].cell_type);
+  await figure.getByLabel('Log scale on both sides of zero').check();
+  await expect(read).toContainText(rows[0].cell_type);
+
+  // It opens with the settings of the scan, those the form has no field for among them.
+  while (!(await read.textContent())!.includes(largest.cell_type)) {
+    await plot.focus();
+    await page.keyboard.press('ArrowRight');
+  }
+  await read.getByRole('link', {name: 'Open this experiment'}).click();
+  const form = page.getByRole('form', {name: 'Open-loop experiment'});
+  await expect(form.getByText(/^Filled in from a scan/)).toBeVisible();
+  await expect(page).toHaveURL(/#\/experiments\/open-loop$/);
+  const sent = page.waitForRequest((r) => r.method() === 'POST' && /open-loop$/.test(r.url()));
+  await form.getByRole('button', {name: 'Run the experiment'}).click();
+  expect((await sent).postDataJSON().parameters).toMatchObject({
+    global_gain: 0.0012,
+    input_gain: 1.5,
+  });
+  const answer = page.getByRole('region', {name: 'The answer'});
+  await expect(answer.locator('.open-rows li')).toHaveCount(1, {timeout: 60_000});
+  const list = await (await request.get('/api/reports?command=open-loop&limit=1')).json();
+  const again = await (
+    await request.get(`/api/reports/${encodeURIComponent(list.reports[0].id)}`)
+  ).json();
+  expect(again.summary.rows[0].change).toBe(largest.change);
+});
+
 test('the front page pokes the real fly model and says what changed, with its assumptions', async ({
   page,
 }) => {

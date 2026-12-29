@@ -572,6 +572,8 @@ export default function App() {
                   jobsLoaded={jobsLoaded}
                   refreshJobs={refreshJobs}
                   cancelJob={(id) => void cancelJob(id)}
+                  from={route.params.get('from')}
+                  fromType={route.params.get('type')}
                   focusCircuit={route.params.get('circuit')}
                   focusFitted={route.params.get('fitted') === '1'}
                   focusParts={{

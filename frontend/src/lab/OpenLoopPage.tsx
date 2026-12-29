@@ -1,17 +1,18 @@
 import {useEffect, useMemo, useState, type ChangeEvent, type FormEvent} from 'react';
 import {ArrowRight, Plus, X} from 'lucide-react';
-import type {Probe, CellTypePage} from '../api.gen';
+import type {Probe, CellTypePage, ReportDetail} from '../api.gen';
 import type {Job} from '../types';
 import {request} from '../api';
 import {routeHash} from '../route';
 import {loadDraft} from '../localDrafts';
 import {useLocalDraft} from '../useLocalDraft';
-import {isOpenLoop, roman, type ScanResult} from './lab';
+import {isOpenLoop, isScan, roman, type ScanResult} from './lab';
 import {
   EMPTY,
   OPEN_LOOP_DRAFT,
   exampleNames,
   formProblem,
+  fromScan,
   keepKnown,
   openLoopRequest,
   readOpenLoopDraft,
@@ -22,6 +23,7 @@ import {
   type Side,
 } from './openloop';
 import {OpenLoopFigure, ScanFigure} from './figures';
+import {InfluenceFigure} from './InfluenceFigure';
 import {
   CellTypeField,
   JobProgress,
@@ -141,6 +143,8 @@ export function OpenLoopPage({
   focusCircuit,
   focusFitted = false,
   focusParts = {},
+  from = null,
+  fromType = null,
 }: {
   jobs: Job[];
   jobsLoaded: boolean;
@@ -151,6 +155,9 @@ export function OpenLoopPage({
   focusFitted?: boolean;
   // Parts to drive, silence or measure, from a link on the Parts page.
   focusParts?: FocusParts;
+  // One cell type of a saved scan to fill the form from, by a link on its drawing.
+  from?: string | null;
+  fromType?: string | null;
 }) {
   const {circuits, error: circuitsError} = useCircuits();
   // The form is kept as a draft in this browser, so a reload or a visit to Reports keeps it,
@@ -161,7 +168,8 @@ export function OpenLoopPage({
       (!focusCircuit || draft.circuit === focusCircuit) &&
       !focusParts.drive &&
       !focusParts.silence &&
-      !focusParts.measure
+      !focusParts.measure &&
+      !from
       ? draft
       : EMPTY;
   });
@@ -196,9 +204,30 @@ export function OpenLoopPage({
     });
   };
 
+  // A link from a scan fills the form with that cell type's experiment, as the scan ran it.
+  const [linkError, setLinkError] = useState('');
+  useEffect(() => {
+    if (!from || !fromType || !circuits?.length) return;
+    let cancelled = false;
+    void request<ReportDetail>('GET', `/api/reports/${encodeURIComponent(from)}`).then((r) => {
+      if (cancelled) return;
+      const scan = r.ok && isScan(r.data.summary) ? r.data.summary : null;
+      if (!scan || !circuits.some((c) => c.name === scan.circuit))
+        return setLinkError('The scan this link came from cannot be read here.');
+      setLinkError('');
+      setForm({...EMPTY, ...fromScan(scan, fromType, from)});
+      if (!one.job || !['queued', 'running'].includes(one.job.status)) one.clear();
+      // The form is a draft from here on, which a reload keeps, and the same link works again.
+      window.location.replace(routeHash('openloop'));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [from, fromType, circuits]);
+
   // The first brain: the draft's, else the one asked for, else the fly's DNa02 circuit.
   useEffect(() => {
-    if (!circuits?.length) return;
+    if (!circuits?.length || (from && !linkError)) return;
     if (form.circuit && circuits.some((c) => c.name === form.circuit)) return;
     const pick =
       circuits.find((c) => c.name === focusCircuit) ??
@@ -210,7 +239,7 @@ export function OpenLoopPage({
     setForm((f) => ({...EMPTY, ...f, circuit: pick.name, ...start, ...(asked ?? {}), fitted}));
     if (asked) setFilled(true);
     else begin(pick.name, start);
-  }, [circuits, focusCircuit, form.circuit]);
+  }, [circuits, focusCircuit, form.circuit, from, linkError]);
 
   const chooseCircuit = (name: string) => {
     const next = circuits?.find((c) => c.name === name);
@@ -356,6 +385,13 @@ export function OpenLoopPage({
               </select>
             </label>
             {circuitsError && <p className="lab-note error">{circuitsError}</p>}
+            {linkError && <p className="lab-note error">{linkError}</p>}
+            {form.carried && (
+              <p className="lab-note">
+                Filled in from <a href={routeHash('reports', {id: form.carried.report})}>a scan</a>,
+                with its brain, drive, timing and settings.
+              </p>
+            )}
             {circuit && (
               <BrainNotes circuit={circuit} suggested={form.suggested} others={form.others} />
             )}
@@ -1080,7 +1116,14 @@ export function OpenLoopPage({
               {form.kind === 'one' && isOpenLoop(summary) && <OpenLoopFigure result={summary} />}
               {watching && isTrace(summary) && <TraceView key={run.detail.id} result={summary} />}
               {form.kind === 'scan' && Array.isArray(summary.rows) && (
-                <ScanFigure result={summary as unknown as ScanResult} />
+                <>
+                  <ScanFigure result={summary as unknown as ScanResult} />
+                  <InfluenceFigure
+                    key={run.detail.id}
+                    report={run.detail.id}
+                    scan={summary as unknown as ScanResult}
+                  />
+                </>
               )}
               <Labels
                 labels={summary.labels as Record<string, string>}

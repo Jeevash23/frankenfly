@@ -1,7 +1,7 @@
 // The Open loop page's form as plain data: where each brain starts, what a request holds, and what
 // stops it from being sent. The server checks everything again.
 import type {Probe, ConnectomeSettings, OpenLoopRequest, OpenLoopScanRequest} from '../api.gen.ts';
-import {driveProblems, settingsProblem} from './lab.ts';
+import {driveProblems, settingsProblem, type ScanResult} from './lab.ts';
 import {switchProblem, tracePlan, type SwitchRow} from './trace.ts';
 
 // The circuit fields the form reads (a subset of the circuit list's entries).
@@ -47,6 +47,8 @@ export type OpenLoopForm = {
   recordEvery: string;
   probe?: Probe | null;
   draw?: {seed: string; spread: string; probability: string} | null;
+  // What a saved report brought along that the form has no field for (fromScan).
+  carried?: {report: string; parameters: ConnectomeSettings} | null;
 };
 
 const FLY_DRIVE = ['LC10a', 'LC10b', 'LC10c', 'LC10d', 'LC10e', 'LC10f'];
@@ -69,6 +71,7 @@ export function startFor(circuit: CircuitInfo | undefined): Partial<OpenLoopForm
     recordEvery: '',
     probe: null,
     draw: null,
+    carried: null,
   } as Partial<OpenLoopForm>;
   if (!circuit) return blank;
   const suggested = !!circuit.suggested_parameters;
@@ -132,12 +135,59 @@ export const EMPTY: OpenLoopForm = {
 
 // The parameters a request sets: only what the reader filled in.
 export function chosenParameters(form: OpenLoopForm): ConnectomeSettings | undefined {
-  const p: ConnectomeSettings = {};
+  const p: ConnectomeSettings = {...form.carried?.parameters};
   if (form.threshold.trim()) p.synapse_threshold = Number(form.threshold);
   if (form.gain.trim()) p.global_gain = Number(form.gain);
   if (form.others) p.other_transmitters = form.others;
   if (form.dynamics) p.dynamics = form.dynamics;
   return Object.keys(p).length ? p : undefined;
+}
+
+// A saved report's settings split into those the forms have a field for and the rest.
+export function splitSettings(parameters: Record<string, unknown> | undefined) {
+  const {
+    circuit: _circuit,
+    backend: _backend,
+    synapse_threshold: threshold,
+    global_gain: gain,
+    other_transmitters: others,
+    dynamics,
+    ...rest
+  } = (parameters ?? {}) as ConnectomeSettings & {circuit?: string};
+  return {
+    fields: {
+      threshold: threshold ? String(threshold) : '',
+      gain: gain ? String(gain) : '',
+      others: others ?? ('' as const),
+      dynamics: dynamics ?? ('' as const),
+    },
+    rest: rest as ConnectomeSettings,
+  };
+}
+
+// One line of a scan as an experiment of its own: the same brain, drive, settings and timing, that
+// cell type changed as the scan changed it, and the scan's targets measured.
+export function fromScan(scan: ScanResult, type: string, report: string): Partial<OpenLoopForm> {
+  const {fields, rest} = splitSettings(scan.parameters);
+  return {
+    ...startFor(undefined),
+    kind: 'one',
+    watch: false,
+    circuit: scan.circuit,
+    suggested: false,
+    fitted: !!scan.standing?.length,
+    drive: scan.drive.map((d) => ({...d, side: d.side as Side})),
+    changes: [
+      {name: type, side: scan.side as Side, mode: scan.mode as Mode, value: scan.value ?? 0},
+    ],
+    measure: scan.target,
+    target: scan.target,
+    ...fields,
+    ms: scan.ms,
+    averageMs: scan.average_ms,
+    seed: scan.seed ?? 0,
+    carried: {report, parameters: rest},
+  };
 }
 
 export function openLoopRequest(form: OpenLoopForm): OpenLoopRequest {
@@ -315,6 +365,14 @@ export function readOpenLoopDraft(value: unknown): OpenLoopForm | null {
         }
       : {}),
     ...(v.probe !== undefined ? {probe: readProbe(v.probe)} : {}),
+    ...(str(obj(v.carried).report)
+      ? {
+          carried: {
+            report: str(obj(v.carried).report),
+            parameters: obj(obj(v.carried).parameters) as ConnectomeSettings,
+          },
+        }
+      : {}),
     kind: v.kind === 'scan' ? 'scan' : 'one',
     circuit,
     suggested: v.suggested === true,
