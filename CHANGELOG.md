@@ -29,6 +29,7 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 - The nine toolkit commands that check finished studies say so in `--help`. Where their saved files are missing they stop with one plain message that names the page of the study.
 - **Other animals** puts what you can do with a brain beside its name, and shows one reference with the rest behind a click. Its plates line up.
 - The scan chart marks the strongest type that was not driven, and lists driven types apart from the ranking.
+- The **Scorecard** sets every scored model side by side, with the tests down and the models across. Each cell has its result and its number. Passes that follow from the engineered readout are drawn hollow, and the last row counts those that do not. Choosing a cell opens the finding, the rule and the caveats. It used to show one model at a time behind a menu.
 - **Shuffled wiring** says a result is near an edge of the draws only outside their 5th to 95th percentile. It used to say so for half of all results by chance. The axis of an activity no longer starts below zero.
 - The brain map names every row by its number, under one heading, "Mean connections from the input".
 - A notebook shows each attached report as its result in a sentence with its drawing, where it used to show a file name. The table that compares reports starts with their results, writes settings in words, and gives a shuffled-wiring comparison its brain, its drive and its percentiles.

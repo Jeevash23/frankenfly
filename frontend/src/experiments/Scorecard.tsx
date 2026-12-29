@@ -1,23 +1,28 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState, type KeyboardEvent} from 'react';
 import {ClipboardCheck} from 'lucide-react';
 import type {Job, State} from '../types';
 import {when} from '../format';
 import {request} from '../api';
 import {
   cardLabel,
+  columnName,
+  earned,
   finishedScorecards,
+  gridCell,
+  inOrder,
   keyFor,
   pickCard,
   requestFor,
   resultDetail,
-  STATUS_MARK,
   STATUS_TEXT,
+  testUnit,
+  type GridMark,
   type ScorecardListing,
 } from '../scorecard';
 import {jobActive} from '../jobs';
 
-// The validation scorecard: each published perturbation → behavior result, scored for the latest
-// run of every model, with the source, the rule fixed in advance and the measured number.
+// The validation scorecard: each published perturbation → behavior result against every model scored
+// so far, with the measured number. Choosing a cell gives its source, its rule and its caveats.
 export function ScorecardPanel({
   state,
   jobs,
@@ -80,7 +85,6 @@ export function ScorecardPanel({
     if (!disabled && !busy) void score();
   }, [autoScore, !!listing, !!state]);
   if (!listing) return <p className="microcopy">{error || 'Reading the scorecards…'}</p>;
-  const card = pickCard(listing.scorecards, chosen ?? keyFor(current));
   const running = jobs.some(
     (j) =>
       j.kind === 'scorecard' &&
@@ -99,26 +103,9 @@ export function ScorecardPanel({
         <p className="microcopy">
           Each test manipulates a cell type the way a published experiment did and scores the
           behavior by a rule fixed before any model was scored. A pass shows that this model
-          reproduces the result, not that it is a validated fly; results marked “by construction”
-          follow from the engineered readout rather than from the wiring.
+          reproduces the result, not that it is a validated fly.
         </p>
         <div className="scorecard-controls">
-          {listing.scorecards.length > 0 && (
-            <label>
-              Model
-              <select
-                value={card?.key ?? ''}
-                onChange={(e) => setChosen(e.target.value)}
-                aria-label="Scorecard to show"
-              >
-                {listing.scorecards.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {cardLabel(c)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
           <label>
             Body
             <select
@@ -145,65 +132,8 @@ export function ScorecardPanel({
           </p>
         )}
         {error && <p className="microcopy">{error}</p>}
-        {card ? (
-          <>
-            <p className="scorecard-summary">
-              <strong>{cardLabel(card)}:</strong> {card.summary.text}.{' '}
-              <span className="microcopy">
-                {card.seeds.length} seeds, {card.duration_s} s trials, scored {when(card.created)}
-                {card.version !== listing.version ? ' with an older version of the tests' : ''}.
-              </span>
-            </p>
-            <div className="summary-table-wrap">
-              <table className="scorecard-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Test</th>
-                    <th scope="col">Result</th>
-                    <th scope="col">Measured</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {card.tests.map((t) => (
-                    <tr key={t.id} className={`scorecard-row ${t.status}`}>
-                      <td>
-                        <details>
-                          <summary>{t.title}</summary>
-                          <p>{t.source.finding}</p>
-                          <p>
-                            <a href={t.source.url} target="_blank" rel="noreferrer">
-                              {t.source.citation}
-                            </a>
-                          </p>
-                          <p>
-                            <strong>Rule:</strong> {t.rule}
-                          </p>
-                          {t.caveats.map((c) => (
-                            <p key={c} className="microcopy">
-                              {c}
-                            </p>
-                          ))}
-                        </details>
-                      </td>
-                      <td>
-                        <span className={`scorecard-status ${t.status}`}>
-                          {STATUS_MARK[t.status]} {STATUS_TEXT[t.status]}
-                        </span>
-                      </td>
-                      <td>
-                        {resultDetail(t)}
-                        {t.by_construction && (
-                          <small className="by-construction">
-                            By construction: {t.by_construction}
-                          </small>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
+        {listing.scorecards.length ? (
+          <ScorecardGrid listing={listing} chosen={chosen ?? keyFor(current)} />
         ) : (
           <>
             <p className="scorecard-summary">
@@ -224,5 +154,169 @@ export function ScorecardPanel({
         )}
       </div>
     </section>
+  );
+}
+
+// One grid for every model. A cell is chosen by a click or with the arrow keys, and explained below.
+function ScorecardGrid({listing, chosen}: {listing: ScorecardListing; chosen: string}) {
+  const cards = inOrder(listing.scorecards);
+  const first = pickCard(listing.scorecards, chosen)!;
+  const scored = (key: string) =>
+    Math.max(
+      0,
+      listing.tests.findIndex((t) =>
+        cards.find((c) => c.key === key)?.tests.some((r) => r.id === t.id && r.measured),
+      ),
+    );
+  const [at, setAt] = useState({key: first.key, row: scored(first.key)});
+  // A model that has just been scored, or loaded in the Workbench, takes the choice.
+  useEffect(() => setAt({key: first.key, row: scored(first.key)}), [first.key]);
+  const table = useRef<HTMLTableElement>(null);
+  const card = cards.find((c) => c.key === at.key) ?? first;
+  const test = listing.tests[at.row];
+  const result = card.tests.find((t) => t.id === test.id);
+  const onKey = (e: KeyboardEvent) => {
+    const moves: Record<string, [number, number]> = {
+      ArrowRight: [1, 0],
+      ArrowLeft: [-1, 0],
+      ArrowDown: [0, 1],
+      ArrowUp: [0, -1],
+    };
+    const move = moves[e.key];
+    if (!move) return;
+    e.preventDefault();
+    const column = Math.min(cards.length - 1, Math.max(0, cards.indexOf(card) + move[0]));
+    const row = Math.min(listing.tests.length - 1, Math.max(0, at.row + move[1]));
+    setAt({key: cards[column].key, row});
+    table.current
+      ?.querySelector<HTMLButtonElement>(`[data-cell="${row}:${cards[column].key}"]`)
+      ?.focus();
+  };
+  return (
+    <>
+      <div className="score-grid-wrap">
+        <table className="score-grid" ref={table} role="grid" aria-label="Tests by model">
+          <thead>
+            <tr>
+              <th scope="col">Published result</th>
+              {cards.map((c) => {
+                const [name, rest] = columnName(c);
+                return (
+                  <th scope="col" key={c.key}>
+                    {name}
+                    <small>{rest}</small>
+                    {c.version !== listing.version && <small>older tests</small>}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody onKeyDown={onKey}>
+            {listing.tests.map((t, row) => (
+              <tr key={t.id}>
+                <th scope="row">
+                  {t.title}
+                  {testUnit(cards, t.id) && <small>{testUnit(cards, t.id)}</small>}
+                </th>
+                {cards.map((c) => {
+                  const r = c.tests.find((x) => x.id === t.id);
+                  const {mark, number} = gridCell(r);
+                  const here = c.key === card.key && row === at.row;
+                  const quiet = !!r?.by_construction || !r?.measured;
+                  return (
+                    <td key={c.key}>
+                      <button
+                        type="button"
+                        className={quiet ? 'quiet' : undefined}
+                        data-cell={`${row}:${c.key}`}
+                        tabIndex={here ? 0 : -1}
+                        aria-pressed={here}
+                        aria-label={`${cardLabel(c)}: ${r ? STATUS_TEXT[r.status] : 'No result'}${r?.by_construction ? ' by construction' : ''}${number ? `, ${number}` : ''}`}
+                        onClick={() => setAt({key: c.key, row})}
+                      >
+                        {mark && <Mark kind={mark} />}
+                        {number}
+                      </button>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Passes that are not by construction</th>
+              {cards.map((c) => (
+                <td key={c.key}>
+                  {earned(c)} of {c.summary.scored}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p className="score-key" aria-hidden>
+        {(
+          [
+            ['pass', 'Pass'],
+            ['hollow', 'Pass by construction'],
+            ['partial', 'Partial'],
+            ['fail', 'Fail'],
+            ['not_testable', 'Not testable'],
+            ['blocked', 'Blocked'],
+          ] as const
+        ).map(([kind, words]) => (
+          <span key={kind}>
+            <Mark kind={kind} /> {words}
+          </span>
+        ))}
+        <span className="quiet">Grey results follow from the engineered readout</span>
+      </p>
+      <section className="score-detail" aria-live="polite" aria-label="The chosen result">
+        <p className="lab-kicker">{cardLabel(card)}</p>
+        <h3>{test.title}</h3>
+        {result ? (
+          <p className="score-measured">
+            <strong>{STATUS_TEXT[result.status]}.</strong> {resultDetail(result)}
+          </p>
+        ) : (
+          <p className="score-measured">This model was scored without this test.</p>
+        )}
+        {result?.by_construction && <p>By construction: {result.by_construction}</p>}
+        <p>
+          {test.source.finding}{' '}
+          <a href={test.source.url} target="_blank" rel="noreferrer">
+            {test.source.citation}
+          </a>
+        </p>
+        <p>
+          <strong>Rule:</strong> {(result ?? test).rule}
+        </p>
+        {(result ?? test).caveats.map((c) => (
+          <p key={c} className="microcopy">
+            {c}
+          </p>
+        ))}
+        <p className="microcopy">
+          {card.seeds.length} seeds, {card.duration_s} s trials, scored {when(card.created)}
+          {card.version !== listing.version ? ' with an older version of the tests' : ''}.
+        </p>
+      </section>
+    </>
+  );
+}
+
+// A result's mark. Full is a pass, half is in part, hollow is by construction.
+function Mark({kind}: {kind: GridMark}) {
+  return (
+    <svg className="score-mark" viewBox="0 0 12 12" width={12} height={12} aria-hidden>
+      {(kind === 'pass' || kind === 'hollow' || kind === 'partial') && (
+        <circle cx={6} cy={6} r={4.2} className={kind === 'pass' ? 'full' : undefined} />
+      )}
+      {kind === 'partial' && <path className="full" d="M6 1.8a4.2 4.2 0 0 0 0 8.4Z" />}
+      {(kind === 'fail' || kind === 'error') && <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />}
+      {(kind === 'not_testable' || kind === 'inconclusive') && <path d="M3 6h6" />}
+      {kind === 'blocked' && <path d="M3 9l6-6" />}
+    </svg>
   );
 }

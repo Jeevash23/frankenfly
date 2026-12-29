@@ -1,4 +1,5 @@
-import {expect, openApp, resetToy, test} from './helpers';
+import {mkdirSync, rmSync, writeFileSync} from 'node:fs';
+import {APP_ROOT, expect, openApp, resetToy, test} from './helpers';
 
 // The app shell: old addresses, the sidebar, the theme toggle, the command palette and the
 // phone drawer.
@@ -213,4 +214,69 @@ test('on a phone the sidebar is a drawer', async ({page}) => {
   await page.keyboard.press('Escape');
   await expect(nav).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('the scorecard sets every model side by side and explains the chosen result', async ({
+  page,
+  request,
+}) => {
+  const {version, tests} = await (await request.get('/api/scorecards')).json();
+  const folder = `${APP_ROOT}/runs/scorecards`;
+  mkdirSync(folder, {recursive: true});
+  const files = (
+    [
+      ['connectome-fafb783-dna02-rate-toy', 'fafb783-dna02 · rate', 320.9, 'DNa02 is read out'],
+      ['connectome-fafb783-steering-rate-toy', 'fafb783-steering · rate', 23.7, null],
+    ] as const
+  ).map(([key, label, value, by_construction]) => {
+    const [circuit, dynamics] = label.split(' · ');
+    const card = {
+      format: 'digitalfly-scorecard',
+      key,
+      version,
+      created: '2026-12-29T10:00:00+00:00',
+      engine: 'toy',
+      seeds: [1, 2, 3],
+      duration_s: 3,
+      model: {neural_model: 'connectome', circuit, dynamics, readout_types: [], label},
+      summary: {pass: 1, scored: 1, text: '1 pass of 1 scored'},
+      tests: tests.map((t: object, i: number) => ({
+        ...t,
+        status: i ? 'blocked' : 'pass',
+        measured: i ? null : {text: `+${value} °/s ipsilateral`, value, unit: '°/s'},
+        reasons: i ? ['no such sense'] : [],
+        by_construction: i ? null : by_construction,
+      })),
+    };
+    writeFileSync(`${folder}/${key}.json`, JSON.stringify(card));
+    return `${folder}/${key}.json`;
+  });
+  try {
+    await openApp(page, '#/validate/scorecard');
+    const grid = page.getByRole('grid', {name: 'Tests by model'});
+    const cell = (name: string) => grid.getByRole('button', {name});
+    await expect(cell('fafb783-dna02 · rate · toy body: Pass by construction, +321')).toBeVisible();
+    await expect(grid.getByRole('row', {name: /not by construction/})).toContainText(
+      '0 of 11 of 1',
+    );
+    const wired = cell('fafb783-steering · rate · toy body: Pass, +23.70');
+    await wired.click();
+    await expect(wired).toHaveAttribute('aria-pressed', 'true');
+    const detail = page.getByRole('region', {name: 'The chosen result'});
+    await expect(detail).toContainText('+23.7 °/s ipsilateral');
+    await expect(detail).toContainText(tests[0].rule);
+    // The arrow keys choose another cell, and the one in view is the only tab stop.
+    await page.keyboard.press('ArrowDown');
+    await expect(detail).toContainText('no such sense');
+    await expect(detail.getByRole('heading')).toHaveText(tests[1].title);
+    await page.keyboard.press('ArrowLeft');
+    await expect(detail).toContainText('fafb783-dna02 · rate');
+    await expect(grid.locator('button[tabindex="0"]')).toHaveCount(1);
+    await page.setViewportSize({width: 390, height: 844});
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+  } finally {
+    files.forEach((file) => rmSync(file));
+  }
 });

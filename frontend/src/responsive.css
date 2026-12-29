@@ -431,31 +431,14 @@
     grid-template-columns: 85px 1fr;
   }
 }
-/* The validation scorecard stacks each test's cells on phones. */
 @container page (max-width: 600px) {
   .scorecard-body {
     padding: 0 16px 14px;
   }
-  .scorecard-table thead {
-    display: none;
-  }
-  .scorecard-table,
-  .scorecard-table tbody,
-  .scorecard-table tr,
-  .scorecard-table td {
-    display: block;
-  }
-  .scorecard-table tr {
-    border-top: 1px solid var(--line-soft);
-    padding: 8px 0;
-  }
-  .scorecard-table td {
-    border-top: 0;
-    padding: 3px 0;
-  }
-  .scorecard-table td:first-child {
-    min-width: 0;
-    max-width: none;
+  .score-grid :is(thead, tbody, tfoot) th:first-child {
+    width: 140px;
+    min-width: 140px;
+    padding-right: 10px;
   }
 }
 /* Overview, Agents and page headers in narrower page columns. */

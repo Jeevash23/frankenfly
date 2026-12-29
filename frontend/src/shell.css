@@ -547,15 +547,7 @@ select option {
   border-radius: 999px;
 }
 /* Tables share a header style and row rules. */
-:is(
-    .library-table,
-    .summary-table,
-    .scorecard-table,
-    .protocol-table,
-    .circuit-table,
-    .explore-table,
-    .data-table
-  )
+:is(.library-table, .summary-table, .protocol-table, .circuit-table, .explore-table, .data-table)
   thead
   th {
   color: var(--ink-eyebrow);
@@ -563,9 +555,7 @@ select option {
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
-:is(.library-table, .summary-table, .scorecard-table, .circuit-table, .explore-table)
-  tbody
-  tr:hover {
+:is(.library-table, .summary-table, .circuit-table, .explore-table) tbody tr:hover {
   background: var(--surface-2);
 }
 /* A button in a narrow table cell keeps its word whole. */

@@ -1679,71 +1679,122 @@ fieldset.condition-list {
   color: var(--ink-green);
   margin: 10px 0;
 }
-.scorecard-table {
-  border-collapse: collapse;
+.score-grid-wrap {
+  max-width: 100%;
+  margin: 18px 0 0;
+  overflow-x: auto;
+}
+.score-grid {
   width: 100%;
-  font-size: var(--text-min);
-  color: var(--ink-green);
+  border-collapse: collapse;
+  font-size: 13px;
+  color: var(--ink-strong);
   font-variant-numeric: tabular-nums;
 }
-.scorecard-table th,
-.scorecard-table td {
+.score-grid :is(th, td) {
+  padding: 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-weight: 400;
   text-align: left;
   vertical-align: top;
-  padding: 8px 12px 8px 0;
-  border-top: 1px solid var(--line-soft);
 }
-.scorecard-table thead th {
-  font-weight: 400;
-  color: var(--ink-green);
-  border-top: 0;
-}
-.scorecard-table td:first-child {
-  min-width: 220px;
-  max-width: 360px;
-}
-.scorecard-table summary {
-  cursor: pointer;
+.score-grid thead th {
+  min-width: 104px;
+  padding: 0 14px 10px 10px;
+  border-bottom-color: var(--ink-strong);
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
-.scorecard-table details p {
-  margin: 6px 0 0;
-  line-height: 1.5;
+/* The test stays in view while the models scroll under it. */
+.score-grid :is(thead, tbody, tfoot) th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 32%;
+  min-width: 190px;
+  padding: 10px 16px 10px 0;
+  background: var(--canvas);
+  line-height: 1.4;
 }
-.scorecard-status {
-  display: inline-block;
-  white-space: nowrap;
-  padding: 1px 7px;
-  border-radius: 9px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  font-weight: 500;
-}
-.scorecard-status.pass {
-  border-color: var(--accent-line);
-  background: var(--surface-2);
-  color: var(--ink-heading);
-}
-.scorecard-status.partial,
-.scorecard-status.inconclusive {
-  border-color: var(--note-warn-line);
-  background: var(--note-warn-bg);
-  color: var(--ink-warning);
-}
-.scorecard-status.fail,
-.scorecard-status.error {
-  border-color: var(--note-error-line);
-  background: var(--note-error-bg);
-  color: var(--ink-error);
-}
-.scorecard-status.not_testable,
-.scorecard-status.blocked {
-  color: var(--ink-micro);
-}
-.by-construction {
+.score-grid small {
   display: block;
-  margin-top: 4px;
-  color: var(--ink-warning);
+  font-size: var(--text-min);
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+.score-grid td button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  padding: 10px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.score-grid td button:hover {
+  background: var(--surface-2);
+}
+.score-grid td button[aria-pressed='true'] {
+  background: none;
+}
+.score-grid td:has(button[aria-pressed='true']) {
+  box-shadow: inset 0 0 0 1.5px var(--signal);
+}
+.score-mark {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+.score-mark .full {
+  fill: currentColor;
+}
+.score-grid tfoot :is(th, td) {
+  border-top: 1px solid var(--ink-strong);
+  border-bottom: 0;
+}
+.score-grid tfoot td {
+  padding: 10px;
+}
+:is(.score-grid, .score-key) .quiet {
+  color: var(--ink-muted);
+}
+.score-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 12px 0 0;
+  font-size: var(--text-min);
+}
+.score-key .score-mark {
+  vertical-align: -2px;
+}
+.score-detail {
+  max-width: 76ch;
+  margin: 24px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-green);
+}
+.score-detail h3 {
+  margin: 6px 0 8px;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--ink-strong);
+}
+.score-detail p:not(.lab-kicker) {
+  margin: 0 0 8px;
+}
+.score-detail .score-measured {
+  font-size: 15px;
+  color: var(--ink-strong);
 }
 .scorecard-tests {
   margin: 0;

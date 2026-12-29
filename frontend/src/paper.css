@@ -155,15 +155,7 @@
 }
 
 /* ---- Tables: a rule above, mono heads, hairlines between rows -------------------------------- */
-:is(
-    .library-table,
-    .summary-table,
-    .scorecard-table,
-    .protocol-table,
-    .circuit-table,
-    .explore-table,
-    .data-table
-  )
+:is(.library-table, .summary-table, .protocol-table, .circuit-table, .explore-table, .data-table)
   thead
   th {
   background: transparent;
