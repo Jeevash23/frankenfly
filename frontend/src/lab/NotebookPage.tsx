@@ -88,6 +88,15 @@ const quoted = (question: string) =>
 // A report brought here by "Add to notebook": whether the notebook had it already, whether there was
 // other unsaved work then, and the draft as it was with the report added.
 type Arrived = {id: string; already: boolean; clean: boolean; draft: string};
+// Kept with the draft, so that the note and the choices it offers outlast a reload.
+function keptArrival(): Arrived | null {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(storage + '.arrival') ?? 'null');
+    return typeof raw?.id === 'string' && typeof raw.draft === 'string' ? raw : null;
+  } catch {
+    return null;
+  }
+}
 const showTime = (n: number | null) => (n === null ? '—' : n + ' ms');
 
 function Findings({result}: {result: Analysis}) {
@@ -624,7 +633,7 @@ export function NotebookPage({
       return false;
     }
   });
-  const [arrival, setArrival] = useState<Arrived | null>(null);
+  const [arrival, setArrival] = useState<Arrived | null>(keptArrival);
   const ids = book.reports ?? [],
     measures = book.comparison?.measurements ?? [];
   const arrived = arrival && ids.includes(arrival.id) ? arrival : null;
@@ -648,8 +657,9 @@ export function NotebookPage({
     try {
       sessionStorage.setItem(storage, JSON.stringify(book));
       sessionStorage.setItem(storage + '.dirty', dirty ? '1' : '');
+      sessionStorage.setItem(storage + '.arrival', JSON.stringify(arrival));
     } catch {}
-  }, [book, dirty]);
+  }, [book, dirty, arrival]);
   const update = (patch: Partial<Notebook>) => {
     setBook((b) => ({...b, ...patch}));
     setDirty(true);

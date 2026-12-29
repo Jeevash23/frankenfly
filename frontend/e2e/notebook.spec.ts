@@ -157,6 +157,9 @@ test('a report from another tab says where it went and can move to the last used
   await openApp(second, attach(reports[1]));
   const there = second.getByRole('group', {name: 'The report you added'});
   await expect(there).toContainText('The report was added to a new notebook.');
+  // The note and its choices outlast a reload, so that the report can still go along.
+  await second.reload();
+  await expect(there).toContainText('The report was added to a new notebook.');
   await there.getByRole('button', {name: `Add it to “${name}” instead`}).click();
   await expect(there).toContainText(`The report was added to “${name}”.`);
   await expect(second.getByRole('link', {name: reports[0], exact: true})).toBeVisible();
