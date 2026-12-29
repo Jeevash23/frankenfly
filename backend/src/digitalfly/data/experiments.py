@@ -666,7 +666,7 @@ def source_status(recipe: dict) -> list[dict]:
         file = spec.get("file")
         if not isinstance(file, str) or Path(file).is_absolute():
             continue
-        path = importer.CACHE / file
+        path = importer.table_path(recipe, file)
         if path not in seen:
             seen.add(path)
             out.append({"source": None, "file": file, "present": path.is_file(), "verified": path.is_file()})

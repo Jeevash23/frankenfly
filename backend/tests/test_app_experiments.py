@@ -482,6 +482,26 @@ def test_recipes_are_listed_and_imported_by_name_only(client, folders, tmp_path,
     assert follow(client, held["job"])["status"] == "done" and follow(client, importing["job"])["status"] == "done"
 
 
+def test_a_table_committed_next_to_the_recipes_is_found(client, folders):
+    """The worm's recipe reads one download and one table in the repository. Only the download can be missing."""
+    tables = folders["recipes"] / "tables"
+    tables.mkdir()
+    (tables / "neurons.csv").write_text(NEURONS)
+    (folders["recipes"] / "worm-brain.json").write_text(json.dumps(mini_recipe(
+        "worm-brain", sources=["mini-download"], neurons={**mini_recipe()["neurons"], "file": "tables/neurons.csv"})))
+    folders["downloads"].write_text(json.dumps([{"name": "mini-download", "folder": "mini", "save_as": "edges.csv",
+                                                 "bytes": len(EDGES.encode()), "url": "https://example.org/edges.csv"}]))
+
+    def listed():
+        return {r["name"]: r for r in client.get("/api/connectome/recipes").json()["recipes"]}["worm-brain"]
+    assert listed()["sources_ready"], listed()["sources"]
+    job = follow(client, start(client, "/api/connectome/import", {"recipe": "worm-brain"})["job"])
+    assert job["status"] == "done" and job["result"]["neurons"] == 8, job
+    (folders["cache"] / "mini/edges.csv").unlink()
+    assert not listed()["sources_ready"]
+    assert {s["file"] for s in listed()["sources"] if not s["verified"]} == {"mini/edges.csv"}
+
+
 def test_report_ids_cannot_leave_the_report_folders(client, tmp_path):
     toolkit_dir = tmp_path / "runs/toolkit"
     (toolkit_dir / "mcp").mkdir(parents=True)

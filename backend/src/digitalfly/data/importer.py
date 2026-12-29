@@ -435,14 +435,18 @@ def relative(recipe: dict) -> bool:
     return (recipe.get("weights") or {}).get("unit", "synapses") == "relative"
 
 
+def table_path(recipe: dict, file) -> Path:
+    """Where a table file is looked for: absolute, or in the download cache, or else next to the recipe (a table
+    committed with it)."""
+    path = Path(file)
+    if path.is_absolute():
+        return path
+    cached, beside = CACHE / path, Path(recipe.get("_folder") or RECIPES) / path
+    return beside if not cached.is_file() and beside.is_file() else cached
+
+
 def _resolve(recipe: dict, spec: dict) -> Path:
-    """A table file: absolute, or in the download cache, or else next to the recipe (a table committed with it)."""
-    path = Path(_need(spec, "file"))
-    if not path.is_absolute():
-        beside = Path(recipe.get("_folder") or RECIPES) / path
-        path = CACHE / path
-        if not path.is_file() and beside.is_file():
-            path = beside
+    path = table_path(recipe, _need(spec, "file"))
     if not path.is_file():
         raise FileNotFoundError(f"{path} is missing." + (f" Fetch it with: backend/.venv/bin/python "
                                                          f"scripts/import_connectome.py fetch {recipe['name']}"
