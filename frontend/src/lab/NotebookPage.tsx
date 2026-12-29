@@ -452,7 +452,7 @@ function Attachment({
       {error && <p role="alert">{error}</p>}
       {report && (
         <p className="lab-hint">
-          {report.circuit} · {commandTitle(report.command)} · {report.source} ·{' '}
+          {report.circuit ?? report.model} · {commandTitle(report.command)} · {report.source} ·{' '}
           {when(report.created)}
         </p>
       )}
@@ -786,7 +786,7 @@ export function NotebookPage({attach}: {attach: string | null}) {
                   .filter((t) => !ids.includes(t.id))
                   .map((t) => (
                     <option value={t.id} key={t.id}>
-                      {t.circuit} · {commandTitle(t.command)} · {t.id}
+                      {t.circuit ?? t.model} · {commandTitle(t.command)} · {t.id}
                     </option>
                   ))}
               </select>

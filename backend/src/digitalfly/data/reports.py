@@ -41,6 +41,7 @@ class ReportItem(StrictModel):
     source: Literal["app", "agent", "command line"]
     command: str | None = Field(description="The toolkit command that wrote it, such as nulls or open-loop")
     circuit: str | None
+    model: str | None = Field(default=None, description="What a scorecard scored, when that is not a circuit")
     created: str = Field(description="When its JSON was last written (UTC, ISO 8601)")
     bytes: int = Field(description="Size of its JSON file")
     files: list[Literal["json", "csv", "md", "statistics", "jsonl"]]
@@ -235,6 +236,12 @@ def _header(path: str, mtime_ns: int, size: int) -> dict | None:
     fields, _, _ = leading_fields(Path(path), HEAD_BYTES)
     if fields is None:
         return None
+    if fields.get("format") == "digitalfly-scorecard":  # a scorecard's file names its format, not its command
+        model = fields.get("model") if isinstance(fields.get("model"), dict) else {}
+        circuit, label = model.get("circuit"), model.get("label")
+        if isinstance(circuit, str):
+            return {"command": "scorecard", "circuit": circuit}
+        return {"command": "scorecard", "circuit": None, "model": label if isinstance(label, str) else None}
     command = fields.get("command")
     return {"command": command if isinstance(command, str) else None, "circuit": _circuit_of(fields)}
 

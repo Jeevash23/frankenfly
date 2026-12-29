@@ -195,7 +195,9 @@ export function ReportsPage({
                     >
                       <span className="report-row-title">
                         {commandTitle(r.command)}
-                        {r.circuit && <span className="report-row-brain">{r.circuit}</span>}
+                        {(r.circuit ?? r.model) && (
+                          <span className="report-row-brain">{r.circuit ?? r.model}</span>
+                        )}
                       </span>
                       <span className="report-row-meta">
                         <span className="report-source" data-source={r.source}>

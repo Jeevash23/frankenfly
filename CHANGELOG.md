@@ -14,6 +14,7 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 - The Agents & MCP page fits a phone, and its commands no longer run under the copy button.
 - **Add to notebook** says which notebook the report went to and offers the last one you used. The report stays with you when you switch notebooks, where it used to be dropped.
 - A live run refused over a drive or a change names the item and its own range, such as "Drive 1 has a value that is not a number from 0 to 1."
+- A scorecard run in the app is listed in Reports as a scorecard with its model, made by this app. It used to be an unnamed report from the command line.
 
 ## [0.12.0] - 2026-12-23
 

@@ -216,7 +216,7 @@ def client(tmp_path, monkeypatch):
         yield client
 
 
-def test_the_api_lists_tests_and_cards_and_starts_a_scorecard_job(client, monkeypatch):
+def test_the_api_lists_tests_and_cards_and_starts_a_scorecard_job(client, monkeypatch, tmp_path):
     listing = client.get("/api/scorecards").json()
     assert listing["version"] == sc.SCORECARD_VERSION and listing["scorecards"] == []
     assert [t["id"] for t in listing["tests"]] == sc.TEST_IDS
@@ -225,8 +225,8 @@ def test_the_api_lists_tests_and_cards_and_starts_a_scorecard_job(client, monkey
 
     submitted = []
 
-    def fake_submit(jobs, model, engine, circuit=None, dynamics="rate", key=None, label=None):
-        submitted.append((model, engine, circuit, dynamics, key, label))
+    def fake_submit(jobs, model, engine, circuit=None, dynamics="rate", key=None, label=None, out=None):
+        submitted.append((model, engine, circuit, dynamics, key, label, out))
         return jobs.submit("scorecard", label, [sys.executable, "-c", "print('{}')"], target=key,
                            duplicate="This model's scorecard is already waiting or running.")
     monkeypatch.setattr(background, "submit_scorecard", fake_submit)
@@ -240,6 +240,22 @@ def test_the_api_lists_tests_and_cards_and_starts_a_scorecard_job(client, monkey
     assert client.post("/api/scorecards/run", json={"model": "fly"}).status_code == 422
     engineered = client.post("/api/scorecards/run", json={"model": "engineered"})
     assert engineered.status_code == 202 and submitted[-1][4] == "engineered-toy"
+    # Its report goes with the app's others.
+    out = submitted[-1][6]
+    assert out.parent == tmp_path / "runs/toolkit/app" and out.name.endswith("-scorecard-engineered-toy")
+
+
+def test_a_scorecard_is_listed_by_its_name_and_model(client, tmp_path):
+    """The saved card has a format and no command. The app names it, and its folder says who started it."""
+    for folder, model in (("app", {"neural_model": "engineered", "circuit": None, "label": "Engineered six-unit model"}),
+                          ("", {"neural_model": "connectome", "circuit": "fafb783-dna02", "label": "fafb783-dna02 · rate"})):
+        path = tmp_path / "runs/toolkit" / folder / f"20261229T112812-scorecard-{model['neural_model']}-toy.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"format": "digitalfly-scorecard", "version": 1, "model": model, "tests": []}))
+    listed = {r["source"]: r for r in client.get("/api/reports").json()["reports"]}
+    assert {k: (r["command"], r["circuit"], r.get("model")) for k, r in listed.items()} == {
+        "app": ("scorecard", None, "Engineered six-unit model"), "command line": ("scorecard", "fafb783-dna02", None)}
+    assert client.get(f"/api/reports/{listed['app']['id']}").json()["model"] == "Engineered six-unit model"
 
 
 def test_the_real_job_command_names_the_model(monkeypatch):
@@ -253,3 +269,5 @@ def test_the_real_job_command_names_the_model(monkeypatch):
     assert kind == "scorecard" and target == "k"
     assert command[1:] == [str(ROOT / "scripts/toolkit.py"), "scorecard", "--model", "connectome", "--engine", "flygym",
                            "--progress", "--circuit", "fafb783-dna02", "--set", "dynamics=spiking"]
+    background.submit_scorecard(Manager(), "engineered", "toy", key="k", out=ROOT / "runs/toolkit/app/x-scorecard-k")
+    assert commands[1][1][-2:] == ["--out", str(ROOT / "runs/toolkit/app/x-scorecard-k")]

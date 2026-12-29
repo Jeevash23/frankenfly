@@ -844,6 +844,7 @@ def create_app(config: RunConfig | None = None, render: bool = True):
         try:
             job = background.submit_scorecard(jobs, body.model, body.engine, target.parameters().circuit,
                                               body.dynamics, key=key,
+                                              out=experiments.report_stem(ROOT, f"scorecard-{key}")[0],
                                               label=f"Scorecard: {scorecards.label_for(target)} ({body.engine})")
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc

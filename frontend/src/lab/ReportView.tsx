@@ -78,6 +78,7 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
           <h3 id={`report-${detail.id}`}>
             {commandTitle(detail.command)}
             {detail.circuit && <span> on {detail.circuit}</span>}
+            {!detail.circuit && detail.model && <span> for {detail.model}</span>}
           </h3>
           <p className="report-id">
             <code>{detail.id}</code> · {bytes(detail.bytes)}

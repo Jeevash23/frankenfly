@@ -285,12 +285,15 @@ def submit_replay(jobs: JobManager, directory: Path) -> Job:
 
 
 def submit_scorecard(jobs: JobManager, model: str, engine: str, circuit: str | None = None, dynamics: str = "rate",
-                     key: str | None = None, label: str | None = None) -> Job:
-    """Queue `scripts/toolkit.py scorecard` for one model; it publishes runs/scorecards/<key>.json when done."""
+                     key: str | None = None, label: str | None = None, out: Path | None = None) -> Job:
+    """Queue `scripts/toolkit.py scorecard` for one model; it publishes runs/scorecards/<key>.json when done. `out` is
+    the stem of its report (default: a new one directly in runs/toolkit/, as from the command line)."""
     command = [sys.executable, str(ROOT / "scripts/toolkit.py"), "scorecard", "--model", model, "--engine", engine,
                "--progress"]
     if model == "connectome":
         command += ["--circuit", circuit, "--set", f"dynamics={dynamics}"]
+    if out is not None:
+        command += ["--out", str(out)]
     job = jobs.submit("scorecard", label or f"Scorecard {key}", command, target=key,
                       env=lambda: replay_environment(engine),
                       duplicate="This model's scorecard is already waiting or running.")
