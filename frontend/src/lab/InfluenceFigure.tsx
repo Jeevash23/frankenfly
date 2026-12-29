@@ -264,7 +264,8 @@ function Scatter({report, scan, data}: {report: string; scan: ScanResult; data: 
         {scan.dynamics === 'spiking' &&
           ' Spiking runs have chance in them and each type ran once, so a small change may be chance.'}
         {driven && ` Hollow dots are driven types${sum ? ', which the count leaves out' : ''}.`}
-        {data.failed > 0 && ` ${count(data.failed)} runs failed and have no dot.`}
+        {data.failed > 0 &&
+          ` ${count(data.failed)} ${data.failed === 1 ? 'run failed and has' : 'runs failed and have'} no dot.`}
         {data.fitted && ' The fitted output multipliers of this brain are not in the influence.'}
         {!data.checked &&
           ' This older report does not say which circuit file it ran on, so the wiring may have changed since.'}
