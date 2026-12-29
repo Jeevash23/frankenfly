@@ -70,7 +70,7 @@ Everything runs on your own computer, in your browser.</p>
 
 ## Quick start
 
-You need **Python 3.12** (3.13 and 3.14 also run the app, without FlyVis), **Node.js 22.12 or newer** (up to 26) with npm, and OpenGL for the 3D views. v0.6 was validated on x86-64 Linux, with the physics under a virtual display (Xvfb and GLFW) and in the Docker image with headless EGL; the optional FlyVis install was last validated at v0.5. Apple-silicon macOS was last validated at v0.2; later versions have not been run there. See [STATUS](STATUS.md#validation-summary).
+You need **Python 3.12** (3.13 and 3.14 also run the app, without FlyVis), **Node.js 22.12 or newer** (up to 26) with npm, and OpenGL for the 3D views. v0.12 was checked on x86-64 Linux, with the physics tests, and its Docker image was built and started in CI. The optional FlyVis install was last validated at v0.5. Apple-silicon macOS was last validated at v0.2; later versions have not been run there. See [STATUS](STATUS.md#validation-summary).
 
 ```sh
 git clone https://github.com/Jeevash23/frankenfly.git
@@ -123,6 +123,7 @@ All simulation runs in Python; the browser only displays it. Physics advances ev
 - [Architecture](docs/ARCHITECTURE.md): the closed loop, equations, timing and safety boundaries
 - [Dependencies](docs/DEPENDENCIES.md): pinned versions, CI and how to reproduce validation
 - [Status](STATUS.md): what's implemented and how it was validated
+- [Study results](docs/STUDY-RESULTS.md): what the studies with recorded flies found, most of it negative
 - [For agents](AGENTS.md): how an AI agent drives Connectarium or changes its code
 - [Changelog](CHANGELOG.md): what changed in each version
 - [Examples](examples/README.md): scripts that drive the app and run batches from Python

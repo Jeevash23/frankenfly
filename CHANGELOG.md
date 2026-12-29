@@ -17,6 +17,10 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 - A scorecard run in the app is listed in Reports as a scorecard with its model, made by this app. It used to be an unnamed report from the command line.
 - The weekly check of the pinned downloads works again. It reads every download list and recording manifest, and fails only when a file is gone or its size changed. Outages are warnings. Run it with `python3 scripts/check_links.py`.
 
+### Changed
+
+- The study results that opened STATUS and the research guide have a page of their own, [study results](docs/STUDY-RESULTS.md), with their wording unchanged.
+
 ## [0.12.0] - 2026-12-23
 
 The first public release since 0.8.0. It includes everything listed under 0.11.0 below, which was only ever a local build, and so was the work numbered 0.9 and 0.10.

@@ -1,52 +1,8 @@
 # Connectarium research workspace
 
-> **Correction · 21 December 2026.** The steering studies linked below form an exploratory benchmark. The wider controls found no reproducible advantage specific to BANC wiring, and stronger motion features removed the Howard calcium lead. Consult the [timing warnings](DATA-WARNINGS.md) before using processed signals. [Audit and controls](FORECAST-AUDIT.md)
+> **Correction · 21 December 2026.** The steering studies form an exploratory benchmark. Read the [correction](STUDY-RESULTS.md) before using their results.
 
-This guide covers DigitalFly, the embodied fly, and its brains. Other animals' brains are in [CONNECTOMES](CONNECTOMES.md). This is an experimental sensorimotor workbench with explicit modeling assumptions. Its tests establish computational behavior and repeatability, not biological validity. See the [setup instructions](../README.md#quick-start) and [validation summary](../STATUS.md).
-
-## Timing in the odor-plume recordings
-
-Use `imaging-clock` to audit frame order, interpolation and late information on one development fly. [The pilot](PLUME-PILOT.md) found that the current aligned image cannot be treated as an available input. The earlier completed images did not improve both errors over a flexible movement model. The five other imaging folders are unused.
-
-## Straight walking and short-range foot motion
-
-The [foot-motion screen](FOOT-MOTION-SCREEN.md) found a small gain from joint orientation with quadratic regression. The nonlinear reference using the six feet alone had lower errors in development. No second-day flies were used.
-
-## Relay patterns in anatomical reconstructions
-
-The [BANC mirror screen](RELAY-DEVELOPMENT.md) asks where the sign balance differs across leg nerves for 71 named descending types. Its [transfer plan](RELAY-PLAN.md) freezes all six coordinates before inspecting the second graph. A value above zero means a more positive balance than expected from that pathway’s unsigned destinations and total sign mix. It does not measure movement or the sign of an actual motor response. The [one anatomical transfer](RELAY-RESULTS.md) passed all seven checks. For 39 of 71 types both errors improved over raw contact counts. The lead over raw contact counts is not secure, because the 95% intervals for both gains include zero. Read the result as a wiring pattern that repeats between two animals.
-
-## Bilateral steering, single cells and spike availability
-
-The [bilateral imaging comparison](PFL3-RESULTS.md) tested one angular-velocity forecast roughly 150 ms ahead against 1,404 prespecified controls. The [locked criterion](PFL3-PLAN.md) failed even though all five flies improved both errors relative to matched motion. The [development history](PFL3-DEVELOPMENT.md) describes how motion, visual history and one-sided optical measurements narrowed the early advantage. The split separates all flies and sessions on each of two dates. This measurement does not test the wiring of a circuit.
-
-The [PFL3 screen](PFL3-SPIKES.md) uses recording dates to separate development fits and checks the effect of replacing current activity with older activity. The spike audit separates the time of a voltage peak from the time it becomes detectable.
-
-## Passive leg position
-
-The [vibration study](VIBRATION-RESULTS.md) measured the 400 Hz voltage component during 200 Hz stimulation. Six of ten held recordings exceeded the largest of five controls. The median margin and phase consistency missed the [locked criteria](VIBRATION-PLAN.md). The [duplicate file warnings](DATA-WARNINGS.md) explain why the pre-treatment arrays cannot count as additional records.
-
-[Whole-cell recordings during repeated tibia movements](PROPRIOCEPTION-SCREEN.md) test whether voltage distinguishes very small angle changes and how well the responses repeat. These experiments use an externally imposed joint angle. They do not measure natural steering. The [repeatability test](PASSIVE-RESULTS.md) failed. Copying the earlier change beat the fitted model. The [decision rule](PASSIVE-PLAN.md) includes a timing shift, controls that move responses between recordings, and a separate comparison once the new response has started. `scripts/toolkit.py leg-voltage` checks saved errors. `--development` uses only the seven earlier recordings.
-
-## Odor responses
-
-[Two retrospective matching screens](ODOR-SCREEN.md) stopped after a stimulus-order baseline beat calcium-based identification in the earlier flies. The result is a warning about designing a decoder. The published study tested a different question.
-
-The [repeat-response test](ODOR-RESULTS.md) failed its [decision rule](ODOR-PLAN.md) after strong same-odor and local optical comparisons. The [screens](ODOR-SCREEN.md) also document why presentation order is essential when evaluating odor identification. `scripts/toolkit.py odor-rank` verifies the completed test using saved errors only.
-
-The [portable test](ODOR-TRANSFER-PLAN.md) [failed on six Campbell recordings](ODOR-TRANSFER-RESULTS.md). The two attempts close this line. The toolkit flag `odor-rank --cross-study` reads the stored comparison and `--development` reruns only source-date folds.
-
-## Descending stimulation and movement
-
-The [five-line study](LEG-DESIGN.md) [failed the planned comparison](LEG-RESULTS.md). It maps bilateral descending types to three right-leg motor pools. The test compares an entire spatial pattern of motion changes across stimulated lines. Its [decision rule](LEG-PLAN.md) requires beating simple movement and direct-drive baselines, the unsigned projection and all shuffled controls. It says nothing about a firing-rate decoder, turning latency or force. `scripts/toolkit.py leg-response` checks saved data and `--development` reruns only the four pilots.
-
-## Completed arm changes
-
-The [Y-maze forecast](MAZE-PLAN.md) compares probabilities at a fixed inward crossing. It uses one physical record per fly and arena. Read the [screens](BEHAVIOR-SCREEN.md) for why another record’s count and the same arm’s prior direction are both important comparisons. `scripts/toolkit.py maze-study --development` requires only the local ShortYy file. Without that flag, the command verifies saved results. Neither option opens a confirmation recording. The [interrupted transfer](MAZE-RESULTS.md) has one completed cohort and no three-file decision.
-
-## Dynamic cord and external recordings
-
-The [frozen steering study](STEERING.md#dynamic-cord-and-frozen-transfer) scores recorded DNa02 activity with fixed settings, recurrence removed, static contrast and a wrong-trial control. The primary model beat zero by 3.09% on RMSE. MAE increased. The 11 flies had been inspected in earlier work. New recordings are needed for independent confirmation.
+This guide covers DigitalFly, the embodied fly, and its brains. Other animals' brains are in [CONNECTOMES](CONNECTOMES.md). What the studies found is in [study results](STUDY-RESULTS.md). This is an experimental sensorimotor workbench with explicit modeling assumptions. Its tests establish computational behavior and repeatability, not biological validity. See the [setup instructions](../README.md#quick-start) and [validation summary](../STATUS.md).
 
 ## What is now possible
 
