@@ -1,5 +1,8 @@
 import {expect, test as base, type APIRequestContext, type Page} from '@playwright/test';
 
+// The temporary copy of the app that the server runs in (playwright.config.ts).
+export const APP_ROOT = process.env.E2E_ROOT!;
+
 // The toy engine with the engineered model and geometric sensing: what start.sh --toy runs.
 export const TOY = {engine: 'toy', sensor_model: 'geometric', neural_model: 'engineered'};
 

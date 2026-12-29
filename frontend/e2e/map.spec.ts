@@ -2,11 +2,10 @@
 // wiring, chosen by keyboard and by class, and a small synthetic region graph with positions (not
 // data), written into data/circuits/local/ under a name of its own and deleted after.
 import {mkdirSync, rmSync, writeFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
-import {expect, openApp, test, unique} from './helpers';
+import {APP_ROOT, expect, openApp, test, unique} from './helpers';
 import {drawnLayout} from '../src/parts/brainmap';
 
-const LOCAL = fileURLToPath(new URL('../../data/circuits/local/', import.meta.url));
+const LOCAL = `${APP_ROOT}/data/circuits/local/`;
 
 // Two regions per hemisphere, with positions in a named space whose axes it does not name.
 function positioned(name: string) {

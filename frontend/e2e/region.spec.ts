@@ -1,10 +1,9 @@
 // The Explorer on a region-level connectome (circuit format 4): relative weights, never synapses. The test writes a
 // small synthetic format-4 circuit (not data) into data/circuits/local/ under a name of its own and deletes it after.
 import {mkdirSync, rmSync, writeFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
-import {expect, openApp, test, unique} from './helpers';
+import {APP_ROOT, expect, openApp, test, unique} from './helpers';
 
-const LOCAL = fileURLToPath(new URL('../../data/circuits/local/', import.meta.url));
+const LOCAL = `${APP_ROOT}/data/circuits/local/`;
 
 // Three regions per hemisphere; undirected weights as two directed connections each.
 function regionCircuit(name: string, positions = false) {

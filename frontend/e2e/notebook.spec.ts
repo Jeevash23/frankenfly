@@ -1,4 +1,13 @@
-import {expect, openApp, test, unique} from './helpers';
+import {existsSync, statSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {APP_ROOT, expect, openApp, test, unique} from './helpers';
+
+const NOTEBOOKS = 'runs/notebooks/studies.sqlite3';
+// When this checkout's own notebooks were last written, or null when it has none.
+const written = () => {
+  const file = fileURLToPath(new URL(`../../${NOTEBOOKS}`, import.meta.url));
+  return existsSync(file) ? statSync(file).mtimeMs : null;
+};
 
 test('turn a trace into a notebook, review a revision and export the evidence', async ({
   page,
@@ -7,6 +16,7 @@ test('turn a trace into a notebook, review a revision and export the evidence', 
   test.setTimeout(145000);
   page.setDefaultTimeout(18000);
   const name = unique('Silencing');
+  const before = written();
   await openApp(page, '#/experiments/open-loop?circuit=fafb783-dna02');
   const form = page.getByRole('form', {name: 'Open-loop experiment'});
   await form.getByRole('checkbox', {name: /Watch it as it runs/}).check();
@@ -22,6 +32,9 @@ test('turn a trace into a notebook, review a revision and export the evidence', 
   await expect(page.getByText('Mean difference')).toBeVisible();
   await page.getByRole('button', {name: 'Save notebook'}).click();
   await expect(page.getByText('Saved revision 1')).toBeVisible();
+  // It went into the temporary copy, never into the notebooks of the person running the tests.
+  expect(existsSync(`${APP_ROOT}/${NOTEBOOKS}`)).toBe(true);
+  expect(written()).toBe(before);
   await page.getByLabel('Conclusion').fill('Investigate recovery.');
   await page.getByRole('button', {name: 'Save notebook'}).click();
   await expect(page.getByText('Saved revision 2')).toBeVisible();

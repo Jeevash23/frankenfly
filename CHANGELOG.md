@@ -16,6 +16,7 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 - A live run refused over a drive or a change names the item and its own range, such as "Drive 1 has a value that is not a number from 0 to 1."
 - A scorecard run in the app is listed in Reports as a scorecard with its model, made by this app. It used to be an unnamed report from the command line.
 - The weekly check of the pinned downloads works again. It reads every download list and recording manifest, and fails only when a file is gone or its size changed. Outages are warnings. Run it with `python3 scripts/check_links.py`.
+- The browser tests run the app in a temporary copy and leave no notebooks, runs or reports in yours.
 
 ### Changed
 

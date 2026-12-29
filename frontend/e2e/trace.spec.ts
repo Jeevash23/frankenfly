@@ -1,8 +1,5 @@
 import {mkdirSync, rmSync, writeFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
-import {expect, openApp, test} from './helpers';
-
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+import {APP_ROOT, expect, openApp, test} from './helpers';
 
 // Open loop over time against the toy server, on a committed fly circuit: the form turns its change
 // into a switch on and off, the run draws its traces and its film, "now" moves with the keyboard,
@@ -122,7 +119,7 @@ test('a damaged trace report is said in a sentence and the Reports page stays up
   page,
 }) => {
   const id = `e2e-damaged-${Date.now().toString(36)}-open-loop-trace`;
-  const folder = `${ROOT}/runs/toolkit`;
+  const folder = `${APP_ROOT}/runs/toolkit`;
   mkdirSync(folder, {recursive: true});
   const file = `${folder}/${id}.json`;
   writeFileSync(

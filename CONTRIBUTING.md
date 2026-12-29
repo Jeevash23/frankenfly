@@ -38,7 +38,7 @@ xvfb-run -a env MUJOCO_GL=glfw ./scripts/check.sh  # a virtual display; works wh
 
 To run only the physics tests: `xvfb-run -a env MUJOCO_GL=glfw backend/.venv/bin/python -m pytest backend/tests -m flygym -q` (one to two minutes). Tests that need FlyVis, the prepared FlyWire archive or the recorded fly skip with a reason when those are missing; `pytest -rs` lists them.
 
-**End-to-end tests.** `frontend/e2e/` drives the built app in headless Chromium against the toy engine: Playwright starts `./scripts/start.sh --toy --port 8199` and stops it afterwards, and the tests delete the runs and presets they create. Install Playwright's Chromium once, then build and run:
+**End-to-end tests.** `frontend/e2e/` drives the built app in headless Chromium against the toy engine: Playwright starts `./scripts/start.sh --toy --port 8199` in a temporary copy of the app and deletes the copy afterwards, so the tests leave nothing in your runs, notebooks or circuits. Install Playwright's Chromium once, then build and run:
 
 ```sh
 cd frontend && npx playwright install chromium && cd ..   # once per machine, into Playwright's own cache
