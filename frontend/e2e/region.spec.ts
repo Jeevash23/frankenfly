@@ -137,6 +137,14 @@ test('a path has one set of actions, and one of them tests it in Open loop', asy
   await expect(form.getByLabel('Driven cell type 1', {exact: true})).toHaveValue('LC10a');
   await expect(form.getByLabel('Changed cell type 1', {exact: true})).toHaveValue('AOTU025');
   await expect(form.getByText('DNa02', {exact: true}).first()).toBeVisible();
+
+  // One neuron is on one side, and the experiment takes its whole type.
+  await page.goBack();
+  await page.getByRole('tab', {name: 'Partners'}).click();
+  await page.getByRole('button', {name: 'Neuron', exact: true}).click();
+  await page.getByRole('button', {name: 'Find partners'}).click();
+  const neuron = results.getByRole('group', {name: /^Actions for .+ \((left|right)\)$/});
+  await expect(neuron.getByRole('link')).toHaveText('Silence both sides in Open loop');
 });
 
 test('the Shuffled wiring page offers the region shuffles only for a brain they apply to', async ({

@@ -438,7 +438,7 @@ export function ExplorePanel({
             href={routeHash('openloop', {circuit: openCircuit, silence: cell.cellType})}
             title={`On ${openCircuit}`}
           >
-            Silence it in Open loop
+            {cell.side === 'both' ? 'Silence it in Open loop' : 'Silence both sides in Open loop'}
           </a>
           <button type="button" className="secondary-button" onClick={() => build([cell.seed])}>
             Build a circuit around it
