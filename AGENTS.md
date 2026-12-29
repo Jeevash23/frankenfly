@@ -71,7 +71,7 @@ The setup lines for Claude Code and other clients are on the app's **Agents & MC
 
 | Path | What |
 | --- | --- |
-| `backend/src/digitalfly/neural/connectome.py` | Circuit files (formats 1 to 3) and the rate and spiking models |
+| `backend/src/digitalfly/neural/connectome.py` | Circuit files (formats 1 to 4) and the rate and spiking models |
 | `backend/src/digitalfly/toolkit.py` | Trials, sweeps and the open-loop analyses |
 | `backend/src/digitalfly/nulls.py` | Shuffled-wiring families, preservation reports and the harness |
 | `backend/src/digitalfly/edits.py` | Edited brains: operations, the edited circuit file and its report |
