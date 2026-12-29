@@ -12,6 +12,7 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 - The Parts page no longer shows its "Skip to the map" link over the text before the keyboard reaches it.
 - `./scripts/setup.sh --with recording` downloads the one 71 MB recording it names. It had grown to every file in `data/recordings/downloads.json`, 122 files and 16.8 GB.
 - The Other animals page finds the neuron table that is committed next to the worm recipe, so the worm can be imported again without a new download.
+- The Agents & MCP page fits a phone, and its commands no longer run under the copy button.
 
 ## [0.12.0] - 2026-12-23
 

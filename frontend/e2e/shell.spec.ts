@@ -134,6 +134,24 @@ test('the sidebar collapses to icons and remembers it; arrow keys move between p
   await expect(page).toHaveURL(/#\/extend\/agents$/);
 });
 
+test('the Agents page fits a phone, and no command runs under its copy button', async ({page}) => {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({width, height: 844});
+    await openApp(page, '#/extend/agents');
+    const command = page.getByLabel('Claude Code command', {exact: true});
+    await expect(command).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      `${width} px wide`,
+    ).toBeLessThanOrEqual(width);
+    const text = (await command.boundingBox())!;
+    const copy = (await page
+      .getByRole('button', {name: 'Copy: Claude Code command'})
+      .boundingBox())!;
+    expect(text.x + text.width).toBeLessThanOrEqual(copy.x);
+  }
+});
+
 test('on a phone the sidebar is a drawer', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   await openApp(page, '#/overview');

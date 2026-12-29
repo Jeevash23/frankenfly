@@ -492,7 +492,7 @@
     order: 5;
   }
   .doc-page {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @container page (max-width: 600px) {
