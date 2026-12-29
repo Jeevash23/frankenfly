@@ -137,6 +137,7 @@ A weekly workflow (`.github/workflows/links.yml`, which can also be started by h
 | Job | Runs |
 | --- | --- |
 | Backend tests | Python 3.12, 3.13 and 3.14: the tools and runtime locks with `--require-hashes`, `pip check`, every test except the FlyGym physics tests, then `scripts/gen_types.py --check`, which fails when `frontend/src/api.gen.ts` no longer matches the backend's models |
+| Unused and undefined Python names | ruff, from the hashed `.github/requirements-lint.txt`, with the three rules in `ruff.toml`. `scripts/check.sh` runs it too where ruff is installed |
 | Frontend checks | Node 24 and Node 22.12.0 (the lower bound): format check, typecheck, unit tests and build |
 | FlyGym physics tests | Python 3.12 under Xvfb with Mesa and `MUJOCO_GL=glfw`, including the bitwise check of the fast controller path |
 | End-to-end tests | Python 3.12 (hashed locks) and Node 24: Playwright's Chromium, the frontend build, then `npm --prefix frontend run e2e` in headless Chromium against `./scripts/start.sh --toy`; the Playwright report is uploaded when it fails |

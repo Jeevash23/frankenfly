@@ -1,0 +1,2 @@
+# The CI lint job and scripts/check.sh use this version of ruff.
+ruff==0.17.8

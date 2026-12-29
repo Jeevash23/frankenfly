@@ -80,7 +80,7 @@ Code and documentation are Apache-2.0. Data is not: it keeps its source license,
 
 ## Code, tests and docs
 
-- Match the surrounding code: its density, naming, terse comments and error style.
+- Match the surrounding code: its density, naming, terse comments and error style. `ruff check` finds unused imports and variables and undefined names.
 - Every bug fix gets a regression test, and every new option a test. Prefer the toy engine (`engine="toy"`), which needs no graphics.
 - When you change behavior, update the guides that describe it ([docs/USAGE.md](docs/USAGE.md), [docs/RESEARCH.md](docs/RESEARCH.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)) and add a line to the `Unreleased` section of the changelog.
 - Generated output stays local: `runs/`, `docs/evidence/` (except its README) and `.cache/` are ignored. Exports record your platform string and can contain local paths in error messages, so review any you attach to an issue.

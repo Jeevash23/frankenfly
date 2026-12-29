@@ -59,6 +59,24 @@ jobs:
       - name: Generated TypeScript API types are up to date
         run: backend/.venv/bin/python scripts/gen_types.py --check
 
+  lint:
+    name: Unused and undefined Python names
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # The rules are in ruff.toml.
+      - name: Check with ruff from its hashed lock
+        run: |
+          python -m venv "$RUNNER_TEMP/lint"
+          "$RUNNER_TEMP/lint/bin/python" -m pip install --disable-pip-version-check --require-hashes -r .github/requirements-lint.txt
+          "$RUNNER_TEMP/lint/bin/ruff" check --no-cache
+
   frontend:
     name: Frontend checks (Node ${{ matrix.node }})
     runs-on: ubuntu-latest

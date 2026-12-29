@@ -3,6 +3,14 @@ set -eu
 PROJECT_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$PROJECT_ROOT"
 PY=backend/.venv/bin/python
+# Unused and undefined Python names (ruff.toml). CI always checks them.
+if [ -x backend/.venv/bin/ruff ]; then
+  backend/.venv/bin/ruff check --no-cache
+elif command -v ruff >/dev/null; then
+  ruff check --no-cache
+else
+  echo "Skipping the check for unused Python names: ruff is not installed ($PY -m pip install --require-hashes -r .github/requirements-lint.txt)."
+fi
 if [ "${1:-}" = "--fast" ]; then
   $PY -m pytest backend/tests -m 'not flygym' -q
 elif [ -z "${MUJOCO_GL:-}" ] && [ "$(uname -s)" = Linux ] && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] \

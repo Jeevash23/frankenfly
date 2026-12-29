@@ -23,7 +23,7 @@ updates:
       - dependency-name: torchvision
       - dependency-name: pyarrow
 
-  # pip-audit for the CI security job (requirements-audit.in and its hashed .txt).
+  # pip-audit and ruff for CI (requirements-audit.in, requirements-lint.in and their hashed .txt).
   - package-ecosystem: pip
     directory: /.github
     schedule:
