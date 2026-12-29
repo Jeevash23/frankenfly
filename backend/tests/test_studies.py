@@ -225,7 +225,8 @@ def test_an_experiment_and_its_shuffled_wiring_share_their_settings_in_the_evide
     assert not {"circuit", "dynamics", "drive", "interventions", "ms", "average_ms"} & set(table["changed"])
     assert table["outcomes"]["activity of MBON, percentile among degree shuffles"] == [None, 0]
     assert table["results"][0].startswith("Silencing KC lowered MBON by 50%")
-    assert table["results"][1] == "The activity of MBON with KC silenced, 0.100, is below all 20 degree shuffles (p 0.095)."
+    assert table["results"][1] == ("The activity of MBON with KC silenced, 0.100, is below all 20 degree shuffles "
+                                   "(p 0.095). With 20 draws p cannot be lower than 0.095.")
 
 
 def test_a_damaged_notebook_database_is_reported_not_a_crash(tmp_path, monkeypatch):
