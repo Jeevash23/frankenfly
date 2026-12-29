@@ -1224,6 +1224,12 @@
 .recipe-facts .citation {
   margin: 0 0 6px;
 }
+.citations summary {
+  width: fit-content;
+  margin-bottom: 6px;
+  color: var(--ink-strong);
+  cursor: pointer;
+}
 .recipe-files {
   margin: 0;
   padding: 0;
@@ -1250,7 +1256,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 22px;
-  margin: 8px 0 8px;
+  margin: 0 0 18px;
 }
 .recipe-actions .primary-button {
   text-decoration: none;

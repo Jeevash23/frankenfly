@@ -73,6 +73,20 @@ test('Other animals lists the larva recipe with its licence, its files and one w
       .or(plate.getByRole('link', {name: /Run an experiment/}))
       .first(),
   ).toBeVisible();
+
+  // Every plate starts at the same place, with what to do above its facts and one reference shown.
+  const plates = page.locator('.recipe-plate');
+  const starts = await plates.evaluateAll((all) =>
+    all.map((p) => p.querySelector('.plate-text')!.getBoundingClientRect().left),
+  );
+  expect(new Set(starts).size).toBe(1);
+  const first = plates.first();
+  const actions = (await first.locator('.recipe-actions').boundingBox())!;
+  const facts = (await first.locator('.recipe-facts').boundingBox())!;
+  expect(actions.y).toBeLessThan(facts.y);
+  await expect(first.locator('.citation').nth(1)).toBeHidden();
+  await first.getByText(/more references?$/).click();
+  await expect(first.locator('.citation').nth(1)).toBeVisible();
 });
 
 test('a small shuffled-wiring run keeps the wiring and weight-placement effects apart', async ({

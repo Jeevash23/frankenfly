@@ -83,6 +83,7 @@ function RecipePlate({
     suggested_parameters?: Record<string, unknown>;
   };
   const sources = recipe.sources ?? [];
+  const cited = recipe.citations ?? [];
   const download = sources.filter((s) => !s.verified).reduce((sum, s) => sum + (s.bytes ?? 0), 0);
   const active = job ? jobActive(job) : false;
   const result = job?.status === 'done' && isImport(job.result) ? job.result : null;
@@ -99,138 +100,6 @@ function RecipePlate({
         <p className="recipe-state">
           <span aria-hidden>{words.mark}</span> {words.text}
         </p>
-        <dl className="recipe-facts">
-          {recipe.dataset && (
-            <div>
-              <dt>Source</dt>
-              <dd>
-                {recipe.dataset}
-                {recipe.release ? `. ${recipe.release}` : ''}
-              </dd>
-            </div>
-          )}
-          {recipe.specimen && (
-            <div>
-              <dt>Specimen</dt>
-              <dd>{recipe.specimen}</dd>
-            </div>
-          )}
-          {recipe.coverage && (
-            <div>
-              <dt>Coverage</dt>
-              <dd>{recipe.coverage}</dd>
-            </div>
-          )}
-          <div>
-            <dt>Licence</dt>
-            <dd>
-              {recipe.license ?? 'Not stated'}
-              {recipe.attribution ? `. Credit ${recipe.attribution}.` : ''}
-            </dd>
-          </div>
-          {(recipe.citations ?? []).length > 0 && (
-            <div>
-              <dt>Cite</dt>
-              <dd>
-                {recipe.citations!.map((c) => (
-                  <p key={c} className="citation">
-                    {c}
-                  </p>
-                ))}
-              </dd>
-            </div>
-          )}
-          <div>
-            <dt>Model</dt>
-            <dd>
-              {defaults.body === 'none' || !defaults.body ? 'No body. ' : `Body ${defaults.body}. `}
-              {defaults.input
-                ? `Default input: ${Object.entries(defaults.input)
-                    .map(([k, v]) => `${k.replace(/_/g, ' ')} ${v}`)
-                    .join(', ')}. `
-                : ''}
-              {defaults.suggested_parameters && (
-                <>
-                  <span className="lab-tag" data-kind="engineered">
-                    engineered
-                  </span>
-                  Suggests{' '}
-                  {Object.entries(defaults.suggested_parameters)
-                    .map(([k, v]) => `${k} = ${String(v)}`)
-                    .join(', ')}
-                  .
-                </>
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt>Files</dt>
-            <dd>
-              <ul className="recipe-files">
-                {sources.map((s) => (
-                  <li key={s.file}>
-                    <code>{s.file}</code>
-                    <span>
-                      {s.bytes ? `${bytes(s.bytes)} · ` : ''}
-                      {s.verified
-                        ? 'here, checked'
-                        : s.present
-                          ? 'here, does not match its record'
-                          : 'not here'}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </dd>
-          </div>
-        </dl>
-        {recipe.import_blocked && <p className="lab-note">{recipe.import_blocked}</p>}
-        {recipe.error && <p className="lab-note error">{recipe.error}</p>}
-        {error && (
-          <p className="lab-note error" role="alert">
-            {error}
-          </p>
-        )}
-        {job && (active || job.status === 'failed' || job.status === 'cancelled') && (
-          <JobProgress job={job} cancel={cancel} />
-        )}
-        {result && (
-          <div className="import-report" role="status">
-            <p className="lab-kicker">Import report</p>
-            <dl className="plate-numbers">
-              <div>
-                <dt>Neurons</dt>
-                <dd>{count(result.neurons)}</dd>
-              </div>
-              <div>
-                <dt>Connections</dt>
-                <dd>{count(result.connections)}</dd>
-              </div>
-              <div>
-                <dt>Synapses</dt>
-                <dd>{count(result.synapses)}</dd>
-              </div>
-              <div>
-                <dt>Cell types</dt>
-                <dd>{count(result.cell_types)}</dd>
-              </div>
-            </dl>
-            <p className="lab-hint">
-              Written as <code>{result.name}</code>, SHA-256{' '}
-              <code>{result.sha256.slice(0, 12)}…</code>. Sign rule {result.sign_rule}. Body{' '}
-              {result.body}.
-              {result.replaced?.length
-                ? ` It replaced the earlier import ${result.replaced.join(', ')}.`
-                : ''}
-            </p>
-            {job && job.log_tail.length > 0 && (
-              <details className="lab-numbers">
-                <summary>The importer’s checks</summary>
-                <pre className="import-log">{job.log_tail.slice(0, -1).join('\n')}</pre>
-              </details>
-            )}
-          </div>
-        )}
         <p className="recipe-actions">
           {state === 'imported' ? (
             <>
@@ -279,9 +148,149 @@ function RecipePlate({
         {state === 'missing' && (
           <p className="lab-hint">
             Each file is checked against its recorded size and SHA-256 before anything is built. The
-            download comes from the source named above.
+            download comes from the source named below.
           </p>
         )}
+        {recipe.import_blocked && <p className="lab-note">{recipe.import_blocked}</p>}
+        {recipe.error && <p className="lab-note error">{recipe.error}</p>}
+        {error && (
+          <p className="lab-note error" role="alert">
+            {error}
+          </p>
+        )}
+        {job && (active || job.status === 'failed' || job.status === 'cancelled') && (
+          <JobProgress job={job} cancel={cancel} />
+        )}
+        {result && (
+          <div className="import-report" role="status">
+            <p className="lab-kicker">Import report</p>
+            <dl className="plate-numbers">
+              <div>
+                <dt>Neurons</dt>
+                <dd>{count(result.neurons)}</dd>
+              </div>
+              <div>
+                <dt>Connections</dt>
+                <dd>{count(result.connections)}</dd>
+              </div>
+              <div>
+                <dt>Synapses</dt>
+                <dd>{count(result.synapses)}</dd>
+              </div>
+              <div>
+                <dt>Cell types</dt>
+                <dd>{count(result.cell_types)}</dd>
+              </div>
+            </dl>
+            <p className="lab-hint">
+              Written as <code>{result.name}</code>, SHA-256{' '}
+              <code>{result.sha256.slice(0, 12)}…</code>. Sign rule {result.sign_rule}. Body{' '}
+              {result.body}.
+              {result.replaced?.length
+                ? ` It replaced the earlier import ${result.replaced.join(', ')}.`
+                : ''}
+            </p>
+            {job && job.log_tail.length > 0 && (
+              <details className="lab-numbers">
+                <summary>The importer’s checks</summary>
+                <pre className="import-log">{job.log_tail.slice(0, -1).join('\n')}</pre>
+              </details>
+            )}
+          </div>
+        )}
+        <dl className="recipe-facts">
+          {recipe.dataset && (
+            <div>
+              <dt>Source</dt>
+              <dd>
+                {recipe.dataset}
+                {recipe.release ? `. ${recipe.release}` : ''}
+              </dd>
+            </div>
+          )}
+          {recipe.specimen && (
+            <div>
+              <dt>Specimen</dt>
+              <dd>{recipe.specimen}</dd>
+            </div>
+          )}
+          {recipe.coverage && (
+            <div>
+              <dt>Coverage</dt>
+              <dd>{recipe.coverage}</dd>
+            </div>
+          )}
+          <div>
+            <dt>Licence</dt>
+            <dd>
+              {recipe.license ?? 'Not stated'}
+              {recipe.attribution ? `. Credit ${recipe.attribution}.` : ''}
+            </dd>
+          </div>
+          {cited.length > 0 && (
+            <div>
+              <dt>Cite</dt>
+              <dd>
+                <p className="citation">{cited[0]}</p>
+                {cited.length > 1 && (
+                  <details className="citations">
+                    <summary>
+                      {cited.length - 1} more {cited.length === 2 ? 'reference' : 'references'}
+                    </summary>
+                    {cited.slice(1).map((c) => (
+                      <p key={c} className="citation">
+                        {c}
+                      </p>
+                    ))}
+                  </details>
+                )}
+              </dd>
+            </div>
+          )}
+          <div>
+            <dt>Model</dt>
+            <dd>
+              {defaults.body === 'none' || !defaults.body ? 'No body. ' : `Body ${defaults.body}. `}
+              {defaults.input
+                ? `Default input: ${Object.entries(defaults.input)
+                    .map(([k, v]) => `${k.replace(/_/g, ' ')} ${v}`)
+                    .join(', ')}. `
+                : ''}
+              {defaults.suggested_parameters && (
+                <>
+                  <span className="lab-tag" data-kind="engineered">
+                    engineered
+                  </span>
+                  Suggests{' '}
+                  {Object.entries(defaults.suggested_parameters)
+                    .map(([k, v]) => `${k} = ${String(v)}`)
+                    .join(', ')}
+                  .
+                </>
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>Files</dt>
+            <dd>
+              <ul className="recipe-files">
+                {sources.map((s) => (
+                  <li key={s.file}>
+                    <code>{s.file}</code>
+                    <span>
+                      {s.bytes ? `${bytes(s.bytes)} · ` : ''}
+                      {s.verified
+                        ? 'here, checked'
+                        : s.present
+                          ? 'here, does not match its record'
+                          : 'not here'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </div>
+        </dl>
       </div>
     </article>
   );

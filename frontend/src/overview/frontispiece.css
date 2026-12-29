@@ -243,11 +243,11 @@
   align-items: start;
   padding: 26px 28px 26px 0;
 }
-.plates > .plate:nth-child(2n) {
+.plates:not(.recipe-plates) > .plate:nth-child(2n) {
   padding-left: 28px;
   border-left: 1px solid var(--line);
 }
-.plates > .plate:nth-child(n + 3) {
+.plates:not(.recipe-plates) > .plate:nth-child(n + 3) {
   border-top: 1px solid var(--line);
 }
 .plate-figure img {
