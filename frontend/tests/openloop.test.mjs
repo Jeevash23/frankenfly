@@ -68,5 +68,11 @@ test('the form says what stops it, one sentence at a time', () => {
   assert.match(formProblem({...base, kind: 'scan'}), /target/);
   assert.match(formProblem({...base, averageMs: 900}), /averaging window/);
   assert.match(formProblem({...base, threshold: '0'}), /threshold/);
+  assert.match(formProblem({...base, threshold: '2.5'}), /threshold/);
   assert.match(formProblem({...base, gain: '-1'}), /gain/);
+  const scaled = {name: 'KC', side: 'both', mode: 'scale', value: -1};
+  assert.equal(
+    formProblem({...base, changes: [scaled]}),
+    'Give the change of KC a value from 0 to 500.',
+  );
 });

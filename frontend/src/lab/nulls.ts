@@ -1,7 +1,7 @@
 // The Shuffled wiring page's form as plain data: the families, where each brain starts, what a
 // request holds and what stops it. The server checks everything again (docs/NULLS.md).
 import type {ConnectomeSettings, NullsRequest} from '../api.gen.ts';
-import {driveProblems, openLoopBars, type OpenLoopResult} from './lab.ts';
+import {driveProblems, openLoopBars, settingsProblem, type OpenLoopResult} from './lab.ts';
 import type {DriveRow, Mode, Side} from './openloop.ts';
 
 export const BASE_FAMILIES = [
@@ -299,5 +299,5 @@ export function nullsProblem(form: NullsForm, body: boolean, circuit?: CircuitIn
     const drive = driveProblems(form.drive);
     if (drive) return drive;
   }
-  return null;
+  return settingsProblem(form);
 }

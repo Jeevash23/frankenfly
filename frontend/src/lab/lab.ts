@@ -372,6 +372,15 @@ export function driveProblems(drive: DriveItem[]): string | null {
   return null;
 }
 
+// What stops the model settings a form names from being sent, or null. An empty field keeps the default.
+export function settingsProblem(form: {threshold: string; gain: string}): string | null {
+  const threshold = Number(form.threshold);
+  if (form.threshold.trim() && !(Number.isInteger(threshold) && threshold >= 1))
+    return 'The synapse threshold is a whole number of 1 or more.';
+  if (form.gain.trim() && !(Number(form.gain) > 0)) return 'The global gain is a number above 0.';
+  return null;
+}
+
 // ---- Shuffled wiring ----------------------------------------------------------------------------
 
 export type ScoreStats = {

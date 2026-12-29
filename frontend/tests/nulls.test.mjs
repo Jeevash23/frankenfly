@@ -68,6 +68,10 @@ test('the comparison form says what stops it', () => {
   assert.match(nullsProblem({...base, families: []}, true), /kind of shuffle/);
   assert.match(nullsProblem({...base, draws: 0}, true), /1 to 1,000/);
   assert.match(nullsProblem({...base, fixed: false}, true), /fixed scoring/);
+  // The page checks its model settings itself, because the browser cannot point at a field in a closed section.
+  assert.match(nullsProblem({...base, gain: '-1'}, true), /gain is a number above 0/);
+  for (const threshold of ['0', '2.5'])
+    assert.match(nullsProblem({...base, threshold}, true), /threshold is a whole number/);
   assert.match(
     nullsProblem(
       {

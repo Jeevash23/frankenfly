@@ -1,7 +1,7 @@
 // The Open loop page's form as plain data: where each brain starts, what a request holds, and what
 // stops it from being sent. The server checks everything again.
 import type {Probe, ConnectomeSettings, OpenLoopRequest, OpenLoopScanRequest} from '../api.gen.ts';
-import {driveProblems} from './lab.ts';
+import {driveProblems, settingsProblem} from './lab.ts';
 import {switchProblem, tracePlan, type SwitchRow} from './trace.ts';
 
 // The circuit fields the form reads (a subset of the circuit list's entries).
@@ -194,8 +194,11 @@ export function formProblem(form: OpenLoopForm, cellTypes?: number): string | nu
   if (form.kind === 'one') {
     if (form.changes.some((m) => !m.name.trim()))
       return 'Choose a cell type for every change, or remove the empty one.';
-    const empty = form.changes.find((m) => m.mode !== 'silence' && !Number.isFinite(m.value));
+    const valued = form.changes.filter((m) => m.mode !== 'silence');
+    const empty = valued.find((m) => !Number.isFinite(m.value));
     if (empty) return `Give the change of ${empty.name} a value.`;
+    const wide = valued.find((m) => m.value < 0 || m.value > 500);
+    if (wide) return `Give the change of ${wide.name} a value from 0 to 500.`;
     if (form.watch) {
       if (form.draw) {
         const {seed, spread, probability} = form.draw;
@@ -237,12 +240,11 @@ export function formProblem(form: OpenLoopForm, cellTypes?: number): string | nu
     if (!form.target.length) return 'Add at least one target cell type to rank the others by.';
     if (form.scanMode !== 'silence' && !Number.isFinite(form.scanValue))
       return 'Give the scan a value to scale or activate by.';
+    if (form.scanMode !== 'silence' && (form.scanValue < 0 || form.scanValue > 500))
+      return 'Give the scan a value from 0 to 500.';
   }
   if (!(form.averageMs <= form.ms)) return 'The averaging window cannot be longer than the run.';
-  if (form.threshold.trim() && !(Number(form.threshold) >= 1))
-    return 'The synapse threshold is a whole number of 1 or more.';
-  if (form.gain.trim() && !(Number(form.gain) > 0)) return 'The global gain is a number above 0.';
-  return null;
+  return settingsProblem(form);
 }
 
 // A starting example keeps only the parts the chosen brain has, so its first run is never refused
