@@ -254,6 +254,9 @@ jobs:
           # The GPU lock pins another PyTorch than the vision lock, so it is audited on its own.
           "$RUNNER_TEMP/audit/bin/pip-audit" --disable-pip --require-hashes --progress-spinner off \
             "${ignore[@]/#/--ignore-vuln=}" -r backend/requirements-gpu.lock
+          # The tool that does the auditing, with nothing ignored.
+          "$RUNNER_TEMP/audit/bin/pip-audit" --disable-pip --require-hashes --progress-spinner off \
+            -r .github/requirements-audit.txt
 
       - uses: actions/setup-node@v7
         with:

@@ -21,6 +21,10 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 - The study results that opened STATUS and the research guide have a page of their own, [study results](docs/STUDY-RESULTS.md), with their wording unchanged.
 
+### Security
+
+- The lock of the CI audit tool has filelock 4.7.0, past the 30 advisories against 4.2.4, and the audit now reads that lock too. It was never part of the app.
+
 ## [0.12.0] - 2026-12-23
 
 The first public release since 0.8.0. It includes everything listed under 0.11.0 below, which was only ever a local build, and so was the work numbered 0.9 and 0.10.
