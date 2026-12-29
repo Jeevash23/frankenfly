@@ -811,8 +811,9 @@
   flex: 1 1 210px;
   max-width: 360px;
 }
-.reports-filters select {
-  width: 160px;
+.reports-filters .lab-field.inline select {
+  width: 150px;
+  min-width: 0;
 }
 .reports-search svg {
   position: absolute;
