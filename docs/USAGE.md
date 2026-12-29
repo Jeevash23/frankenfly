@@ -448,7 +448,7 @@ The app starts the open-loop experiments, the shuffled-wiring comparison and rec
 | `POST /api/live/{id}/save` | Save the run so far as an open-loop-trace report, through the trace job (202, `measure` for at most 64 parts) |
 | `GET /api/live/{id}`, `POST /api/live/{id}/keep`, `DELETE /api/live/{id}` | A live run's state, keeping a paused one from expiring, and ending it. An ended run answers 410 with the reason, an unknown one 404 |
 | `GET /api/live` | The live runs going in this app and their limits |
-| `GET /api/reports` | Saved toolkit reports, newest first, from the app, agents and the command line |
+| `GET /api/reports` | Saved toolkit reports, newest first, from the app, agents and the command line. `result` says in one sentence what a report found, for the kinds that have one |
 | `GET /api/reports/{id}` | One report's Markdown and a bounded summary of its JSON |
 | `GET /api/reports/{id}/files/{kind}` | Download its `json`, `csv`, `md`, `statistics` or `jsonl` file |
 

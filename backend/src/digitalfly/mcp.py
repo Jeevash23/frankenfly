@@ -393,8 +393,8 @@ class Toolbox:
                      circuit: str | None = None,
                      source: Literal["app", "agent", "command line"] | None = None) -> dict:
         """Saved toolkit reports, newest first: those the app's experiments saved, those run_toolkit saved, and those
-        run from the command line. Each has an id, its command, circuit, time and which files exist. Read one with
-        get_report."""
+        run from the command line. Each has an id, its command, circuit, time, which files exist and, for most
+        experiments, its result in one sentence. Read one with get_report."""
         return self.client.reports(offset=offset, limit=limit, command=command, circuit=circuit, source=source)
 
     @tool("Read a saved toolkit report", read_only=True)

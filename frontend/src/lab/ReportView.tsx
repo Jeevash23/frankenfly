@@ -89,6 +89,7 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
           {commandTitle(detail.command)}
         </h3>
       )}
+      {detail.result && <p className="report-result">{detail.result}</p>}
       {detail.error && <p className="lab-note error">{detail.error}</p>}
       {typeof (summary?.fitted_state as {text?: unknown} | undefined)?.text === 'string' && (
         <p className="lab-note fit-state">{(summary!.fitted_state as {text: string}).text}</p>

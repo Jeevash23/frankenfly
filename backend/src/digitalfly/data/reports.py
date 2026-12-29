@@ -5,7 +5,7 @@ A report is a toolkit command's JSON (with its CSV, Markdown, statistics and JSO
 runs/toolkit/, in runs/toolkit/app/ (jobs the app started) or in runs/toolkit/mcp/ (commands an agent ran through the
 MCP server). Its id is the file stem, prefixed "app:" or "mcp:" for those two folders, so an id can only ever name a
 plain file in one of the three folders: no slashes, no links. The list reads only the start of each JSON file (some
-are several MB), and a report's detail returns a bounded summary; the full files are downloads.
+are several MB, and headline.py says what a report found in one sentence), and a report's detail returns a bounded summary; the full files are downloads.
 """
 import codecs
 from datetime import datetime, timezone
@@ -18,6 +18,7 @@ from typing import Any, Literal
 import numpy as np
 from pydantic import Field
 from digitalfly.api.models import StrictModel
+from digitalfly.data import headline
 
 STEM = r"[A-Za-z0-9][A-Za-z0-9._-]{0,199}"
 REPORT_ID = re.compile(rf"(?:(app|mcp):)?({STEM})")
@@ -26,6 +27,7 @@ SOURCES = {"toolkit": "command line", "app": "app", "mcp": "agent"}
 FILES = {"json": (".json", "application/json"), "csv": (".csv", "text/csv"), "md": (".md", "text/markdown"),
          "statistics": ("-statistics.csv", "text/csv"), "jsonl": (".jsonl", "application/x-ndjson")}
 HEAD_BYTES = 1 << 16  # the list reads at most this much of each JSON file
+RESULT_BYTES = 1 << 20  # but this much, once, where the sentence saying its result needs it (such as a scan's rows)
 FULL_LIMIT = 8 << 20  # a larger report is read field by field, up to its bulky rows, and at most PARTIAL_LIMIT of it
 PARTIAL_LIMIT = 64 << 20
 BULK = ("rows", "trials", "results")  # the per-row lists toolkit reports write after their summaries
@@ -42,6 +44,8 @@ class ReportItem(StrictModel):
     command: str | None = Field(description="The toolkit command that wrote it, such as nulls or open-loop")
     circuit: str | None
     model: str | None = Field(default=None, description="What a scorecard scored, when that is not a circuit")
+    result: str | None = Field(default=None, description="The result in one sentence, with its numbers, for the kinds "
+                                                         "of report that have one (digitalfly.data.headline)")
     created: str = Field(description="When its JSON was last written (UTC, ISO 8601)")
     bytes: int = Field(description="Size of its JSON file")
     files: list[Literal["json", "csv", "md", "statistics", "jsonl"]]
@@ -233,9 +237,17 @@ def _circuit_of(fields: dict) -> str | None:
 
 @lru_cache(maxsize=4096)
 def _header(path: str, mtime_ns: int, size: int) -> dict | None:
-    fields, _, _ = leading_fields(Path(path), HEAD_BYTES)
+    fields, _, complete = leading_fields(Path(path), HEAD_BYTES)
     if fields is None:
         return None
+    result = headline.result_line(fields)
+    if result is None and not complete and headline.has_line(fields):
+        result = headline.result_line(leading_fields(Path(path), RESULT_BYTES, ("provenance",))[0] or {})
+    return {**_named(fields), "result": result}
+
+
+def _named(fields: dict) -> dict:
+    """A report's command and what it ran on."""
     if fields.get("format") == "digitalfly-scorecard":  # a scorecard's file names its format, not its command
         model = fields.get("model") if isinstance(fields.get("model"), dict) else {}
         circuit, label = model.get("circuit"), model.get("label")
@@ -377,6 +389,7 @@ def report_detail(root: Path, report_id: str) -> dict:
             report = json.loads(path.read_bytes())
             if not isinstance(report, dict):
                 raise ValueError("not a JSON object")
+            item["result"] = item["result"] or headline.result_line(report)
             summary, truncated = summarize(report)
         else:
             fields, stopped, complete = leading_fields(path, PARTIAL_LIMIT, BULK)

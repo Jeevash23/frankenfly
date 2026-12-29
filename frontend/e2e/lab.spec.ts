@@ -25,6 +25,14 @@ test('an open-loop run on a committed fly circuit draws what changed, and Report
   await answer.getByRole('link', {name: /Open it in Reports/}).click();
   await expect(page).toHaveURL(/#\/experiments\/reports\?id=app/);
   const list = page.getByRole('region', {name: 'Saved reports'});
+  // Its row says what it found in a sentence, and so does the report. The search looks in it.
+  const line = /^Silencing AOTU025 lowered DNa02 .*, from 0\.\d+ to 0\.\d+, with LC10a/;
+  await expect(page.locator('.report-view .report-result')).toHaveText(line);
+  await page.getByRole('searchbox', {name: 'Search the reports'}).fill('silencing aotu025');
+  await expect(list.locator('.report-row-result').first()).toHaveText(line);
+  await page.getByRole('searchbox', {name: 'Search the reports'}).fill('no such words');
+  await expect(list.getByText('Nothing matches these filters.')).toBeVisible();
+  await page.getByRole('searchbox', {name: 'Search the reports'}).fill('');
   await expect(list.getByRole('button', {name: /Open loop\s+fafb783-dna02/}).first()).toBeVisible();
   await expect(page.locator('.report-view h3')).toContainText('Open loop');
   await expect(page.locator('.report-view .open-rows li').filter({hasText: 'DNa02'})).toBeVisible();

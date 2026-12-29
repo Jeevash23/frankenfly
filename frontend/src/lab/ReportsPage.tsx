@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {Bot, RefreshCw, Terminal, MousePointerClick} from 'lucide-react';
+import {Bot, RefreshCw, Search, Terminal, MousePointerClick} from 'lucide-react';
 import type {ReportDetail, ReportItem, ReportPage} from '../api.gen';
 import type {Job} from '../types';
 import {request} from '../api';
@@ -120,6 +120,16 @@ export function ReportsPage({
         </button>
       </PageActions>
       <div className="reports-filters" role="group" aria-label="Filter the reports">
+        <label className="reports-search">
+          <Search size={14} aria-hidden />
+          <span className="visually-hidden">Search the reports</span>
+          <input
+            type="search"
+            value={filter.text}
+            placeholder="Search by cell type, brain or file"
+            onChange={(e) => set({text: e.target.value})}
+          />
+        </label>
         <div className="segmented" role="group" aria-label="Who made it">
           <button
             type="button"
@@ -177,7 +187,7 @@ export function ReportsPage({
               </p>
               <p>
                 {all.length
-                  ? 'Choose another source, command or brain.'
+                  ? 'Try other words, or another source, command or brain.'
                   : 'Run an open-loop experiment or a shuffled-wiring comparison, or let an agent run one through the MCP server. Each saves a report here.'}
               </p>
             </div>
@@ -199,6 +209,11 @@ export function ReportsPage({
                           <span className="report-row-brain">{r.circuit ?? r.model}</span>
                         )}
                       </span>
+                      {r.result ? (
+                        <span className="report-row-result">{r.result}</span>
+                      ) : (
+                        <code className="report-row-file">{r.id}</code>
+                      )}
                       <span className="report-row-meta">
                         <span className="report-source" data-source={r.source}>
                           <Icon size={12} aria-hidden />

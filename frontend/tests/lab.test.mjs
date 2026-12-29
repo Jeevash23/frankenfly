@@ -14,6 +14,7 @@ import {
   keptWords,
   labelParts,
   lastWords,
+  noFilter,
   num,
   openLoopBars,
   parseCsv,
@@ -70,15 +71,25 @@ test('reports filter by who made them, the command and the brain, with counts fo
     report('d', 'command line', 'bias', null),
   ];
   assert.deepEqual(
-    filterReports(items, {source: 'agent', command: '', circuit: ''}).map((r) => r.id),
+    filterReports(items, {...noFilter, source: 'agent'}).map((r) => r.id),
     ['b', 'c'],
   );
   assert.deepEqual(
-    filterReports(items, {source: '', command: 'open-loop', circuit: 'larva-winding2023'}).map(
+    filterReports(items, {...noFilter, command: 'open-loop', circuit: 'larva-winding2023'}).map(
       (r) => r.id,
     ),
     ['c'],
   );
+  // The search looks in the result, the title, the brain and the file name, for every word.
+  const said = [
+    {...items[0], result: 'Silencing KC lowered MBON-e1 by 100%.'},
+    {...items[1], id: 'app:steer-triple'},
+  ];
+  const found = (text) => filterReports(said, {...noFilter, text}).map((r) => r.id);
+  assert.deepEqual(found('kc  silencing'), [said[0].id]);
+  assert.deepEqual(found('kc nothing'), []);
+  assert.deepEqual(found('TRIPLE'), ['app:steer-triple']);
+  assert.equal(found(' ').length, 2);
   const f = facets(items);
   assert.deepEqual(
     f.sources.map((s) => [s.value, s.count]),

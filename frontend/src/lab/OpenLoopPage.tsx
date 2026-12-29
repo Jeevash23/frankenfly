@@ -1065,6 +1065,7 @@ export function OpenLoopPage({
                     : 'What matters most to the target'
                 }
               />
+              {run.detail.result && <p className="report-result">{run.detail.result}</p>}
               {run.job?.result && (run.job.result as {complete?: boolean}).complete === false && (
                 <p className="lab-note">Some runs failed. The report lists them.</p>
               )}

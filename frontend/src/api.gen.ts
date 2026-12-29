@@ -1551,6 +1551,7 @@ export interface ReportDetail {
   command: string | null;
   circuit: string | null;
   model?: string | null;
+  result?: string | null;
   created: string;
   bytes: number;
   files: ('json' | 'csv' | 'md' | 'statistics' | 'jsonl')[];
@@ -1568,6 +1569,7 @@ export interface ReportItem {
   command: string | null;
   circuit: string | null;
   model?: string | null;
+  result?: string | null;
   created: string;
   bytes: number;
   files: ('json' | 'csv' | 'md' | 'statistics' | 'jsonl')[];

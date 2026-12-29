@@ -35,6 +35,7 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 ### Added
 
 - CI and `scripts/check.sh` look for unused imports and variables and undefined names in the Python code with ruff.
+- Every report says its result in one sentence with its numbers, such as "Silencing KC lowered MBON-e1 by 100%, from 0.0044 to 8.9e-12". Reports shows it in the list and at the top of the report, and `GET /api/reports` returns it as `result`. A search box looks in it. Kinds of report without a sentence show their file name.
 
 ## [0.12.0] - 2026-12-23
 

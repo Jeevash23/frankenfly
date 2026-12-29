@@ -101,15 +101,29 @@ export const drawnKind = (command: string | null | undefined): DrawnKind | null 
     ? command
     : null;
 
-export type ReportFilter = {source: ReportSource | ''; command: string; circuit: string};
-export const noFilter: ReportFilter = {source: '', command: '', circuit: ''};
+export type ReportFilter = {
+  source: ReportSource | '';
+  command: string;
+  circuit: string;
+  // Words a report must all have, in its result, its command, its brain or its file name.
+  text: string;
+};
+export const noFilter: ReportFilter = {source: '', command: '', circuit: '', text: ''};
 
 export function filterReports(items: ReportItem[], filter: ReportFilter): ReportItem[] {
+  const words = filter.text.toLowerCase().split(/\s+/).filter(Boolean);
+  const has = (r: ReportItem) => {
+    const all = [r.result, commandTitle(r.command), r.circuit, r.model, r.id]
+      .join(' ')
+      .toLowerCase();
+    return words.every((w) => all.includes(w));
+  };
   return items.filter(
     (r) =>
       (!filter.source || r.source === filter.source) &&
       (!filter.command || r.command === filter.command) &&
-      (!filter.circuit || r.circuit === filter.circuit),
+      (!filter.circuit || r.circuit === filter.circuit) &&
+      has(r),
   );
 }
 

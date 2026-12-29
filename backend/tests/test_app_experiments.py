@@ -224,6 +224,9 @@ def test_an_open_loop_job_saves_a_report_the_app_lists_and_reads(client):
     item = listed["reports"][0]
     assert item["id"] == report_id and item["command"] == "open-loop" and item["circuit"] == "mini-brain"
     assert item["source"] == "app" and set(item["files"]) == {"json", "csv", "md"} and listed["total"] == 1
+    assert item["result"].startswith("Silencing InhC raised OutD ")  # one line, the same in the list and the detail
+    assert item["result"].endswith(", with SensA driven at 0.5.")
+    assert client.get(f"/api/reports/{report_id}").json()["result"] == item["result"]
     detail = client.get(f"/api/reports/{report_id}").json()
     rows = {r["cell_type"]: r for r in detail["summary"]["rows"]}
     direct = toolkit.open_loop(mini(), [{"name": "InhC", "mode": "silence"}], [("SensA", "both", .5)],
