@@ -104,7 +104,7 @@ test('compare a seeded weight draw with a directed cut, with explicit mapping ac
   await expect(table).toBeVisible();
   // The results come first, in words, and settings read as words too.
   await expect(table.getByRole('row').nth(1)).toContainText(
-    /^ResultCutting the connections from LC10a to AOTU025 lowered DNa02 by up to \d+%/,
+    /^ResultCutting the connections from LC10a to AOTU025 lowered DNa02 by \d+%/,
   );
   await expect(table.getByRole('row', {name: /^Changed/})).toContainText('AOTU025 silenced');
 });

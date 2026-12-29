@@ -52,11 +52,14 @@ def test_a_trace_says_its_largest_difference_and_when_the_switches_were():
               "events": [{"at_ms": 5, "action": "silence", "cell_type": "KC", "side": "both", "value": None},
                          {"at_ms": 15, "action": "release", "cell_type": "KC", "side": "both", "value": None}]}
     assert headline.result_line(report) == \
-        "Silencing KC from 5 to 15 ms lowered DNa02 by up to 75%, from 0.200 to 0.050 at 20 ms, with Odor driven at 0.5."
+        "Silencing KC from 5 to 15 ms lowered DNa02 by 75%, from 0.200 to 0.050 at 20 ms, with Odor driven at 0.5."
     held = {**report, "events": [], "interventions": [silence("KC")]}
-    assert headline.result_line(held).startswith("Silencing KC lowered DNa02 by up to 75%")
+    assert headline.result_line(held).startswith("Silencing KC lowered DNa02 by 75%")
     probe = {**report, "events": [], "probe": {"kind": "cut", "source": "A", "target": "B"}}
     assert headline.result_line(probe).startswith("Cutting the connections from A to B lowered DNa02")
+    # The percentage belongs to the moment it names. An earlier one can be larger while the difference is smaller.
+    early = {**trace, "baseline": [[0, .01, .2]], "manipulated": [[0, .001, .05]]}
+    assert "lowered DNa02 by 75%, from 0.200 to 0.050 at 20 ms" in headline.result_line({**report, "trace": early})
     assert headline.result_line({**report, "events": []}) == "DNa02 peaked at 0.100 at 10 ms, with Odor driven at 0.5."
 
 

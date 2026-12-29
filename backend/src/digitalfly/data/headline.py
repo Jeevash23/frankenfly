@@ -94,13 +94,13 @@ def _changing(changes: list[dict]) -> str:
     return f"{MODES[mode]} {what}" + {"silence": "", "scale": f" ×{value or 0:g}", "activate": f" at {value or 0:g}"}[mode]
 
 
-def _moved(before: float, after: float, name: str, most: bool, up_to: bool = False) -> str:
+def _moved(before: float, after: float, name: str, most: bool) -> str:
     """"lowered KC the most, by 76%, from 0.178 to 0.042"."""
     verb = "raised" if after > before else "lowered"
     share = None
     if abs(before) >= 1e-12:
         percent = round(100 * abs(after - before) / abs(before))
-        share = f"by {'up to ' if up_to else ''}{f'{percent:,}%' if percent else 'less than 1%'}"
+        share = f"by {f'{percent:,}%' if percent else 'less than 1%'}"
     text = f"{verb} {name}" + (" the most" if most else "")
     return f"{text}{',' if most else ''} {share}, from {number(before)} to {number(after)}" if share else \
         f"{text}{',' if most else ''} from {number(before)} to {number(after)}"
@@ -181,7 +181,7 @@ def _trace(report: dict) -> str | None:
         return f"{name} peaked at {number(b)} at {t:g} ms, {_drive(report)}."
     if not size:
         return f"{changed} changed {_none([trace['parts'][k] for k in parts])}, {_drive(report)}."
-    return f"{changed} {_moved(a, b, name, len(parts) > 1, up_to=True)} at {t:g} ms, {_drive(report)}."
+    return f"{changed} {_moved(a, b, name, len(parts) > 1)} at {t:g} ms, {_drive(report)}."
 
 
 def _scan(report: dict) -> str | None:

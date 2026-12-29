@@ -5,7 +5,8 @@ A report is a toolkit command's JSON (with its CSV, Markdown, statistics and JSO
 runs/toolkit/, in runs/toolkit/app/ (jobs the app started) or in runs/toolkit/mcp/ (commands an agent ran through the
 MCP server). Its id is the file stem, prefixed "app:" or "mcp:" for those two folders, so an id can only ever name a
 plain file in one of the three folders: no slashes, no links. The list reads only the start of each JSON file (some
-are several MB, and headline.py says what a report found in one sentence), and a report's detail returns a bounded summary; the full files are downloads.
+are several MB), and headline.py says in one sentence what a report found. A report's detail returns a bounded summary;
+the full files are downloads.
 """
 import codecs
 from datetime import datetime, timezone
