@@ -118,8 +118,8 @@ export function BodyMeasurements({state}: {state: State | null}) {
               history={history}
             />
             <p className="microcopy">
-              Contact threshold: 0.01 µN. Filled segments are sampled contacts, black on the left
-              and blue on the right.
+              Contact threshold: 0.01 µN. Filled segments are sampled contacts, with the left legs
+              above the right legs.
             </p>
           </div>
           <div className="leg-readouts">
