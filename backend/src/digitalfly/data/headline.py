@@ -247,6 +247,12 @@ def placings(report: dict) -> tuple[str, list[tuple[str, dict]]]:
     return name, found
 
 
+def _floor(draws: int) -> str:
+    """The smallest two-sided p so many draws can give, never rounded to zero."""
+    p = 2 / (draws + 1)
+    return f"{p:.3f}" if p >= .001 else number(p)
+
+
 def _nulls(report: dict) -> str | None:
     """Where the first score sits among the shuffles of each kind."""
     name, found = placings(report)
@@ -267,7 +273,7 @@ def _nulls(report: dict) -> str | None:
     held = f" with {_named([(m['name'], m.get('side', 'both')) for m in changes])} " + (
         "silenced" if all(m["mode"] == "silence" for m in changes) else "changed") if changes else ""
     return f"The {score_subject(name)}{held}, {number(found[0][1]['real'])}, is {placed}{more}." + (
-        f" With {_plural(min(floors), 'draw')} p cannot be lower than {2 / (min(floors) + 1):.3f}." if floors else "")
+        f" With {_plural(min(floors), 'draw')} p cannot be lower than {_floor(min(floors))}." if floors else "")
 
 
 def _fit(report: dict) -> str:

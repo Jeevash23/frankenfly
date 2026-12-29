@@ -575,7 +575,10 @@ export function NullsFigure({
         {ours.value} minus the mean of the draws, in standard deviations of the draws. The wiring
         and weight-placement effects are shown apart and never added. p is two-sided, with the +1
         correction, so with {result.draws} draws the smallest possible p is{' '}
-        {smallestP(result.draws).toFixed(3)}.
+        {smallestP(result.draws) < 0.001
+          ? num(smallestP(result.draws))
+          : smallestP(result.draws).toFixed(3)}
+        .
         {csv
           ? ''
           : ' The per-draw values were not read, so each family shows its middle half as a box.'}

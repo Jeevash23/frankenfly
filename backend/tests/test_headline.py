@@ -109,6 +109,11 @@ def test_a_scan_leaves_driven_types_out_and_a_comparison_places_the_wiring():
     assert headline.result_line(nulls).endswith("is among the 20 weights shuffles (p 0.700).")
 
 
+def test_the_lowest_p_of_many_draws_is_not_rounded_to_zero():
+    assert headline._floor(20) == "0.095" and headline._floor(1) == "1.000"
+    assert headline._floor(9999) == "0.00020"
+
+
 def test_a_comparison_that_changed_something_opens_on_the_change():
     families = [{"family": "degree", "mode": "fixed", "scores": {
         "open_loop.activity.M": {"real": .1, "n": 9, "min": 0, "max": 1, "p_two_sided": 1},

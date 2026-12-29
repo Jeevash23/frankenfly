@@ -213,7 +213,7 @@ export function OtherGains({
       {!found && !busy && (
         <>
           <p className="lab-hint">
-            The global gain is engineered, and this result used {num(body.parameters!.global_gain)}.
+            The global gain is engineered, and this result used {num(body.parameters!.global_gain)}.{' '}
             {gainsWords(body.parameters!.global_gain!)}
           </p>
           <button
