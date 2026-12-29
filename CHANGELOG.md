@@ -25,6 +25,7 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 - **Other animals** puts what you can do with a brain beside its name, and shows one reference with the rest behind a click. Its plates line up.
 - The scan chart marks the strongest type that was not driven, and lists driven types apart from the ranking.
 - **Shuffled wiring** says a result is near an edge of the draws only outside their 5th to 95th percentile. It used to say so for half of all results by chance. The axis of an activity no longer starts below zero.
+- The brain map names every row by its number, under one heading, "Mean connections from the input".
 
 ### Security
 

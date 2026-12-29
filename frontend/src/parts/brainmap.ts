@@ -300,14 +300,23 @@ export function quietLine(amount: number, smallest: number, largest: number, cou
   return {width: 0.4 + 1.2 * t, alpha: (0.04 + 0.16 * t * t) * (0.35 + 0.65 * thin)};
 }
 
-// A row's name as the margin shows it, under a heading that says what the rows count.
-export function rowName(label: string, rank: string): string {
+// A row's name as the margin shows it: a count's number alone, so that a thin row has room for it,
+// under a heading that says what the rows count. Where there is no margin for a heading (a phone),
+// `full` keeps the words with the number.
+export function rowName(label: string, rank: string, full = false): string {
   if (rank !== 'hops' || label === 'the input') return label;
   const short = label.replace(/ from the input$/, '');
-  return short.startsWith('a mean of ') ? `${short.slice(10)}, mean` : short;
+  const mean = short.startsWith('a mean of ');
+  const text = mean ? short.slice(10) : short;
+  if (full) return mean ? `${text}, mean` : text;
+  return text.replace(/ connections?\b/, '');
 }
-export function rowsHeading(rank: string | undefined): string {
-  return rank === 'hops' ? 'From the input' : rank === 'trophic' ? 'Trophic level' : 'Group';
+// The heading over the row names, a line at a time. The rows count means when a node holds several
+// neurons, which their labels say.
+export function rowsHeading(drawing: {rank: string; rows: {label: string}[]}): string[] {
+  if (drawing.rank !== 'hops') return [drawing.rank === 'trophic' ? 'Trophic level' : 'Group'];
+  const mean = drawing.rows.some((r) => r.label.startsWith('a mean of '));
+  return [mean ? 'Mean connections' : 'Connections', 'from the input'];
 }
 
 // A curved line between two points, bent a little to one side, as a control point.

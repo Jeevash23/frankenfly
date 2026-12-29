@@ -24,6 +24,7 @@ import {
   quietLine,
   radii,
   rowName,
+  rowsHeading,
   scaleBar,
   shortLabels,
   sizeBy,
@@ -373,11 +374,23 @@ test('the words say what the map is, what a node holds and where its unit comes 
   // The human cortex's classes each hold one region, so they are its regions.
   const human = {level: 'class', relative: true, words: {...m.words, part: 'region'}};
   assert.equal(levelNoun({...human, nodes: [node({part: null, parts: ['cuneus']})]}), 'regions');
-  assert.equal(rowName('2 connections from the input', 'hops'), '2 connections');
-  assert.equal(
-    rowName('a mean of 1.5 connections from the input', 'hops'),
-    '1.5 connections, mean',
-  );
+  assert.equal(rowName('2 connections from the input', 'hops'), '2');
+  assert.equal(rowName('a mean of 1 connection from the input', 'hops'), '1');
+  assert.equal(rowName('a mean of 1.5 connections from the input', 'hops'), '1.5');
+  assert.equal(rowName('a mean of 6 connections or more from the input', 'hops'), '6 or more');
+  assert.equal(rowName('not reached from the input', 'hops'), 'not reached');
+  // Without a margin there is no heading, so the words stay with the number.
+  const mean = 'a mean of 1.5 connections from the input';
+  assert.equal(rowName(mean, 'hops', true), '1.5 connections, mean');
+  assert.deepEqual(rowsHeading({rank: 'hops', rows: [{label: 'the input'}, {label: mean}]}), [
+    'Mean connections',
+    'from the input',
+  ]);
+  assert.deepEqual(rowsHeading({rank: 'hops', rows: [{label: '1 connection from the input'}]}), [
+    'Connections',
+    'from the input',
+  ]);
+  assert.deepEqual(rowsHeading({rank: 'trophic', rows: []}), ['Trophic level']);
   assert.equal(rowName('the input', 'hops'), 'the input');
   const where = (unit_assumed) =>
     map({

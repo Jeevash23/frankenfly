@@ -378,12 +378,13 @@ export function BrainMap({
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.font = `400 10px ${MONO}`;
-      let below = 22;
+      const lines = rowsHeading(d).length;
+      let below = onPaper ? 22 : 10 + 12 * lines;
       d.rows.forEach((row) => {
         const y = sy(g.top + ((row.y0 + row.y1) / 2) * (h - g.top - 14));
         if (y < 28 || y > h - 4) return;
-        const text = rowName(row.label, d.rank).toUpperCase();
-        if (y - 6 < below) return; // too close to the row above to name
+        const text = rowName(row.label, d.rank, onPaper).toUpperCase();
+        if (y - 5 < below) return; // too close to the row above to name
         if (!onPaper) {
           ctx.fillStyle = c.label;
           below = wrapText(ctx, text, 8, y, g.gutter - 14);
@@ -446,7 +447,12 @@ export function BrainMap({
         ctx.fillText(text, x, 14);
         return true;
       };
-      if (g.gutter > 40) header(rowsHeading(d.rank).toUpperCase(), 8, 'left');
+      if (g.gutter > 40)
+        rowsHeading(d).forEach((line, i) =>
+          i
+            ? ctx.fillText(line.toUpperCase(), 8, 14 + 12 * i)
+            : header(line.toUpperCase(), 8, 'left'),
+        );
       if (d.mirrored) {
         header('LEFT', g.gutter > 40 ? g.gutter + 8 : 8, 'left');
         header('RIGHT', w - 8, 'right');
@@ -1384,7 +1390,7 @@ function wrapText(
   const shown = lines.slice(0, 2);
   ctx.textBaseline = 'middle';
   shown.forEach((l, i) => ctx.fillText(l, x, y + (i - (shown.length - 1) / 2) * 12));
-  return y + ((shown.length - 1) / 2) * 12 + 7;
+  return y + ((shown.length - 1) / 2) * 12 + 5;
 }
 
 function Legend({
