@@ -1010,12 +1010,13 @@
   line-height: 1.6;
   color: var(--ink-label);
 }
+/* Clipped until it has focus: the page's top is not the window's, so a negative top would still show. */
 .skip-link.pp-skip {
-  top: -60px;
+  top: 0;
   left: 0;
 }
-.skip-link.pp-skip:focus {
-  top: 0;
+.skip-link.pp-skip:not(:focus) {
+  clip-path: inset(50%);
 }
 .pp-whole:focus {
   outline: none;

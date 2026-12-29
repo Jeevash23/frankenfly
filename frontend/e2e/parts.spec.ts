@@ -17,6 +17,19 @@ test('the Parts page opens a brain by its parts, one part close up and its matri
   await expect(page).toHaveURL(/#\/connectome\/parts$/);
   await expect(page.getByRole('heading', {level: 1, name: 'A brain in parts'})).toBeVisible();
 
+  // The page's own skip link shows only once the keyboard reaches it.
+  const skip = page.getByRole('link', {name: 'Skip to the map'});
+  const drawn = () =>
+    skip.evaluate((link) => {
+      const box = link.getBoundingClientRect();
+      const at = (y: number) => document.elementFromPoint(box.left + box.width / 2, y);
+      return at(box.top + box.height / 2) === link;
+    });
+  await expect(skip).toBeAttached();
+  expect(await drawn()).toBe(false);
+  await skip.focus();
+  expect(await drawn()).toBe(true);
+
   // A deep link to one brain and one part.
   await page.goto('/#/connectome/parts?circuit=fafb783-dna02&part=DNa02');
   await expect(page.getByRole('heading', {level: 2, name: 'The adult fly'})).toBeVisible();

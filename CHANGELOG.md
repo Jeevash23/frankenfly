@@ -6,6 +6,11 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 
 ## [Unreleased]
 
+
+### Fixed
+
+- The Parts page no longer shows its "Skip to the map" link over the text before the keyboard reaches it.
+
 ## [0.12.0] - 2026-12-23
 
 The first public release since 0.8.0. It includes everything listed under 0.11.0 below, which was only ever a local build, and so was the work numbered 0.9 and 0.10.
