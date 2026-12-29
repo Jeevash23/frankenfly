@@ -8,6 +8,7 @@ import {
   isUndirected,
   regionFamilies,
   nullsFamilies,
+  nullsFromResult,
   nullsProblem,
   nullsRequest,
   nullsStart,
@@ -140,4 +141,72 @@ test('the region shuffles appear only for brains they apply to, without a by-sig
   // Geometry compares every pair of regions, so a brain above 2,000 nodes is not offered it.
   assert.deepEqual(regionFamilies({...human, neurons: 68}), ['strength-sa', 'geometry']);
   assert.deepEqual(regionFamilies({...human, neurons: 2001}), ['strength-sa']);
+});
+
+test('an open-loop result fills the comparison with all it ran with, and nothing it did not', () => {
+  const row = (cell_type, change, flags = {}) => ({
+    cell_type,
+    baseline: 0.2,
+    manipulated: 0.2 + change,
+    change,
+    driven: false,
+    manipulated_type: false,
+    ...flags,
+  });
+  const result = {
+    command: 'open-loop',
+    circuit: 'larva',
+    parameters: {
+      circuit: 'larva',
+      backend: 'torch',
+      synapse_threshold: 1,
+      global_gain: 0.002,
+      other_transmitters: 'excitatory',
+      dynamics: 'rate',
+      tau_ms: 30,
+    },
+    ms: 300,
+    average_ms: 50,
+    seed: 7,
+    drive: [{cell_type: 'odor', side: 'left', value: 0.4}],
+    interventions: [
+      {cell_type: 'KC', side: 'both', mode: 'silence', value: null},
+      {cell_type: 'LN', side: 'right', mode: 'scale', value: 0.5},
+    ],
+    rows: [
+      row('odor', 0.1, {driven: true}),
+      row('KC', -0.2, {manipulated_type: true}),
+      row('M', -0.1),
+    ],
+  };
+  const form = {...NULLS_EMPTY, ...nullsFromResult(result, 'app:x')};
+  assert.equal(nullsProblem(form, false), null);
+  const sent = nullsRequest(form, true);
+  assert.equal(sent.circuit, 'larva');
+  assert.equal(sent.suggested, false);
+  assert.equal(sent.builtin, false);
+  assert.deepEqual(sent.parameters, {
+    tau_ms: 30,
+    synapse_threshold: 1,
+    global_gain: 0.002,
+    other_transmitters: 'excitatory',
+    dynamics: 'rate',
+  });
+  assert.deepEqual(sent.open_loop, {
+    drive: [{cell_type: 'odor', side: 'left', value: 0.4}],
+    manipulations: [
+      {name: 'KC', mode: 'silence'},
+      {name: 'LN', side: 'right', mode: 'scale', value: 0.5},
+    ],
+    measure: ['M'],
+    ms: 300,
+    average_ms: 50,
+    seed: 7,
+  });
+  // Every cell type was measured: the one that changed most is the score.
+  const many = Array.from({length: 40}, (_, i) => row(`T${i}`, i === 30 ? -0.2 : 0.001));
+  assert.deepEqual(nullsFromResult({...result, rows: many}, 'x').measure, ['T30']);
+  // Another brain starts afresh, and a fitted brain's multipliers cannot be shuffled.
+  assert.equal(nullsStart({name: 'fafb783-dna02'}).carried, null);
+  assert.equal(nullsFromResult({...result, standing: [{}]}, 'x'), null);
 });

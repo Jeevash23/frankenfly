@@ -316,7 +316,9 @@ export function OpenLoopPage({
   return (
     <div className="lab-page openloop-page">
       <div className="lab-split">
-        <form className="lab-form" onSubmit={submit} aria-label="Open-loop experiment">
+        {/* noValidate: the page checks the fields itself. The browser would refuse a gain that is off its
+            step without a word, because the field is inside the closed model settings. */}
+        <form noValidate className="lab-form" onSubmit={submit} aria-label="Open-loop experiment">
           <div className="segmented lab-kind" role="group" aria-label="What to run">
             <button
               type="button"
@@ -1092,6 +1094,7 @@ export function OpenLoopPage({
                 id={run.detail.id}
                 downloads={run.detail.downloads}
                 label="this experiment"
+                summary={summary}
               />
               <p className="lab-links">
                 <a href={routeHash('reports', {id: run.detail.id})}>

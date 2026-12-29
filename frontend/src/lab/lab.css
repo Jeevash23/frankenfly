@@ -276,7 +276,7 @@
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
-.report-actions a.secondary-button {
+.report-actions a:is(.primary-button, .secondary-button) {
   text-decoration: none;
 }
 .report-actions .lab-downloads {

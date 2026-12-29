@@ -2,7 +2,16 @@ import {useEffect, useMemo, useState, type FormEvent} from 'react';
 import {ArrowRight, Plus, X} from 'lucide-react';
 import type {Job} from '../types';
 import {routeHash} from '../route';
-import {familyName, effectOf, EFFECT_WORDS, wiringWords} from './lab';
+import {request} from '../api';
+import type {ReportDetail} from '../api.gen';
+import {
+  familyName,
+  effectOf,
+  EFFECT_WORDS,
+  isOpenLoop,
+  manipulationWords,
+  wiringWords,
+} from './lab';
 import {
   BASE_FAMILIES,
   FAMILY_KEEPS,
@@ -12,6 +21,7 @@ import {
   halfFitted,
   hasBody,
   isUndirected,
+  nullsFromResult,
   regionFamilies,
   nullsProblem,
   nullsRequest,
@@ -29,6 +39,8 @@ import {SetChooser} from '../parts/SetChooser';
 import './lab.css';
 
 const SIDES: Side[] = ['both', 'left', 'right'];
+// The result the page last asked about, so a reload keeps its answer.
+const ASKED = 'digitalfly.lab.nulls.from';
 
 // Ask whether a result needs this wiring: score the measured brain against shuffled copies that
 // keep some of it, and see where it sits among them.
@@ -38,12 +50,15 @@ export function NullsPage({
   refreshJobs,
   cancelJob,
   focusCircuit,
+  from = null,
 }: {
   jobs: Job[];
   jobsLoaded: boolean;
   refreshJobs: () => void;
   cancelJob: (id: string) => void;
   focusCircuit: string | null;
+  // An open-loop report to fill the form from, by a link on its result.
+  from?: string | null;
 }) {
   const {circuits, error: circuitsError} = useCircuits();
   const [form, setForm] = useState<NullsForm>(NULLS_EMPTY);
@@ -51,16 +66,39 @@ export function NullsPage({
   const run = useExperiment('nulls', jobs, jobsLoaded, refreshJobs);
   const circuit = circuits?.find((c) => c.name === form.circuit);
   const body = hasBody(circuit);
+  const jobRuns = !!run.job && ['queued', 'running'].includes(run.job.status);
   const set = (change: Partial<NullsForm>) => setForm((f) => ({...f, ...change}));
 
+  // A link from an open-loop result asks about that result: the form takes everything it ran with,
+  // and the answer to an earlier question makes room.
+  const [linkError, setLinkError] = useState('');
   useEffect(() => {
-    if (!circuits?.length || form.circuit) return;
+    if (!from || !circuits?.length) return;
+    let cancelled = false;
+    void request<ReportDetail>('GET', `/api/reports/${encodeURIComponent(from)}`).then((r) => {
+      if (cancelled) return;
+      const next =
+        r.ok && isOpenLoop(r.data.summary) ? nullsFromResult(r.data.summary, from) : null;
+      if (!next || !circuits.some((c) => c.name === next.circuit))
+        return setLinkError('The result this link came from cannot be compared here.');
+      setLinkError('');
+      setForm({...NULLS_EMPTY, ...next});
+      if (sessionStorage.getItem(ASKED) !== from && !jobRuns) run.clear();
+      sessionStorage.setItem(ASKED, from);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [from, circuits]);
+
+  useEffect(() => {
+    if (!circuits?.length || form.circuit || (from && !linkError)) return;
     const pick =
       circuits.find((c) => c.name === focusCircuit) ??
       circuits.find((c) => c.name === 'fafb783-dna02') ??
       circuits[0];
     setForm((f) => ({...f, circuit: pick.name, ...nullsStart(pick)}));
-  }, [circuits, focusCircuit, form.circuit]);
+  }, [circuits, focusCircuit, form.circuit, from, linkError]);
 
   const brains = useMemo(
     () =>
@@ -73,7 +111,7 @@ export function NullsPage({
   const kinds = [...BASE_FAMILIES, ...regionFamilies(circuit)];
   const undirected = isUndirected(circuit);
   const count = wirings(form);
-  const busy = run.sending || (run.job ? ['queued', 'running'].includes(run.job.status) : false);
+  const busy = run.sending || jobRuns;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setTouched(true);
@@ -86,7 +124,14 @@ export function NullsPage({
   return (
     <div className="lab-page nulls-page">
       <div className="lab-split">
-        <form className="lab-form" onSubmit={submit} aria-label="Shuffled-wiring comparison">
+        {/* noValidate: the page checks the fields itself. The browser would refuse a gain that is off its
+            step without a word, because the field is inside the closed model settings. */}
+        <form
+          noValidate
+          className="lab-form"
+          onSubmit={submit}
+          aria-label="Shuffled-wiring comparison"
+        >
           <fieldset className="form-step">
             <legend>
               <span className="step-no">I</span> The brain
@@ -117,6 +162,15 @@ export function NullsPage({
               </select>
             </label>
             {circuitsError && <p className="lab-note error">{circuitsError}</p>}
+            {linkError && <p className="lab-note error">{linkError}</p>}
+            {form.carried && (
+              <p className="lab-note">
+                Filled in from{' '}
+                <a href={routeHash('reports', {id: form.carried.report})}>an open-loop result</a>,
+                with its brain, drive, changes, timing and settings. Run it to see whether the
+                result needs this wiring.
+              </p>
+            )}
             {circuit && (
               <BrainNotes
                 circuit={circuit}
@@ -367,6 +421,15 @@ export function NullsPage({
                   label="Silenced cell types"
                   empty="Nothing silenced. The score is the activity alone."
                 />
+                {!!form.carried?.changes.length && (
+                  <p className="lab-hint">
+                    Also held, as in the result:{' '}
+                    {form.carried.changes
+                      .map((c) => `${c.name} ${manipulationWords(c)}`)
+                      .join(', ')}
+                    .
+                  </p>
+                )}
                 <p className="lab-field-label">Measure</p>
                 <TypeList
                   circuit={form.circuit}

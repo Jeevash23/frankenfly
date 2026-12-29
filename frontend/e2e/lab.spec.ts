@@ -121,6 +121,54 @@ test('a small shuffled-wiring run keeps the wiring and weight-placement effects 
   await expect(answer.locator('.strip-measured').first()).toBeVisible();
 });
 
+test('an open-loop result leads to the shuffled-wiring test of the same experiment', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(150_000);
+  const job = await request.post('/api/experiments/open-loop', {
+    data: {
+      circuit: 'fafb783-dna02',
+      parameters: {global_gain: 0.0012},
+      drive: [{cell_type: 'LC10a', side: 'left', value: 0.4}],
+      manipulations: [
+        {name: 'AOTU025', mode: 'silence'},
+        {name: 'AOTU019', side: 'right', mode: 'scale', value: 0.5},
+      ],
+      measure: ['DNa02'],
+      ms: 60,
+      average_ms: 20,
+    },
+  });
+  expect(job.ok(), await job.text()).toBe(true);
+  const {report} = await job.json();
+  const read = async (id: string) =>
+    (await request.get(`/api/reports/${encodeURIComponent(id)}`)).json();
+  await expect.poll(async () => (await read(report)).id, {timeout: 45_000}).toBe(report);
+  const change = (await read(report)).summary.rows[0].change;
+
+  await openApp(page, `#/experiments/reports?id=${encodeURIComponent(report)}`);
+  await page.getByRole('link', {name: 'Test it against shuffled wiring'}).click();
+  const form = page.getByRole('form', {name: 'Shuffled-wiring comparison'});
+  await expect(form.getByText(/^Filled in from an open-loop result/)).toBeVisible();
+  await expect(form.getByLabel('Score drive 1', {exact: true})).toHaveValue('LC10a');
+  await expect(form.getByText('AOTU019 scaled ×0.5 (right)')).toBeVisible();
+  await form.getByRole('checkbox', {name: /^Strength/}).uncheck();
+  await form.getByLabel('Draws of each').fill('2');
+  await form.getByRole('button', {name: 'Run the comparison'}).click();
+  const answer = page.getByRole('region', {name: 'The answer'});
+  // It opens on the change the experiment made, and says where that sits.
+  await expect(answer.locator('.report-result')).toHaveText(
+    /^The change in DNa02 with AOTU025 and AOTU019 \(right\) changed, −0\.\d+, is /,
+    {timeout: 120_000},
+  );
+  await expect(answer.getByLabel('Score')).toHaveValue('open_loop.change.DNa02');
+  // The measured wiring scores the very change the result reported.
+  const {id} = (await (await request.get('/api/reports?command=nulls&limit=1')).json()).reports[0];
+  const {real} = (await read(id)).summary.comparison;
+  expect(real.scores['open_loop.change.DNa02']).toBeCloseTo(change, 12);
+});
+
 test('the front page pokes the real fly model and says what changed, with its assumptions', async ({
   page,
 }) => {

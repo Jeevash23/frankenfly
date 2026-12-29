@@ -205,10 +205,11 @@ def score_subject(name: str) -> str:
 
 
 def placings(report: dict) -> tuple[str, list[tuple[str, dict]]]:
-    """A shuffled-wiring report's first score and, for each kind of shuffle, its name and that score's statistics in
-    the first mode: what the report's drawing opens on."""
+    """The score a shuffled-wiring report opens on and, for each kind of shuffle, its name and that score's statistics
+    in the first mode. An experiment that changed something opens on the change, since that is what it asks about, and
+    any other on its first score (openingScore in frontend/src/lab/lab.ts)."""
     real = report["comparison"]["real"]["scores"]
-    name = min(real, key=lambda n: not n.startswith("open_loop."))
+    name = min(real, key=lambda n: 0 if n.startswith("open_loop.change.") else 1 if n.startswith("open_loop.") else 2)
     found = []
     for f in report["comparison"]["families"]:
         s = f["scores"].get(name) if f["mode"] == report["modes"][0] else None

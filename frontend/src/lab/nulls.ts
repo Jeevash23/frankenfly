@@ -1,8 +1,8 @@
 // The Shuffled wiring page's form as plain data: the families, where each brain starts, what a
 // request holds and what stops it. The server checks everything again (docs/NULLS.md).
-import type {NullsRequest} from '../api.gen.ts';
-import {driveProblems} from './lab.ts';
-import type {DriveRow} from './openloop.ts';
+import type {ConnectomeSettings, NullsRequest} from '../api.gen.ts';
+import {driveProblems, openLoopBars, type OpenLoopResult} from './lab.ts';
+import type {DriveRow, Mode, Side} from './openloop.ts';
 
 export const BASE_FAMILIES = [
   'weights',
@@ -58,7 +58,19 @@ export type NullsForm = {
   gain: string;
   others: '' | 'excluded' | 'excitatory';
   dynamics: '' | 'rate' | 'spiking';
+  // What an open-loop result brought along that the form has no field for (nullsFromResult).
+  carried?: Carried | null;
 };
+
+export type Carried = {
+  report: string;
+  parameters: ConnectomeSettings;
+  changes: Change[];
+  ms: number;
+  averageMs: number;
+  seed: number;
+};
+type Change = {name: string; side: Side; mode: Mode; value: number | null};
 
 export const NULLS_EMPTY: NullsForm = {
   circuit: '',
@@ -130,6 +142,7 @@ export function nullsStart(circuit: CircuitInfo | undefined): Partial<NullsForm>
     others: '',
     dynamics: '',
     retuned: false,
+    carried: null,
   };
   if (!circuit) return blank;
   const body = hasBody(circuit);
@@ -151,6 +164,61 @@ export function nullsStart(circuit: CircuitInfo | undefined): Partial<NullsForm>
   return base;
 }
 
+// The most measured types a comparison takes from a result. Past it, only the one that changed most.
+const CARRIED_TYPES = 8;
+
+// The form that asks whether an open-loop result needs its wiring: the same brain, drive, changes,
+// timing and settings, scored by the types it measured. Null for a result shuffled wiring cannot
+// repeat (a brain run with fitted output multipliers).
+export function nullsFromResult(result: OpenLoopResult, report: string): Partial<NullsForm> | null {
+  const p = (result.parameters ?? {}) as ConnectomeSettings & {circuit?: string};
+  if (result.standing?.length || !result.rows.length) return null;
+  const {
+    circuit: _circuit,
+    backend: _backend,
+    synapse_threshold: threshold,
+    global_gain: gain,
+    other_transmitters: others,
+    dynamics,
+    ...parameters
+  } = p;
+  const plain = result.rows.filter((r) => !r.driven && !r.manipulated_type);
+  const {marked} = openLoopBars(result.rows);
+  const measured = plain.length ? plain : result.rows;
+  const changes = result.interventions.map((m) => ({
+    name: m.cell_type,
+    side: m.side as Side,
+    mode: m.mode as Mode,
+    value: m.mode === 'silence' ? null : m.value,
+  }));
+  const simple = (c: Change) => c.mode === 'silence' && c.side === 'both';
+  return {
+    circuit: result.circuit,
+    suggested: false,
+    builtin: false,
+    openScore: true,
+    drive: result.drive.map((d) => ({...d, side: d.side as Side})),
+    silence: changes.filter(simple).map((c) => c.name),
+    measure:
+      measured.length <= CARRIED_TYPES
+        ? measured.map((r) => r.cell_type)
+        : [marked ?? measured[0].cell_type],
+    threshold: threshold ? String(threshold) : '',
+    gain: gain ? String(gain) : '',
+    others: others ?? '',
+    dynamics: dynamics ?? '',
+    retuned: false,
+    carried: {
+      report,
+      parameters,
+      changes: changes.filter((c) => !simple(c)),
+      ms: result.ms,
+      averageMs: result.average_ms,
+      seed: result.seed,
+    },
+  };
+}
+
 export function nullsFamilies(form: NullsForm): string[] {
   return form.families.flatMap((f) =>
     form.bySign && !(REGION_FAMILIES as readonly string[]).includes(f) ? [f, `${f}-sign`] : [f],
@@ -169,7 +237,8 @@ export const wirings = (form: NullsForm) =>
   form.draws * nullsFamilies(form).length * nullsModes(form).length;
 
 export function nullsRequest(form: NullsForm, body: boolean): NullsRequest {
-  const parameters: NonNullable<NullsRequest['parameters']> = {};
+  const carried = form.carried;
+  const parameters: NonNullable<NullsRequest['parameters']> = {...carried?.parameters};
   if (form.threshold.trim()) parameters.synapse_threshold = Number(form.threshold);
   if (form.gain.trim()) parameters.global_gain = Number(form.gain);
   if (form.others) parameters.other_transmitters = form.others;
@@ -191,8 +260,15 @@ export function nullsRequest(form: NullsForm, body: boolean): NullsRequest {
             side: d.side,
             value: d.value,
           })),
-          manipulations: form.silence.map((name) => ({name, mode: 'silence' as const})),
+          manipulations: [
+            ...form.silence.map((name) => ({name, mode: 'silence' as const})),
+            ...(carried?.changes ?? []).map(({value, ...m}) => ({
+              ...m,
+              ...(value === null ? {} : {value}),
+            })),
+          ],
           measure: form.measure,
+          ...(carried ? {ms: carried.ms, average_ms: carried.averageMs, seed: carried.seed} : {}),
         }
       : null,
     workers: form.workers,

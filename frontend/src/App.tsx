@@ -626,6 +626,7 @@ export default function App() {
                   refreshJobs={refreshJobs}
                   cancelJob={(id) => void cancelJob(id)}
                   focusCircuit={route.params.get('circuit')}
+                  from={route.params.get('from')}
                 />
               ) : page === 'parts' ? (
                 <PartsPage

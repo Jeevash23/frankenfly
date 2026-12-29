@@ -18,6 +18,7 @@ import {
   noFilter,
   num,
   openLoopBars,
+  openingScore,
   parseCsv,
   percent,
   relative,
@@ -281,6 +282,8 @@ test('shuffled wiring keeps the wiring and the weight-placement effects apart', 
   };
   assert.ok(isNulls(result));
   assert.deepEqual(scoreNames(result), ['open_loop.activity.MBON', 'turn_target_right']);
+  assert.equal(openingScore(scoreNames(result)), 'open_loop.activity.MBON');
+  assert.equal(openingScore(['open_loop.activity.A', 'open_loop.change.A']), 'open_loop.change.A');
   const groups = familyRows(result, 'turn_target_right', 'fixed');
   assert.deepEqual(
     groups.map((g) => [g.effect, g.rows.map((r) => r.family)]),

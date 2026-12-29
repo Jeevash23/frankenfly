@@ -1,11 +1,12 @@
 import {Fragment, useEffect, useId, useState, type ReactNode} from 'react';
-import {Download, Square} from 'lucide-react';
+import {ArrowRight, Download, Square} from 'lucide-react';
 import type {CellTypePage} from '../api.gen';
 import type {Job} from '../types';
 import {request} from '../api';
 import {jobActive} from '../jobs';
 import {routeHash} from '../route';
-import {FILE_WORDS, labelParts, lastWords} from './lab';
+import {FILE_WORDS, isOpenLoop, labelParts, lastWords} from './lab';
+import {nullsFromResult} from './nulls';
 import {parseMarkdown, type Inline} from './markdown';
 
 // The pieces the experiment pages share: section heads, a job's progress, the honesty labels, a
@@ -132,21 +133,26 @@ export function Labels({labels, note}: {labels?: Record<string, string> | null; 
   );
 }
 
-// What to do with a finished report, in one row: the next step, the notebook, and its files.
+// What to do with a finished report, in one row: the next test (an open-loop result against
+// shuffled wiring), the notebook, and its files.
 export function ReportActions({
   id,
   downloads,
   label,
-  children,
+  summary,
 }: {
   id: string;
   downloads: Record<string, string>;
   label: string;
-  children?: ReactNode;
+  summary: unknown;
 }) {
   return (
     <div className="report-actions">
-      {children}
+      {isOpenLoop(summary) && nullsFromResult(summary, id) && (
+        <a className="primary-button" href={routeHash('nulls', {from: id})}>
+          Test it against shuffled wiring <ArrowRight size={14} aria-hidden />
+        </a>
+      )}
       <a className="secondary-button" href={routeHash('notebook', {attach: id})}>
         Add to notebook
       </a>

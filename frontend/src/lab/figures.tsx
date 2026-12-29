@@ -10,6 +10,7 @@ import {
   manipulationWords,
   num,
   openLoopBars,
+  openingScore,
   percent,
   scanBars,
   scoreNames,
@@ -424,7 +425,7 @@ export function NullsFigure({
 }) {
   const names = useMemo(() => scoreNames(result), [result]);
   const ours = wiringWords(!!result.edited);
-  const [score, setScore] = useState(names[0] ?? '');
+  const [score, setScore] = useState(openingScore(names));
   const [mode, setMode] = useState(result.modes?.[0] ?? 'fixed');
   const groups = useMemo(() => familyRows(result, score, mode), [result, score, mode]);
   const draws = useMemo(() => (csv ? drawValues(csv, score) : null), [csv, score]);

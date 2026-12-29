@@ -128,6 +128,7 @@ export function ReportView({detail, compact = false}: {detail: ReportDetail; com
         id={detail.id}
         downloads={detail.downloads}
         label={commandTitle(detail.command)}
+        summary={summary}
       />
       {detail.markdown ? (
         <details className="report-markdown" open={!kind && !wiring}>

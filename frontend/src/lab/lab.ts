@@ -222,6 +222,8 @@ export type OpenLoopResult = {
   counts?: Record<string, number>;
   note: string;
   parameters?: Record<string, unknown>;
+  // The output multipliers of a brain run as fitted.
+  standing?: unknown[];
 };
 
 export const isOpenLoop = (s: unknown): s is OpenLoopResult =>
@@ -521,6 +523,11 @@ export function scoreNames(result: NullsResult): string[] {
     ...names.filter((n) => !n.startsWith('open_loop.')),
   ];
 }
+
+// The score a comparison opens on: the change an experiment made, where there is one, since that is
+// what it asks about (placings in backend/src/digitalfly/data/headline.py).
+export const openingScore = (names: string[]): string =>
+  names.find((n) => n.startsWith('open_loop.change.')) ?? names[0] ?? '';
 
 // "open_loop.activity.MBON / MBON-e1" → "Activity of MBON / MBON-e1"; built-in names read as words.
 export function scoreTitle(name: string): string {

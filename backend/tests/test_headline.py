@@ -82,6 +82,18 @@ def test_a_scan_leaves_driven_types_out_and_a_comparison_places_the_wiring():
                                            "(p 0.095) and among the 20 degree by-sign shuffles (p 0.700).")
 
 
+def test_a_comparison_that_changed_something_opens_on_the_change():
+    families = [{"family": "degree", "mode": "fixed", "scores": {
+        "open_loop.activity.M": {"real": .1, "n": 9, "min": 0, "max": 1, "p_two_sided": 1},
+        "open_loop.change.M": {"real": -.2, "n": 9, "min": -.1, "max": 0, "p_two_sided": .2}}}]
+    real = {k: s["real"] for k, s in families[0]["scores"].items()}
+    spec = {"open_loop": {"manipulations": [{"name": "KC", "side": "left", "mode": "scale"}]}}
+    report = {"command": "nulls", "modes": ["fixed"], "scores": [spec],
+              "comparison": {"real": {"scores": real}, "families": families}}
+    assert headline.result_line(report) == \
+        "The change in M with KC (left) changed, −0.200, is below all 9 degree shuffles (p 0.200)."
+
+
 def test_a_fit_and_a_scorecard_say_what_does_not_count_as_evidence():
     fit = {"command": "fit", "settings": [{"label": "global gain"}], "targets": [{}, {}],
            "errors": {"fitted": {"defaults": .034, "fit": .001}, "held_out": None}}
