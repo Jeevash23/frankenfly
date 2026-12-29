@@ -23,6 +23,8 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 - The study results that opened STATUS and the research guide have a page of their own, [study results](docs/STUDY-RESULTS.md), with their wording unchanged.
 - The nine toolkit commands that check finished studies say so in `--help`. Where their saved files are missing they stop with one plain message that names the page of the study.
 - **Other animals** puts what you can do with a brain beside its name, and shows one reference with the rest behind a click. Its plates line up.
+- The scan chart marks the strongest type that was not driven, and lists driven types apart from the ranking.
+- **Shuffled wiring** says a result is near an edge of the draws only outside their 5th to 95th percentile. It used to say so for half of all results by chance. The axis of an activity no longer starts below zero.
 
 ### Security
 

@@ -265,6 +265,25 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+/* A finished report's next steps and its files, in one ruled row. */
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 20px 0 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.report-actions a.secondary-button {
+  text-decoration: none;
+}
+.report-actions .lab-downloads {
+  margin: 0 0 0 8px;
+  padding: 0;
+  border: 0;
+}
 
 /* ---- Tables and Markdown ---------------------------------------------------------------------- */
 .lab-table-wrap {
@@ -551,9 +570,15 @@
 .scan-axis span {
   grid-column: 3;
   grid-row: 1;
+  width: calc(50% - 8px);
+  text-align: right;
 }
 .scan-axis span:last-child {
-  text-align: right;
+  justify-self: end;
+  text-align: left;
+}
+.scan-apart {
+  margin: 22px 0 6px;
 }
 .scan-rows li {
   display: grid;

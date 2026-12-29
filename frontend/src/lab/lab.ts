@@ -281,27 +281,29 @@ export type ScanResult = {
 };
 
 // The strongest effects of a scan, largest change first, each as a share of the largest one (for
-// a diverging bar). Failed rows are left out and counted.
+// a diverging bar). Driven types come apart from the ranking: changing one also takes its input
+// away, so its effect is partly set by the drive. Failed rows are left out and counted.
+export type ScanBar = ScanRow & {extent: number; share: number | null};
 export function scanBars(
   rows: ScanRow[],
   baseline: number,
   limit = 20,
-): {
-  largest: number;
-  failed: number;
-  bars: (ScanRow & {extent: number; share: number | null})[];
-} {
+): {largest: number; failed: number; bars: ScanBar[]; driven: ScanBar[]} {
   const ok = rows.filter((r) => !r.error && Number.isFinite(r.change));
-  const sorted = [...ok].sort((a, b) => Math.abs(b.change) - Math.abs(a.change)).slice(0, limit);
-  const largest = Math.max(1e-12, ...sorted.map((r) => Math.abs(r.change)));
+  const sorted = [...ok].sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
+  const ranked = sorted.filter((r) => !r.driven).slice(0, limit);
+  const driven = sorted.filter((r) => r.driven);
+  const largest = Math.max(1e-12, ...[...ranked, ...driven].map((r) => Math.abs(r.change)));
+  const bar = (r: ScanRow) => ({
+    ...r,
+    extent: r.change / largest,
+    share: relative(baseline, baseline + r.change),
+  });
   return {
     largest,
     failed: rows.length - ok.length,
-    bars: sorted.map((r) => ({
-      ...r,
-      extent: r.change / largest,
-      share: relative(baseline, baseline + r.change),
-    })),
+    bars: ranked.map(bar),
+    driven: driven.map(bar),
   };
 }
 
@@ -535,7 +537,8 @@ export function standing(stats: ScoreStats | null): string {
   if (stats.n === 0) return 'No draws scored.';
   if (p >= 97.5) return 'Above every or nearly every draw.';
   if (p <= 2.5) return 'Below every or nearly every draw.';
-  if (p >= 75 || p <= 25) return 'Toward one edge of the draws.';
+  if (p > 95) return 'Near the upper edge of the draws.';
+  if (p < 5) return 'Near the lower edge of the draws.';
   return 'Among the draws.';
 }
 
@@ -591,18 +594,16 @@ export function drawValues(rows: Record<string, string>[], score: string): Map<s
 }
 
 // One shared axis for every family of a score: the measured value and every draw (or the range the
-// statistics give), padded a little, never zero-wide.
+// statistics give), padded a little, never zero-wide. The padding never goes below zero when no
+// value does, so an activity has no negative axis.
 export function stripDomain(values: number[]): [number, number] {
   const finite = values.filter(Number.isFinite);
   if (!finite.length) return [0, 1];
   let lo = Math.min(...finite);
   let hi = Math.max(...finite);
-  if (hi - lo < 1e-12) {
-    const pad = Math.abs(hi) * 0.1 || 1;
-    return [lo - pad, hi + pad];
-  }
-  const pad = (hi - lo) * 0.06;
-  lo -= pad;
+  const floor = lo >= 0 ? 0 : -Infinity;
+  const pad = hi - lo < 1e-12 ? Math.abs(hi) * 0.1 || 1 : (hi - lo) * 0.06;
+  lo = Math.max(floor, lo - pad);
   hi += pad;
   return [lo, hi];
 }

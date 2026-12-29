@@ -19,6 +19,7 @@ import {
   stripDomain,
   type NullsResult,
   type OpenLoopResult,
+  type ScanBar,
   type ScanResult,
   type ScoreStats,
   wiringWords,
@@ -166,8 +167,44 @@ export function OpenLoopFigure({result}: {result: OpenLoopResult}) {
 
 // ---- Scan ---------------------------------------------------------------------------------------
 
+// One type's effect on the target: a bar from the middle, with its change beside it.
+function ScanBarRow({
+  bar,
+  circuit,
+  rank,
+  marked = false,
+}: {
+  bar: ScanBar;
+  circuit: string;
+  rank?: number;
+  marked?: boolean;
+}) {
+  return (
+    <li
+      className={marked ? 'marked' : undefined}
+      style={{'--i': Math.min((rank ?? 1) - 1, 24)} as React.CSSProperties}
+    >
+      <span className="scan-rank">{rank}</span>
+      <span className="scan-name">
+        <PickButton circuit={circuit} part={bar.cell_type} />
+        {bar.cell_type}
+      </span>
+      <span className="scan-track" aria-hidden>
+        <span
+          className={bar.extent < 0 ? 'bar-down' : 'bar-up'}
+          style={{transform: `scaleX(${Math.abs(bar.extent)})`}}
+        />
+      </span>
+      <span className="open-numbers">
+        <span>{signed(bar.change)}</span>
+        <strong>{percent(bar.share)}</strong>
+      </span>
+    </li>
+  );
+}
+
 export function ScanFigure({result}: {result: ScanResult}) {
-  const {bars, failed} = useMemo(
+  const {bars, driven, failed} = useMemo(
     () => scanBars(result.rows, result.baseline_target_activity, 24),
     [result.rows, result.baseline_target_activity],
   );
@@ -193,43 +230,38 @@ export function ScanFigure({result}: {result: ScanResult}) {
         {num(result.baseline_target_activity)}
       </p>
       <div className="scan-axis" aria-hidden>
-        <span>lowers the target</span>
-        <span>raises it</span>
+        <span>target falls</span>
+        <span>target rises</span>
       </div>
       <ol className="scan-rows">
         {bars.map((b, i) => (
-          <li
+          <ScanBarRow
             key={b.cell_type}
-            className={i === 0 ? 'marked' : undefined}
-            style={{'--i': Math.min(i, 24)} as React.CSSProperties}
-          >
-            <span className="scan-rank">{i + 1}</span>
-            <span className="scan-name">
-              <PickButton circuit={result.circuit} part={b.cell_type} />
-              {b.cell_type}
-              {b.driven && <small>driven</small>}
-            </span>
-            <span className="scan-track" aria-hidden>
-              <span
-                className={b.extent < 0 ? 'bar-down' : 'bar-up'}
-                style={{transform: `scaleX(${Math.abs(b.extent)})`}}
-              />
-            </span>
-            <span className="open-numbers">
-              <span>{signed(b.change)}</span>
-              <strong>{percent(b.share)}</strong>
-            </span>
-          </li>
+            bar={b}
+            circuit={result.circuit}
+            rank={i + 1}
+            marked={i === 0 && b.change !== 0}
+          />
         ))}
       </ol>
+      {driven.length > 0 && (
+        <>
+          <p className="lab-kicker scan-apart">Driven, so not ranked</p>
+          <ol className="scan-rows">
+            {driven.map((b) => (
+              <ScanBarRow key={b.cell_type} bar={b} circuit={result.circuit} />
+            ))}
+          </ol>
+        </>
+      )}
       <figcaption>
-        The {bars.length} largest of {count(result.types_scanned)} cell types scanned, by the change
-        in the targets’ pooled mean activity. The first is marked in red.
+        The {bars.length} largest effects among {count(result.types_scanned)} cell types scanned, by
+        the change in the targets’ pooled mean activity. The largest is marked in red.
+        {driven.length
+          ? ` Changing a driven type also takes away its input, so its effect is partly set by the drive.`
+          : ''}
         {failed
           ? ` ${failed} ${failed === 1 ? 'run' : 'runs'} failed and ${failed === 1 ? 'is' : 'are'} listed in the report.`
-          : ''}
-        {bars.some((b) => b.driven)
-          ? ' Driven types lose their input when changed, so their effect is partly set by the drive.'
           : ''}
       </figcaption>
       <details className="lab-numbers">
@@ -246,9 +278,9 @@ export function ScanFigure({result}: {result: ScanResult}) {
               </tr>
             </thead>
             <tbody>
-              {bars.map((r, i) => (
+              {[...bars, ...driven].map((r, i) => (
                 <tr key={r.cell_type}>
-                  <td style={{textAlign: 'right'}}>{i + 1}</td>
+                  <td style={{textAlign: 'right'}}>{r.driven ? '—' : i + 1}</td>
                   <td>
                     <MarkedName circuit={result.circuit} part={r.cell_type} />
                     {r.driven ? ' (driven)' : ''}

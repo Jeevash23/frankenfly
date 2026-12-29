@@ -177,6 +177,25 @@ test('a scan ranks the largest changes and leaves failed rows out', () => {
   assert.equal(bars[1].extent, -0.5);
 });
 
+test('a scan keeps the driven types out of its ranking, so the first is a finding', () => {
+  const rows = [
+    {cell_type: 'olfactory', change: -0.4, error: null, driven: true},
+    {cell_type: 'KC', change: -0.3, error: null, driven: false},
+    {cell_type: 'LN', change: 0.1, error: null, driven: false},
+  ];
+  const {bars, driven} = scanBars(rows, 0.4, 1);
+  assert.deepEqual(
+    bars.map((b) => b.cell_type),
+    ['KC'],
+  );
+  assert.deepEqual(
+    driven.map((b) => [b.cell_type, b.extent]),
+    [['olfactory', -1]],
+  );
+  // Both lists share one scale.
+  assert.ok(Math.abs(bars[0].extent + 0.75) < 1e-12);
+});
+
 test('drive rows are checked as the server will: a type, a value from 0 to 1, each side once', () => {
   assert.equal(driveProblems([{cell_type: 'LC10a', value: 0.5}]), null);
   assert.equal(
@@ -266,7 +285,10 @@ test('shuffled wiring keeps the wiring and the weight-placement effects apart', 
     'synapse counts',
   ]);
   assert.equal(standing(stats(1, 100)), 'Above every or nearly every draw.');
-  assert.equal(standing(stats(0, 50)), 'Among the draws.');
+  for (const p of [5, 20, 50, 80, 95])
+    assert.equal(standing(stats(0, p)), 'Among the draws.', `percentile ${p}`);
+  assert.equal(standing(stats(1, 96)), 'Near the upper edge of the draws.');
+  assert.equal(standing(stats(1, 4)), 'Near the lower edge of the draws.');
   assert.equal(standing(null), 'No score.');
 });
 
@@ -290,8 +312,12 @@ test('per-draw scores come from the CSV, quoted fields and all', () => {
 });
 
 test('a strip has a padded, never empty, axis, and equal values stack instead of hiding', () => {
-  const [lo, hi] = stripDomain([0, 1]);
-  assert.ok(lo < 0 && hi > 1);
+  const [lo, hi] = stripDomain([-1, 1]);
+  assert.ok(lo < -1 && hi > 1);
+  // An activity is never below zero, so its axis is not either.
+  assert.deepEqual(stripDomain([0, 1])[0], 0);
+  assert.equal(stripDomain([0.001, 0.1])[0], 0);
+  assert.ok(stripDomain([5, 6])[0] > 4);
   const [a, b] = stripDomain([2, 2]);
   assert.ok(a < 2 && b > 2);
   assert.deepEqual(stripDomain([]), [0, 1]);
