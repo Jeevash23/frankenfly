@@ -726,6 +726,9 @@ def scan_influence(scan: dict) -> dict:
                            "against these results. Run the scan again.")
     found = influence(graph, ",".join(targets), "onto", threshold=threshold, limit=len(graph.type_names),
                       other_transmitters=others)
+    if found["query"] != list(targets):  # two targets whose names, joined by a comma, are a third type's name
+        raise ExploreError(f"The targets {' and '.join(targets)} cannot be told apart from {', '.join(found['query'])}, "
+                           "so this scan cannot be set against the wiring.")
     column = "influence" if side == "both" else side
     onto = {r["cell_type"]: r[column] for r in found["rows"]}
     return {"circuit": scan["circuit"], "target": targets, "baseline_target_activity": scan["baseline_target_activity"],

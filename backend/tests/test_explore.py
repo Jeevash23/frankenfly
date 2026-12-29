@@ -362,6 +362,14 @@ def test_a_scan_is_not_set_against_wiring_that_changed_since(toy):
             explore.scan_influence({k: v for k, v in scan.items() if k != key})
 
 
+def test_two_targets_are_not_read_as_one_type_with_both_names(toy, monkeypatch):
+    # The whole fly brain has LHPV4a1, LHPV4a2 and a third type, "LHPV4a1,LHPV4a2".
+    graph = explore.load_graph("toy-brain")
+    monkeypatch.setitem(graph.type_lookup, "DNx,Inh", graph.type_lookup["LCa"])
+    with pytest.raises(explore.ExploreError, match="cannot be told apart"):
+        explore.scan_influence(scan_of("toy-brain", ["DNx", "Inh"]))
+
+
 def test_the_app_serves_a_scan_against_the_wiring(toy, tmp_path, monkeypatch):
     for module in ("digitalfly.simulation.experiment", "digitalfly.main", "digitalfly.data.research"):
         monkeypatch.setattr(f"{module}.ROOT", tmp_path)
