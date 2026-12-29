@@ -89,3 +89,73 @@ test('compare a seeded weight draw with a directed cut, with explicit mapping ac
   await page.getByRole('button', {name: 'Compare report settings and outcomes'}).click();
   await expect(page.getByRole('region', {name: 'Evidence table'})).toBeVisible();
 });
+
+test('a report from another tab says where it went and can move to the last used notebook', async ({
+  page,
+  context,
+  request,
+}) => {
+  const reports: string[] = [];
+  for (const value of [0.4, 0.6]) {
+    const job = await request.post('/api/experiments/open-loop', {
+      data: {
+        circuit: 'fafb783-dna02',
+        measure: ['DNa02'],
+        drive: [{cell_type: 'LC10a', value}],
+        ms: 60,
+        average_ms: 20,
+      },
+    });
+    expect(job.ok(), await job.text()).toBe(true);
+    const {report} = await job.json();
+    await expect
+      .poll(
+        async () => (await request.get(`/api/reports/${encodeURIComponent(report)}`)).status(),
+        {
+          timeout: 45000,
+        },
+      )
+      .toBe(200);
+    reports.push(report);
+  }
+  const attach = (id: string) => `#/experiments/notebook?attach=${encodeURIComponent(id)}`;
+  const name = unique('Two tabs');
+  await openApp(page, attach(reports[0]));
+  const note = page.getByRole('group', {name: 'The report you added'});
+  await expect(note).toContainText('The report was added to a new notebook.');
+  await page.getByLabel('Research question').fill(name);
+  await page.getByRole('button', {name: 'Save notebook'}).click();
+  await expect(page.getByText('Saved revision 1')).toBeVisible();
+  await expect(note).toHaveCount(0);
+
+  // A second tab has no draft of its own. The report can still join the notebook of the first.
+  const second = await context.newPage();
+  const asked: string[] = [];
+  second.on('dialog', (dialog) => {
+    asked.push(dialog.message());
+    void dialog.accept();
+  });
+  await openApp(second, attach(reports[1]));
+  const there = second.getByRole('group', {name: 'The report you added'});
+  await expect(there).toContainText('The report was added to a new notebook.');
+  await there.getByRole('button', {name: `Add it to “${name}” instead`}).click();
+  await expect(there).toContainText(`The report was added to “${name}”.`);
+  await expect(second.getByRole('link', {name: reports[0], exact: true})).toBeVisible();
+  await expect(second.getByRole('link', {name: reports[1], exact: true})).toBeVisible();
+  expect(asked, 'nothing else was unsaved').toEqual([]);
+
+  // Other unsaved work is asked about, and the report still goes along, by the list too.
+  await second.getByLabel('Hypothesis').fill('Not saved.');
+  await second.getByRole('button', {name: 'Start a new notebook with it'}).click();
+  await expect(second.getByLabel('Research question')).toHaveValue('');
+  await expect(second.getByRole('link', {name: reports[1], exact: true})).toBeVisible();
+  await expect(second.getByRole('link', {name: reports[0], exact: true})).toHaveCount(0);
+  expect(asked).toHaveLength(1);
+  const id = await second.getByRole('option', {name, exact: true}).getAttribute('value');
+  await second.getByRole('combobox', {name: 'Open notebook'}).selectOption(id!);
+  await expect(second.getByRole('link', {name: reports[1], exact: true})).toBeVisible();
+  await second.getByRole('button', {name: 'Save notebook'}).click();
+  await expect(second.getByText('Saved revision 2')).toBeVisible();
+  const saved = await (await request.get(`/api/notebooks/${id}`)).json();
+  expect(saved.book.reports).toEqual(reports);
+});

@@ -56,6 +56,26 @@ function draft(): Notebook {
   } catch {}
   return {question: '', reports: []};
 }
+// The notebook opened or saved last in this browser, offered to a report that arrives in another tab.
+const lastStorage = 'digitalfly.study.last';
+function lastUsed(): string | null {
+  try {
+    return localStorage.getItem(lastStorage);
+  } catch {
+    return null;
+  }
+}
+function remember(id: string | null | undefined) {
+  try {
+    if (id) localStorage.setItem(lastStorage, id);
+  } catch {}
+}
+const FULL = 'A notebook holds up to 24 reports and runs.';
+const quoted = (question: string) =>
+  '“' + (question.length > 60 ? question.slice(0, 57).trimEnd() + '…' : question) + '”';
+// A report brought here by "Add to notebook": whether the notebook had it already, whether there was
+// other unsaved work then, and the draft as it was with the report added.
+type Arrived = {id: string; already: boolean; clean: boolean; draft: string};
 const showTime = (n: number | null) => (n === null ? '—' : n + ' ms');
 
 function Findings({result}: {result: Analysis}) {
@@ -529,8 +549,10 @@ export function NotebookPage({attach}: {attach: string | null}) {
       return false;
     }
   });
+  const [arrival, setArrival] = useState<Arrived | null>(null);
   const ids = book.reports ?? [],
     measures = book.comparison?.measurements ?? [];
+  const arrived = arrival && ids.includes(arrival.id) ? arrival : null;
   const refresh = async () => {
     const [a, b, c] = await Promise.all([
       request<{notebooks: Entry[]}>('GET', '/api/notebooks'),
@@ -562,13 +584,28 @@ export function NotebookPage({attach}: {attach: string | null}) {
   };
   const add = (id: string) => {
     if (id && !ids.includes(id)) {
-      if (ids.length >= 24) return setError('A notebook holds up to 24 reports and runs.');
+      if (ids.length >= 24) return setError(FULL);
       update({reports: [...ids, id]});
     }
   };
+  // Opens a notebook with an arriving report in it, or leaves everything as it is when it is full.
+  const arrive = (target: Notebook, analysis: Analysis | null, id: string, clean: boolean) => {
+    const had = target.reports ?? [];
+    const already = had.includes(id);
+    if (!already && had.length >= 24) {
+      setError(FULL);
+      return false;
+    }
+    const next = already ? target : {...target, reports: [...had, id]};
+    setBook(next);
+    setResult(already ? analysis : null);
+    setDirty(!clean || !already);
+    setArrival({id, already, clean, draft: JSON.stringify(next)});
+    return true;
+  };
   useEffect(() => {
     if (attach) {
-      add(attach);
+      arrive(book, result, attach, !dirty);
       history.replaceState(history.state, '', routeHash('notebook'));
     }
   }, [attach]);
@@ -577,25 +614,35 @@ export function NotebookPage({attach}: {attach: string | null}) {
   const period = (a: number, z: number | null) =>
     update({comparison: comparison(measures.map((m) => ({...m, start_ms: a, end_ms: z})))});
   const open = async (id: string, rev?: number) => {
-    if (dirty && !window.confirm('Leave this draft and discard unsaved changes?')) return;
+    // A report that has just arrived goes along to another notebook. It is no reason to ask by itself.
+    const carried = arrived && !(id && id === book.id) ? arrived : null;
+    const untouched = carried?.clean && JSON.stringify(book) === carried.draft;
+    const question = carried
+      ? 'Leave this draft and discard its other unsaved changes? The new report comes along.'
+      : 'Leave this draft and discard unsaved changes?';
+    if (dirty && !untouched && !window.confirm(question)) return;
     setError('');
     setMessage('');
     setBusy(true);
-    if (!id) {
-      setBook({question: '', reports: []});
-      setResult(null);
+    const show = (next: Notebook, analysis: Analysis | null) => {
+      if (carried) return arrive(next, analysis, carried.id, true);
+      setBook(next);
+      setResult(analysis);
       setDirty(false);
-    } else {
+      setArrival(null);
+      return true;
+    };
+    if (!id) show({question: '', reports: []}, null);
+    else {
       const r = await request<Saved>(
         'GET',
         '/api/notebooks/' + id + (rev ? '?revision=' + rev : ''),
       );
-      if (r.ok) {
-        setBook(r.data.book);
-        setResult(r.data.analysis);
-        setDirty(false);
+      if (!r.ok) setError(r.error);
+      else if (show(r.data.book, r.data.analysis)) {
+        remember(r.data.book.id);
         setMessage('Opened revision ' + r.data.book.revision);
-      } else setError(r.error);
+      }
     }
     setBusy(false);
   };
@@ -612,6 +659,8 @@ export function NotebookPage({attach}: {attach: string | null}) {
       if (r.ok) {
         setBook(r.data.book);
         setDirty(false);
+        setArrival(null);
+        remember(r.data.book.id);
         setResult(r.data.analysis);
         setMessage('Saved revision ' + r.data.book.revision);
         void refresh();
@@ -641,6 +690,7 @@ export function NotebookPage({attach}: {attach: string | null}) {
     </label>
   );
   const latest = list.find((e) => e.id === book.id)?.revision ?? book.revision ?? 0;
+  const last = list.find((e) => e.id === lastUsed()) ?? list[0];
   return (
     <div className="lab-page study-page">
       <fieldset disabled={busy}>
@@ -683,6 +733,26 @@ export function NotebookPage({attach}: {attach: string | null}) {
             </>
           )}
         </div>
+        {arrived && (
+          <div className="book-line lab-note" role="group" aria-label="The report you added">
+            <span role="status">
+              {arrived.id.startsWith('run:') ? 'The run' : 'The report'}{' '}
+              {arrived.already ? 'was already in ' : 'was added to '}
+              {book.question.trim() ? quoted(book.question.trim()) : 'a new notebook'}.
+              {!arrived.already && ' Save the notebook to keep it there.'}
+            </span>
+            {last && last.id !== book.id && (
+              <button className="secondary-button" onClick={() => void open(last.id)}>
+                Add it to {quoted(last.question)} instead
+              </button>
+            )}
+            {(book.id || book.question.trim()) && (
+              <button className="secondary-button" onClick={() => void open('')}>
+                Start a new notebook with it
+              </button>
+            )}
+          </div>
+        )}
         <label className="lab-field">
           <span className="lab-kicker">Research question</span>
           <textarea
