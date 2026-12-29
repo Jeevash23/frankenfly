@@ -697,6 +697,9 @@
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 6px 12px;
   }
+  .nulls-row {
+    grid-template-columns: minmax(84px, 2fr) minmax(0, 3fr);
+  }
   .open-rows .open-track,
   .nulls-row .nulls-plot {
     grid-column: 1 / -1;

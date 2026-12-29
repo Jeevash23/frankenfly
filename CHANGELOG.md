@@ -19,6 +19,9 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 - The browser tests run the app in a temporary copy and leave no notebooks, runs or reports in yours.
 - Equations and tags have their padding back, **Add to notebook** sits beside the downloads at its own width, and the axis numbers of the small target map can be read.
 - A run library of more than five runs scrolls in its own box again. It ran over the paths and outcomes below it.
+- On a phone the brain map is tall enough for a name in every row. Thin rows had none.
+- The note about a report that has just arrived in a notebook outlasts a reload, and so does the choice to take it to another notebook. The buttons beside it fit a phone.
+- The axis of a shuffled-wiring drawing shows its whole title in a notebook.
 
 ### Changed
 
@@ -32,6 +35,8 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 - The **Overview** lists the latest reports with their results and the latest notebooks. The simulation takes one line with its Run button, and the quick actions moved to the command palette, where they already were.
 - The **Explorer** draws each path as names with the sign and the synapses on every arrow, and has one set of actions for the cell or path you choose. A path can be tested in Open loop, which drives its start, silences its middle and measures its end. Why the Workbench cannot act is said once.
 - The **Workbench** asks for a run where it used to show rows of zeros, and its contact chart stays empty until there is contact over time to draw. The two computer timings moved to the small line that says what drives the fly. The toy body is no longer said to be observed by MuJoCo.
+- A shuffled-wiring result beyond every draw says that its p is the lowest so many draws can give.
+- The note that the toy body is not physics stands on the pages that run a body, and no longer on pages such as Explorer and Notebook.
 - Shorter words on screen. Empty pages say what to do next, the footer names the walking controller only where the fly walks, headings no longer repeat the page title, a finished comparison links to the run library, and every date is written like 29 Dec 2026, 16:42.
 
 ### Security

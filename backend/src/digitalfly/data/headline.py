@@ -222,22 +222,24 @@ def placings(report: dict) -> tuple[str, list[tuple[str, dict]]]:
 def _nulls(report: dict) -> str | None:
     """Where the first score sits among the shuffles of each kind."""
     name, found = placings(report)
-    clauses = []
-    for family, s in found:
+    clauses, floors = [], set()
+    for family, s in found[:3]:
         p, value = s["p_two_sided"], s["real"]
         where = "above all" if value > s["max"] else "below all" if value < s["min"] else "among the"
         clauses.append(f"{where} {s['n']:,} {family} shuffles "
                        f"(p {'<0.001' if p < .001 else f'{p:.3f}'})")
+        if p <= 2 / (s["n"] + 1) + 1e-9:  # beyond every draw: the p is as low as so many draws can give
+            floors.add(s["n"])
     if not clauses:
         return None
-    more = f", with {len(clauses) - 3} more kinds in the report" if len(clauses) > 3 else ""
-    clauses = clauses[:3]
+    more = f", with {len(found) - 3} more kinds in the report" if len(found) > 3 else ""
     placed = clauses[0] if len(clauses) == 1 else f"{', '.join(clauses[:-1])} and {clauses[-1]}"
     changes = [m for spec in report["scores"] if isinstance(spec, dict) and name.startswith("open_loop.")
                for m in spec["open_loop"]["manipulations"]]
     held = f" with {_named([(m['name'], m.get('side', 'both')) for m in changes])} " + (
         "silenced" if all(m["mode"] == "silence" for m in changes) else "changed") if changes else ""
-    return f"The {score_subject(name)}{held}, {number(found[0][1]['real'])}, is {placed}{more}."
+    return f"The {score_subject(name)}{held}, {number(found[0][1]['real'])}, is {placed}{more}." + (
+        f" With {_plural(min(floors), 'draw')} p cannot be lower than {2 / (min(floors) + 1):.3f}." if floors else "")
 
 
 def _fit(report: dict) -> str:

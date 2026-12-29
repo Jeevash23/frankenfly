@@ -790,12 +790,21 @@
   font-size: var(--text-min);
   color: var(--ink-label);
 }
+/* The ends on the first line and the title under them, so that a long one wraps and is never cut. */
 .null-axis-scale {
   grid-column: 2;
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  grid-template: 'low high' auto 'title title' auto / 1fr 1fr;
+  gap: 2px 12px;
   padding: 0 10px;
+}
+.null-axis-scale > span:nth-child(2) {
+  grid-area: title;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.null-axis-scale > span:last-child {
+  text-align: right;
 }
 
 /* ---- Reports ---------------------------------------------------------------------------------- */

@@ -11,6 +11,7 @@ import {
   familyRows,
   filterReports,
   firstBars,
+  floorWords,
   isNulls,
   keptWords,
   labelParts,
@@ -27,6 +28,7 @@ import {
   scoreNames,
   scoreTitle,
   signed,
+  smallestP,
   stackDots,
   standing,
   stripDomain,
@@ -310,6 +312,16 @@ test('shuffled wiring keeps the wiring and the weight-placement effects apart', 
   assert.equal(standing(stats(1, 96)), 'Near the upper edge of the draws.');
   assert.equal(standing(stats(1, 4)), 'Near the lower edge of the draws.');
   assert.equal(standing(null), 'No score.');
+});
+
+test('a value beyond every draw says that its p is the lowest so many draws can give', () => {
+  assert.equal(smallestP(20).toFixed(3), '0.095');
+  const at = (n, p) => floorWords({n, p_two_sided: p});
+  assert.equal(at(20, 2 / 21), 'With 20 draws p can go no lower.');
+  assert.equal(at(1, 1), 'With 1 draw p can go no lower.');
+  assert.equal(at(20, 4 / 21), null);
+  assert.equal(at(0, null), null);
+  assert.equal(floorWords(null), null);
 });
 
 test('per-draw scores come from the CSV, quoted fields and all', () => {

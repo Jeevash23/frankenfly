@@ -28,6 +28,14 @@
 .book-tools {
   margin: 0 0 24px;
 }
+/* A button can carry a notebook's question, which may be wider than a phone. */
+.book-line .secondary-button {
+  max-width: 100%;
+  height: auto;
+  min-height: 34px;
+  white-space: normal;
+  text-align: left;
+}
 .book-line select,
 .study-page input,
 .study-page textarea,
@@ -108,13 +116,9 @@
   --lab-name: minmax(0, 96px);
   --lab-numbers: 192px;
 }
-.attachment :is(.null-axis-scale span, .nulls-numbers dt) {
+.attachment
+  :is(.nulls-numbers dt, .nulls-numbers > div:not(.nulls-standing) dd, .nulls-name strong) {
   white-space: nowrap;
-}
-.attachment .null-axis-scale span:nth-child(2) {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 /* The hypothesis stays in view beside a long column of evidence. */
 @media (min-width: 1100px) {

@@ -82,7 +82,10 @@ def test_a_scan_leaves_driven_types_out_and_a_comparison_places_the_wiring():
                             "families": [family("weights", 0, .1, .095), family("degree-sign", .1, .3, .7),
                                          family("degree", 0, 1, .5, "retuned")]}}
     assert headline.result_line(nulls) == ("The activity of MBON with KC silenced, 0.200, is above all 20 weights shuffles "
-                                           "(p 0.095) and among the 20 degree by-sign shuffles (p 0.700).")
+                                           "(p 0.095) and among the 20 degree by-sign shuffles (p 0.700). "
+                                           "With 20 draws p cannot be lower than 0.095.")
+    nulls["comparison"]["families"] = [family("weights", .1, .3, .7)]  # not beyond the draws, so nothing to add
+    assert headline.result_line(nulls).endswith("is among the 20 weights shuffles (p 0.700).")
 
 
 def test_a_comparison_that_changed_something_opens_on_the_change():
@@ -94,7 +97,8 @@ def test_a_comparison_that_changed_something_opens_on_the_change():
     report = {"command": "nulls", "modes": ["fixed"], "scores": [spec],
               "comparison": {"real": {"scores": real}, "families": families}}
     assert headline.result_line(report) == \
-        "The change in M with KC (left) changed, −0.200, is below all 9 degree shuffles (p 0.200)."
+        "The change in M with KC (left) changed, −0.200, is below all 9 degree shuffles (p 0.200). " \
+        "With 9 draws p cannot be lower than 0.200."
 
 
 def test_a_fit_and_a_scorecard_say_what_does_not_count_as_evidence():

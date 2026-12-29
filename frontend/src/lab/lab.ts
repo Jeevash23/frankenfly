@@ -572,6 +572,17 @@ export function standing(stats: ScoreStats | null): string {
   return 'Among the draws.';
 }
 
+// The smallest p a number of draws can give, two-sided with the +1 correction (docs/NULLS.md).
+export const smallestP = (draws: number) => 2 / (draws + 1);
+
+// What to add when a value is beyond every draw: its p is the smallest there is, and says as much
+// about the number of draws as about the value. Null for any other place.
+export function floorWords(stats: ScoreStats | null): string | null {
+  if (!stats || stats.p_two_sided === null || stats.n < 1) return null;
+  if (stats.p_two_sided > smallestP(stats.n) + 1e-9) return null;
+  return `With ${count(stats.n)} ${stats.n === 1 ? 'draw' : 'draws'} p can go no lower.`;
+}
+
 // A small CSV reader (quoted fields, doubled quotes, CRLF), for the per-draw scores.
 export function parseCsv(text: string): Record<string, string>[] {
   const rows: string[][] = [];
