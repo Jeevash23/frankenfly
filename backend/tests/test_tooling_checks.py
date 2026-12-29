@@ -1,7 +1,11 @@
-"""Setup checks (scripts/doctor.py) on Python versions and an unwanted frontend build, and byte ranges from a server
-that ignores them."""
+"""Setup checks (scripts/doctor.py) on Python versions and an unwanted frontend build, what setup.sh downloads, and
+byte ranges from a server that ignores them."""
 import importlib.util
+import json
 import os
+import re
+import shutil
+import subprocess
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -75,3 +79,27 @@ def test_an_open_byte_range_from_a_server_without_ranges_fails_in_one_line():
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+def test_setup_fetches_the_recording_size_it_promises(tmp_path):
+    """Runs setup.sh with a stand-in for the environment's Python, which records the scripts it is asked to run."""
+    (tmp_path / "scripts").mkdir()
+    shutil.copy(ROOT / "scripts/setup.sh", tmp_path / "scripts/setup.sh")
+    (tmp_path / "data").symlink_to(ROOT / "data")
+    python = tmp_path / "backend/.venv/bin/python"
+    python.parent.mkdir(parents=True)
+    python.write_text(f"""#!/bin/sh
+case "$1 $2" in
+  "-c "*flygym*) exit 0 ;;
+  "-c "*) exec {sys.executable} "$@" ;;
+  *fetch_recording.py*) echo "$@" >> {tmp_path}/fetched ;;
+esac
+""")
+    python.chmod(0o755)
+    setup = ["sh", str(tmp_path / "scripts/setup.sh")]
+    subprocess.run([*setup, "--backend-only", "--with", "recording"], check=True, capture_output=True, timeout=60)
+    names = [line.split()[1] for line in (tmp_path / "fetched").read_text().splitlines()]
+    sizes = {r["name"]: r["bytes"] for r in json.loads((ROOT / "data/recordings/downloads.json").read_text())}
+    usage = subprocess.run([*setup, "--help"], check=True, capture_output=True, text=True, timeout=60).stdout
+    promised = int(re.search(r"^ +recording .*\((\d+) MB\)$", usage, re.M).group(1))
+    assert round(sum(sizes[name] for name in names) / 1e6) == promised, f"{len(names)} files"

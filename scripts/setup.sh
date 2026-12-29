@@ -14,7 +14,7 @@ Usage: ./scripts/setup.sh [--backend-only] [--with builder,flyvis,recording,nwb,
                                 archive for circuit builds (about 61 MB of downloads)
                      flyvis     FlyVis with CPU-only PyTorch (backend/requirements-vision.lock, about
                                 261 MB), then its pretrained networks (3.4 MB)
-                     recording  the recorded-fly data in data/recordings/downloads.json (71 MB)
+                     recording  one recorded fly, rayshubskiy2025-a2_d_13.mat (71 MB)
                      nwb        pynwb for NWB export of saved runs (backend/requirements-nwb.lock,
                                 about 20 MB)
                      mcp        the MCP Python SDK for scripts/mcp.py, the server agents such as Claude
@@ -155,9 +155,8 @@ if wants gpu; then
   backend/.venv-gpu/bin/python -c 'import sys; sys.path.insert(0, "backend/src"); from digitalfly.neural.gpu import available; print("Torch brain backend:", available()[1])'
 fi
 if wants recording; then
-  for name in $(backend/.venv/bin/python -c 'import json; print(" ".join(r["name"] for r in json.load(open("data/recordings/downloads.json"))))'); do
-    backend/.venv/bin/python scripts/fetch_recording.py "$name"
-  done
+  # One file. The studies' recordings run to many GB and are fetched by name or --cohort with this script.
+  backend/.venv/bin/python scripts/fetch_recording.py rayshubskiy2025-a2_d_13.mat
 fi
 if [ "$BACKEND_ONLY" = 0 ]; then
   LOCK_HASH=$(node -e 'const fs=require("fs"),crypto=require("crypto");process.stdout.write(crypto.createHash("sha256").update(fs.readFileSync("frontend/package-lock.json")).digest("hex"))')

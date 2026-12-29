@@ -10,6 +10,7 @@ Unless an entry says otherwise, a release keeps earlier runs replaying with the 
 ### Fixed
 
 - The Parts page no longer shows its "Skip to the map" link over the text before the keyboard reaches it.
+- `./scripts/setup.sh --with recording` downloads the one 71 MB recording it names. It had grown to every file in `data/recordings/downloads.json`, 122 files and 16.8 GB.
 
 ## [0.12.0] - 2026-12-23
 
